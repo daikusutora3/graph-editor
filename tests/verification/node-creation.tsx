@@ -8,6 +8,7 @@ import {
 import { GRAPH_MAX_ABS_COORDINATE } from "../../features/graph-editor/core/graph/graph-coordinates";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import { replaceModelCommand } from "../../features/graph-editor/core/graph/graph-intents";
+import type { GraphNode } from "../../features/graph-editor/core/graph/model";
 import { estimateNodeWidth } from "../../features/graph-editor/core/graph/node-size";
 import {
   parseGraphModelJson,
@@ -59,7 +60,7 @@ for (const direction of [-1, 1]) {
 const store = createStore();
 const execute = (command: Parameters<typeof executeCommandAtom.write>[2]) =>
   store.set(executeCommandAtom, command);
-const created = [];
+const created: GraphNode[] = [];
 for (let index = 0; index < 20; index += 1) {
   const before = store.get(graphAtom);
   const position = findNodeCreationPosition(before, desktop, "desktop");

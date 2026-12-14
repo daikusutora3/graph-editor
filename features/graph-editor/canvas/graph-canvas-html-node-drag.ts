@@ -165,7 +165,7 @@ export function useHtmlNodeDrag({
   );
 
   const syncDragPreview = useCallback(
-    (cy: Core, forceRouting = false) => {
+    function syncDragPreview(cy: Core, forceRouting = false) {
       if (cy.destroyed()) {
         return;
       }

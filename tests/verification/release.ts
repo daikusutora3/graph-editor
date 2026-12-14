@@ -1,6 +1,7 @@
 import {
   HEADERS_LINE_LIMIT,
   collectPageScriptHashes,
+  fitInlineScripts,
   parseHeaderRules,
   resolveHeaders,
 } from "../../scripts/build-headers";
@@ -540,6 +541,32 @@ for (const page of ["out/guide.html", "out/en/guide.html"]) {
       );
     }
   }
+}
+
+{
+  const template = readText("public/_headers");
+  const pushes = Array.from(
+    { length: 40 },
+    (_, index) => `self.__next_f.push([1,"${index}"])`,
+  );
+  const wrap = (code: string) => `<script>${code}</script>`;
+  const small = pushes.slice(0, 2).map(wrap).join("");
+  expect(
+    fitInlineScripts(small, template) === small,
+    "short CSP headers should leave the HTML unchanged",
+  );
+  const separator = '<script id="init">init()</script>';
+  const html = pushes.map(wrap).join("") + separator + small;
+  const compact = fitInlineScripts(html, template);
+  expect(
+    compact ===
+      wrap(pushes.join(";")) + separator + wrap(pushes.slice(0, 2).join(";")),
+    "large pages should combine only adjacent Next.js data pushes in order",
+  );
+  expect(
+    fitInlineScripts(compact, template) === compact,
+    "running header generation again should preserve the compacted HTML",
+  );
 }
 
 const headers = readText("out/_headers");

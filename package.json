@@ -19,10 +19,10 @@
     "cytoscape",
     "nextjs"
   ],
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "engines": {
-    "node": "24.22.1",
-    "bun": "1.4.4"
+    "node": "26.15.0",
+    "bun": "1.4.5"
   },
   "scripts": {
     "toolchain:check": "node scripts/toolchain.mjs --check",
@@ -67,24 +67,24 @@
   },
   "dependencies": {
     "clsx": "2.1.1",
-    "cytoscape": "3.34.3",
-    "jotai": "3.0.1",
-    "lucide-react": "1.55.0",
+    "cytoscape": "3.35.0",
+    "jotai": "3.1.0",
+    "lucide-react": "1.88.0",
     "nanoid": "6.0.2",
-    "next": "16.4.1",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "4.3.3",
-    "@types/node": "24.19.1",
-    "@types/react": "19.3.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "oxlint": "1.87.0",
-    "playwright": "1.64.0",
-    "prettier": "3.9.10",
+    "oxlint": "1.97.0",
+    "playwright": "1.65.2",
+    "prettier": "3.10.2",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "tailwindcss": "4.3.3",
+    "tailwindcss": "4.3.5",
     "typescript": "7.0.2"
   }
 }

@@ -35,34 +35,37 @@ export function routeForHtmlFile(relativePath: string) {
   return `/${posixPath.replace(/\/index$/, "")}`;
 }
 
-export function collectPageScriptHashes(outDir = OUT_DIR): PageScriptHashes[] {
-  const pages: PageScriptHashes[] = [];
+function inlineScriptHashes(html: string) {
   const scriptPattern = /<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g;
+  const hashes = new Set<string>();
 
-  for (const file of walkHtmlFiles(outDir)) {
-    const html = readFileSync(file, "utf8");
-    const hashes = new Set<string>();
+  for (const match of html.matchAll(scriptPattern)) {
+    const attributes = match[1] ?? "";
+    const content = match[2] ?? "";
 
-    for (const match of html.matchAll(scriptPattern)) {
-      const attributes = match[1] ?? "";
-      const content = match[2] ?? "";
-
-      if (
-        content.trim() === "" ||
-        /type=["']application\/ld\+json["']/.test(attributes)
-      ) {
-        continue;
-      }
-
-      hashes.add(
-        `'sha256-${createHash("sha256").update(content).digest("base64")}'`,
-      );
+    if (
+      content.trim() === "" ||
+      /type=["']application\/ld\+json["']/.test(attributes)
+    ) {
+      continue;
     }
 
-    if (hashes.size > 0) {
+    hashes.add(
+      `'sha256-${createHash("sha256").update(content).digest("base64")}'`,
+    );
+  }
+
+  return [...hashes].sort();
+}
+
+export function collectPageScriptHashes(outDir = OUT_DIR): PageScriptHashes[] {
+  const pages: PageScriptHashes[] = [];
+  for (const file of walkHtmlFiles(outDir)) {
+    const hashes = inlineScriptHashes(readFileSync(file, "utf8"));
+    if (hashes.length > 0) {
       pages.push({
         route: routeForHtmlFile(relative(outDir, file)),
-        hashes: [...hashes].sort(),
+        hashes,
       });
     }
   }
@@ -76,7 +79,7 @@ export function collectInlineScriptHashes(outDir = OUT_DIR) {
   ].sort();
 }
 
-export function renderHeaders(template: string, pages: PageScriptHashes[]) {
+function parseTemplate(template: string) {
   const lines = template.split("\n").filter((line) => !line.startsWith("#"));
   const cspTemplate = lines.find((line) => line.includes(PLACEHOLDER));
 
@@ -84,6 +87,29 @@ export function renderHeaders(template: string, pages: PageScriptHashes[]) {
     throw new Error(`public/_headers must contain ${PLACEHOLDER}`);
   }
 
+  return { lines, cspTemplate };
+}
+
+export function fitInlineScripts(html: string, template: string) {
+  const { cspTemplate } = parseTemplate(template);
+  const hashes = inlineScriptHashes(html);
+  if (
+    cspTemplate.replace(PLACEHOLDER, hashes.join(" ")).length <=
+    HEADERS_LINE_LIMIT
+  ) {
+    return html;
+  }
+
+  // Next.js emits consecutive Flight data pushes. Keep their order and payloads
+  // intact, leaving bootstrap code and scripts with attributes separate.
+  return html.replace(
+    /(?:<script>self\.__next_f\.push\(\[[13],"(?:[^"\\<]|\\.)*"\]\)<\/script>){2,}/g,
+    (group) => group.replaceAll("</script><script>", ";"),
+  );
+}
+
+export function renderHeaders(template: string, pages: PageScriptHashes[]) {
+  const { lines, cspTemplate } = parseTemplate(template);
   const base = lines
     .filter((line) => line !== cspTemplate)
     .join("\n")
@@ -189,6 +215,11 @@ export function resolveHeaders(rules: HeaderRule[], path: string) {
 
 if (import.meta.main) {
   const template = readFileSync("public/_headers", "utf8");
+  for (const file of walkHtmlFiles(OUT_DIR)) {
+    const html = readFileSync(file, "utf8");
+    const compact = fitInlineScripts(html, template);
+    if (compact !== html) writeFileSync(file, compact);
+  }
   const pages = collectPageScriptHashes();
   writeFileSync(join(OUT_DIR, "_headers"), renderHeaders(template, pages));
   console.log(
