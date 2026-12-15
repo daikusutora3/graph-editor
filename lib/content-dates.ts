@@ -15,6 +15,9 @@ const HOME_CONTENT_PATHS = [
 const GUIDE_CONTENT_PATHS = [
   "lib/guide-content.ts",
   "lib/guide-examples.ts",
+  "lib/guide-visual-content.ts",
+  "features/graph-editor/io/import-examples.ts",
+  "features/graph-editor/i18n/messages.ts",
   "app/guide",
   "public/guide",
 ];
@@ -39,6 +42,8 @@ export const GUIDE_LAST_MODIFIED = lastCommitDate(GUIDE_CONTENT_PATHS);
 export const ARTICLES_LAST_MODIFIED = lastCommitDate([
   "lib/article-content.ts",
   "lib/article-examples.ts",
+  "lib/article-screenshot-content.ts",
+  "public/articles",
   "app/articles",
   "components/content",
 ]);

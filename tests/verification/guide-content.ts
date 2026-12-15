@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
 import { GuidePage } from "../../app/guide/GuidePage";
 import { guideCopy, guideExampleCopy } from "../../lib/guide-content";
+import { guideVisualCopy } from "../../lib/guide-visual-content";
 import { guideExamples } from "../../lib/guide-examples";
 import {
   appGuidePaths,
@@ -11,7 +13,10 @@ import {
   getAppGuideUrl,
   type AppLocale,
 } from "../../lib/site-metadata";
-import { importGraphInput } from "../../features/graph-editor/io/import-graph";
+import {
+  evaluateGraphInput,
+  importGraphInput,
+} from "../../features/graph-editor/io/import-graph";
 import type { ImportFormat } from "../../features/graph-editor/io/import-utils";
 
 const locales: readonly AppLocale[] = ["ja", "en", "zh-Hans"];
@@ -35,8 +40,14 @@ for (const locale of locales) {
   const copy = guideCopy[locale];
   const exampleCopy = guideExampleCopy[locale];
   assert.deepEqual(
-    copy.sections.map((section) => section.id),
-    guideCopy.en.sections.map((section) => section.id),
+    copy.sections.map(({ id, subsections }) => [
+      id,
+      subsections.map((part) => part.id),
+    ]),
+    guideCopy.en.sections.map(({ id, subsections }) => [
+      id,
+      subsections.map((part) => part.id),
+    ]),
     `${locale}: each language covers the same guide topics`,
   );
   assert.equal(
@@ -138,21 +149,143 @@ for (const locale of locales) {
     assert(
       tags.some(
         (tag) =>
-          /^<img\b/.test(tag) &&
-          attribute(tag, "src") === `/guide/${example.id}.png` &&
-          attribute(tag, "alt") === escaped(translated.result),
+          /^<svg\b/.test(tag) &&
+          attribute(tag, "role") === "img" &&
+          attribute(tag, "aria-label") === escaped(translated.result),
       ),
       `${locale}: ${example.id} has a diagram with a translated alternative`,
     );
   }
 
-  const formatTable = copy.sections.find(
-    (section) => section.id === "import",
-  )?.table;
+  const tools = copy.sections
+    .find(({ id }) => id === "draw")
+    ?.subsections.find(({ id }) => id === "tools");
+  assert.deepEqual(
+    tools?.steps?.map(({ mode }) => mode),
+    ["node", "edge", "select"],
+  );
+  for (const root of [1, 3]) {
+    const visual = guideVisualCopy[locale];
+    assert(markup.includes(escaped(visual.root(root))));
+    assert(
+      tags.some(
+        (tag) =>
+          tag.startsWith("<svg ") &&
+          attribute(tag, "aria-label") === escaped(visual.result(root)),
+      ),
+    );
+  }
+  const { chrome } = messagesByLocale[locale];
+  for (const label of Object.values(chrome.shortcutItems)) {
+    assert(markup.includes(escaped(label)));
+  }
+  const drag = { ja: "ドラッグ", en: "Drag", "zh-Hans": "拖动" }[locale];
+  for (const binding of [
+    "F2",
+    "Enter",
+    "C",
+    "L",
+    "V",
+    "N",
+    "E",
+    "Ctrl+Shift+Z",
+    "Ctrl+Y",
+    "Ctrl+Alt+" + drag,
+    "Shift+←↑→↓",
+  ]) {
+    assert(markup.includes(`>${binding}</kbd>`));
+  }
+
+  const formatTable = copy.sections
+    .find((section) => section.id === "import")
+    ?.subsections.find((part) => part.id === "formats")?.formats;
   assert(formatTable, `${locale}: supported input formats are documented`);
-  assert.equal(formatTable.rows.length, supportedFormats.length);
-  for (const [index, [name, input]] of formatTable.rows.entries()) {
+  assert.equal(formatTable.length, supportedFormats.length);
+  assert.equal(
+    tags.filter(
+      (tag) =>
+        /^<details\b/.test(tag) && attribute(tag, "name") === "guide-formats",
+    ).length,
+    supportedFormats.length,
+  );
+  const contents = markup.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/)?.[0];
+  assert(contents);
+  const toggle = contents.match(/<button\b[^>]*>/)?.[0];
+  const list = contents.match(/<ol\b[^>]*>/)?.[0];
+  assert(toggle && list && attribute(list, "id"));
+  assert.equal(attribute(toggle, "aria-controls"), attribute(list, "id"));
+  assert.equal(attribute(toggle, "aria-expanded"), "false");
+  const links = contents.match(/<a\b[^>]*>/g) ?? [];
+  assert.deepEqual(
+    links.map((link) => attribute(link, "href")),
+    [
+      "#guide-examples",
+      ...guideExamples.map(({ id }) => `#${id}`),
+      ...copy.sections.flatMap(({ id, subsections }) => [
+        `#guide-${id}`,
+        ...subsections.map((part) => `#guide-${id}-${part.id}`),
+      ]),
+      "#guide-faq",
+    ],
+    `${locale}: contents follow the reading order`,
+  );
+  const branches = contents.match(/<button\b[^>]*>/g)?.slice(1) ?? [];
+  assert.equal(branches.length, copy.sections.length + 1);
+  for (const [index, button] of branches.entries()) {
+    const group = attribute(button, "aria-controls");
+    assert(group && idSet.has(group));
+    assert.equal(attribute(button, "aria-expanded"), String(index === 0));
+    const childList: string | undefined = contents
+      .split(`<ol id="${group}"`)[1]
+      ?.split("</ol>")[0];
+    assert(childList);
+    assert.equal(childList.startsWith(" hidden"), index !== 0);
+    const section = copy.sections[index - 1];
+    for (const part of section?.subsections ?? [])
+      assert(part.title.trim() && markup.includes(escaped(part.title)));
+    const children = section
+      ? section.subsections.map((part) => ({
+          id: `guide-${section.id}-${part.id}`,
+          title: part.navTitle ?? part.title,
+        }))
+      : guideExamples.map(({ id }, i) => ({
+          id,
+          title: exampleCopy.examples[i]!.navTitle,
+        }));
+    for (const { id, title } of children) {
+      assert(childList.includes(`href="#${id}"`));
+      assert(childList.includes(escaped(title)));
+      assert.equal(
+        tags.filter((tag) => attribute(tag, "href") === `#${id}`).length,
+        1,
+      );
+      assert(
+        tags.some(
+          (tag) => tag.startsWith("<h3 ") && attribute(tag, "id") === id,
+        ),
+      );
+    }
+  }
+  assert.deepEqual(
+    links.filter((link) => attribute(link, "aria-current") === "location"),
+    [links[0]],
+    `${locale}: the first section is current on initial render`,
+  );
+  for (const [
+    index,
+    { title: name, code: input, note },
+  ] of formatTable.entries()) {
     const format = supportedFormats[index]!;
+    assert(
+      note && markup.includes(escaped(note)),
+      "the format includes the editor’s instructions",
+    );
+    assert.equal(
+      evaluateGraphInput(input, { format: "auto", indexBase: 1 }).analysis
+        .recommendedFormat,
+      format,
+      `${locale}: the importer recognizes the ${name} sample`,
+    );
     const result = importGraphInput(input, { format, indexBase: 1 });
     assert.notEqual(
       result.status,

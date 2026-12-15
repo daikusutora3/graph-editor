@@ -1,46 +1,27 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { ChevronDown, List } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { focusRing } from "@/components/ui/control-styles";
 import { cn } from "@/lib/utils";
+import { reading } from "./reading";
+import { observeReadingPosition } from "./reading-position";
 import styles from "./ReadingLayout.module.css";
 
-type ContentsEntry = { href: string; title: string };
+type ContentsLink = { href: string; title: string };
+export type ContentsEntry = ContentsLink & {
+  children?: readonly ContentsLink[];
+};
 
-/** How far below the top of the viewport a heading counts as "being read". */
-const ACTIVE_OFFSET_PX = 120;
-
-/** The entry whose section the reader is in, or null above the first one. */
+/** Start at the first section, then follow the headings as they pass the header. */
 function useActiveEntry(entries: readonly ContentsEntry[]) {
-  const [active, setActive] = useState<string | null>(null);
+  const [active, setActive] = useState<string>();
   useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      let current: string | null = null;
-      for (const entry of entries) {
-        const target = document.getElementById(entry.href.slice(1));
-        if (target && target.getBoundingClientRect().top <= ACTIVE_OFFSET_PX)
-          current = entry.href;
-      }
-      const atBottom =
-        window.innerHeight + window.scrollY >=
-        document.documentElement.scrollHeight - 2;
-      if (atBottom && current) current = entries.at(-1)!.href;
-      setActive(current);
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-    };
+    const links = entries.flatMap((entry) => [
+      entry,
+      ...(entry.children ?? []),
+    ]);
+    return observeReadingPosition(links, setActive);
   }, [entries]);
   return active;
 }
@@ -58,22 +39,113 @@ export function ContentContents({
   entries: readonly ContentsEntry[];
 }) {
   const [open, setOpen] = useState(false);
-  const active = useActiveEntry(entries);
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const sectionInView = useActiveEntry(entries);
+  const active = sectionInView ?? entries.at(0)?.href;
   const listId = useId();
+  const list = useRef<HTMLOListElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const activeEntry = entries.find(
+    (entry) =>
+      entry.href === active ||
+      entry.children?.some((child) => child.href === active),
+  );
+  useLayoutEffect(() => {
+    const button = toggle.current;
+    const menu = list.current;
+    const nav = button?.parentElement;
+    if (!open || !nav || !button || !menu) return;
+    const measure = () => {
+      if (!button.getClientRects().length) {
+        setOpen(false);
+        return;
+      }
+      const bottom = button.getBoundingClientRect().bottom;
+      menu.style.setProperty("--contents-top", Math.ceil(bottom) + "px");
+    };
+    if (window.innerHeight - button.getBoundingClientRect().bottom < 160) {
+      button.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+    measure();
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !nav.contains(event.target))
+        setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      setOpen(false);
+      button.focus({ preventScroll: true });
+    };
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, { passive: true });
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+      menu.style.removeProperty("--contents-top");
+    };
+  }, [open]);
+
+  // Keep the active row in view without scrolling the document itself.
+  useLayoutEffect(() => {
+    const menu = list.current;
+    const row = menu?.querySelector('[aria-current="location"]');
+    if (!menu || !row || menu.scrollHeight <= menu.clientHeight) return;
+    const bounds = menu.getBoundingClientRect();
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < bounds.top) menu.scrollTop += top - bounds.top;
+    else if (bottom > bounds.bottom) menu.scrollTop += bottom - bounds.bottom;
+  }, [active, open]);
+
+  const renderLink = (
+    { href, title: label }: ContentsLink,
+    current = href === active,
+  ) => (
+    <a
+      href={href}
+      aria-current={current ? "location" : undefined}
+      onClick={() => {
+        setOpen(false);
+        setOverrides({});
+      }}
+      className={reading.contentsLink}
+    >
+      {label}
+    </a>
+  );
+  const heading = (
+    <span className="flex shrink-0 items-center gap-2 text-sm font-semibold">
+      <List className="size-4" aria-hidden="true" />
+      {title}
+    </span>
+  );
   return (
-    <aside className={cn("mb-8 min-w-0 lg:mb-0", styles.contents)}>
+    <aside className={cn("mb-5 min-w-0 lg:mb-0", styles.contents)}>
       <nav aria-label={title}>
         <button
+          ref={toggle}
           type="button"
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((value) => !value)}
           className={cn(
             focusRing,
-            "flex min-h-11 w-full items-center justify-between gap-3 border-y border-[var(--hair)] text-sm font-medium text-[var(--text)] lg:hidden",
+            "ge-focus-inset flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-[var(--text)] hover:bg-[var(--fill)] lg:hidden",
           )}
         >
-          {title}
+          {heading}
+          <span className="flex-1 truncate text-left text-sm text-[var(--muted)]">
+            {sectionInView && (
+              <span className="border-l border-[var(--line)] pl-3">
+                {activeEntry?.title}
+              </span>
+            )}
+          </span>
           <ChevronDown
             className={cn(
               "size-4 shrink-0 text-[var(--muted)] transition-transform motion-reduce:transition-none",
@@ -82,35 +154,56 @@ export function ContentContents({
             aria-hidden="true"
           />
         </button>
-        <p className="mb-2 hidden text-xs font-semibold text-[var(--muted)] lg:block">
-          {title}
-        </p>
+        <p className="mb-2 hidden py-1 pl-2 lg:block">{heading}</p>
         <ol
+          ref={list}
           id={listId}
           className={cn(
-            "max-lg:mt-2 lg:block",
+            "ge-scrollbar lg:block",
             open ? "block" : "hidden",
             styles.contentsList,
           )}
         >
           {entries.map((entry) => {
-            const current = entry.href === active;
+            if (!entry.children?.length)
+              return <li key={entry.href}>{renderLink(entry)}</li>;
+            const inSection =
+              entry.href === active ||
+              entry.children.some((child) => child.href === active);
+            const expanded = overrides[entry.href] ?? inSection;
+            const groupId = `${listId}-${entry.href.slice(1)}`;
             return (
-              <li key={entry.href}>
-                <a
-                  href={entry.href}
-                  aria-current={current ? "location" : undefined}
-                  onClick={() => setOpen(false)}
+              <li key={entry.href} className={styles.branch}>
+                {renderLink(
+                  entry,
+                  entry.href === active || (inSection && !expanded),
+                )}
+                <button
+                  type="button"
+                  aria-label={entry.title}
+                  aria-expanded={expanded}
+                  aria-controls={groupId}
+                  onClick={() =>
+                    setOverrides((previous) => ({
+                      ...previous,
+                      [entry.href]: !expanded,
+                    }))
+                  }
                   className={cn(
                     focusRing,
-                    "block border-l-2 py-1.5 pl-3 text-sm leading-6 [overflow-wrap:anywhere] transition-colors max-lg:min-h-11 max-lg:py-2.5",
-                    current
-                      ? "border-[var(--text)] font-medium text-[var(--text)]"
-                      : "border-[var(--hair)] text-[var(--muted)] hover:border-[var(--line)] hover:text-[var(--text)]",
+                    "ge-focus-inset absolute top-0 right-0 grid size-11 place-items-center rounded-lg text-[var(--muted)] hover:bg-[var(--fill)] hover:text-[var(--text)] lg:size-10",
                   )}
                 >
-                  {entry.title}
-                </a>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn("size-4", !expanded && "-rotate-90")}
+                  />
+                </button>
+                <ol id={groupId} hidden={!expanded}>
+                  {entry.children.map((child) => (
+                    <li key={child.href}>{renderLink(child)}</li>
+                  ))}
+                </ol>
               </li>
             );
           })}

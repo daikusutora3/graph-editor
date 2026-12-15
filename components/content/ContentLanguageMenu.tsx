@@ -38,7 +38,7 @@ export function ContentLanguageMenu({
   useEffect(() => {
     const menu = ref.current;
     if (!menu) return;
-    const dismiss = (event: PointerEvent) => {
+    const dismiss = (event: Event) => {
       if (event.target instanceof Node && !menu.contains(event.target))
         menu.open = false;
     };
@@ -48,9 +48,11 @@ export function ContentLanguageMenu({
       menu.querySelector("summary")?.focus();
     };
     document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
     document.addEventListener("keydown", escape);
     return () => {
       document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
       document.removeEventListener("keydown", escape);
     };
   }, []);
@@ -61,14 +63,14 @@ export function ContentLanguageMenu({
         <summary
           className={cn(
             reading.action,
-            "min-w-11 cursor-pointer list-none justify-center gap-1.5 text-xs [&::-webkit-details-marker]:hidden",
+            "min-w-11 cursor-pointer list-none justify-center gap-1.5 text-xs max-sm:px-1 [&::-webkit-details-marker]:hidden",
           )}
           aria-label={`${label}: ${currentName}`}
         >
           <Languages className="size-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">{currentName}</span>
           <ChevronDown
-            className="size-3 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none max-[319px]:hidden"
+            className="size-3 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none max-[320px]:hidden"
             aria-hidden="true"
           />
         </summary>
@@ -87,12 +89,15 @@ export function ContentLanguageMenu({
               aria-current={option.locale === current ? "page" : undefined}
               className={cn(
                 reading.action,
-                "w-full justify-between text-sm aria-[current=page]:bg-[var(--fill)] aria-[current=page]:font-semibold",
+                "w-full justify-between text-sm aria-[current=page]:bg-[var(--segment-track)] aria-[current=page]:font-semibold",
               )}
             >
               {option.name}
               {option.locale === current ? (
-                <Check className="size-3.5" aria-hidden="true" />
+                <Check
+                  className="size-4 text-[var(--segment-icon)]"
+                  aria-hidden="true"
+                />
               ) : null}
             </a>
           ))}

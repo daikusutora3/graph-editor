@@ -1,16 +1,27 @@
 import type { ReactNode } from "react";
 import { contentNavigationCopy } from "@/lib/content-navigation";
 import type { AppLocale } from "@/lib/site-metadata";
-import { ContentContents } from "./ContentContents";
+import { ContentContents, type ContentsEntry } from "./ContentContents";
 import { ContentHeader } from "./ContentNavigation";
 import readingStyles from "./ReadingLayout.module.css";
 import { focusRing } from "@/components/ui/control-styles";
 import { reading } from "./reading";
 import { cn } from "@/lib/utils";
 
-export function ReadingContainer({ children }: { children: ReactNode }) {
+export function ReadingContainer({
+  children,
+  singleColumn = false,
+}: {
+  children: ReactNode;
+  singleColumn?: boolean;
+}) {
   return (
-    <div className="mx-auto max-w-6xl px-[var(--reading-gutter)] pt-8 pb-12 sm:pt-12 sm:pb-16">
+    <div
+      className={cn(
+        "mx-auto px-[var(--reading-gutter)] pt-8 pb-12 sm:pt-12 sm:pb-16",
+        singleColumn ? "max-w-4xl" : "max-w-6xl",
+      )}
+    >
       {children}
     </div>
   );
@@ -23,16 +34,18 @@ export function ReadingIntro({
   children,
 }: {
   title: string;
-  description: string;
+  description?: string;
   /** A short line above the title (breadcrumb). */
   before?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-8 sm:mb-10">
+    <header className="mb-4 sm:mb-6 lg:mb-10">
       {before}
       <h1 className={reading.title}>{title}</h1>
-      <p className={cn("mt-4", reading.body)}>{description}</p>
+      {description ? (
+        <p className={cn("mt-4", reading.body)}>{description}</p>
+      ) : null}
       {children}
     </header>
   );
@@ -46,7 +59,7 @@ export function ReadingBody({
 }: {
   id: string;
   locale: AppLocale;
-  entries: readonly { href: string; title: string }[];
+  entries: readonly ContentsEntry[];
   children: ReactNode;
 }) {
   return (

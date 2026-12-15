@@ -60,10 +60,17 @@ export function ContentCopyButton({
         disabled={status === "busy"}
         aria-busy={status === "busy"}
         aria-label={`${buttonLabel}: ${title}`}
-        className={cn(reading.action, "text-sm disabled:opacity-60")}
+        className={cn(
+          reading.action,
+          "text-sm hover:bg-[var(--fill-2)] disabled:opacity-60",
+          status === "copied" && "text-[var(--segment-text)]",
+        )}
       >
         {status === "copied" ? (
-          <Check className="size-3.5 text-[var(--text)]" aria-hidden="true" />
+          <Check
+            className="size-4 text-[var(--segment-icon)]"
+            aria-hidden="true"
+          />
         ) : (
           <Copy className="size-3.5" aria-hidden="true" />
         )}

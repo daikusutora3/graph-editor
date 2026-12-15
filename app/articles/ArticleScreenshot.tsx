@@ -28,7 +28,7 @@ export function ArticleScreenshot({
         src={`/articles/screenshots/${slug}-mobile.jpg`}
         alt={caption}
         width={375}
-        height={812}
+        height={900}
         className={cn(
           reading.picture,
           "mx-auto h-auto w-full max-w-[375px] @min-[40rem]/article-shot:hidden",
@@ -36,10 +36,10 @@ export function ArticleScreenshot({
       />
       <Image
         unoptimized
-        src={`/articles/screenshots/${slug}.png`}
+        src={`/articles/screenshots/${slug}.jpg`}
         alt={caption}
-        width={853}
-        height={954}
+        width={1280}
+        height={900}
         className={cn(
           reading.picture,
           "hidden h-auto w-full @min-[40rem]/article-shot:block",

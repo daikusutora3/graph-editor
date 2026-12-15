@@ -1,13 +1,136 @@
 .page {
   --reading-gutter: clamp(1rem, 3vw, 2rem);
   --reading-header-height: 60px;
+  --segment-track: #303035;
+  --segment-selected: #494a53;
+  --segment-icon: #94c2ff;
+  --segment-text: #c0dcff;
+  --menu-shadow: 0 3px 6px #0002, 0 12px 32px #0003;
 }
 
-.page [id] {
+:global(:root[data-theme="light"]) .page {
+  --segment-track: #f2f4f7;
+  --segment-selected: #fff;
+  --segment-icon: #1c69c9;
+  --segment-text: #155da9;
+  --menu-shadow: 0 2px 4px #11182708, 0 10px 32px #1118270f;
+}
+
+.page [id],
+.page article :focus-visible {
   scroll-margin-top: calc(var(--reading-header-height) + 24px);
 }
 
-@media (min-width: 1024px) {
+@media (width < 64rem) {
+  .contents {
+    position: sticky;
+    top: var(--reading-header-height);
+    z-index: 10;
+    margin-inline: calc(-1 * var(--reading-gutter));
+    padding-inline: var(--reading-gutter);
+    border-bottom: 1px solid var(--line);
+    background: var(--panel-solid);
+  }
+
+  .contents nav > button {
+    scroll-margin-top: var(--reading-header-height);
+  }
+
+  .contentsList {
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100dvh - var(--contents-top, 106px) - 12px);
+    padding: 0.5rem var(--reading-gutter) 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--panel-solid);
+    border-bottom: 1px solid var(--line);
+    box-shadow: var(--menu-shadow);
+  }
+
+  .contents + article[id],
+  .contents + article [id],
+  .contents + article :focus-visible {
+    scroll-margin-top: calc(var(--reading-header-height) + 2.75rem + 1rem);
+  }
+}
+
+/* Each row draws its own segment, including when a title wraps. */
+.contentsList a::before,
+.contentsList a::after {
+  content: "";
+  position: absolute;
+  left: 1rem;
+  transform: translateX(-50%);
+}
+
+.contentsList a::before {
+  inset-block: 0;
+  width: 1px;
+  background: var(--line);
+}
+
+.contentsList > li:first-child > a::before {
+  top: 50%;
+}
+
+.contentsList > li:last-child > a::before {
+  bottom: 50%;
+}
+
+.contentsList a::after {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--panel-solid);
+}
+
+/* Branch from the main path to the nested headings. */
+.branch {
+  position: relative;
+}
+
+.branch > a {
+  padding-right: 2.75rem;
+}
+
+.contentsList ol {
+  margin-left: 1rem;
+  border-left: 1px solid var(--line);
+}
+
+.contentsList ol a {
+  padding-inline: 2rem 0.25rem;
+}
+
+.contentsList ol a::before {
+  left: 0;
+  top: 50%;
+  width: 1.25rem;
+  height: 1px;
+  transform: none;
+}
+
+.contentsList ol a::after {
+  left: 1.25rem;
+  width: 0.375rem;
+  height: 0.375rem;
+}
+
+.contentsList a[aria-current]::after {
+  color: var(--segment-icon);
+  border-color: currentColor;
+  background: currentColor;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+@media (min-width: 64rem) {
+  .contentsList ol a {
+    min-height: 2rem;
+    padding-block: 0.25rem;
+  }
+
   .contents {
     position: sticky;
     top: calc(var(--reading-header-height) + 24px);

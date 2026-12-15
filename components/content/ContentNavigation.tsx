@@ -32,30 +32,31 @@ export function ContentHeader({
   const copy = contentNavigationCopy[locale];
   const navClass = cn(
     reading.action,
-    "px-2 text-sm max-[319px]:gap-1 max-[319px]:px-1 max-sm:gap-1.5 max-sm:px-1.5 max-sm:text-control sm:px-3",
-    "aria-[current=page]:bg-[var(--fill)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--text)]",
+    "min-w-11 justify-center text-sm max-sm:gap-1.5 max-sm:px-1.5 max-sm:text-control max-[400px]:[&_svg]:hidden",
+    "aria-[current=page]:bg-[var(--segment-track)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--text)]",
   );
   return (
     <ContentStickyHeader>
       <header
         data-content-header
-        className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--panel-solid)]"
+        className="border-b border-[var(--line)] bg-[var(--panel-solid)]"
       >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-1 gap-y-1 px-[var(--reading-gutter)] py-2 min-[320px]:flex-nowrap sm:gap-x-3">
           <a
             href={appLocalePaths[locale]}
-            aria-label={APP_NAME}
+            aria-label={`${APP_NAME} · ${copy.editor}`}
             className={cn(
-              "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md text-sm font-semibold tracking-tight whitespace-nowrap text-[var(--text)] transition-opacity hover:opacity-75 sm:gap-2.5 sm:text-base",
+              "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md text-control font-semibold tracking-tight whitespace-nowrap text-[var(--text)] transition-opacity hover:opacity-75 sm:gap-2.5 sm:text-base",
               focusRing,
             )}
           >
             <BrandLogo size={28} />
-            <span translate="no" className="hidden sm:inline">
+            <span className="sm:hidden">{copy.shortEditor}</span>
+            <span translate="no" className="hidden md:inline">
               {APP_NAME}
             </span>
           </a>
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-1 md:flex-none md:justify-center md:gap-2">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1 max-sm:ml-1.5 md:flex-none md:justify-center md:gap-2">
             <nav
               aria-label={copy.navigation}
               className="flex shrink-0 items-center gap-1"
@@ -110,13 +111,11 @@ function ContentEditorLink({ locale }: { locale: AppLocale }) {
       aria-label={contentNavigationCopy[locale].editor}
       className={cn(
         reading.action,
-        "min-w-11 shrink-0 justify-center text-sm whitespace-nowrap max-sm:px-2",
+        "min-w-11 shrink-0 justify-center text-sm whitespace-nowrap max-sm:hidden",
       )}
     >
       <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
-      <span className="hidden sm:inline">
-        {contentNavigationCopy[locale].editor}
-      </span>
+      {contentNavigationCopy[locale].editor}
     </a>
   );
 }

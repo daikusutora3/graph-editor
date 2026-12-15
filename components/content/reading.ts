@@ -1,7 +1,7 @@
 /**
  * Recipes for the reading pages (guide and articles).
  *
- * The reading pages are plain documents: white page, text, hairline-separated
+ * The reading pages are plain documents with a single background, hairline-separated
  * lists, and figures only where they explain something. Pick a recipe by the
  * role of the element. Do not hand-roll type, link, or list styles in page code;
  * add a recipe here (and to docs/design-system.md) instead.
@@ -28,13 +28,18 @@ export const reading = {
   /** Numbered steps inside `body`. */
   steps:
     "list-decimal space-y-3 pl-5 marker:font-semibold marker:text-[var(--muted)]",
-  /** Rows separated by hairlines (link lists, shortcut and format tables). */
-  rows: "divide-y divide-[var(--hair)] border-y border-[var(--hair)]",
+  /** Rows separated by hairlines (link lists and accordions). */
+  rows: "divide-y divide-[var(--hair)]",
   /** Code inside running text (`\\input`, `x=1cm`). */
   inlineCode:
     "rounded-md bg-[var(--fill)] px-1 py-0.5 font-mono text-[0.9em] text-[var(--text)] [overflow-wrap:anywhere]",
+  /** A line in the interactive inputs beside diagrams. */
+  exampleCode:
+    "min-w-0 overflow-x-auto font-mono text-sm leading-9 text-[var(--text)] touch:leading-[2.75rem]",
+  activeLine:
+    "bg-[var(--segment-selected)] text-[var(--segment-text)] font-semibold underline decoration-[var(--segment-icon)] underline-offset-4",
   /** Code or input that readers can copy. */
-  code: "overflow-x-auto rounded-lg bg-[var(--fill)] px-3 py-2 font-mono text-control leading-6 text-[var(--text)]",
+  code: "overflow-x-auto rounded-lg bg-[var(--fill)] px-3 py-2 font-mono text-sm leading-7 text-[var(--text)]",
   /** A screenshot or picture on the page. */
   picture: "rounded-xl border border-[var(--line)]",
   /** Text link in running text and link lines. Neutral color, underlined. */
@@ -46,6 +51,12 @@ export const reading = {
   quietLink: cn(
     focusRing,
     "inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-medium text-[var(--text-2)] underline-offset-4 transition-colors hover:text-[var(--text)] hover:underline",
+  ),
+  /** A section on the contents path. */
+  contentsLink: cn(
+    focusRing,
+    "ge-focus-inset relative flex min-h-11 items-center rounded-lg py-2 pr-2 pl-8 text-sm leading-6 [overflow-wrap:anywhere] text-[var(--text-2)] transition-colors hover:bg-[var(--fill)] hover:text-[var(--text)] lg:min-h-10",
+    "aria-[current=location]:bg-[var(--segment-track)] aria-[current=location]:font-semibold aria-[current=location]:text-[var(--text)]",
   ),
   /** Quiet button-like link or button in the header, footer, and examples. */
   action: cn(

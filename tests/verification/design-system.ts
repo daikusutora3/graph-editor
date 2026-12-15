@@ -97,8 +97,6 @@ const rules: Rule[] = [
 const allowed: Record<string, string[]> = {
   // The reading recipes themselves.
   "components/content/reading.ts": ["reading-recipe"],
-  // The PNG export previews are rendered on white by design (they show the exported file).
-  "app/guide/GuideExamples.tsx": ["palette-color"],
   // The start-card illustration draws a tiny "text file" as artwork, not a UI surface.
   "features/graph-editor/ui/chrome/EmptyStateIllustration.tsx": [
     "hand-rolled-surface",

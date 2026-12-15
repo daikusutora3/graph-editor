@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   articleCopy,
   articleIndexPath,
@@ -5,7 +6,6 @@ import {
   articleSamples,
   articleSlugs,
   getArticle,
-  getArticleForGuideExample,
   getArticles,
   getArticlesForGuideSection,
 } from "../../lib/article-content";
@@ -16,7 +16,6 @@ import {
 import { exportGraph } from "../../features/graph-editor/io/export-graph";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import { evaluateGraphInput } from "../../features/graph-editor/io/import-graph";
-import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
 import { guideCopy, guideExampleCopy } from "../../lib/guide-content";
 import { guideExamples } from "../../lib/guide-examples";
 import { type AppLocale } from "../../lib/site-metadata";
@@ -107,14 +106,6 @@ for (const locale of locales) {
   }
 
   expect(
-    getArticleForGuideExample(locale, "edge-list")?.slug === "edge-list" &&
-      getArticleForGuideExample(locale, "adjacency-matrix")?.slug ===
-        "edge-list" &&
-      getArticleForGuideExample(locale, "weighted-tree")?.slug ===
-        "tikz-export",
-    `${label} guide examples link to the article that covers them`,
-  );
-  expect(
     getArticlesForGuideSection(locale, "import")
       .map((article) => article.slug)
       .join(",") === "edge-list",
@@ -128,27 +119,49 @@ for (const locale of locales) {
   );
 }
 
-// The input article labels each sample with a format; the importer must agree.
-for (const locale of locales) {
-  const samples = getArticle(locale, "edge-list")!.sections.flatMap(
-    (section) => section.samples ?? [],
+// Both sides of the header comparison should match the real load preview.
+{
+  const options = {
+    ...createEmptyGraphModel().settings,
+    format: "auto" as const,
+  };
+  const input = getArticleExample("edge-list")!.input;
+  const normal = evaluateGraphInput(input, options);
+  const extra = evaluateGraphInput(articleSamples.extraHeaderInput, options);
+  const model = extra.result.model;
+  const four = model.nodes.find((node) => node.label === "4");
+  expect(
+    normal.analysis.recommendedFormat === "contest-edge-list" &&
+      normal.result.model.nodes.length === 4 &&
+      normal.result.model.edges.length === 4 &&
+      normal.result.model.edges.every((edge) => edge.source !== edge.target),
+    "4 4 is a header and the preview has four edges without a loop",
   );
   expect(
-    samples.length === Object.keys(articleSamples.formatSamples).length,
-    `${locale}: every format sample is shown`,
+    extra.analysis.recommendedFormat === "edge-pairs" &&
+      model.nodes.length === 4 &&
+      model.edges.length === 5 &&
+      four !== undefined &&
+      model.edges.some(
+        (edge) =>
+          edge.source === four.id &&
+          edge.target === four.id &&
+          edge.weight === "2",
+      ),
+    "4 4 2 becomes a fifth edge, a loop of weight 2 on vertex 4",
   );
-  for (const sample of samples) {
-    const evaluation = evaluateGraphInput(sample.code, {
-      ...createEmptyGraphModel().settings,
-      format: "auto",
-    });
-    const kind = evaluation.analysis.recommendedFormat;
+  for (const indexBase of [0, 1] as const) {
+    const graph = evaluateGraphInput("5 2\n1 2\n2 3", { ...options, indexBase })
+      .result.model;
+    const isolated = graph.nodes.filter((node) =>
+      graph.edges.every(
+        (edge) => edge.source !== node.id && edge.target !== node.id,
+      ),
+    );
     expect(
-      kind !== undefined &&
-        messagesByLocale[locale].starter.formats[kind].toLowerCase() ===
-          sample.title.toLowerCase() &&
-        evaluation.result.model.nodes.length > 0,
-      `${locale}: "${sample.title}" sample is read as that format (got ${kind})`,
+      isolated.map((node) => node.label).join() ===
+        (indexBase === 0 ? "0,4" : "4,5"),
+      "the isolated vertices follow the selected index base",
     );
   }
 }
@@ -157,8 +170,20 @@ for (const locale of locales) {
 {
   const tikz = exportGraph(createArticleExampleGraph("tikz-export"), "tikz");
   const { texSamples } = articleSamples;
+  const source = (name: string) =>
+    readFileSync(
+      new URL(`../../public/articles/${name}.tex`, import.meta.url),
+      "utf8",
+    );
   expect(
-    tikz.includes(texSamples.styles) &&
+    source("graph") === tikz &&
+      source("graph-spaced") === tikz.replace("y=1cm,", "y=1.6cm,"),
+    "both downloadable diagrams match the editor export and differ only in spacing",
+  );
+  expect(
+    texSamples.document.includes(texSamples.preamble) &&
+      texSamples.document.includes("\\input{graph.tex}") &&
+      tikz.includes(texSamples.styles) &&
       texSamples.preamble
         .split("\n")
         .every((line) => tikz.includes(`% ${line}`)) &&

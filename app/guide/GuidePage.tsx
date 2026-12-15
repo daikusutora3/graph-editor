@@ -6,17 +6,13 @@ import {
   ReadingIntro,
   ReadingBody,
 } from "@/components/content/ReadingLayout";
-import { GuideQuickStart } from "./GuideQuickStart";
 import { GuideSectionContent } from "./GuideSectionContent";
 import { RelatedLinks } from "@/components/content/RelatedLinks";
 import { Accordion } from "@/components/content/Accordion";
 import { ContentSection } from "@/components/content/ContentSection";
-import { reading } from "@/components/content/reading";
-import { TextLink } from "@/components/content/TextLink";
 import {
   articleCopy,
   articlePath,
-  getArticle,
   getArticlesForGuideSection,
 } from "@/lib/article-content";
 import {
@@ -24,8 +20,8 @@ import {
   GUIDE_PUBLISHED_DATE,
   toIsoDate,
 } from "@/lib/content-dates";
-import { guideVisualCopy } from "@/lib/guide-visual-content";
 import { guideCopy, guideExampleCopy } from "@/lib/guide-content";
+import { guideExamples } from "@/lib/guide-examples";
 import {
   appAuthorStructuredData,
   appLocaleMetadata,
@@ -34,7 +30,6 @@ import {
   SITE_URL,
   type AppLocale,
 } from "@/lib/site-metadata";
-import { cn } from "@/lib/utils";
 
 const legacySectionIds: Readonly<Record<string, string>> = {
   import: "guide-section-0",
@@ -46,12 +41,23 @@ const legacySectionIds: Readonly<Record<string, string>> = {
 
 export function GuidePage({ locale }: { locale: AppLocale }) {
   const copy = guideCopy[locale];
+  const examples = guideExampleCopy[locale];
   const entries = [
-    { href: "#guide-start", title: copy.quickStartNavTitle },
-    { href: "#guide-examples", title: guideExampleCopy[locale].navTitle },
+    {
+      href: "#guide-examples",
+      title: examples.navTitle,
+      children: guideExamples.map(({ id }, index) => ({
+        href: `#${id}`,
+        title: examples.examples[index]!.navTitle,
+      })),
+    },
     ...copy.sections.map((section) => ({
       href: `#guide-${section.id}`,
       title: section.navTitle,
+      children: section.subsections.map((part) => ({
+        href: `#guide-${section.id}-${part.id}`,
+        title: part.navTitle ?? part.title,
+      })),
     })),
     { href: "#guide-faq", title: copy.faqTitle },
   ];
@@ -111,12 +117,10 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
       structuredData={structuredData}
     >
       <ReadingContainer>
-        <ReadingIntro
-          title={copy.heading}
-          description={guideVisualCopy[locale].intro}
-        />
+        <div id="guide-start" tabIndex={-1} className="outline-none">
+          <ReadingIntro title={copy.heading} />
+        </div>
         <ReadingBody id="guide-content" locale={locale} entries={entries}>
-          <GuideQuickStart locale={locale} />
           <GuideExamples locale={locale} />
           <div className="mt-10 space-y-10 sm:mt-14 sm:space-y-14">
             {copy.sections.map((section) => (
@@ -127,11 +131,6 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
                 title={section.title}
               >
                 <GuideSectionContent section={section} locale={locale} />
-                {section.id === "shortcuts" ? (
-                  <p className={cn("mt-3", reading.caption)}>
-                    {copy.shortcutsNote}
-                  </p>
-                ) : null}
                 <RelatedLinks
                   title={articleCopy[locale].relatedTitle}
                   label={`${section.navTitle}: ${articleCopy[locale].relatedTitle}`}
@@ -149,27 +148,15 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
           <ContentSection
             id="guide-faq"
             title={copy.faqTitle}
-            description={copy.faqIntro}
             className="mt-10 sm:mt-14"
           >
             <Accordion
               name="guide-faq"
               className="mt-5"
-              items={copy.faq.map((entry, index) => ({
+              items={copy.faq.map((entry) => ({
                 id: entry.question,
                 title: entry.question,
-                content: (
-                  <>
-                    <p>{entry.answer}</p>
-                    {index === 0 ? (
-                      <p className="mt-3">
-                        <TextLink href={articlePath(locale, "edge-list")} arrow>
-                          {getArticle(locale, "edge-list")!.title}
-                        </TextLink>
-                      </p>
-                    ) : null}
-                  </>
-                ),
+                content: <p>{entry.answer}</p>,
               }))}
             />
           </ContentSection>

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ContentCopyButton } from "@/components/content/ContentCopyButton";
-import { ContentExample } from "@/components/content/ContentExample";
+import { CodeSamples } from "@/components/content/CodeSamples";
+import { Accordion } from "@/components/content/Accordion";
 import { ContentFooter } from "@/components/content/ContentFooter";
 import {
   ContentSection,
@@ -17,7 +17,7 @@ import { RelatedLinks } from "@/components/content/RelatedLinks";
 import { TextLink } from "@/components/content/TextLink";
 import { reading } from "@/components/content/reading";
 import { focusRing } from "@/components/ui/control-styles";
-import { ArticleDiagram } from "./ArticleDiagram";
+import { ArticleExamplePreview } from "./ArticleExamplePreview";
 import { ArticleThumbnail } from "./ArticleThumbnail";
 import {
   ArticleScreenshot,
@@ -29,7 +29,6 @@ import {
   articlePath,
   getArticle,
   type ArticleContent,
-  type ArticleSample,
 } from "@/lib/article-content";
 import {
   APP_NAME,
@@ -58,11 +57,11 @@ export function ArticlePage({
 }) {
   const copy = articleCopy[locale];
   const entries = [
+    { href: "#article-example", title: copy.exampleTitle },
     ...article.sections.map((section) => ({
       href: `#${section.id}`,
       title: section.title,
     })),
-    { href: "#article-example", title: copy.exampleTitle },
     { href: "#article-related", title: copy.relatedTitle },
   ];
   const related = article.relatedSlugs.flatMap((slug) => {
@@ -148,29 +147,18 @@ export function ArticlePage({
               <span>{article.category}</span>
             </nav>
           }
-        >
-          <RelatedLinks
-            title={copy.operationGuideLabel}
-            className="mt-4"
-            links={[
-              {
-                href: `${appGuidePaths[locale]}#${article.guide.sectionId}`,
-                title: article.guide.label,
-              },
-            ]}
-          />
-        </ReadingIntro>
+        />
         <ReadingBody id="article-content" locale={locale} entries={entries}>
           <div className="space-y-10 sm:space-y-14">
+            <ContentSection id="article-example" title={copy.exampleTitle}>
+              <ArticleExamplePreview article={article} copy={copy} />
+            </ContentSection>
             {article.sections.map((section) => (
               <ContentSection
                 key={section.id}
                 id={section.id}
                 title={section.title}
               >
-                {section.id === articleScreenshotSections[article.slug] ? (
-                  <ArticleScreenshot slug={article.slug} locale={locale} />
-                ) : null}
                 <div className={cn("mt-4 space-y-5", reading.body)}>
                   {section.paragraphs.map((paragraph) => (
                     <p key={paragraph}>
@@ -178,9 +166,13 @@ export function ArticlePage({
                     </p>
                   ))}
                   {section.samples?.length ? (
-                    <ArticleSamples
+                    <CodeSamples
                       samples={section.samples}
-                      labels={{ ...copy, copy: copy.copySample }}
+                      labels={{
+                        copy: copy.copySample,
+                        copySuccess: copy.copySuccess,
+                        copyFailure: copy.copyFailure,
+                      }}
                     />
                   ) : null}
                   {section.points?.length ? (
@@ -193,26 +185,38 @@ export function ArticlePage({
                     </ul>
                   ) : null}
                 </div>
+                {section.id === articleScreenshotSections[article.slug] ? (
+                  <>
+                    <Accordion
+                      name="article-screenshot"
+                      className="mt-4"
+                      items={[
+                        {
+                          id: article.slug,
+                          title: copy.screenshotLabel,
+                          content: (
+                            <ArticleScreenshot
+                              slug={article.slug}
+                              locale={locale}
+                            />
+                          ),
+                        },
+                      ]}
+                    />
+                    <RelatedLinks
+                      title={copy.operationGuideLabel}
+                      className="mt-4"
+                      links={[
+                        {
+                          href: `${appGuidePaths[locale]}#${article.guide.sectionId}`,
+                          title: article.guide.label,
+                        },
+                      ]}
+                    />
+                  </>
+                ) : null}
               </ContentSection>
             ))}
-            <ContentSection id="article-example" title={copy.exampleTitle}>
-              <ContentExample
-                input={article.example.input}
-                title={article.title}
-                labels={copy}
-                caption={article.example.result}
-              >
-                <ArticleDiagram example={article.example} />
-              </ContentExample>
-              <p className="mt-2">
-                <TextLink
-                  href={`${appGuidePaths[locale]}#${article.example.guideExampleId}`}
-                  arrow
-                >
-                  {copy.sameExampleGuideLabel}
-                </TextLink>
-              </p>
-            </ContentSection>
             <ContentSection
               id="article-related"
               title={copy.relatedTitle}
@@ -239,39 +243,5 @@ export function ArticlePage({
         </ReadingBody>
       </ReadingContainer>
     </ReadingPage>
-  );
-}
-
-/** Inputs or code snippets, each with a title, an optional note, and a copy button. */
-function ArticleSamples({
-  samples,
-  labels,
-}: {
-  samples: readonly ArticleSample[];
-  labels: { copy: string; copySuccess: string; copyFailure: string };
-}) {
-  return (
-    <div className="space-y-5">
-      {samples.map((sample) => (
-        <div key={sample.title} className="min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-x-3">
-            <h3 className="text-sm leading-6 font-semibold text-[var(--text)]">
-              {sample.title}
-            </h3>
-            <ContentCopyButton
-              text={sample.code}
-              title={sample.title}
-              labels={labels}
-            />
-          </div>
-          {sample.note ? (
-            <p className={reading.caption}>{sample.note}</p>
-          ) : null}
-          <pre className={cn("mt-2", reading.code)} translate="no">
-            <code>{sample.code}</code>
-          </pre>
-        </div>
-      ))}
-    </div>
   );
 }

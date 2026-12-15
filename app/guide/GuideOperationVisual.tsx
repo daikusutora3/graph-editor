@@ -1,532 +1,151 @@
+import { ArrowUp, Circle, MousePointer2, SplinePointer } from "lucide-react";
+import { ArticleGraphDrawing } from "@/components/content/ExampleDiagram";
 import { reading } from "@/components/content/reading";
-import {
-  Circle,
-  MousePointer2,
-  Move,
-  MoveDiagonal,
-  Plus,
-  GitBranch,
-  Maximize2,
-  Check,
-  ArrowRight,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import type { EditorMode } from "@/features/graph-editor/shell/state/editor-state";
+import { guideExamples } from "@/lib/guide-examples";
 import { guideVisualCopy } from "@/lib/guide-visual-content";
 import type { AppLocale } from "@/lib/site-metadata";
 import { cn } from "@/lib/utils";
 
-type Point = readonly [number, number];
-const triangle: readonly Point[] = [
-  [120, 60],
-  [76, 116],
-  [164, 116],
-];
-const tree: readonly Point[] = [
-  [120, 54],
-  [66, 94],
-  [174, 94],
-  [150, 128],
-  [198, 128],
-];
-const triangleEdges = [
-  [0, 1],
-  [1, 2],
-  [2, 0],
-] as const;
-const treeEdges = [
-  [0, 1],
-  [0, 2],
-  [2, 3],
-  [2, 4],
-] as const;
+const icons = { node: Circle, edge: SplinePointer, select: MousePointer2 };
 
-/**
- * Small illustrations of an operation. A section shows only the panels that
- * help (`steps`), each with a plain caption, so the text stays the main content.
- */
-export function GuideOperationVisual({
-  id,
-  locale,
-  steps,
-}: {
-  id: string;
-  locale: AppLocale;
-  steps: readonly number[];
-}) {
-  const captions = guideVisualCopy[locale].captions[id];
-  if (!captions) return null;
-  const shown = steps.filter((index) => captions[index] !== undefined);
+export function DrawingIcon({ mode }: { mode: EditorMode }) {
+  const Icon = icons[mode];
   return (
-    <div
-      className={cn(
-        "grid gap-4",
-        shown.length > 1
-          ? "grid-cols-1 @min-[32rem]/reading:grid-cols-2"
-          : "max-w-[22rem]",
-      )}
+    <Icon
+      aria-hidden="true"
+      className="mr-2 inline size-icon-md align-[-0.15em] text-[var(--segment-icon)]"
+    />
+  );
+}
+
+/** The same two nodes progress from placement to connection to movement. */
+export function DrawingExample({ mode }: { mode: EditorMode }) {
+  const moving = mode === "select";
+  const connecting = mode === "edge";
+  const targetY = moving ? 18 : 51;
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 148 76"
+      className="float-right ml-3 w-[39%] max-w-40 @min-[32rem]/reading:mt-2 @min-[32rem]/reading:ml-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
     >
-      {shown.map((index) => (
-        <figure key={captions[index]} className="min-w-0">
+      {moving && (
+        <>
+          <circle
+            cx="108"
+            cy="56"
+            r="13"
+            stroke="var(--muted)"
+            strokeDasharray="3 4"
+          />
+          <ArrowUp
+            x="126"
+            y="27"
+            width="20"
+            height="20"
+            color="var(--segment-icon)"
+          />
+        </>
+      )}
+      {mode !== "node" && (
+        <line
+          x1="28"
+          y1="51"
+          x2="108"
+          y2={targetY}
+          stroke={connecting ? "var(--segment-icon)" : undefined}
+          strokeDasharray={connecting ? "4 5" : undefined}
+        />
+      )}
+      <Vertex x={28} y={51} active={connecting} label={1} />
+      <Vertex x={108} y={targetY} active={moving} label={2} />
+      {!moving && (
+        <MousePointer2
+          x="115"
+          y="51"
+          width="23"
+          height="23"
+          fill="var(--panel-solid)"
+        />
+      )}
+    </svg>
+  );
+}
+
+function Vertex({
+  x,
+  y,
+  label,
+  active,
+}: {
+  x: number;
+  y: number;
+  label: number;
+  active: boolean;
+}) {
+  return (
+    <g
+      transform={`translate(${x},${y})`}
+      color={active ? "var(--segment-text)" : undefined}
+    >
+      {active && <circle r="16" stroke="var(--segment-icon)" strokeWidth="1" />}
+      <circle
+        r="13"
+        fill={active ? "var(--accent-fill)" : "var(--panel-solid)"}
+      />
+      <text
+        fontSize="14"
+        fill="currentColor"
+        stroke="none"
+        textAnchor="middle"
+        dominantBaseline="central"
+      >
+        {label}
+      </text>
+    </g>
+  );
+}
+
+export function TreeRootComparison({ locale }: { locale: AppLocale }) {
+  const tree = guideExamples.find((example) => example.id === "weighted-tree")!;
+  const copy = guideVisualCopy[locale];
+  const examples = [
+    { root: 1, nodes: tree.nodes },
+    {
+      root: 3,
+      nodes: [
+        [1, 65, 95],
+        [2, 65, 165],
+        [3, 150, 25],
+        [4, 225, 95],
+      ] as const,
+    },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-1">
+      {examples.map(({ root, nodes }) => (
+        <figure key={root} className="flex min-w-0 flex-col items-center gap-2">
           <svg
-            viewBox="0 0 240 156"
-            aria-hidden="true"
-            focusable="false"
-            className="aspect-[240/156] w-full overflow-hidden rounded-xl bg-[var(--fill)] text-[var(--text-2)]"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            viewBox="35 0 225 190"
+            role="img"
+            aria-label={copy.result(root)}
+            className="w-full max-w-52"
           >
-            <rect
-              x="14"
-              y="12"
-              width="212"
-              height="134"
-              rx="10"
-              fill="var(--panel-solid)"
-              stroke="var(--line)"
+            <ArticleGraphDrawing
+              example={{ nodes, edges: tree.edges, result: copy.result(root) }}
             />
-            <Operation id={id} step={index} />
           </svg>
-          <figcaption className={cn("pt-2", reading.caption)}>
-            {captions[index]}
+          <figcaption className={cn(reading.caption, "text-center")}>
+            {copy.root(root)}
           </figcaption>
         </figure>
       ))}
     </div>
   );
-}
-
-function Graph({
-  points = triangle,
-  edges = triangleEdges,
-  selected = -1,
-  label,
-  directed = false,
-}: {
-  points?: readonly Point[];
-  edges?: readonly (readonly [number, number])[];
-  selected?: number;
-  label?: string;
-  directed?: boolean;
-}) {
-  return (
-    <>
-      {edges.map(([a, b]) => {
-        const start = points[a]!;
-        const end = points[b]!;
-        const angle = Math.atan2(end[1] - start[1], end[0] - start[0]);
-        const x = end[0] - Math.cos(angle) * 11,
-          y = end[1] - Math.sin(angle) * 11;
-        return (
-          <g key={`${a}-${b}`}>
-            <path d={`M${start[0]} ${start[1]} L${end[0]} ${end[1]}`} />
-            {directed ? (
-              <path
-                d={`M${x - Math.cos(angle - 0.5) * 7} ${y - Math.sin(angle - 0.5) * 7} L${x} ${y} L${x - Math.cos(angle + 0.5) * 7} ${y - Math.sin(angle + 0.5) * 7}`}
-              />
-            ) : null}
-          </g>
-        );
-      })}
-      {points.map(([x, y], index) => (
-        <g key={`${x},${y}`}>
-          {selected === index ? (
-            <circle
-              cx={x}
-              cy={y}
-              r="15"
-              strokeDasharray="3 4"
-              stroke="var(--muted)"
-            />
-          ) : null}
-          <circle
-            cx={x}
-            cy={y}
-            r="9"
-            fill={selected === index ? "var(--fill-2)" : "var(--panel-solid)"}
-          />
-          <text
-            x={x}
-            y={y + 3.5}
-            stroke="none"
-            fill="currentColor"
-            fontSize="10"
-            textAnchor="middle"
-          >
-            {index === 0 && label ? label : index + 1}
-          </text>
-        </g>
-      ))}
-    </>
-  );
-}
-
-function Toolbar({ active }: { active: number }) {
-  return (
-    <>
-      <path d="M14 40H226" stroke="var(--line)" />
-      {[
-        { id: "select", Icon: MousePointer2 },
-        { id: "node", Icon: Circle },
-        { id: "edge", Icon: GitBranch },
-      ].map(({ id, Icon }, index) => (
-        <g key={id}>
-          {active === index ? (
-            <rect
-              x={22 + index * 30}
-              y="17"
-              width="24"
-              height="18"
-              rx="4"
-              fill="var(--fill-2)"
-              stroke="none"
-            />
-          ) : null}
-          <Icon x={28 + index * 30} y={20} width="12" height="12" />
-        </g>
-      ))}
-    </>
-  );
-}
-
-function Mono({
-  children,
-  x = 32,
-  y = 58,
-}: {
-  children: ReactNode;
-  x?: number;
-  y?: number;
-}) {
-  return (
-    <text
-      x={x}
-      y={y}
-      fill="currentColor"
-      stroke="none"
-      fontSize="12"
-      fontFamily="monospace"
-      xmlSpace="preserve"
-    >
-      {children}
-    </text>
-  );
-}
-
-function Operation({ id, step }: { id: string; step: number }) {
-  if (id === "import")
-    return (
-      <>
-        {step === 0 ? (
-          <>
-            <rect
-              x="29"
-              y="28"
-              width="182"
-              height="83"
-              rx="5"
-              stroke="var(--line)"
-            />
-            {["3 3", "1 2", "2 3", "3 1"].map((line, index) => (
-              <Mono key={line} x={42} y={46 + index * 17}>
-                {line}
-              </Mono>
-            ))}
-            <path d="M72 78V96" />
-          </>
-        ) : (
-          <>
-            <Toolbar active={-1} />
-            <Graph />
-          </>
-        )}
-        {step === 1 ? <Check x="185" y="50" width="18" height="18" /> : null}
-        {step === 2 ? (
-          <>
-            <rect
-              x="177"
-              y="117"
-              width="35"
-              height="20"
-              rx="5"
-              fill="var(--text)"
-              stroke="none"
-            />
-            <Check
-              x="187"
-              y="121"
-              width="13"
-              height="13"
-              stroke="var(--panel-solid)"
-            />
-          </>
-        ) : null}
-      </>
-    );
-  if (id === "draw")
-    return (
-      <>
-        <Toolbar active={step === 0 ? 1 : step === 1 ? 2 : 0} />
-        <Graph
-          points={
-            step === 2
-              ? [
-                  [145, 64],
-                  [76, 116],
-                  [164, 116],
-                ]
-              : triangle
-          }
-          edges={
-            step === 0
-              ? []
-              : [
-                  [0, 1],
-                  [1, 2],
-                ]
-          }
-          selected={step === 0 ? -1 : 0}
-        />
-        {step === 0 ? (
-          <>
-            <Plus x="170" y="76" width="18" height="18" />
-            <MousePointer2 x="180" y="90" width="20" height="20" />
-          </>
-        ) : null}
-        {step === 1 ? (
-          <>
-            <path d="M120 60 164 116" strokeDasharray="4 5" />
-            <MousePointer2 x="167" y="116" width="20" height="20" />
-          </>
-        ) : null}
-        {step === 2 ? (
-          <>
-            <circle
-              cx="111"
-              cy="68"
-              r="9"
-              strokeDasharray="3 4"
-              stroke="var(--muted)"
-            />
-            <ArrowRight x="114" y="48" width="23" height="20" />
-            <MousePointer2 x="150" y="71" width="20" height="20" />
-          </>
-        ) : null}
-      </>
-    );
-  if (id === "appearance")
-    return (
-      <>
-        <Toolbar active={0} />
-        <Graph
-          selected={step === 0 ? 0 : -1}
-          label={step === 1 ? "A" : undefined}
-          directed={step === 2}
-        />
-        {step === 0 ? (
-          <>
-            {["var(--panel-solid)", "var(--text)", "#d97757", "#65a085"].map(
-              (color, index) => (
-                <circle
-                  key={color}
-                  cx={169 + index * 13}
-                  cy="59"
-                  r="4.5"
-                  fill={color}
-                />
-              ),
-            )}
-            <MousePointer2 x="199" y="62" width="17" height="17" />
-          </>
-        ) : null}
-        {step === 1 ? (
-          <>
-            <rect
-              x="144"
-              y="48"
-              width="59"
-              height="23"
-              rx="4"
-              fill="var(--panel-solid)"
-              stroke="var(--line)"
-            />
-            <Mono x={153} y={64}>
-              A |
-            </Mono>
-          </>
-        ) : null}
-      </>
-    );
-  if (id === "layouts")
-    return (
-      <>
-        {step === 0 ? (
-          <>
-            <rect
-              x="27"
-              y="31"
-              width="83"
-              height="97"
-              rx="6"
-              stroke="var(--line)"
-            />
-            <rect
-              x="127"
-              y="31"
-              width="83"
-              height="97"
-              rx="6"
-              stroke="currentColor"
-            />
-            <circle cx="68" cy="78" r="25" strokeDasharray="4 7" />
-            <path d="M170 57 150 94 M170 57 191 94" />
-            <circle cx="170" cy="57" r="5" />
-            <circle cx="150" cy="94" r="5" />
-            <circle cx="191" cy="94" r="5" />
-            <MousePointer2 x="181" y="109" width="20" height="20" />
-          </>
-        ) : (
-          <>
-            <Toolbar active={-1} />
-            <Graph
-              points={
-                step === 1
-                  ? [
-                      [70, 57],
-                      [175, 64],
-                      [105, 116],
-                      [164, 127],
-                      [191, 96],
-                    ]
-                  : tree
-              }
-              edges={treeEdges}
-            />
-            {step === 1 ? (
-              <>
-                <rect
-                  x="162"
-                  y="18"
-                  width="51"
-                  height="18"
-                  rx="4"
-                  fill="var(--fill-2)"
-                  stroke="none"
-                />
-                <GitBranch x="167" y="21" width="12" height="12" />
-                <MousePointer2 x="198" y="28" width="17" height="17" />
-              </>
-            ) : null}
-          </>
-        )}
-      </>
-    );
-  if (id === "export")
-    return (
-      <>
-        <path
-          d="M45 26H164L195 56V133H45Z"
-          fill="var(--panel-solid)"
-          stroke="var(--line)"
-        />
-        <path d="M164 26V56H195" stroke="var(--line)" />
-        <Mono x={58} y={50}>
-          {[".json", ".png", ".txt", ".tex"][step]}
-        </Mono>
-        {step === 0 ? (
-          <>
-            <Mono x={61} y={78}>
-              {'{ "nodes": […],'}
-            </Mono>
-            <Mono x={72} y={97}>
-              {'"edges": […]'}
-            </Mono>
-            <Mono x={61} y={116}>
-              {"}"}
-            </Mono>
-          </>
-        ) : step === 1 ? (
-          <g transform="translate(20,28) scale(.7)">
-            <Graph />
-          </g>
-        ) : step === 2 ? (
-          ["3 3", "1 2", "2 3", "3 1"].map((line, index) => (
-            <Mono key={line} x={63} y={73 + index * 17}>
-              {line}
-            </Mono>
-          ))
-        ) : (
-          <>
-            <Mono x={58} y={79}>
-              {"\\begin{tikzpicture}"}
-            </Mono>
-            <path d="M65 93H153M65 104H140M65 115H167" stroke="var(--line)" />
-          </>
-        )}
-      </>
-    );
-  if (id === "touch")
-    return (
-      <>
-        <Toolbar active={0} />
-        <Graph
-          points={
-            step === 0
-              ? [
-                  [144, 70],
-                  [100, 126],
-                  [188, 126],
-                ]
-              : step === 1
-                ? [
-                    [120, 62],
-                    [63, 129],
-                    [177, 129],
-                  ]
-                : triangle
-          }
-        />
-        {step === 0 ? (
-          <>
-            <Move x="34" y="70" width="25" height="25" />
-            <MousePointer2 x="49" y="88" width="20" height="20" />
-          </>
-        ) : step === 1 ? (
-          <>
-            <circle
-              cx="97"
-              cy="88"
-              r="12"
-              fill="var(--panel-solid)"
-              strokeDasharray="3 3"
-            />
-            <circle
-              cx="150"
-              cy="108"
-              r="12"
-              fill="var(--panel-solid)"
-              strokeDasharray="3 3"
-            />
-            <MoveDiagonal x="104" y="89" width="39" height="24" />
-          </>
-        ) : (
-          <>
-            <rect
-              x="179"
-              y="118"
-              width="30"
-              height="20"
-              rx="4"
-              fill="var(--fill)"
-              stroke="none"
-            />
-            <Maximize2 x="188" y="122" width="12" height="12" />
-            <MousePointer2 x="199" y="128" width="17" height="17" />
-          </>
-        )}
-      </>
-    );
-  return null;
 }

@@ -18,6 +18,7 @@ import LocalizedArticles, {
   generateMetadata as localizedIndexMetadata,
   generateStaticParams as localizedIndexParams,
 } from "../../app/[locale]/articles/page";
+import { articleVariants } from "../../app/articles/ArticleExamplePreview";
 import { ArticleIndexPage } from "../../app/articles/ArticleIndexPage";
 import { ArticlePage } from "../../app/articles/ArticlePage";
 import { GuidePage } from "../../app/guide/GuidePage";
@@ -233,18 +234,38 @@ for (const locale of locales) {
     );
     assert(copyButton, `${context}: the copy action names the correct example`);
     assert(/min-h-11/.test(attribute(copyButton, "class") ?? ""));
-    for (const target of [
-      article.guide.sectionId,
-      article.example.guideExampleId ?? undefined,
-    ].filter(Boolean)) {
-      assert(
-        guide.ids.has(target!),
-        `${context}: guide destination ${target} exists`,
-      );
-      assert(
-        view.markup.includes(`href="${appGuidePaths[locale]}#${target}"`),
-        `${context}: the guide link reaches the matching operation or example`,
-      );
+    const target = article.guide.sectionId;
+    assert(guide.ids.has(target));
+    assert(view.markup.includes(`href="${appGuidePaths[locale]}#${target}"`));
+    assert(
+      view.markup.indexOf('id="article-example"') <
+        view.markup.indexOf(`id="${article.sections[0]!.id}"`),
+      `${context}: the worked example comes before the explanation`,
+    );
+    const radioOptions = view.tags.filter(
+      (tag) => attribute(tag, "role") === "radio",
+    );
+    assert.equal(radioOptions.length, 2);
+    assert.equal(attribute(radioOptions[0]!, "aria-checked"), "true");
+    assert.equal(attribute(radioOptions[1]!, "aria-checked"), "false");
+    assert(
+      view.markup.includes(
+        escaped(
+          article.slug === "edge-list" ? copy.headerLabel : copy.spacingLabel,
+        ),
+      ),
+    );
+    const variants = articleVariants(article, copy);
+    const alternate = renderToStaticMarkup(variants.alternate.content);
+    if (article.slug === "tikz-export") {
+      assert(view.markup.includes('src="/articles/weighted-tree.png"'));
+      assert(view.markup.includes('href="/articles/graph.tex"'));
+      assert(alternate.includes('src="/articles/weighted-tree-spaced.png"'));
+      assert(alternate.includes('href="/articles/graph-spaced.tex"'));
+      assert(alternate.includes('download="graph.tex"'));
+    } else {
+      assert(alternate.includes("<code>4 4 2\n"));
+      assert(alternate.includes(escaped(copy.extraEdge)));
     }
     const exampleLink = view.tags.find(
       (tag) => attribute(tag, "href") === appLocalePaths[locale],
@@ -258,7 +279,7 @@ for (const locale of locales) {
       view.tags.some(
         (tag) =>
           /^<img\b/.test(tag) &&
-          (attribute(tag, "src") ?? "").includes(`${article.slug}.png`),
+          (attribute(tag, "src") ?? "").includes(`${article.slug}.jpg`),
       ),
       `${context}: an actual application screenshot accompanies the article`,
     );

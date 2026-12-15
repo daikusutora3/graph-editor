@@ -200,6 +200,7 @@ const suites = [
     name: "content-header-resize",
     path: "tests/verification/content-header-resize.mjs",
   },
+  { name: "reading-position", path: "tests/verification/reading-position.mjs" },
   { name: "article-content", path: "tests/verification/article-content.ts" },
   { name: "article-pages", path: "tests/verification/article-pages.tsx" },
   {
