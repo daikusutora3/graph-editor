@@ -97,10 +97,12 @@ export function EditorPanelShell({
       const panelWidth = section.offsetWidth;
       const desiredLeft =
         panel === "app"
-          ? trigger.left - bounds.left
-          : panel === "export" || panel === "png"
-            ? trigger.right - bounds.left - panelWidth
-            : trigger.left - bounds.left + (trigger.width - panelWidth) / 2;
+          ? surface.left - bounds.left
+          : panel === "png"
+            ? surface.right - bounds.left - panelWidth
+            : panel === "export"
+              ? trigger.right - bounds.left - panelWidth
+              : trigger.left - bounds.left + (trigger.width - panelWidth) / 2;
       const left = Math.max(
         margin,
         Math.min(desiredLeft, bounds.width - panelWidth - margin),
@@ -269,7 +271,7 @@ export function EditorPanelShell({
                   "ge-sheet bg-[var(--panel-solid)]",
                   fullscreen
                     ? "h-full max-h-full rounded-none"
-                    : "max-h-[calc(var(--ge-viewport-height,100dvh)*0.84)] rounded-t-[20px] short:max-h-[calc(var(--ge-viewport-height,100dvh)-12px)]",
+                    : "max-h-[calc(var(--ge-viewport-height,100dvh)*0.84)] rounded-t-xl short:max-h-[calc(var(--ge-viewport-height,100dvh)-12px)]",
                 )
               : cn(
                   "ge-popover ge-panel rounded-xl",
@@ -314,11 +316,11 @@ export function EditorPanelShell({
               </IconButton>
             ) : null}
             <span className="mr-auto flex min-w-0 items-baseline gap-2.5">
-              <h2 className="truncate text-sm font-bold text-[var(--text)]">
+              <h2 className="truncate text-sm font-semibold text-[var(--text)]">
                 {title}
               </h2>
               {meta ? (
-                <span className="font-mono text-meta font-semibold text-[var(--muted)]">
+                <span className="font-mono text-meta font-medium text-[var(--muted)]">
                   {meta}
                 </span>
               ) : null}
@@ -347,7 +349,7 @@ export function EditorPanelShell({
             {children}
           </div>
           {footer ? (
-            <div className="flex shrink-0 items-center gap-2 border-t border-[var(--hair)] bg-[var(--bg)] px-4 py-3">
+            <div className="flex shrink-0 items-center gap-2 border-t border-[var(--hair)] px-4 py-3">
               {footer}
             </div>
           ) : null}

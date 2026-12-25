@@ -38,12 +38,12 @@ const rules: Rule[] = [
   {
     id: "blur",
     pattern: /\bbackdrop-blur-/,
-    fix: "use surface.floating (ge-panel), which owns the blur",
+    fix: "surfaces are opaque; use surface.floating (ge-panel)",
   },
   {
     id: "arbitrary-radius",
     pattern: /\brounded(?:-[trbl]{1,2})?-\[/,
-    fix: "use rounded-bar / rounded-xl / rounded-lg / rounded-md",
+    fix: "use rounded-xl / rounded-lg / rounded-md / rounded-sm (rounded-bar for bars)",
   },
   {
     id: "arbitrary-font-size",
@@ -99,22 +99,14 @@ const rules: Rule[] = [
 const allowed: Record<string, string[]> = {
   // The reading recipes themselves.
   "components/content/reading.ts": ["reading-recipe"],
-  // The start-card illustration draws a tiny "text file" as artwork, not a UI surface.
-  "features/graph-editor/ui/chrome/EmptyStateIllustration.tsx": [
-    "hand-rolled-surface",
-  ],
   // Invisible hit targets that sit on top of canvas nodes and edges.
   "features/graph-editor/canvas/GraphCanvasHitboxOverlays.tsx": ["raw-button"],
   // Color swatches are drawn as the color itself, not as a button face.
   "features/graph-editor/canvas/SelectionActionBar.tsx": ["raw-button"],
-  // The brand pill is a floating bar of its own (surface.floating + rounded-bar).
-  "features/graph-editor/ui/chrome/EditorToolbar.tsx": ["raw-button"],
   // Start cards: the whole card (surface.card) is the button.
   "features/graph-editor/ui/chrome/EmptyState.tsx": ["raw-button"],
   // Skip link that only appears on keyboard focus.
   "features/graph-editor/shell/GraphEditor.tsx": ["raw-button"],
-  // Mobile bottom sheet top corners follow the platform sheet radius.
-  "features/graph-editor/ui/chrome/EditorPanelShell.tsx": ["arbitrary-radius"],
 };
 
 const cssSources = [

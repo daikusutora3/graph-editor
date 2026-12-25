@@ -47,6 +47,7 @@ import {
   Select,
   TextInput,
   fieldLabel,
+  fieldFocusWithin,
   fieldSurface,
 } from "@/components/ui/controls";
 import { SampleGraphPreview } from "./SampleGraphPreview";
@@ -135,7 +136,11 @@ export function SampleGalleryPane({
             layout="stacked"
           >
             <div
-              className={`flex h-8 min-w-0 items-center gap-2 rounded-lg pr-1 pl-2.5 text-[var(--muted)] focus-within:border-[var(--control-accent)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus)] touch:h-11 ${fieldSurface}`}
+              className={cn(
+                fieldSurface,
+                fieldFocusWithin,
+                "flex h-8 min-w-0 items-center gap-2 rounded-lg pr-1 pl-2.5 text-[var(--muted)] touch:h-11",
+              )}
             >
               <Search className="size-3.5 shrink-0" aria-hidden="true" />
               <input
@@ -146,10 +151,10 @@ export function SampleGalleryPane({
                 value={sampleQuery}
                 autoComplete="off"
                 onChange={(event) => setSampleQuery(event.target.value)}
-                className="h-full min-w-0 flex-1 bg-transparent text-control font-semibold text-[var(--text)] outline-none [&::-webkit-search-cancel-button]:appearance-none"
+                className="h-full min-w-0 flex-1 bg-transparent text-control font-medium text-[var(--text)] outline-none [&::-webkit-search-cancel-button]:appearance-none"
               />
               <output
-                className="shrink-0 px-1 font-mono text-meta font-semibold text-[var(--muted)] tabular-nums"
+                className={cn(textStyle.meta, "shrink-0 px-1")}
                 aria-live="polite"
               >
                 {filteredSampleCount}/{sampleGraphCount}
@@ -274,7 +279,7 @@ export function SampleGalleryPane({
               "flex flex-col items-center gap-3 px-5 py-8 text-center",
             )}
           >
-            <div className="text-sm font-bold text-[var(--text)]">
+            <div className="text-sm font-semibold text-[var(--text)]">
               {messages.samples.empty}
             </div>
             <Button variant="secondary" onClick={clearFilters}>
@@ -418,7 +423,7 @@ const SampleCard = memo(function SampleCard({
       noValidate
       className={cn(
         surface.card,
-        "@container/sample-card flex flex-col overflow-hidden",
+        "@container/sample-card relative flex flex-col overflow-hidden",
       )}
       onCompositionStart={() => {
         isComposingRef.current = true;
@@ -450,7 +455,10 @@ const SampleCard = memo(function SampleCard({
       <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 p-2.5 @min-[300px]/sample-card:grid-cols-[106px_minmax(0,1fr)] @min-[300px]/sample-card:gap-3 @min-[300px]/sample-card:p-3">
         <span
           ref={previewRef}
-          className="grid h-[76px] w-[88px] place-items-center overflow-hidden rounded-lg bg-[var(--bg)] [background-image:radial-gradient(circle,var(--grid)_1px,transparent_1.4px)] [background-size:12px_12px] @min-[300px]/sample-card:h-[88px] @min-[300px]/sample-card:w-[106px]"
+          className={cn(
+            surface.drawing,
+            "grid h-[76px] w-[88px] place-items-center overflow-hidden rounded-lg @min-[300px]/sample-card:h-[88px] @min-[300px]/sample-card:w-[106px]",
+          )}
         >
           {model && !missingValue && !invalidValue && !previewUpdating ? (
             <SampleGraphPreview
@@ -463,10 +471,15 @@ const SampleCard = memo(function SampleCard({
           ) : null}
         </span>
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="text-control leading-tight font-bold break-words text-[var(--text)] @min-[300px]/sample-card:text-sm">
+          <span
+            className={cn(
+              "text-control leading-tight font-semibold break-words text-[var(--text)] @min-[300px]/sample-card:text-sm",
+              parametersChanged && "pr-6 touch:pr-8",
+            )}
+          >
             {title}
           </span>
-          <span className="text-xs leading-snug font-medium [overflow-wrap:anywhere] text-[var(--muted)]">
+          <span className="text-xs leading-snug [overflow-wrap:anywhere] text-[var(--muted)]">
             {subtitle}
           </span>
           <span
@@ -497,44 +510,25 @@ const SampleCard = memo(function SampleCard({
           </span>
         </span>
       </div>
-      <div className="flex flex-1 flex-col gap-2 border-t border-[var(--hair)] px-3 py-2.5">
-        {parameters.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {parameters.map((parameter) => (
-              <CardNumberInput
-                key={parameter.key}
-                parameter={parameter}
-                label={messages.samples.parameterLabels[parameter.key]}
-                value={rawValues[parameter.key] ?? ""}
-                describedBy={`${noticeId} ${adjustmentsId}`}
-                onChange={(value) =>
-                  onValuesChange(sample.kind, {
-                    ...rawValues,
-                    [parameter.key]: value,
-                  })
-                }
-              />
-            ))}
-          </div>
-        ) : null}
-        <div
-          id={adjustmentsId}
-          className="text-xs leading-snug text-[var(--muted)] empty:hidden"
-          aria-live="polite"
-        >
-          {adjustments.length > 0 &&
-          !missingValue &&
-          !invalidValue &&
-          !previewUpdating ? (
-            <p data-sample-adjustments>
-              {messages.samples.adjustedParameters(adjustments.join(", "))}
-            </p>
-          ) : null}
-        </div>
-        <div className="mt-auto flex flex-wrap items-center gap-1.5">
+      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--hair)] px-3 py-2">
+        {parameters.map((parameter) => (
+          <CardNumberInput
+            key={parameter.key}
+            parameter={parameter}
+            label={messages.samples.parameterLabels[parameter.key]}
+            value={rawValues[parameter.key] ?? ""}
+            describedBy={`${noticeId} ${adjustmentsId}`}
+            onChange={(value) =>
+              onValuesChange(sample.kind, {
+                ...rawValues,
+                [parameter.key]: value,
+              })
+            }
+          />
+        ))}
+        <div className="ml-auto flex items-center gap-1">
           <Button
             size="sm"
-            variant="secondary"
             disabled={
               missingValue ||
               invalidValue ||
@@ -561,8 +555,10 @@ const SampleCard = memo(function SampleCard({
             </span>
           </Button>
           {parametersChanged ? (
+            // Shown in the card's corner, so this row keeps its place.
             <IconButton
               size="sm"
+              className="absolute top-1.5 right-1.5"
               label={`${title}: ${messages.samples.resetParameters}`}
               tooltip={messages.samples.resetParameters}
               tooltipSide="top"
@@ -583,10 +579,24 @@ const SampleCard = memo(function SampleCard({
             aria-label={`${title}: ${messages.samples.sizedCreate}`}
             size="sm"
             variant="secondary"
-            className="ml-auto px-3"
+            className="px-3"
           >
             {messages.samples.sizedCreate}
           </Button>
+        </div>
+        <div
+          id={adjustmentsId}
+          className="w-full text-xs leading-snug text-[var(--muted)] empty:hidden"
+          aria-live="polite"
+        >
+          {adjustments.length > 0 &&
+          !missingValue &&
+          !invalidValue &&
+          !previewUpdating ? (
+            <p data-sample-adjustments>
+              {messages.samples.adjustedParameters(adjustments.join(", "))}
+            </p>
+          ) : null}
         </div>
       </div>
     </form>
@@ -609,7 +619,7 @@ function CardNumberInput({
   return (
     <label className="flex min-w-0 items-center gap-2">
       <span className={fieldLabel}>{label}</span>
-      <span className="w-16 shrink-0">
+      <span className="w-14 shrink-0 touch:w-16">
         <TextInput
           type="text"
           inputMode="numeric"

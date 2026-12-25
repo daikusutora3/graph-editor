@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 import {
   focusRing,
+  focusRingInset,
   pressFeedback,
   rowBleed,
   rowControl,
@@ -44,9 +45,10 @@ export function ActionRow(props: ButtonRowProps | LinkRowProps) {
   } = props;
   const rowClass = cn(
     rowControl,
-    focusRing,
     pressFeedback,
-    density === "menu" ? "w-full px-2.5" : rowBleed,
+    density === "menu"
+      ? cn("min-h-9 w-full px-2.5", focusRingInset)
+      : cn("min-h-10", rowBleed, focusRing),
     "disabled:cursor-default disabled:text-[var(--text-disabled)] disabled:hover:bg-transparent",
     tone === "danger"
       ? "text-[var(--danger)] hover:bg-[var(--danger-fill)]"

@@ -1,19 +1,6 @@
 .page {
   --reading-gutter: clamp(1rem, 3vw, 2rem);
   --reading-header-height: 60px;
-  --segment-track: #303035;
-  --segment-selected: #494a53;
-  --segment-icon: #94c2ff;
-  --segment-text: #c0dcff;
-  --menu-shadow: 0 3px 6px #0002, 0 12px 32px #0003;
-}
-
-:global(:root[data-theme="light"]) .page {
-  --segment-track: #f2f4f7;
-  --segment-selected: #fff;
-  --segment-icon: #1c69c9;
-  --segment-text: #155da9;
-  --menu-shadow: 0 2px 4px #11182708, 0 10px 32px #1118270f;
 }
 
 .page [id],
@@ -45,7 +32,6 @@
     overscroll-behavior: contain;
     background: var(--panel-solid);
     border-bottom: 1px solid var(--line);
-    box-shadow: var(--menu-shadow);
   }
 
   .contents + article[id],
@@ -119,7 +105,7 @@
 }
 
 .contentsList a[aria-current]::after {
-  color: var(--segment-icon);
+  color: var(--control-accent);
   border-color: currentColor;
   background: currentColor;
   box-shadow: 0 0 0 3px var(--accent-ring);

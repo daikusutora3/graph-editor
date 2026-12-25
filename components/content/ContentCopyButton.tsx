@@ -63,12 +63,12 @@ export function ContentCopyButton({
         className={cn(
           reading.action,
           "text-sm hover:bg-[var(--fill-2)] disabled:opacity-60",
-          status === "copied" && "text-[var(--segment-text)]",
+          status === "copied" && reading.done,
         )}
       >
         {status === "copied" ? (
           <Check
-            className="size-4 text-[var(--segment-icon)]"
+            className="size-4 text-[var(--control-accent)]"
             aria-hidden="true"
           />
         ) : (

@@ -1,6 +1,7 @@
 import { ArrowLeft, BookOpen, Newspaper } from "lucide-react";
 import Link from "next/link";
 import { BrandLogo } from "@/features/graph-editor/ui/brand/BrandLogo";
+import { buttonClass } from "@/components/ui/Button";
 import { focusRing } from "@/components/ui/control-styles";
 import { contentNavigationCopy } from "@/lib/content-navigation";
 import {
@@ -33,7 +34,7 @@ export function ContentHeader({
   const navClass = cn(
     reading.action,
     "min-w-11 justify-center text-sm max-sm:gap-1.5 max-sm:px-1.5 max-sm:text-control max-[400px]:[&_svg]:hidden",
-    "aria-[current=page]:bg-[var(--segment-track)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--text)]",
+    reading.current,
   );
   return (
     <ContentStickyHeader>
@@ -110,8 +111,8 @@ function ContentEditorLink({ locale }: { locale: AppLocale }) {
       href={appLocalePaths[locale]}
       aria-label={contentNavigationCopy[locale].editor}
       className={cn(
-        reading.action,
-        "min-w-11 shrink-0 justify-center text-sm whitespace-nowrap max-sm:hidden",
+        buttonClass({ size: "lg", variant: "primary" }),
+        "h-11 max-sm:hidden",
       )}
     >
       <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />

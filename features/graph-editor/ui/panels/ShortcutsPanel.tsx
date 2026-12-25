@@ -1,5 +1,6 @@
 "use client";
 
+import { textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
@@ -79,9 +80,7 @@ export function ShortcutsPanel({ platform }: { platform: ShortcutPlatform }) {
                 <span className="min-w-0 [overflow-wrap:anywhere]">
                   {label}
                 </span>
-                <kbd className="grid min-h-6 min-w-[26px] shrink-0 place-items-center rounded-md bg-[var(--fill)] px-1.5 font-mono text-control font-semibold text-[var(--text-2)]">
-                  {key}
-                </kbd>
+                <kbd className={textStyle.key}>{key}</kbd>
               </div>
             ))}
           </div>

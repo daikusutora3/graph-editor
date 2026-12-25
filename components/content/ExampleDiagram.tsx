@@ -80,7 +80,7 @@ export function ArticleGraphDrawing({
         const y = (y1 + y2) / 2 + ((x2 - x1) / length) * 15;
         return (
           <g
-            color={active ? "var(--segment-text)" : undefined}
+            color={active ? "var(--accent-text)" : undefined}
             opacity={row === null || active ? 1 : 0.25}
             key={`${source}-${target}`}
           >
@@ -122,7 +122,7 @@ export function ArticleGraphDrawing({
           key={id}
           color={
             matrix && row !== null && row + 1 === id
-              ? "var(--segment-text)"
+              ? "var(--accent-text)"
               : undefined
           }
         >

@@ -233,9 +233,9 @@ function HintPill({
         role="status"
         aria-live="polite"
         className={cn(
-          "ge-pop max-w-full rounded-2xl px-3 text-center text-xs leading-relaxed font-semibold text-balance",
+          "ge-pop max-w-full rounded-2xl px-3 text-center text-xs leading-relaxed font-medium text-balance",
           tone === "hint"
-            ? "bg-[var(--primary)] py-1.5 text-[var(--primary-text)]"
+            ? "bg-[var(--inverse)] py-1.5 text-[var(--inverse-text)]"
             : "ge-panel py-2 text-[var(--text)]",
         )}
       >

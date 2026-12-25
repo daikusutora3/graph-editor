@@ -14,7 +14,7 @@ const CYCLE_POINTS = [
 ] as const;
 
 export function EmptyStateIllustration({ method }: { method: StartMethod }) {
-  const activeStroke = "var(--accent)";
+  const activeStroke = "var(--control-accent)";
   const activeFill = "var(--accent-fill)";
   if (method === "paste") {
     return (
@@ -24,11 +24,11 @@ export function EmptyStateIllustration({ method }: { method: StartMethod }) {
       >
         <span
           translate="no"
-          className="hidden shrink-0 rounded-md border border-[var(--line)] bg-[var(--panel-solid)] px-2 py-1.5 font-mono text-meta leading-relaxed text-[var(--muted)] sm:block short:py-0 short:leading-snug"
+          className="hidden shrink-0 rounded-md bg-[var(--fill)] px-2 py-1.5 font-mono text-meta leading-relaxed text-[var(--muted)] sm:block short:py-0 short:leading-snug"
         >
           0 1<br />1 2<br />2 0
         </span>
-        <ArrowRight className="hidden size-3 shrink-0 text-[var(--muted)] sm:block" />
+        <ArrowRight className="hidden size-3.5 shrink-0 text-[var(--control-accent)] sm:block" />
         <svg
           aria-hidden="true"
           focusable="false"

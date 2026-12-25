@@ -1,3 +1,4 @@
+import { textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import type { AppLocale } from "@/lib/site-metadata";
@@ -83,7 +84,7 @@ export function GuideShortcuts({ locale }: { locale: AppLocale }) {
                       (binding) => (
                         <kbd
                           key={binding}
-                          className="grid min-h-6 min-w-[26px] place-items-center rounded-md bg-[var(--fill)] px-1.5 font-mono text-xs font-semibold whitespace-nowrap"
+                          className={cn(textStyle.key, "whitespace-nowrap")}
                         >
                           {binding}
                         </kbd>

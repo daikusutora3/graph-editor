@@ -1,16 +1,10 @@
 "use client";
 
-import { Check } from "lucide-react";
-
 import { cn } from "@/lib/utils";
 
-import {
-  controlIcon,
-  focusRing,
-  pressFeedback,
-  rowBleed,
-} from "./control-styles";
+import { focusRing, pressFeedback, rowBleed } from "./control-styles";
 
+/** An on/off setting that applies at once. The whole row is the control. */
 export function OptionToggle({
   checked,
   label,
@@ -32,19 +26,23 @@ export function OptionToggle({
         "flex min-h-11 items-center gap-3 rounded-lg text-left text-control font-medium text-[var(--text-2)] transition-colors enabled:hover:bg-[var(--fill)]",
         focusRing,
         pressFeedback,
-        controlIcon,
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "order-last ml-auto grid size-icon-lg shrink-0 place-items-center rounded-md border transition-colors",
+          "order-last ml-auto flex h-5 w-9 shrink-0 items-center rounded-full border px-0.5 transition-colors motion-reduce:transition-none",
           checked
-            ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+            ? "border-[var(--accent)] bg-[var(--accent)]"
             : "border-[var(--control-border)] bg-[var(--panel-solid)]",
         )}
       >
-        {checked ? <Check className="size-3" strokeWidth={1.75} /> : null}
+        <span
+          className={cn(
+            "size-3.5 rounded-full transition-[translate,background-color] motion-reduce:transition-none",
+            checked ? "translate-x-4 bg-white" : "bg-[var(--control-border)]",
+          )}
+        />
       </span>
       <span className="min-w-0 whitespace-normal">{label}</span>
     </button>

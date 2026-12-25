@@ -92,7 +92,8 @@ function markupContract(html: string, context: string) {
     }
     if (/^<a\b/.test(tag)) {
       assert(
-        !/text-(?:blue|indigo|cyan|sky)-|text-\[var\(--accent[^)]*\)\]/.test(
+        // Only the link that marks the current page or section may be blue.
+        !/(?<!aria-\[current\]:)text-(?:(?:blue|indigo|cyan|sky)-|\[var\(--accent[^)]*\)\])/.test(
           attribute(tag, "class") ?? "",
         ),
         `${context}: links use neutral reading colors`,

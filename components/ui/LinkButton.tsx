@@ -25,7 +25,7 @@ export function LinkButton({
   icon?: ReactNode;
   newTabLabel?: string;
   size?: ButtonSize;
-  variant?: Extract<ButtonVariant, "ghost" | "secondary">;
+  variant?: Extract<ButtonVariant, "ghost" | "secondary" | "primary">;
 }) {
   return (
     <a

@@ -8,6 +8,8 @@ import {
   ControlGroup,
 } from "@/components/ui/controls";
 
+import { cn } from "@/lib/utils";
+
 import type { GraphModel } from "../../core/graph/model";
 import { useI18n } from "../../i18n/I18nProvider";
 import { manualLayoutDisabledReasonCode, type LayoutKind } from "../../layouts";
@@ -74,7 +76,7 @@ export function LayoutsPanel({
                 disabled ? `${reasonsId}-${requirement}` : undefined
               }
               variant={disabled ? "disabled" : "choice"}
-              className="flex-col"
+              className={cn("flex-col", disabled && "bg-transparent")}
               data-tooltip={disabled ? undefined : layout.tooltip}
               data-tooltip-side={
                 index % 3 === 0

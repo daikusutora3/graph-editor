@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { controlIcon, fieldSurface } from "./control-styles";
 
 const fieldBase = cn(
-  "ge-focus h-8 w-full min-w-0 rounded-lg px-2.5 text-control font-semibold text-[var(--text)] outline-none placeholder:text-[var(--muted)] touch:h-11",
+  "ge-focus h-8 w-full min-w-0 rounded-lg px-2.5 text-control font-medium text-[var(--text)] outline-none placeholder:text-[var(--muted)] touch:h-11",
   fieldSurface,
 );
 

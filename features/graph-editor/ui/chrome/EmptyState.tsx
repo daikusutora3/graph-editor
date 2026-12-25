@@ -41,10 +41,10 @@ export function EmptyState({
       <div className="pointer-events-auto flex max-h-full min-h-0 w-full max-w-[640px] flex-col items-center gap-3 sm:gap-4">
         <div className="flex min-h-0 w-full flex-col items-center gap-3 overflow-y-auto overscroll-contain p-1 sm:gap-5 short:gap-1">
           <div className="flex shrink-0 items-center gap-2 short:hidden">
-            <BrandLogo size={28} />
+            <BrandLogo size={32} />
             <span
               translate="no"
-              className="text-lg font-semibold tracking-tight text-[var(--text)]"
+              className="text-xl font-semibold tracking-tight text-[var(--text)]"
             >
               {messages.app.title}
             </span>
@@ -100,7 +100,7 @@ function EmptyCard({
         pressFeedback,
       )}
     >
-      <span className="pointer-events-none flex min-h-24 w-24 shrink-0 items-center justify-center border-r border-[var(--line)] bg-[var(--fill)] p-2.5 text-[var(--text-2)] sm:h-32 sm:w-full sm:border-r-0 sm:border-b sm:p-3 @max-[399px]/editor:min-h-[72px] @max-[399px]/editor:w-[72px] short:min-h-0 short:p-2 short:sm:h-16">
+      <span className="pointer-events-none flex min-h-24 w-24 shrink-0 items-center justify-center py-2.5 pl-2.5 text-[var(--text-2)] sm:h-32 sm:w-full sm:px-4 sm:pt-4 sm:pb-0 @max-[399px]/editor:min-h-[72px] @max-[399px]/editor:w-[72px] short:min-h-0 short:py-2 short:sm:h-16">
         <EmptyStateIllustration method={method} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-3 py-4 sm:justify-start sm:px-4 @max-[399px]/editor:px-2 short:gap-1 short:py-2.5">

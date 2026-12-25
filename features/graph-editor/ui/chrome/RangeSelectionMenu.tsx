@@ -90,11 +90,7 @@ export function RangeSelectionMenu({
         aria-controls={open ? menuId : undefined}
         active={mode === "select"}
         disabled={panel !== null}
-        className={cn(
-          splitEnd(mode === "select"),
-          "h-11 w-6 touch:w-7",
-          above && "rounded-r-xl touch:rounded-r-xl",
-        )}
+        className={cn(splitEnd(mode === "select"), "h-11 w-6 touch:w-7")}
         onClick={() => {
           onOpen();
           setOpen((current) => !current);
@@ -157,7 +153,10 @@ export function RangeSelectionMenu({
               density="menu"
               icon={
                 filter === value ? (
-                  <Check className="size-3.5" aria-hidden="true" />
+                  <Check
+                    className="size-3.5 text-[var(--control-accent)]"
+                    aria-hidden="true"
+                  />
                 ) : (
                   <span aria-hidden="true" />
                 )

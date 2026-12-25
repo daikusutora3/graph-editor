@@ -9,6 +9,10 @@
 import { cn } from "@/lib/utils";
 import { focusRing } from "@/components/ui/control-styles";
 
+/** Where you are, in the header and in the contents. */
+const current =
+  "aria-[current]:bg-[var(--accent-fill)] aria-[current]:font-semibold aria-[current]:text-[var(--accent-text)]";
+
 export const reading = {
   /** Page title (one `h1` per page). */
   title:
@@ -37,7 +41,7 @@ export const reading = {
   exampleCode:
     "min-w-0 overflow-x-auto font-mono text-sm leading-9 text-[var(--text)] touch:leading-[2.75rem]",
   activeLine:
-    "bg-[var(--segment-selected)] text-[var(--segment-text)] font-semibold underline decoration-[var(--segment-icon)] underline-offset-4",
+    "bg-[var(--accent-fill)] text-[var(--accent-text)] font-semibold underline decoration-[var(--control-accent)] underline-offset-4",
   /** Code or input that readers can copy. */
   code: "overflow-x-auto rounded-lg bg-[var(--fill)] px-3 py-2 font-mono text-sm leading-7 text-[var(--text)]",
   /** A screenshot or picture on the page. */
@@ -56,8 +60,12 @@ export const reading = {
   contentsLink: cn(
     focusRing,
     "ge-focus-inset relative flex min-h-11 items-center rounded-lg py-2 pr-2 pl-8 text-sm leading-6 [overflow-wrap:anywhere] text-[var(--text-2)] transition-colors hover:bg-[var(--fill)] hover:text-[var(--text)] lg:min-h-10",
-    "aria-[current=location]:bg-[var(--segment-track)] aria-[current=location]:font-semibold aria-[current=location]:text-[var(--text)]",
+    current,
   ),
+  /** Added to `action` for a link that can be the current page. */
+  current,
+  /** Added to `action` while it reports success. */
+  done: "text-[var(--accent-text)]",
   /** Quiet button-like link or button in the header, footer, and examples. */
   action: cn(
     focusRing,

@@ -40,12 +40,11 @@ export function Slider({
         <output
           htmlFor={name}
           className={cn(
-            "inline-flex h-6 items-center rounded-md bg-[var(--fill)] px-2 font-mono text-xs font-semibold text-[var(--text)] tabular-nums",
-            "shrink-0",
+            "shrink-0 font-mono text-xs font-medium text-[var(--text)] tabular-nums",
           )}
         >
           {current}
-          <span className="pl-[3px] font-medium text-[var(--text-2)]">px</span>
+          <span className="pl-1 text-[var(--muted)]">px</span>
         </output>
       </div>
       <div className="relative flex h-8 items-center touch:h-11">

@@ -18,8 +18,6 @@ import {
   OptionToggle,
   PanelActions,
 } from "@/components/ui/controls";
-import { surface } from "@/components/ui/surfaces";
-import { cn } from "@/lib/utils";
 
 export function SettingsPanel({
   clearArmed,
@@ -197,7 +195,7 @@ export function ClearGraphControl({
           role="group"
           aria-labelledby={`${id}-title`}
           aria-describedby={`${id}-description`}
-          className={cn(surface.inset, "flex flex-col gap-3 p-3")}
+          className="flex flex-col gap-3 py-2"
         >
           <div className="flex flex-col gap-1">
             <h3

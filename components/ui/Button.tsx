@@ -1,5 +1,3 @@
-"use client";
-
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -11,7 +9,7 @@ import { controlIcon, focusRing, pressFeedback } from "./control-styles";
 
 /**
  * Button looks. Every button is borderless; emphasis comes from the fill.
- * - primary: the one main action of a view (dark fill)
+ * - primary: the one main action of a view (accent fill)
  * - secondary: other actions, choices in footers and cards (soft fill)
  * - choice: one option among several shown together (soft fill, accent when active)
  * - ghost: actions inside toolbars, bars, and rows (no fill until hover)
@@ -33,19 +31,22 @@ export type ButtonVariant =
 export type ButtonSize = "sm" | "md" | "lg";
 
 const variantClass: Record<ButtonVariant, string> = {
-  primary: "bg-[var(--primary)] text-[var(--primary-text)] hover:opacity-90",
-  secondary: "bg-[var(--fill)] text-[var(--text)] hover:bg-[var(--fill-2)]",
+  primary:
+    "bg-[var(--primary)] font-semibold text-[var(--primary-text)] hover:bg-[var(--primary-hover)]",
+  secondary:
+    "bg-[var(--fill)] font-medium text-[var(--text)] hover:bg-[var(--fill-2)]",
   choice:
-    "bg-[var(--fill)] text-[var(--text-2)] hover:bg-[var(--fill-2)] hover:text-[var(--text)]",
+    "bg-[var(--fill)] font-medium text-[var(--text-2)] hover:bg-[var(--fill-2)] hover:text-[var(--text)]",
   ghost:
-    "bg-transparent text-[var(--text-2)] hover:bg-[var(--fill)] hover:text-[var(--text)]",
+    "bg-transparent font-medium text-[var(--text-2)] hover:bg-[var(--fill)] hover:text-[var(--text)]",
   danger:
-    "bg-[var(--danger-fill)] text-[var(--danger)] hover:bg-[var(--danger-fill-2)]",
+    "bg-[var(--danger-fill)] font-semibold text-[var(--danger)] hover:bg-[var(--danger-fill-2)]",
   "danger-ghost":
-    "bg-transparent text-[var(--danger)] hover:bg-[var(--danger-fill)]",
-  success: "bg-[var(--success)] text-[var(--success-text)]",
-  warning: "bg-[var(--warning)] text-[var(--warning-text)]",
-  disabled: "cursor-default bg-[var(--fill)] text-[var(--text-disabled)]",
+    "bg-transparent font-medium text-[var(--danger)] hover:bg-[var(--danger-fill)]",
+  success: "bg-[var(--success)] font-semibold text-[var(--success-text)]",
+  warning: "bg-[var(--warning)] font-semibold text-[var(--warning-text)]",
+  disabled:
+    "cursor-default bg-[var(--fill)] font-medium text-[var(--text-disabled)]",
 };
 
 /** Filled looks keep their fill when natively disabled; transparent looks stay transparent. */
@@ -136,7 +137,7 @@ export function buttonClass({
   wrap?: boolean;
 } = {}) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent font-semibold transition-colors",
+    "inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent transition-colors",
     focusRing,
     variant !== "disabled" && pressFeedback,
     controlIcon,
@@ -149,11 +150,9 @@ export function buttonClass({
           )
         : cn(sizeClass[size], "whitespace-nowrap"),
     active
-      ? variant === "choice"
-        ? "bg-[var(--accent-fill-soft)] text-[var(--accent-text)]"
-        : "bg-[var(--accent-fill)] font-bold text-[var(--accent-text)]"
+      ? "bg-[var(--accent-fill)] font-semibold text-[var(--accent-text)]"
       : expanded
-        ? "bg-[var(--fill-2)] text-[var(--text)]"
+        ? "bg-[var(--fill-2)] font-medium text-[var(--text)]"
         : variantClass[variant],
   );
 }
@@ -223,7 +222,7 @@ export function IconButton({
         pressFeedback,
         "touch:size-11 touch:rounded-lg",
         controlIcon,
-        size === "xs" && "size-6 rounded-md",
+        size === "xs" && "size-6 rounded-sm",
         size === "sm" && "size-8 rounded-lg",
         size === "md" && "size-9 rounded-lg",
         size === "lg" && "size-10 rounded-lg",

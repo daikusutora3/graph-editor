@@ -14,7 +14,7 @@ export function DrawingIcon({ mode }: { mode: EditorMode }) {
   return (
     <Icon
       aria-hidden="true"
-      className="mr-2 inline size-icon-md align-[-0.15em] text-[var(--segment-icon)]"
+      className="mr-2 inline size-icon-md align-[-0.15em] text-[var(--control-accent)]"
     />
   );
 }
@@ -49,7 +49,7 @@ export function DrawingExample({ mode }: { mode: EditorMode }) {
             y="27"
             width="20"
             height="20"
-            color="var(--segment-icon)"
+            color="var(--control-accent)"
           />
         </>
       )}
@@ -59,7 +59,7 @@ export function DrawingExample({ mode }: { mode: EditorMode }) {
           y1="51"
           x2="108"
           y2={targetY}
-          stroke={connecting ? "var(--segment-icon)" : undefined}
+          stroke={connecting ? "var(--control-accent)" : undefined}
           strokeDasharray={connecting ? "4 5" : undefined}
         />
       )}
@@ -92,9 +92,11 @@ function Vertex({
   return (
     <g
       transform={`translate(${x},${y})`}
-      color={active ? "var(--segment-text)" : undefined}
+      color={active ? "var(--accent-text)" : undefined}
     >
-      {active && <circle r="16" stroke="var(--segment-icon)" strokeWidth="1" />}
+      {active && (
+        <circle r="16" stroke="var(--control-accent)" strokeWidth="1" />
+      )}
       <circle
         r="13"
         fill={active ? "var(--accent-fill)" : "var(--panel-solid)"}

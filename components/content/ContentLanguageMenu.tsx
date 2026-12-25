@@ -89,13 +89,13 @@ export function ContentLanguageMenu({
               aria-current={option.locale === current ? "page" : undefined}
               className={cn(
                 reading.action,
-                "w-full justify-between text-sm aria-[current=page]:bg-[var(--segment-track)] aria-[current=page]:font-semibold",
+                "w-full justify-between text-sm aria-[current=page]:font-semibold aria-[current=page]:text-[var(--text)]",
               )}
             >
               {option.name}
               {option.locale === current ? (
                 <Check
-                  className="size-4 text-[var(--segment-icon)]"
+                  className="size-4 text-[var(--control-accent)]"
                   aria-hidden="true"
                 />
               ) : null}

@@ -11,6 +11,7 @@ export { Slider } from "./Slider";
 export { Hairline, Kbd, Notice, SectionLabel } from "./Text";
 export {
   fieldLabel,
+  fieldFocusWithin,
   fieldSurface,
   focusRing,
   pressFeedback,

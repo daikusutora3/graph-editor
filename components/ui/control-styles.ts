@@ -3,13 +3,19 @@ import { cn } from "@/lib/utils";
 export const focusRing =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]";
 
+/** For items inside a menu or groove, where an outer ring would touch the edge. */
+export const focusRingInset =
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)]";
+
 export const pressFeedback =
   "enabled:not-aria-disabled:active:[background-image:linear-gradient(color-mix(in_srgb,currentColor_10%,transparent),color-mix(in_srgb,currentColor_10%,transparent))] motion-reduce:transition-none";
 
-// Text fields share the raised control face (white with --control-border) so they sit
-// alongside secondary buttons; the border keeps 3:1 contrast on every surface.
+// Text fields are white with --control-border, which keeps 3:1 contrast on every
+// surface. Focus thickens that border instead of adding a ring around it.
 export const fieldSurface =
   "border border-[var(--control-border)] bg-[var(--panel-solid)] transition-colors hover:border-[var(--muted)]";
+export const fieldFocusWithin =
+  "focus-within:border-[var(--focus)] focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-[var(--focus)]";
 
 export const fieldLabel =
   "min-w-0 text-control font-medium [overflow-wrap:anywhere] text-[var(--muted)]";
@@ -17,25 +23,24 @@ export const fieldLabel =
 export const controlIcon =
   "[&_.lucide]:shrink-0 [&_.lucide]:[stroke-width:1.75]";
 export const rowControl =
-  "flex min-h-10 items-center gap-2.5 rounded-lg text-left text-control font-medium transition-colors touch:min-h-11 [&_.lucide]:shrink-0 [&_.lucide]:[stroke-width:1.75]";
+  "flex items-center gap-2.5 rounded-lg text-left text-control font-medium transition-colors touch:min-h-11 [&_.lucide]:shrink-0 [&_.lucide]:[stroke-width:1.75]";
 
 /** Lines a panel row's text up with the panel labels; only its hover fill reaches past them. */
 export const rowBleed = "-mx-1 w-[calc(100%+0.5rem)] px-1";
 
 /** The groove behind a set of mutually exclusive options (Segment, slider presets). */
 export const segmentTrack =
-  "grid min-w-0 auto-cols-[minmax(0,1fr)] grid-flow-col gap-0.5 rounded-xl bg-[var(--fill)] p-0.5";
+  "grid min-w-0 auto-cols-[minmax(0,1fr)] grid-flow-col gap-0.5 rounded-lg bg-[var(--fill)] p-0.5";
 
-/** One option inside `segmentTrack`; selected options are raised in white with an accent edge. */
+/** One option inside `segmentTrack`; the selected one has the same accent fill as a toolbar mode. */
 export function segmentItem(selected: boolean) {
   return cn(
-    "flex min-w-0 items-center justify-center rounded-lg border px-0.5 text-control font-semibold transition-colors touch:min-h-11",
-    "focus-visible:relative focus-visible:z-10",
-    focusRing,
+    "flex min-w-0 items-center justify-center rounded-md px-0.5 text-control transition-colors touch:min-h-11",
+    focusRingInset,
     pressFeedback,
     selected
-      ? "border-[var(--control-accent)] bg-[var(--panel-solid)] text-[var(--accent-text)]"
-      : "border-transparent text-[var(--muted)] hover:text-[var(--text)]",
+      ? "bg-[var(--accent-fill)] font-semibold text-[var(--accent-text)]"
+      : "font-medium text-[var(--muted)] hover:bg-[var(--fill-2)] hover:text-[var(--text)]",
   );
 }
 

@@ -38,8 +38,8 @@ export function ArticleScreenshot({
         unoptimized
         src={`/articles/screenshots/${slug}.jpg`}
         alt={caption}
-        width={1280}
-        height={900}
+        width={1250}
+        height={878}
         className={cn(
           reading.picture,
           "hidden h-auto w-full @min-[40rem]/article-shot:block",

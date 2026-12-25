@@ -24,8 +24,6 @@ import {
   Button,
   IconButton,
   Kbd,
-  focusRing,
-  pressFeedback,
   splitGroup,
   splitStart,
   type ButtonProps,
@@ -111,7 +109,7 @@ export function MobileTopRow({
     <div
       ref={boundsRef}
       data-editor-chrome-top
-      className="pointer-events-none absolute inset-x-[12px] top-3 z-[70] flex flex-wrap items-start justify-between gap-[12px]"
+      className="pointer-events-none absolute inset-x-[12px] top-3 z-[70] flex flex-wrap items-start justify-between gap-x-2 gap-y-3"
     >
       <BrandPill
         mobile
@@ -142,47 +140,50 @@ function BrandPill({
   const { messages } = useI18n();
 
   return (
-    <button
-      type="button"
+    <div
       data-editor-chrome-control="true"
-      data-editor-panel-trigger="app"
-      aria-label={messages.appMenu.open}
-      aria-expanded={open}
-      aria-haspopup="menu"
-      data-tooltip={messages.appMenu.label}
-      onClick={onClick}
       className={cn(
         floating,
-        focusRing,
-        pressFeedback,
-        "gap-[8px] justify-self-start pr-[12px] pl-[10px] text-[var(--text)] transition-colors hover:border-[var(--faint)] @max-[21rem]/editor:pr-[10px]",
         TOP_BAR_HEIGHT,
-        open && "border-[var(--faint)]",
+        // The narrowest phones have no room to spare beside the other buttons.
+        "justify-self-start px-1 @max-[21rem]/editor:px-0.5",
       )}
     >
-      <BrandLogo size={22} />
-      <span
-        translate="no"
+      <Button
+        expanded={open}
+        aria-label={messages.appMenu.open}
+        aria-haspopup="menu"
+        data-editor-panel-trigger="app"
+        tooltip={messages.appMenu.label}
         className={cn(
-          "text-sm font-bold whitespace-nowrap",
-          wide
-            ? "@max-[76rem]/editor:hidden"
-            : mobile
-              ? "@max-[599px]/editor:hidden"
-              : "@max-[56rem]/editor:hidden",
+          "h-11 min-w-11 text-[var(--text)]",
+          mobile ? "gap-1.5! px-1.5!" : "gap-2! px-2!",
         )}
+        onClick={onClick}
       >
-        {messages.app.title}
-      </span>
-      <ChevronDown
-        className={cn(
-          // The narrowest phones need its width to keep the bar on one row.
-          "size-[13px] text-[var(--muted)] transition-transform @max-[21rem]/editor:hidden",
-          open && "rotate-180",
-        )}
-        aria-hidden="true"
-      />
-    </button>
+        <BrandLogo size={22} />
+        <span
+          translate="no"
+          className={cn(
+            "text-sm font-bold whitespace-nowrap",
+            wide
+              ? "@max-[76rem]/editor:hidden"
+              : mobile
+                ? "@max-[599px]/editor:hidden"
+                : "@max-[56rem]/editor:hidden",
+          )}
+        >
+          {messages.app.title}
+        </span>
+        <ChevronDown
+          className={cn(
+            "size-[13px] text-[var(--muted)] transition-transform @max-[21rem]/editor:hidden",
+            open && "rotate-180",
+          )}
+          aria-hidden="true"
+        />
+      </Button>
+    </div>
   );
 }
 
@@ -280,7 +281,6 @@ function DesktopToolbar({
       >
         <LayoutGrid className="size-4" aria-hidden="true" />
         <span className={TOOLBAR_LABEL}>{messages.chrome.layouts}</span>
-        <Chevron className={TOOLBAR_LABEL} />
       </Button>
       <Button
         expanded={panel === "settings"}
@@ -292,7 +292,6 @@ function DesktopToolbar({
       >
         <SlidersHorizontal className="size-4" aria-hidden="true" />
         <span className={TOOLBAR_LABEL}>{messages.chrome.settings}</span>
-        <Chevron className={TOOLBAR_LABEL} />
       </Button>
     </div>
   );
@@ -499,7 +498,7 @@ export function MobileBottomBar({
       data-editor-chrome-control="true"
       className={cn(
         floating,
-        "absolute bottom-4 left-1/2 z-[70] min-h-bar w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap justify-center gap-x-0 gap-y-1 rounded-2xl p-1",
+        "absolute bottom-4 left-1/2 z-[70] min-h-bar w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap justify-center gap-x-0 gap-y-1 p-1",
       )}
     >
       <div className="flex max-w-full flex-wrap items-center justify-center">
@@ -620,7 +619,7 @@ function StackedButton({
       tooltip={tooltip}
       tooltipSide={tooltipSide}
       {...props}
-      className={cn(above && "rounded-xl", className)}
+      className={className}
     >
       <Icon className="size-icon-lg" aria-hidden="true" />
       <span className={captionClass}>{text}</span>
@@ -648,7 +647,6 @@ function StackedModeButtons({
         className={cn(
           "flex shrink-0 items-center",
           joined && splitGroup(mode === "select"),
-          above && "rounded-xl",
         )}
       >
         <StackedButton
@@ -712,22 +710,13 @@ function StackedHistoryButtons({
   );
 }
 
-function Chevron({ className }: { className?: string }) {
-  return (
-    <ChevronDown
-      className={cn("size-[13px] text-[var(--faint)]", className)}
-      aria-hidden="true"
-    />
-  );
-}
-
 function Divider({ tall = false }: { tall?: boolean }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
         "shrink-0 bg-[var(--line)]",
-        tall ? "mx-0.5 h-6 w-px" : "mx-[4px] h-6 w-px",
+        tall ? "mx-0.5 h-6 w-px" : "mx-1 h-6 w-px",
       )}
     />
   );

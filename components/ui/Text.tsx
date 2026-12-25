@@ -8,7 +8,7 @@ export function Kbd({ children }: { children: ReactNode }) {
   return (
     <kbd
       aria-hidden="true"
-      className="grid h-[22px] min-w-6 place-items-center rounded-md bg-[var(--fill)] px-1.5 font-mono text-xs font-semibold text-[var(--muted)] touch:hidden"
+      className="font-sans text-control leading-none font-medium text-[var(--muted)] touch:hidden"
     >
       {children}
     </kbd>
@@ -39,7 +39,7 @@ export function Notice({ children }: { children: ReactNode }) {
     <div
       role="status"
       className={cn(
-        "rounded-lg px-3 py-2 text-xs leading-relaxed font-semibold text-pretty",
+        "rounded-lg px-3 py-2 text-xs leading-relaxed font-medium text-pretty",
         "bg-[var(--warning)] text-[var(--warning-text)]",
       )}
     >

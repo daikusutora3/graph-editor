@@ -31,7 +31,8 @@ import {
 import { menuStyle } from "@/components/ui/surfaces";
 
 /** Divides groups in a row. The bar clips it off a group that starts a row. */
-const groupDivider = "-ml-px border-l border-[var(--line)] pl-1.5";
+const groupDivider =
+  "relative -ml-px pl-1.5 before:absolute before:top-1/2 before:left-0 before:h-6 before:w-px before:-translate-y-1/2 before:bg-[var(--line)]";
 
 type SelectionActionBarProps = {
   graph: GraphModel;
@@ -158,10 +159,7 @@ export function SelectionActionBar({
             onPick={() => pickColor(color)}
           />
           {color === "paper" && !mobile ? (
-            <span
-              aria-hidden="true"
-              className="mx-1.5 h-6 border-l border-[var(--line)]"
-            />
+            <span aria-hidden="true" className="w-3" />
           ) : null}
         </Fragment>
       ))}
@@ -176,13 +174,13 @@ export function SelectionActionBar({
         className={cn(
           "ge-panel ge-pop pointer-events-auto relative flex min-h-bar max-w-full flex-wrap items-center",
           mobile
-            ? "justify-center rounded-2xl p-1"
+            ? "justify-center rounded-bar p-1"
             : "gap-1 overflow-x-clip rounded-bar py-1 pr-1.5",
         )}
       >
         <span
           className={cn(
-            "ge-selection-summary max-w-full min-w-0 truncate text-xs font-semibold text-[var(--muted)]",
+            "ge-selection-summary max-w-full min-w-0 truncate text-xs font-medium text-[var(--muted)]",
             mobile ? "px-2 py-1" : "pr-2.5 pl-3",
           )}
           title={description}
@@ -213,7 +211,6 @@ export function SelectionActionBar({
               aria-label={label}
               variant={danger ? "danger-ghost" : "ghost"}
               layout={stacked ? "stacked" : "inline"}
-              className={mobile ? "rounded-xl" : undefined}
               onClick={() => runAction(id)}
             >
               <Icon
@@ -301,7 +298,6 @@ function ColorMenu({
         aria-label={label}
         aria-controls={open ? id : undefined}
         layout="stacked"
-        className="rounded-xl"
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {

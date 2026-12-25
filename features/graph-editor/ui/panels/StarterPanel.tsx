@@ -224,10 +224,11 @@ export function StarterPasteBody({
             className={cn(
               "ge-paste-preview",
               surface.inset,
+              surface.drawing,
               // On phones the formats to choose from take the preview's place.
               analysis?.status === "ambiguous" && "max-sm:hidden",
               // The drawing takes the size of its box instead of stretching it.
-              "grid grid-rows-1 place-items-center overflow-hidden [background-image:radial-gradient(circle,var(--grid)_1px,transparent_1.4px)] [background-size:16px_16px] p-3 [contain:size]",
+              "grid grid-rows-1 place-items-center overflow-hidden p-3 [contain:size]",
             )}
           >
             {canApply && previewModel ? (
@@ -533,13 +534,19 @@ function SampleGalleryFallback() {
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-hidden px-4 pb-4">
         <div className={SAMPLE_GALLERY_GRID_CLASS}>
           {Array.from({ length: 6 }, (_, index) => (
-            <div
-              key={index}
-              className={cn(surface.card, "flex flex-col gap-3 p-3")}
-            >
-              <div className="ge-skeleton h-[96px] rounded-lg" />
-              <div className="ge-skeleton h-4 w-24 rounded-full" />
-              <div className="ge-skeleton h-3 w-32 rounded-full" />
+            // The same rows as a sample card, so nothing moves when it arrives.
+            <div key={index} className={surface.card}>
+              <div className="flex items-center gap-3 p-3">
+                <div className="ge-skeleton h-[88px] w-[106px] shrink-0 rounded-lg" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <div className="ge-skeleton h-4 w-2/3 rounded-full" />
+                  <div className="ge-skeleton h-3 w-full rounded-full" />
+                </div>
+              </div>
+              <div className="flex justify-between border-t border-[var(--hair)] px-3 py-2">
+                <div className="ge-skeleton h-8 w-24 rounded-lg touch:h-11" />
+                <div className="ge-skeleton h-8 w-14 rounded-lg touch:h-11" />
+              </div>
             </div>
           ))}
         </div>
