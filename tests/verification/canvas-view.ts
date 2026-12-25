@@ -5,6 +5,7 @@ import type { Core } from "cytoscape";
 import {
   fitGraphToCanvas,
   keepGraphInView,
+  uncoverGraph,
 } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-fit";
 import { MAX_CANVAS_ZOOM } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
@@ -40,6 +41,8 @@ function fixture(
   const size = { ...initial };
   let typed: Rect | null = null;
   let keyboard = false;
+  let panel: Rect | null = null;
+  let unfinishedTikz: Rect | null = null;
   const rect = (left: number, top: number, right: number, bottom: number) => ({
     getBoundingClientRect: () => ({
       left,
@@ -50,18 +53,21 @@ function fixture(
       height: bottom - top,
     }),
   });
+  const found = (area: Rect | null) =>
+    area && rect(area.left, area.top, area.right, area.bottom);
   const root = {
     querySelector: (selector: string) =>
       selector === "[data-editor-chrome-top]"
         ? rect(0, 0, size.width, TOP)
         : selector === "[data-editor-chrome-bottom]"
           ? rect(0, size.height - BOTTOM, size.width, size.height)
-          : null,
+          : selector.startsWith("[data-editor-panel]")
+            ? found(panel)
+            : selector === "[data-unfinished-tikz]"
+              ? found(unfinishedTikz)
+              : null,
   };
-  const canvas = {
-    querySelector: () =>
-      typed && rect(typed.left, typed.top, typed.right, typed.bottom),
-  };
+  const canvas = { querySelector: () => found(typed) };
   const container = {
     ...rect(0, 0, 0, 0),
     childNodes: [],
@@ -95,6 +101,12 @@ function fixture(
     type(label: Rect | null, open: boolean) {
       typed = label;
       keyboard = open;
+    },
+    openPanel(next: Rect | null) {
+      panel = next;
+    },
+    showUnfinishedTikz(next: Rect | null) {
+      unfinishedTikz = next;
     },
     view: () => ({ zoom: cy.zoom(), pan: { ...cy.pan() } }),
     /** Whether the whole graph clears the toolbars. */
@@ -271,6 +283,109 @@ const TREE: [number, number][] = [
   blank.cy.destroy();
 }
 
+{
+  // The settings as they open at 1280 x 800, over the middle of the canvas.
+  const WINDOW = { width: 1280, height: 800 };
+  const settings = { left: 590, top: 78, right: 930, bottom: 470 };
+  const desktop = fixture(TREE, WINDOW, "desktop");
+  const { cy } = desktop;
+  const isClear = () => {
+    const box = cy.elements().renderedBoundingBox({ includeLabels: true });
+    return (
+      box.x2 < settings.left ||
+      box.x1 > settings.right ||
+      box.y1 > settings.bottom
+    );
+  };
+  fitGraphToCanvas(cy, "desktop");
+  const fitted = desktop.view();
+  assert.equal(uncoverGraph(cy, "desktop"), null, "nothing covers the graph");
+
+  desktop.openPanel(settings);
+  assert(!isClear());
+  const back = uncoverGraph(cy, "desktop");
+  assert(back && isClear() && desktop.complete(), "the graph steps aside");
+  assert.equal(
+    uncoverGraph(cy, "desktop"),
+    null,
+    "a graph beside the panel stays where it is",
+  );
+  back();
+  assert.deepEqual(desktop.view(), fitted, "and comes back as it was");
+
+  uncoverGraph(cy, "desktop");
+  desktop.openPanel(null);
+  desktop.resize({ width: 1440, height: 900 });
+  desktop.resize(WINDOW);
+  assert.deepEqual(
+    desktop.view(),
+    fitted,
+    "a resize leaves the detour as well",
+  );
+
+  // The user's own view of the whole graph is never enlarged.
+  cy.zoom(0.5);
+  cy.pan({ x: 700, y: 150 });
+  const own = desktop.view();
+  desktop.openPanel(settings);
+  const backToOwn = uncoverGraph(cy, "desktop");
+  assert(backToOwn && isClear());
+  assert.equal(cy.zoom(), own.zoom);
+  backToOwn();
+  assert.deepEqual(desktop.view(), own);
+  uncoverGraph(cy, "desktop");
+  desktop.openPanel(null);
+  desktop.resize({ width: 1000, height: 800 });
+  desktop.resize(WINDOW);
+  assert.deepEqual(desktop.view(), own);
+
+  // Zoomed in on one part, there is no whole graph to show.
+  cy.zoom(3);
+  const detail = desktop.view();
+  desktop.openPanel(settings);
+  assert.equal(uncoverGraph(cy, "desktop"), null);
+  assert.deepEqual(desktop.view(), detail);
+
+  // A panel that leaves no room beside it stays on top of the graph.
+  desktop.openPanel(null);
+  fitGraphToCanvas(cy, "desktop");
+  const full = desktop.view();
+  desktop.openPanel({ left: 200, top: 78, right: 1100, bottom: 700 });
+  assert.equal(uncoverGraph(cy, "desktop"), null);
+  assert.deepEqual(desktop.view(), full);
+  cy.destroy();
+}
+
+{
+  // The way back to unfinished TikZ takes up a corner below the toolbar.
+  const button = { left: 12, top: 74, right: 157, bottom: 118 };
+  const reach = (points: [number, number][]) => {
+    const phone = fixture(points, PHONE);
+    fitGraphToCanvas(phone.cy, "mobile");
+    const alone = phone.view();
+    phone.showUnfinishedTikz(button);
+    fitGraphToCanvas(phone.cy, "mobile");
+    const isCovered = phone.cy.nodes().some((node) => {
+      const box = node.renderedBoundingBox({ includeLabels: false });
+      return box.x1 < button.right && box.y1 < button.bottom;
+    });
+    assert(!isCovered && phone.complete(), "the button hides no vertex");
+    const besideIt = phone.view();
+    phone.cy.destroy();
+    return { alone, besideIt };
+  };
+  const tree = reach(TREE);
+  assert.deepEqual(tree.besideIt, tree.alone, "a free corner changes nothing");
+  // As tall as the screen, with a vertex in that corner.
+  const column = reach([
+    [0, 0],
+    [120, 0],
+    [0, 900],
+    [120, 900],
+  ]);
+  assert(column.besideIt.zoom < column.alone.zoom);
+}
+
 console.log(
-  "Canvas view verification passed (turning a phone, resizing a window and opening the keyboard keep the graph in view)",
+  "Canvas view verification passed (turning a phone, resizing a window, opening the keyboard and changing a setting keep the graph in view)",
 );

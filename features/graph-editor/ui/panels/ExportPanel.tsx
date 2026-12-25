@@ -51,6 +51,7 @@ export function ExportPanelBody({
     () => lines.map((_, index) => String(index + 1)),
     [lines],
   );
+  const hasUnicode = useMemo(() => /[^\n -~]/.test(exportText), [exportText]);
 
   return (
     <>
@@ -74,7 +75,13 @@ export function ExportPanelBody({
           ))}
         </Select>
         {exportFormat === "tikz" && onEditTikz ? (
-          <Button size="sm" variant="secondary" onClick={onEditTikz}>
+          <Button
+            size="sm"
+            variant="secondary"
+            tooltip={`${tikzCopy[locale].edit} (T)`}
+            tooltipSide="bottom-end"
+            onClick={onEditTikz}
+          >
             <SquarePen className="size-3.5 shrink-0" aria-hidden="true" />
             {tikzCopy[locale].edit}
           </Button>
@@ -142,7 +149,7 @@ export function ExportPanelBody({
         </div>
         <p className={cn(textStyle.note, "shrink-0")}>
           {exportFormat === "tikz"
-            ? messages.exportPanel.tikzNote
+            ? messages.exportPanel.tikzNote(hasUnicode)
             : exportFormat === "json"
               ? messages.exportPanel.jsonNote
               : integrityCopy[locale].textNote}

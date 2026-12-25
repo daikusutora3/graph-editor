@@ -12,26 +12,21 @@
 }
 @custom-variant short (@media (max-height: 480px));
 
-/* The canvas starts right of the TikZ text while that is open. Hints and notices
-   stay clear of the view tabs, which are in the same place without the text. */
+/* The canvas starts right of the TikZ text while that is open. On phones the
+   text lies on top of it. */
 [data-layout] {
-  --ge-dock-width: clamp(22.5rem, 34vw, 34rem);
+  --ge-dock-width: clamp(24rem, 34vw, 34rem);
   --ge-canvas-left: 0px;
-  --ge-notice-left: 12.5rem;
-  --ge-notice-right: 12.5rem;
+  --ge-unfinished-tikz-height: 0px;
 }
 
-[data-layout][data-view="tikz"] {
+[data-layout][data-view="tikz"]:not([data-layout="mobile"]) {
   --ge-canvas-left: calc(var(--ge-dock-width) + 1rem);
-  --ge-notice-left: calc(var(--ge-canvas-left) + 0.75rem);
-  --ge-notice-right: 0.75rem;
 }
 
-[data-layout="mobile"],
-[data-layout="mobile"][data-view="tikz"] {
-  --ge-canvas-left: 0px;
-  --ge-notice-left: 0.75rem;
-  --ge-notice-right: 0.75rem;
+/* Hints, notices and the start screen go below the button for unfinished TikZ. */
+[data-layout]:has([data-unfinished-tikz]) {
+  --ge-unfinished-tikz-height: 3.25rem; /* with the gap above it */
 }
 
 [data-layout="mobile"] {
@@ -79,10 +74,10 @@
   --warning: rgb(251 191 36 / 0.16);
   --warning-text: #fcd34d;
 
-  --canvas-node: #27272a;
-  --canvas-node-border: #e4e4e7;
-  --canvas-node-text: #f4f4f5;
-  --canvas-edge: #a1a1aa;
+  --canvas-node: #252930;
+  --canvas-node-border: #e3e6eb;
+  --canvas-node-text: #f3f4f6;
+  --canvas-edge: #a0a6b1;
   --canvas-selected-node: #2a3653;
   --canvas-selected-node-text: #bfd3fb;
   --canvas-active: #2563eb;
@@ -97,7 +92,7 @@
   --canvas-node-green: #14532d;
   --canvas-node-pink: #881337;
   --canvas-edge-white: #ffffff;
-  --canvas-edge-black: #74747c; /* black itself would vanish on the dark canvas */
+  --canvas-edge-black: #747a86; /* black itself would vanish on the dark canvas */
   --canvas-edge-red: #ef4444;
   --canvas-edge-yellow: #f59e0b;
   --canvas-edge-blue: #3b82f6;
@@ -115,7 +110,7 @@
   --canvas-node-size: 3rem;
   --canvas-node-font: 1rem;
   --canvas-edge-font: 0.75rem;
-  --canvas-label-padding: 0.3125rem;
+  --canvas-label-padding: 0.125rem;
 }
 
 :root[data-theme="light"] {
@@ -458,6 +453,17 @@
   outline-offset: -2px;
 }
 
+/* The code fills its panel, so the edge of the panel is the edge of the field. */
+.ge-code-panel:has(.ge-code-field[aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+
+.ge-code-panel:has(.ge-code-field:focus) {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+  border-color: var(--focus);
+}
+
 .ge-slider {
   --ge-thumb: 16px;
   --ge-track: 32px;
@@ -542,13 +548,14 @@
 }
 
 .ge-select-edge-hitbox {
+  --edge-label-area: 1.5rem;
+
   z-index: 19;
-  min-height: 2rem;
   border-radius: var(--radius-md);
   cursor: pointer;
 
   @variant touch {
-    min-height: 2.75rem;
+    --edge-label-area: 2.75rem;
   }
 }
 
@@ -797,11 +804,8 @@
     display: none;
   }
 
-  /* The keyboard leaves room for the tabs, the text and what is wrong with it. */
-  [data-keyboard-open="true"]
-    [data-view="tikz"]
-    [data-editor-chrome-top]
-    > :not([data-editor-view-bar]),
+  /* The keyboard leaves room for the text and what is wrong with it. */
+  [data-keyboard-open="true"] [data-view="tikz"] [data-editor-chrome-top],
   [data-keyboard-open="true"] [data-tikz-status="ok"] {
     display: none;
   }

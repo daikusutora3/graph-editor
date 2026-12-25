@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   createGraphCanvasStylesheet,
+  readSelectionRingScale,
   type graphModelToCytoscapeElements,
 } from "./cytoscape-adapter";
 import { withCytoscapeBatch } from "./cytoscape-batch";
@@ -19,6 +20,7 @@ import {
   fitGraphToCanvas,
   keepGraphInView,
   makeRoomForGraph,
+  uncoverGraph,
 } from "./graph-canvas-fit";
 import {
   MAX_CANVAS_ZOOM,
@@ -29,9 +31,13 @@ import {
 } from "./graph-canvas-viewport";
 import { withSuppressedSelectionSync } from "./selection-sync-guard";
 import { syncCytoscapeElements } from "./graph-canvas-elements-sync";
-import { refreshCytoscapeGeometry } from "./graph-canvas-geometry-refresh";
+import {
+  refreshCytoscapeGeometry,
+  refreshCytoscapeStyle,
+} from "./graph-canvas-geometry-refresh";
 import { afterCytoscapeRender } from "./graph-canvas-render-request";
 import { resizeCytoscapeCanvas } from "./graph-canvas-resize";
+import { keepThinLinesWhole } from "./graph-canvas-thin-lines";
 import { readGraphViewportPan } from "./cytoscape-coordinates";
 import { startVisibleTimeout } from "../browser/visible-timeout";
 import { observeCanvasTypography } from "../browser/canvas-typography";
@@ -118,6 +124,17 @@ export function useGraphCanvasLifecycle({
       ? { nodes: graph.nodes, viewport: readViewportSignature(cy) }
       : null;
   };
+  const uncover = (cy: Core) => {
+    const last = panelFitRef.current;
+    const isBeside = last?.viewport === readViewportSignature(cy);
+    const restore = uncoverGraph(cy, layoutRef.current);
+    if (!isBeside && !restore) return;
+    panelFitRef.current = {
+      nodes: graph.nodes,
+      viewport: readViewportSignature(cy),
+      restore: isBeside ? last.restore : (restore ?? undefined),
+    };
+  };
   keepViewRef.current = (cy) => {
     const fit = keepGraphInView(cy, layout);
     if (fit) rememberFit(cy, fit.besidePanel);
@@ -156,6 +173,7 @@ export function useGraphCanvasLifecycle({
         minZoom: MIN_CANVAS_ZOOM,
         maxZoom: MAX_CANVAS_ZOOM,
       });
+      keepThinLinesWhole(cy);
     } catch {
       setDisplayError(true);
       return;
@@ -262,8 +280,9 @@ export function useGraphCanvasLifecycle({
     if (fitRequest && !shouldFit) completeFit(fitRequest.id);
     const request = ++requestRef.current;
     const fitToGraph = () => {
-      if (!shouldReveal && fitRequest?.scope === "added")
-        makeRoomForGraph(cy, layoutRef.current);
+      const scope = shouldReveal ? "all" : fitRequest?.scope;
+      if (scope === "added") makeRoomForGraph(cy, layoutRef.current);
+      else if (scope === "uncovered") uncover(cy);
       else rememberFit(cy, fitGraphToCanvas(cy, layoutRef.current));
       updateRenderedHitboxesRef.current(cy);
       setZoomPercentRef.current(readZoomPercent(cy));
@@ -380,11 +399,17 @@ export function useGraphCanvasLifecycle({
       panRenderedHitboxesRef.current(cy);
       notifyViewportSignatureRef.current(readViewportSignature(cy));
     };
+    let selectionRingScale = readSelectionRingScale(cy);
     const updateZoomOverlay = () => {
       if (cy.destroyed()) {
         return;
       }
 
+      const nextRingScale = readSelectionRingScale(cy);
+      if (nextRingScale !== selectionRingScale) {
+        selectionRingScale = nextRingScale;
+        refreshCytoscapeStyle(cy.elements(":selected"));
+      }
       updateRenderedHitboxesRef.current(cy);
       setZoomPercentRef.current(readZoomPercent(cy));
       updateExportSnapshots();

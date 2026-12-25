@@ -90,7 +90,8 @@ type Messages = {
     preparing: string;
     exportedAria: (label: string) => string;
     jsonNote: string;
-    tikzNote: string;
+    /** TeX needs more for labels beyond ASCII. */
+    tikzNote: (hasUnicode: boolean) => string;
     formats: Record<GraphExportFormat, string>;
   };
   screenshot: {
@@ -615,7 +616,7 @@ const ja: Messages = {
       "adjacency-matrix":
         "頂点数と同じ行数・列数の行列を書きます。0 以外の位置に辺を作り、1 以外の値は重みになります。",
       json: "Graph Editor で書き出した JSON\u00a0を貼り付けます。頂点の位置・色・曲げも復元します。",
-      tikz: "\\node\u00a0と \\draw\u00a0で書かれた TikZ\u00a0の図を貼り付けます。元のコードは残り、「TikZ」タブで続きを編集できます。",
+      tikz: "\\node\u00a0と \\draw\u00a0で書かれた TikZ\u00a0の図を貼り付けます。元のコードは残り、「書き出し」の「TikZを編集」から続きを書けます。",
     },
     exampleLabel: "例:",
     preview: "プレビュー",
@@ -629,8 +630,8 @@ const ja: Messages = {
     emptyPlaceholder: "グラフを入力すると、ここに出力が表示されます",
     preparing: "書き出しを準備中",
     exportedAria: (label: string) => `書き出した${label}`,
-    tikzNote:
-      "TeX文書に貼り付けるか、保存した .tex\u00a0を \\input\u00a0で読み込めます。必要なパッケージは冒頭のコメントにあります。日本語には LuaLaTeX と luatexja が必要です。",
+    tikzNote: (hasUnicode) =>
+      `TeX文書に貼り付けるか、保存した .tex\u00a0を \\input\u00a0で読み込めます。必要なパッケージは冒頭のコメントにあります。${hasUnicode ? "日本語には LuaLaTeX と luatexja が必要です。" : ""}`,
     jsonNote: "位置・色・曲げも保存し、読み込むとそのまま復元できます。",
     formats: {
       "edge-list": "辺リスト",
@@ -884,7 +885,7 @@ const ja: Messages = {
       resetZoom: "100% に戻す",
       layouts: "配置",
       settings: "設定",
-      tikz: "ビジュアル / TikZ",
+      tikz: "TikZを編集",
       shortcuts: "この一覧",
     },
   },
@@ -1059,7 +1060,7 @@ const en: Messages = {
       "adjacency-matrix":
         "A square matrix with one row and column per vertex. Non-zero entries become edges; values other than 1 become weights.",
       json: "Paste JSON exported from Graph Editor. Positions, colors, and curves are restored.",
-      tikz: "Paste a TikZ picture made of \\node and \\draw. Its code is kept, and you can go on editing it in the TikZ tab.",
+      tikz: "Paste a TikZ picture made of \\node and \\draw. Its code is kept; choose Edit TikZ in Export to go on editing it.",
     },
     exampleLabel: "Example:",
     preview: "Preview",
@@ -1073,8 +1074,8 @@ const en: Messages = {
     emptyPlaceholder: "Graph output appears here after you create a graph.",
     preparing: "Preparing export",
     exportedAria: (label: string) => `Exported ${label}`,
-    tikzNote:
-      "Paste into a TeX document or load the saved .tex with \\input. The opening comments list the required packages. Japanese labels need LuaLaTeX and luatexja; other Unicode needs suitable fonts.",
+    tikzNote: (hasUnicode) =>
+      `Paste into a TeX document or load the saved .tex with \\input. The opening comments list the required packages.${hasUnicode ? " Japanese labels need LuaLaTeX and luatexja; other Unicode needs suitable fonts." : ""}`,
     jsonNote:
       "Includes positions, colors and bends; importing restores the graph exactly.",
     formats: {
@@ -1274,7 +1275,7 @@ const en: Messages = {
     emptyCards: {
       paste: {
         title: "Start from data",
-        body: "Edge lists, matrices, JSON, TikZ",
+        body: "Edge list, matrix, JSON, TikZ",
       },
       sample: {
         title: "Choose a sample",
@@ -1330,7 +1331,7 @@ const en: Messages = {
       resetZoom: "Reset to 100%",
       layouts: "Layout",
       settings: "Settings",
-      tikz: "Visual / TikZ",
+      tikz: "Edit TikZ",
       shortcuts: "This list",
     },
   },
@@ -1504,7 +1505,7 @@ const zhHans: Messages = {
       "adjacency-matrix":
         "写出行数和列数都等于顶点数的矩阵。非 0 的位置生成边，1 以外的值作为权。",
       json: "粘贴从 Graph Editor 导出的 JSON。会恢复顶点位置、颜色和弯曲。",
-      tikz: "粘贴由 \\node 和 \\draw 写成的 TikZ 图。原代码会保留，可在“TikZ”标签页中继续编辑。",
+      tikz: "粘贴由 \\node 和 \\draw 写成的 TikZ 图。原代码会保留，可在“导出”中点击“编辑 TikZ”继续编辑。",
     },
     exampleLabel: "示例：",
     preview: "预览",
@@ -1518,8 +1519,8 @@ const zhHans: Messages = {
     emptyPlaceholder: "创建图后，输出会显示在这里。",
     preparing: "正在准备导出",
     exportedAria: (label: string) => `已导出的${label}`,
-    tikzNote:
-      "粘贴到 TeX 文档，或使用 \\input 加载保存的 .tex 文件。所需宏包见开头注释。中文等 Unicode 标签需要支持相应字符的引擎和字体。",
+    tikzNote: (hasUnicode) =>
+      `粘贴到 TeX 文档，或使用 \\input 加载保存的 .tex 文件。所需宏包见开头注释。${hasUnicode ? "中文等 Unicode 标签需要支持相应字符的引擎和字体。" : ""}`,
     jsonNote: "包含位置、颜色和弯曲；导入后可完整还原。",
     formats: {
       "edge-list": "边列表",
@@ -1760,7 +1761,7 @@ const zhHans: Messages = {
       resetZoom: "重置为 100%",
       layouts: "布局",
       settings: "设置",
-      tikz: "可视化 / TikZ",
+      tikz: "编辑 TikZ",
       shortcuts: "此列表",
     },
   },

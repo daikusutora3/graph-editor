@@ -99,8 +99,8 @@ export function CanvasHint({
     <HintPill
       position={
         mobile
-          ? "top-[calc(var(--ge-top-chrome-bottom,64px)+8px)]"
-          : "top-[calc(var(--ge-top-chrome-bottom,68px)+16px)]"
+          ? "top-[calc(var(--ge-top-chrome-bottom,64px)+var(--ge-unfinished-tikz-height)+8px)]"
+          : "top-[calc(var(--ge-top-chrome-bottom,68px)+var(--ge-unfinished-tikz-height)+16px)]"
       }
       text={text}
     />
@@ -203,7 +203,7 @@ export function Toast({
       key={message}
       position={
         mobile
-          ? "top-[calc(var(--ge-top-chrome-bottom,64px)+16px)]"
+          ? "top-[calc(var(--ge-top-chrome-bottom,64px)+var(--ge-unfinished-tikz-height)+16px)]"
           : "bottom-[76px]"
       }
       text={message}
@@ -225,7 +225,7 @@ function HintPill({
     <div
       data-editor-toast={tone === "toast" ? true : undefined}
       className={cn(
-        "pointer-events-none absolute right-[var(--ge-notice-right)] left-[var(--ge-notice-left)] flex justify-center",
+        "pointer-events-none absolute right-3 left-[calc(var(--ge-canvas-left)+0.75rem)] flex justify-center",
         // A message about the TikZ text has to show above it on phones.
         tone === "toast" ? "z-[75]" : "z-[60]",
         position,

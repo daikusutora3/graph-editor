@@ -9,7 +9,7 @@ Use the page that matches the task; there is no required reading sequence.
 | Investigate and test WebMCP integration                        | [WebMCP](webmcp.md)                                                                |
 | Choose tokens, surfaces, sizes, and design-system checks       | [Design system](design-system.md)                                                  |
 | Build consistent controls and panels                           | [UI components](ui-components.md)                                                  |
-| Change the TikZ tab, TikZ import, or its export                | [TikZ view](tikz-view.md)                                                          |
+| Change editing as TikZ, TikZ import, or its export             | [TikZ view](tikz-view.md)                                                          |
 | Change canvas recovery, history, storage conflicts, or routing | [Editor consistency](verification/editor-consistency.md)                           |
 | Check responsive UI or static-export headers in a browser      | [Browser audits](../scripts/audit/README.md)                                       |
 | Check repository automation boundaries                         | [Repository policy](../AGENTS.md)                                                  |

@@ -16,6 +16,9 @@ export type NodeHitbox = {
   /** Size of the drawn vertex, border included. */
   width: number;
   height: number;
+
+  /** Distance to the nearest vertex, if that leaves too little room. */
+  gap?: number;
 };
 
 export type EdgeLabelHitbox = {
@@ -37,8 +40,11 @@ export type EdgeLabelHitbox = {
   x: number;
   y: number;
 
+  /** Size of the drawn label with its background, if there is a label. */
   labelWidth?: number;
   labelHeight?: number;
+  /** The largest press area before that of the nearest label, if limited. */
+  labelRoom?: { width: number; height: number };
   bowPx: number;
   controlPointDistancesPx?: readonly number[];
   controlPointWeights?: readonly number[];
@@ -55,17 +61,42 @@ const HIT_AREAS = {
   select: { min: 72, margin: 12 },
   connect: { min: 56, margin: 3 },
 };
-export const EDGE_LABEL_HITBOX_HEIGHT = 32;
+/** Room for a finger around a label, or around the middle of an edge. */
+const EDGE_LABEL_AREA_PX = 44;
 
-export function nodeHitAreaSize(
-  node: Pick<NodeHitbox, "width" | "height">,
+/** How far the press area of a vertex reaches past its outline. */
+export function nodeHitAreaMargin(
+  { gap = Infinity, height }: Pick<NodeHitbox, "gap" | "height">,
   use: keyof typeof HIT_AREAS,
 ) {
   const { min, margin } = HIT_AREAS[use];
+  // Close to another vertex, each takes a third of the gap and leaves the last
+  // third to the edge between them.
+  return Math.min(Math.max(margin, (min - height) / 2), Math.max(0, gap / 3));
+}
+
+export function nodeHitAreaSize(
+  node: Pick<NodeHitbox, "gap" | "height" | "width">,
+  use: keyof typeof HIT_AREAS,
+) {
+  const margin = nodeHitAreaMargin(node, use);
   return {
-    width: Math.max(min, node.width + margin * 2),
-    height: Math.max(min, node.height + margin * 2),
+    width: node.width + margin * 2,
+    height: node.height + margin * 2,
   };
+}
+
+export function edgeLabelHitArea({
+  labelHeight = 0,
+  labelRoom,
+  labelWidth = 0,
+}: Pick<EdgeLabelHitbox, "labelHeight" | "labelRoom" | "labelWidth">) {
+  return (
+    labelRoom ?? {
+      width: Math.max(EDGE_LABEL_AREA_PX, labelWidth),
+      height: Math.max(EDGE_LABEL_AREA_PX, labelHeight),
+    }
+  );
 }
 
 export function readNodeHitboxes(
@@ -178,14 +209,8 @@ export function readEdgeLabelHitboxes(
       nodeHeight: source.height,
       x: position.x,
       y: position.y,
-      labelWidth:
-        labelBounds && Number.isFinite(labelBounds.w) && labelBounds.w > 0
-          ? Math.max(44, labelBounds.w)
-          : edgeLabelHitboxWidth(label),
-      labelHeight:
-        labelBounds && Number.isFinite(labelBounds.h) && labelBounds.h > 0
-          ? Math.max(EDGE_LABEL_HITBOX_HEIGHT, labelBounds.h)
-          : EDGE_LABEL_HITBOX_HEIGHT,
+      labelWidth: readSize(labelBounds?.w),
+      labelHeight: readSize(labelBounds?.h),
       bowPx: readNumericEdgeData(edge, "bow", 0),
       controlPointDistancesPx: readNumericArrayEdgeData(
         edge,
@@ -341,8 +366,8 @@ function readEdgeRenderedLabelPosition(edge: EdgeSingular): RenderedPoint {
   return midpoint(source, target);
 }
 
-export function edgeLabelHitboxWidth(label: string) {
-  return Math.max(label.length * 9 + 28, 44);
+function readSize(value: number | undefined) {
+  return value !== undefined && Number.isFinite(value) ? Math.max(0, value) : 0;
 }
 
 export function edgeHitboxLabel(

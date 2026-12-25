@@ -235,6 +235,7 @@ const suites = [
   { name: "tikz-lines", path: "tests/verification/tikz-lines.ts" },
   { name: "tikz-session", path: "tests/verification/tikz-session.ts" },
   { name: "tikz-hook", path: "tests/verification/tikz-hook.mjs" },
+  { name: "tikz-entry-ui", path: "tests/verification/tikz-entry-ui.tsx" },
   { name: "import-tikz", path: "tests/verification/import-tikz.ts" },
   { name: "screenshot", path: "tests/verification/screenshot.ts" },
   { name: "image-export", path: "tests/verification/image-export.ts" },

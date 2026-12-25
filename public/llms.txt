@@ -15,9 +15,9 @@ Graph Editor targets competitive programmers, students, and teachers who need qu
 - Input formats (auto-detected): edge list with `N M` header, edge pairs, tree edge list, parent array, weighted parent array, adjacency list, adjacency matrix, Graph Editor JSON, and TikZ (a `tikzpicture` or a whole .tex document)
 - Layouts: auto (force), BFS layers, overlap resolution, tree, DAG, bipartite, SCC, radial, circle, grid, line, concentric
 - Editing: place nodes by tapping, draw edges between nodes, drag any edge to bend it, color nodes and edges, edit labels and weights inline, undo/redo
-- Visual and TikZ tabs: the same graph as a drawing and as TikZ code, side by side on computers and tablets. Drawing rewrites only the parts of the code that differ, such as the coordinates of a moved node; editing the code updates the drawing. Comments, formatting, and commands the canvas cannot show (such as grids and fills) stay in the code. Reads `\foreach`, `\newcommand`, scopes, styles, relative positions, `to`, and `edge`
+- Editing as TikZ: Export → TikZ (TeX) → Edit TikZ (shortcut T) opens the code of the graph, beside the drawing on computers and tablets. Drawing rewrites only the parts of the code that differ, such as the coordinates of a moved node; editing the code updates the drawing. Comments, formatting, and commands the canvas cannot show (such as grids and fills) stay in the code. Reads `\foreach`, `\newcommand`, scopes, styles, relative positions, `to`, and `edge`
 - Export: PNG (full graph or viewport, custom size and padding), TikZ (TeX), edge list, adjacency list, adjacency matrix, and JSON that preserves positions, colors, and bends
-- TikZ: select Export → TikZ (TeX), then copy the code or save a .tex file. Preserves node placement, visible labels, colors, arrows, edge bends, parallel edges, and self-loops. `$…$` in a label is typeset as math; other special characters are escaped. Add the packages listed in the opening comments and include the picture in a TeX document; Japanese labels need LuaLaTeX and luatexja. The saved file can be loaded again and edited in the TikZ tab; use JSON for backups, because TikZ does not keep hidden labels or settings such as the index base.
+- TikZ: select Export → TikZ (TeX), then copy the code or save a .tex file. Preserves node placement, visible labels, colors, arrows, edge bends, parallel edges, and self-loops. `$…$` in a label is typeset as math; other special characters are escaped. Add the packages listed in the opening comments and include the picture in a TeX document; Japanese labels need LuaLaTeX and luatexja. The saved file can be loaded again and edited as TikZ; use JSON for backups, because TikZ does not keep hidden labels or settings such as the index base.
 - Directed/undirected, weighted/unweighted, 0- or 1-indexed labels
 - Keyboard shortcuts, touch support with pinch zoom, light and dark themes, Japanese/English/Simplified Chinese UI
 
@@ -27,4 +27,4 @@ Graph Editor targets competitive programmers, students, and teachers who need qu
 
 ## 日本語の概要
 
-Graph Editor は、辺リストや隣接行列を貼るだけでグラフ理論の図を描けるブラウザアプリです。木・DAG・二部グラフ・円形などの自動配置、辺の曲げ、頂点の色分け、PNG・TikZ（TeX）・テキスト・JSON での書き出しに対応しています。「ビジュアル」と「TikZ」のタブを切り替えて、図とコードのどちらからでも編集できます。データはブラウザの外に送信されません。
+Graph Editor は、辺リストや隣接行列を貼るだけでグラフ理論の図を描けるブラウザアプリです。木・DAG・二部グラフ・円形などの自動配置、辺の曲げ、頂点の色分け、PNG・TikZ（TeX）・テキスト・JSON での書き出しに対応しています。「書き出し」の「TikZを編集」からコードを開けば、図とコードのどちらからでも編集できます。データはブラウザの外に送信されません。

@@ -58,8 +58,8 @@ export function NodeCreationAction({
         failed
           ? {
               maxHeight: mobile
-                ? "calc(100% - var(--ge-top-chrome-bottom,64px) - var(--ge-mobile-controls-bottom,92px))"
-                : "calc(100% - var(--ge-top-chrome-bottom,68px) - 1.5rem - 6px)",
+                ? "calc(100% - var(--ge-top-chrome-bottom,64px) - var(--ge-unfinished-tikz-height) - var(--ge-mobile-controls-bottom,92px))"
+                : "calc(100% - var(--ge-top-chrome-bottom,68px) - var(--ge-unfinished-tikz-height) - 1.5rem - 6px)",
             }
           : undefined
       }

@@ -14,8 +14,11 @@ import {
 import type { EdgeId, GraphModel } from "../core/graph/model";
 import type { EdgeRoutingMeta } from "../core/layout/edge-routing";
 
-/** Shows a whole graph, or only makes room for what was added out of view. */
-export type CanvasFitScope = "all" | "added";
+/**
+ * Shows a whole graph, or only makes room for what was added out of view, or
+ * only moves a changed graph out from under the open panel until that closes.
+ */
+export type CanvasFitScope = "all" | "added" | "uncovered";
 export type CanvasFitRequest = {
   id: number;
   graph: GraphModel;
@@ -113,7 +116,13 @@ export function GraphCanvasProvider({ children }: { children: ReactNode }) {
   const fitId = useRef(0);
   const requestFit = useCallback(
     (graph: GraphModel, scope: CanvasFitScope = "all") => {
-      setFitRequest({ id: ++fitId.current, graph, scope });
+      const id = ++fitId.current;
+      setFitRequest((waiting) => ({
+        id,
+        graph,
+        // A fit that is still to come keeps clear of the panel as well.
+        scope: scope === "uncovered" ? (waiting?.scope ?? scope) : scope,
+      }));
     },
     [],
   );

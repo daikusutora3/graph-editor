@@ -16,7 +16,7 @@ const OPEN_PANEL =
   "[data-editor-panel][data-panel-state='open']:not([aria-modal])";
 /** The TikZ text beside the canvas, which narrows it for as long as it is open. */
 const DOCK = "[data-editor-dock]";
-const FLOATING_TABS = "[data-editor-view-bar]:not([data-editor-chrome-top] *)";
+const UNFINISHED_TIKZ = "[data-unfinished-tikz]";
 
 export function measureEditorChromeInsets(
   viewport: Rect,
@@ -81,32 +81,37 @@ export function readTypedLabelAboveKeyboard(viewport: HTMLElement) {
     .closest("[data-canvas-ready]")
     ?.querySelector(".ge-inline-edit-form")
     ?.getBoundingClientRect();
-  if (!label) return { bounds: null };
-  const { left, top } = viewport.getBoundingClientRect();
-  return {
-    bounds: {
-      x1: label.left - left,
-      y1: label.top - top,
-      x2: label.right - left,
-      y2: label.bottom - top,
-    },
-  };
+  return { bounds: label ? boxOnCanvas(viewport, label) : null };
 }
 
 /**
- * Where on the canvas the view tabs float, if they do. They only take up a
- * corner, so that a graph may well fit next to them.
+ * Where on the canvas the button for unfinished TikZ is, if there is one. It
+ * only takes up a corner, so that a graph may well fit next to it.
  */
-export function readFloatingTabs(viewport: HTMLElement) {
-  const root = viewport.closest("[data-layout]");
-  const tabs = root?.querySelector(FLOATING_TABS)?.getBoundingClientRect();
-  if (!tabs || root?.querySelector(DOCK)) return null;
+export function readUnfinishedTikzButton(viewport: HTMLElement) {
+  const button = viewport
+    .closest("[data-layout]")
+    ?.querySelector(UNFINISHED_TIKZ)
+    ?.getBoundingClientRect();
+  return button ? boxOnCanvas(viewport, button) : null;
+}
+
+/** Which part of the canvas an open panel covers, if one is open. */
+export function readOpenPanel(viewport: HTMLElement) {
+  const panel = viewport
+    .closest("[data-layout]")
+    ?.querySelector(OPEN_PANEL)
+    ?.getBoundingClientRect();
+  return panel ? boxOnCanvas(viewport, panel) : null;
+}
+
+function boxOnCanvas(viewport: HTMLElement, rect: DOMRect) {
   const { left, top } = viewport.getBoundingClientRect();
   return {
-    x1: tabs.left - left,
-    y1: tabs.top - top,
-    x2: tabs.right - left,
-    y2: tabs.bottom - top,
+    x1: rect.left - left,
+    y1: rect.top - top,
+    x2: rect.right - left,
+    y2: rect.bottom - top,
   };
 }
 

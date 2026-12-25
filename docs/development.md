@@ -71,7 +71,7 @@ its TikZ code are kept in step.
 | `features/graph-editor/canvas/`                 | Rendering and interactive canvas behavior              |
 | `features/graph-editor/shell/` and `workflows/` | Editor state and coordinated editing operations        |
 | `features/graph-editor/io/`                     | Import, export, clipboard, and file actions            |
-| `features/graph-editor/io/tikz/`                | TikZ reading and writing for the TikZ tab              |
+| `features/graph-editor/io/tikz/`                | TikZ reading and writing for editing as code           |
 | `features/graph-editor/samples/`                | Sample graph catalog                                   |
 | `features/graph-editor/ui/` and `i18n/`         | Editor chrome, panels, and localized messages          |
 | `tests/verification/`                           | Model, IO, layout, state, and release checks           |

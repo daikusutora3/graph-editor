@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 
 import { getCytoscapeElement } from "../../features/graph-editor/adapters/cytoscape/cytoscape-ids";
 import {
+  edgeLabelHitArea,
   nodeHitAreaSize,
   readNodeHitboxes,
+  type EdgeLabelHitbox,
   type NodeHitbox,
 } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
+import { createHitAreaSpacing } from "../../features/graph-editor/adapters/cytoscape/hit-area-spacing";
 import { contextMenuPosition } from "../../features/graph-editor/canvas/context-menu-position";
 import { edgeDraftSegment } from "../../features/graph-editor/canvas/graph-canvas-edge-draft";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
@@ -13,6 +16,21 @@ import { createCalculationCanvas } from "../fixtures/calculation-canvas";
 
 const close = (actual: number, expected: number) =>
   Math.abs(actual - expected) < 0.01;
+
+/** The distance between two shapes with round ends; negative if they overlap. */
+const distance = (
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+) => {
+  const straight = (a.width - a.height + b.width - b.height) / 2;
+  const dx = Math.max(0, Math.abs(a.x - b.x) - straight);
+  return Math.hypot(dx, a.y - b.y) - (a.height + b.height) / 2;
+};
+
+function createRandom(seed: number) {
+  let state = seed;
+  return () => (state = (state * 16807) % 2147483647) / 2147483647;
+}
 
 {
   // The areas also draw the focus ring and the ring of an edge's source.
@@ -58,6 +76,168 @@ const close = (actual: number, expected: number) =>
     }
   }
   cy.destroy();
+}
+
+{
+  // Zoomed out, vertices are closer together than the room around each one.
+  const random = createRandom(11);
+  for (const [count, span, zoom] of [
+    [60, 560, 0.17],
+    [30, 900, 0.5],
+    [200, 700, 0.17],
+  ] as const) {
+    const vertices = Array.from({ length: count }, (_, index) => ({
+      id: `n${index}`,
+      label: "",
+      x: random() * span,
+      y: random() * span,
+      width: 51 * zoom * (index % 7 === 0 ? 4 : 1),
+      height: 51 * zoom,
+    }));
+    const spaced = createHitAreaSpacing().nodes(vertices);
+    const nearest = (index: number) =>
+      Math.min(
+        ...vertices.flatMap((other, position) =>
+          position === index ? [] : [distance(vertices[index]!, other)],
+        ),
+      );
+    for (const use of ["select", "connect"] as const)
+      spaced.forEach((node, index) => {
+        const free = nodeHitAreaSize(vertices[index]!, use);
+        const area = nodeHitAreaSize(node, use);
+        const margin = (area.height - node.height) / 2;
+        const wanted = (free.height - node.height) / 2;
+        assert(
+          close(margin, Math.min(wanted, Math.max(1, nearest(index) / 3))),
+          `${use}: a vertex takes a third of the gap to the nearest one`,
+        );
+        assert(close(area.width - node.width, area.height - node.height));
+      });
+    for (const [index, node] of spaced.entries())
+      for (const other of spaced.slice(index + 1)) {
+        if (distance(node, other) < 3) continue;
+        const between = distance(
+          { ...node, ...nodeHitAreaSize(node, "select") },
+          { ...other, ...nodeHitAreaSize(other, "select") },
+        );
+        assert(
+          between > 0,
+          `pressing ${node.id} never reaches the area of ${other.id}`,
+        );
+      }
+  }
+}
+
+{
+  const label = (
+    id: string,
+    x: number,
+    y: number,
+    labelWidth = 12,
+  ): EdgeLabelHitbox => ({
+    id,
+    isLoop: false,
+    label: "1",
+    sourceLabel: "",
+    targetLabel: "",
+    sourceX: 0,
+    sourceY: 0,
+    targetX: 0,
+    targetY: 0,
+    sourceWidth: 0,
+    targetWidth: 0,
+    nodeHeight: 0,
+    x,
+    y,
+    labelWidth,
+    labelHeight: 16,
+    bowPx: 0,
+    loopDirectionDeg: 0,
+    loopSweepDeg: 0,
+  });
+  const spacing = createHitAreaSpacing();
+  const alone = label("alone", 500, 500);
+  const left = label("left", 0, 0);
+  const right = label("right", 30, 10);
+  const same = label("same", 200, 0);
+  const place = label("place", 200, 0);
+  const long = label("long", 0, 300, 120);
+  const short = label("short", 80, 300);
+  const labels = [alone, left, right, same, place, long, short];
+  const spaced = spacing.edges(labels);
+  const area = (id: string) =>
+    edgeLabelHitArea(spaced.find((edge) => edge.id === id)!);
+
+  assert.equal(spaced[0], alone, "a label with enough room stays as it is");
+  assert.deepEqual(area("alone"), { width: 44, height: 44 });
+  assert(
+    close((area("left").width + area("right").width) / 2, 30),
+    "the areas of two close labels meet between them",
+  );
+  assert.deepEqual(
+    area("same"),
+    { width: 12, height: 16 },
+    "labels in the same place keep what is drawn",
+  );
+  assert(
+    close((area("long").width + area("short").width) / 2, 80) &&
+      area("long").width >= 120 &&
+      area("short").width >= 12,
+    "a long label leaves less room to its neighbour than a short one",
+  );
+  assert.deepEqual(
+    edgeLabelHitArea(
+      spacing.edges([
+        { ...same, labelWidth: 0, labelHeight: 0 },
+        { ...place, labelWidth: 0, labelHeight: 0 },
+      ])[0]!,
+    ),
+    { width: 12, height: 12 },
+    "an edge without a label can still be focused",
+  );
+}
+
+{
+  const spacing = createHitAreaSpacing();
+  const vertex = (id: string, x: number): NodeHitbox => ({
+    id,
+    label: "",
+    x,
+    y: 0,
+    width: 51,
+    height: 51,
+  });
+  const [a, b, c, d] = [
+    vertex("a", 0),
+    vertex("b", 70),
+    vertex("c", 400),
+    vertex("d", 470),
+  ];
+  const first = spacing.nodes([a, b, c, d]);
+  assert(first[0]!.gap === 19 && first[3]!.gap === 19);
+  assert.equal(
+    spacing.nodes([a, b, c, d])[0],
+    first[0],
+    "vertices whose surroundings are unchanged keep their object",
+  );
+
+  const moved = { ...b, x: 160 };
+  const dragged = [a, moved, c, d];
+  const during = spacing.nodes(dragged, true);
+  assert(
+    during[0] === first[0] && during[1] === moved && during[3] === first[3],
+    "a drag keeps the areas that it does not move",
+  );
+  assert.equal(spacing.nodes(dragged, true), during);
+  const after = spacing.nodes(dragged);
+  assert(
+    after[0]!.gap === undefined &&
+      after[1]!.gap === undefined &&
+      after[2] === first[2] &&
+      after[3] === first[3],
+    "after the drag, only its surroundings are measured anew",
+  );
+  assert.equal(spacing.nodes(dragged), after);
 }
 
 {
@@ -140,5 +320,5 @@ const close = (actual: number, expected: number) =>
 }
 
 console.log(
-  "Canvas hit area verification passed (rings follow each vertex; draft edges stop at borders; the menu keeps its item in view)",
+  "Canvas hit area verification passed (rings follow each vertex; close vertices and labels keep apart; draft edges stop at borders; the menu keeps its item in view)",
 );

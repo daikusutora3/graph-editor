@@ -233,19 +233,19 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
       {
         id: "tikz",
         navTitle: "TikZ で編集",
-        title: "図と TikZ を行き来して編集する",
+        title: "図を TikZ のコードで編集する",
         description:
-          "左上の「ビジュアル」と「TikZ」で編集方法を切り替えます。片方を変えると、もう片方にも反映されます。",
+          "図は TikZ のコードとしても編集できます。片方を変えると、もう片方にも反映されます。",
         subsections: [
           {
             id: "switch",
-            title: "コードと図を交互に編集する",
-            navTitle: "切り替え方",
+            title: "コードを開いて編集する",
+            navTitle: "開き方",
             steps: [
               {
-                title: "「TikZ」を開く",
+                title: "コードを開く",
                 description:
-                  "左上の「TikZ」を選ぶか T キーを押すと、今の図のコードが開きます。パソコンでは図の左に並び、スマートフォンでは図と入れ替わります。",
+                  "「書き出し」で「TikZ (TeX)」を選び、「TikZを編集」を押します。T キーでも開きます。コードは、パソコンでは図の左に並び、スマートフォンでは図と入れ替わります。",
               },
               {
                 title: "コードか図を変える",
@@ -253,9 +253,9 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
                   "座標・ラベル・辺を書き換えると図が変わります。頂点を動かすと、コードの座標も変わります。選んだ頂点や辺の行には色が付きます。",
               },
               {
-                title: "「ビジュアル」に戻る",
+                title: "コードを閉じる",
                 description:
-                  "コードに書いたコメントや書式は、図を編集しても残ります。どちらの変更も「戻す」で取り消せます。",
+                  "「×」か T キーで、図だけの画面に戻ります。コードに書いたコメントや書式は、図を編集しても残ります。どちらの変更も「戻す」で取り消せます。",
               },
             ],
           },
@@ -263,13 +263,13 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "paste",
             title: "手持ちの TikZ を開く",
             navTitle: "TikZ を開く",
-            text: "「読み込み」か「TikZ」に、`\\begin{tikzpicture}` から `\\end{tikzpicture}` までを貼り付けます。文書全体を貼り付けると、最初の図を読み取ります。`\\foreach` や `scope`、`right=of` のような相対位置、自分で決めたスタイルも読み取れます。",
+            text: "「読み込み」か TikZ の欄に、`\\begin{tikzpicture}` から `\\end{tikzpicture}` までを貼り付けます。文書全体を貼り付けると、最初の図を読み取ります。`\\foreach` や `scope`、`right=of` のような相対位置、自分で決めたスタイルも読み取れます。",
           },
           {
             id: "mistakes",
             title: "書きかけや間違いがあるとき",
             navTitle: "間違いの直し方",
-            text: "読み取れない行があると、行番号と直し方が出ます。図は直前のまま残り、行を直すと反映されます。書き換えをやめるときは「図の状態に戻す」を押します。",
+            text: "読み取れない行があると、行番号と直し方が出ます。図は直前のまま残り、行を直すと反映されます。直さずに閉じると、図の左上に「書きかけのTikZ」が出て、そこから続きを書けます。書き換えをやめるときは「図の状態に戻す」を押します。",
           },
           {
             id: "limits",
@@ -574,19 +574,19 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
       {
         id: "tikz",
         navTitle: "Edit as TikZ",
-        title: "Switch between the drawing and TikZ",
+        title: "Edit the drawing as TikZ code",
         description:
-          "Choose Visual or TikZ at the top left. A change in one shows up in the other.",
+          "You can also edit your graph as TikZ code. A change in one shows up in the other.",
         subsections: [
           {
             id: "switch",
-            title: "Edit the code and the drawing in turn",
-            navTitle: "Switching",
+            title: "Open and edit the code",
+            navTitle: "Opening the code",
             steps: [
               {
-                title: "Open TikZ",
+                title: "Open the code",
                 description:
-                  "Choose TikZ at the top left or press T to see the code of your drawing. On desktop it sits beside the drawing; on phones it takes its place.",
+                  "In Export, choose TikZ (TeX) and then Edit TikZ, or press T. On desktop the code sits beside the drawing; on phones it takes its place.",
               },
               {
                 title: "Change the code or the drawing",
@@ -594,9 +594,9 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
                   "Edit a coordinate, label, or edge, and the drawing follows. Move a node, and its coordinate in the code changes. The lines of selected nodes and edges are highlighted.",
               },
               {
-                title: "Return to Visual",
+                title: "Close the code",
                 description:
-                  "Your comments and formatting stay in the code while you draw. Undo takes back changes made on either side.",
+                  "Press × or T to go back to the drawing alone. Your comments and formatting stay in the code while you draw. Undo takes back changes made on either side.",
               },
             ],
           },
@@ -604,13 +604,13 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "paste",
             title: "Open TikZ code you already have",
             navTitle: "Open TikZ code",
-            text: "Paste everything from `\\begin{tikzpicture}` to `\\end{tikzpicture}` into Load or the TikZ tab. If you paste a whole document, its first picture is read. Loops with `\\foreach`, `scope`, relative positions such as `right=of`, and your own styles are supported.",
+            text: "Paste everything from `\\begin{tikzpicture}` to `\\end{tikzpicture}` into Load or the TikZ panel. If you paste a whole document, its first picture is read. Loops with `\\foreach`, `scope`, relative positions such as `right=of`, and your own styles are supported.",
           },
           {
             id: "mistakes",
             title: "Unfinished lines and mistakes",
             navTitle: "Fixing mistakes",
-            text: "If a line cannot be read, the editor shows its number and how to fix it. The drawing stays as it was and follows again once the line is fixed. To give up your changes, choose Back to the drawing.",
+            text: "If a line cannot be read, the editor shows its number and how to fix it. The drawing stays as it was and follows again once the line is fixed. If you close the code before that, Unfinished TikZ at the top left of the drawing takes you back to it. To give up your changes, choose Back to the drawing.",
           },
           {
             id: "limits",
@@ -909,19 +909,18 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
       {
         id: "tikz",
         navTitle: "用 TikZ 编辑",
-        title: "在图与 TikZ 之间切换编辑",
-        description:
-          "用左上角的“可视化”和“TikZ”切换编辑方式。改动其中一方，另一方也会更新。",
+        title: "用 TikZ 代码编辑图",
+        description: "图也可以用 TikZ 代码编辑。改动其中一方，另一方也会更新。",
         subsections: [
           {
             id: "switch",
-            title: "交替编辑代码和图",
-            navTitle: "切换方法",
+            title: "打开并编辑代码",
+            navTitle: "打开方法",
             steps: [
               {
-                title: "打开“TikZ”",
+                title: "打开代码",
                 description:
-                  "选择左上角的“TikZ”或按 T 键，即可看到当前图的代码。在电脑上，代码显示在图的左侧；在手机上，代码会取代图。",
+                  "在“导出”中选择“TikZ (TeX)”，再点击“编辑 TikZ”，也可以按 T 键。在电脑上，代码显示在图的左侧；在手机上，代码会取代图。",
               },
               {
                 title: "修改代码或图",
@@ -929,9 +928,9 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
                   "改动坐标、标签或边，图会随之变化。移动顶点时，代码中的坐标也会改变。选中的顶点和边所在的行会高亮显示。",
               },
               {
-                title: "回到“可视化”",
+                title: "关闭代码",
                 description:
-                  "在图上编辑时，代码中的注释和格式会保留。两边的改动都可以用“撤销”取消。",
+                  "点击“×”或按 T 键，回到只有图的画面。在图上编辑时，代码中的注释和格式会保留。两边的改动都可以用“撤销”取消。",
               },
             ],
           },
@@ -939,13 +938,13 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "paste",
             title: "打开已有的 TikZ 代码",
             navTitle: "打开 TikZ",
-            text: "把从 `\\begin{tikzpicture}` 到 `\\end{tikzpicture}` 的内容粘贴到“加载”或“TikZ”。如果粘贴整篇文档，会读取其中的第一张图。`\\foreach`、`scope`、`right=of` 这样的相对位置以及自定义样式都能识别。",
+            text: "把从 `\\begin{tikzpicture}` 到 `\\end{tikzpicture}` 的内容粘贴到“加载”或 TikZ 面板。如果粘贴整篇文档，会读取其中的第一张图。`\\foreach`、`scope`、`right=of` 这样的相对位置以及自定义样式都能识别。",
           },
           {
             id: "mistakes",
             title: "有未写完或写错的行时",
             navTitle: "修改错误",
-            text: "如果某一行无法识别，会显示行号和修改方法。图保持原样，改好后就会更新。想放弃这些改动时，点击“恢复为图的状态”。",
+            text: "如果某一行无法识别，会显示行号和修改方法。图保持原样，改好后就会更新。如果没改完就关闭代码，图的左上角会出现“未完成的 TikZ”，点击它即可继续。想放弃这些改动时，点击“恢复为图的状态”。",
           },
           {
             id: "limits",

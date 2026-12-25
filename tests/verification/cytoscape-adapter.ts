@@ -16,6 +16,7 @@ import {
   type CytoscapeElementOptions,
 } from "../../features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { syncCytoscapeElements } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
+import { refreshCytoscapeStyle } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import {
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
@@ -807,10 +808,31 @@ function verifySelectionAndArrowStyles() {
         Number(edge.style("underlay-opacity")) === 0,
       "selected edges keep their color and width inside a ring-colored outline",
     );
+    const standsOut = () =>
+      Math.abs(arrowWidth() - unselectedArrowWidth - outlineWidth()) < 1e-6;
     expect(
-      Math.abs(arrowWidth() - unselectedArrowWidth - outlineWidth()) < 1e-6,
+      standsOut(),
       "arrowheads stand out from the outline as far as from an unselected line",
     );
+
+    const selected = styledCy.elements(":selected");
+    const ringWidth = () => parseFloat(String(renamed.style("outline-width")));
+    const ringOffset = () =>
+      parseFloat(String(renamed.style("outline-offset")));
+    expect(
+      ringWidth() === 2 && ringOffset() === 2,
+      "selected nodes have a ring separated from their own border",
+    );
+    for (const zoom of [0.75, 0.4, 0.17, 0.04]) {
+      styledCy.zoom(zoom);
+      refreshCytoscapeStyle(selected);
+      expect(
+        [ringWidth(), ringOffset(), outlineWidth() / 2].every(
+          (size) => size * zoom >= 1.5 - 1e-6 && size * zoom < 2.2,
+        ) && standsOut(),
+        `the selection stays visible at a zoom of ${zoom}`,
+      );
+    }
   } finally {
     styledCy.destroy();
   }
@@ -841,10 +863,8 @@ function verifySelectionAndArrowStyles() {
     "selected nodes should remain identifiable by an outside halo",
   );
   expect(
-    selectedNodeStyle?.["outline-color"] === palette.selectionRing &&
-      Number(selectedNodeStyle?.["outline-width"]) > 0 &&
-      Number(selectedNodeStyle?.["outline-offset"]) > 0,
-    "selected nodes should have a ring separated from their own border",
+    selectedNodeStyle?.["outline-color"] === palette.selectionRing,
+    "selected nodes should have a ring in the color of the selection",
   );
 
   expect(

@@ -102,6 +102,8 @@ export type CytoscapeElementOptions = {
 /** Drawn outside the node border or edge line, so both keep their own colors. */
 const SELECTION_RING_WIDTH = 2;
 const SELECTION_RING_OFFSET = 2;
+/** Zoomed out further, the ring grows so that the selection can still be seen. */
+const SELECTION_RING_MIN_ZOOM = 0.75;
 /** Width Cytoscape draws an arrowhead of scale 1 on a line of EDGE_WIDTH. */
 const ARROWHEAD_WIDTH = 8.7;
 const PREVIEW_EDGE_WIDTH = 3.5;
@@ -357,11 +359,7 @@ export function createGraphCanvasStylesheet(
 ): StylesheetJson {
   const normalArrowScale = clampArrowScale(arrowScale);
   const previewArrowScale = normalArrowScale * PREVIEW_EDGE_ARROW_SCALE;
-  // The arrowhead has to stand out from the outline as far as it normally does
-  // from the line, or the direction gets lost.
-  const selectedArrowScale =
-    normalArrowScale + (SELECTION_RING_WIDTH * 2) / ARROWHEAD_WIDTH;
-
+  const edgeOutlineWidth = growWithRing(SELECTION_RING_WIDTH * 2);
   return [
     {
       selector: "core",
@@ -592,8 +590,8 @@ export function createGraphCanvasStylesheet(
       selector: "node:selected",
       style: cytoscapeStyle({
         "outline-color": palette.selectionRing,
-        "outline-width": SELECTION_RING_WIDTH,
-        "outline-offset": SELECTION_RING_OFFSET,
+        "outline-width": growWithRing(SELECTION_RING_WIDTH),
+        "outline-offset": growWithRing(SELECTION_RING_OFFSET),
         "underlay-color": palette.active,
         "underlay-opacity": palette.activeOpacity,
         "underlay-padding": 5,
@@ -608,8 +606,11 @@ export function createGraphCanvasStylesheet(
         // nodes. There is no gap: whether an underlay is drawn above or below
         // the outline depends on Cytoscape's texture cache.
         "line-outline-color": palette.selectionRing,
-        "line-outline-width": SELECTION_RING_WIDTH * 2,
-        "arrow-scale": selectedArrowScale,
+        "line-outline-width": edgeOutlineWidth,
+        // The arrowhead has to stand out from the outline as far as it normally
+        // does from the line, or the direction gets lost.
+        "arrow-scale": (edge: DrawnElement) =>
+          normalArrowScale + edgeOutlineWidth(edge) / ARROWHEAD_WIDTH,
         "underlay-opacity": 0,
         "z-index": 20,
       }),
@@ -624,6 +625,19 @@ export function createGraphCanvasStylesheet(
       }),
     },
   ];
+}
+
+/** Grows in steps, so that zooming seldom has to draw the selection anew. */
+export function readSelectionRingScale(cy: Core) {
+  const missing = Math.log2(SELECTION_RING_MIN_ZOOM / cy.zoom());
+  return missing > 0 ? 2 ** (Math.ceil(missing * 2) / 2) : 1;
+}
+
+type DrawnElement = { cy: () => Core };
+
+function growWithRing(width: number) {
+  return (element: DrawnElement) =>
+    width * readSelectionRingScale(element.cy());
 }
 
 function sameNumericArray(value: unknown, expected: readonly number[]) {

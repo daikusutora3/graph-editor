@@ -2,16 +2,15 @@ import type { TikzProblem } from "../io/tikz/tikz-picture";
 import type { Locale } from "./locale";
 
 type TikzCopy = {
-  viewLabel: string;
-  views: { visual: string; tikz: string };
-  /** On the tab, while the drawing lacks something that was typed. */
-  waiting: string;
+  title: string;
+  /** Leads back to a text that the drawing cannot follow yet. */
+  unfinished: string;
+  unfinishedHint: string;
   sourceAria: string;
   copy: string;
   copyFailure: string;
-  /** Goes from the export to the TikZ tab. */
+  /** Opens the text from the export. */
   edit: string;
-  note: string;
   emptyNote: string;
   /** For statements that TeX draws and the canvas cannot. */
   notShown: (count: number) => string;
@@ -28,15 +27,14 @@ const CLOSING: Record<string, string> = { "[": "]", "{": "}", "(": ")" };
 
 export const tikzCopy = {
   ja: {
-    viewLabel: "編集方法",
-    views: { visual: "ビジュアル", tikz: "TikZ" },
-    waiting: "図に反映されていないTikZがあります",
+    title: "TikZ",
+    unfinished: "書きかけのTikZ",
+    unfinishedHint: "図に反映されていないTikZがあります",
     sourceAria: "TikZのコード",
     copy: "TikZをコピー",
     copyFailure:
       "コピーできませんでした。コードを選択してコピーするか、「書き出し」からファイルに保存してください。",
     edit: "TikZを編集",
-    note: "図とTikZのどちらを編集しても、もう一方に反映されます。",
     emptyNote:
       "TikZのコードを貼り付けるか、\\node と \\draw を書くと図になります。",
     notShown: (count) =>
@@ -69,15 +67,14 @@ export const tikzCopy = {
     },
   },
   en: {
-    viewLabel: "Editing view",
-    views: { visual: "Visual", tikz: "TikZ" },
-    waiting: "Some TikZ is not in the drawing yet",
+    title: "TikZ",
+    unfinished: "Unfinished TikZ",
+    unfinishedHint: "Some TikZ is not in the drawing yet",
     sourceAria: "TikZ code",
     copy: "Copy TikZ",
     copyFailure:
       "Could not copy. Select the code and copy it, or save it as a file under Export.",
     edit: "Edit TikZ",
-    note: "Edit the drawing or the TikZ code. Each follows the other.",
     emptyNote:
       "Paste TikZ code, or write \\node and \\draw, to make a drawing.",
     notShown: (count) =>
@@ -113,14 +110,13 @@ export const tikzCopy = {
     },
   },
   "zh-Hans": {
-    viewLabel: "编辑方式",
-    views: { visual: "可视化", tikz: "TikZ" },
-    waiting: "有 TikZ 内容尚未反映到图中",
+    title: "TikZ",
+    unfinished: "未完成的 TikZ",
+    unfinishedHint: "有 TikZ 内容尚未反映到图中",
     sourceAria: "TikZ 代码",
     copy: "复制 TikZ",
     copyFailure: "无法复制。请选中代码后复制，或在“导出”中保存为文件。",
     edit: "编辑 TikZ",
-    note: "编辑图或 TikZ 代码，另一方都会同步更新。",
     emptyNote: "粘贴 TikZ 代码，或编写 \\node 和 \\draw，即可生成图。",
     notShown: (count) =>
       `有 ${number(count)} 处内容无法显示在图中，但会保留在 TikZ 代码里。`,

@@ -15,7 +15,6 @@ import {
   type Ref,
 } from "react";
 
-import { fieldFocusWithin, fieldSurface } from "@/components/ui/controls";
 import { cn } from "@/lib/utils";
 
 import {
@@ -197,18 +196,35 @@ export function TikzField({
           end,
           next.slice(start, next.length - (value.length - end)),
         );
+        field.scrollLeft = 0;
       },
     }),
     [reveal],
   );
 
-  // Text that was pasted ends in lines that the field did not have before.
-  useLayoutEffect(() => {
+  const revealCaret = useCallback(() => {
     const field = fieldRef.current;
     if (!field || document.activeElement !== field) return;
     const line = lineAt(field.value, field.selectionEnd);
     reveal({ first: line, last: line });
-  }, [lineCount, reveal]);
+  }, [reveal]);
+
+  // Text that was pasted ends in lines that the field did not have before.
+  useLayoutEffect(revealCaret, [lineCount, revealCaret]);
+
+  // A message or the on-screen keyboard takes room away at the bottom.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    let height = scroller.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const isShorter = scroller.clientHeight < height;
+      height = scroller.clientHeight;
+      if (isShorter) revealCaret();
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [revealCaret]);
 
   const selectedLines = useMemo(
     () =>
@@ -236,57 +252,48 @@ export function TikzField({
 
   return (
     <div
-      className={cn(
-        fieldSurface,
-        fieldFocusWithin,
-        "flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg",
-        problem && "border-[var(--danger)]",
-      )}
+      ref={scrollerRef}
+      className="ge-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto py-2 font-mono text-control leading-5 touch:text-base touch:leading-6"
     >
       <div
-        ref={scrollerRef}
-        className="ge-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto py-2 font-mono text-control leading-5 touch:text-base touch:leading-6"
+        className="relative flex min-h-[calc((var(--ge-code-lines)+1)*1lh)] shrink-0 grow"
+        style={{ "--ge-code-lines": lineCount } as CSSProperties}
       >
-        <div
-          className="relative flex min-h-[calc((var(--ge-code-lines)+1)*1lh)] shrink-0 grow"
-          style={{ "--ge-code-lines": lineCount } as CSSProperties}
-        >
-          {selectedLines.map((lines) => (
-            <LineBand key={lines.first} lines={lines} tone="selected" />
-          ))}
-          {problemLines ? <LineBand lines={problemLines} tone="error" /> : null}
-          <LineNumbers count={lineCount} />
-          <div className="relative min-w-0 flex-1 border-l border-[var(--hair)]">
-            <textarea
-              ref={fieldRef}
-              aria-label={copy.sourceAria}
-              aria-describedby={problem ? errorId : undefined}
-              aria-invalid={problem !== null}
-              autoCapitalize="off"
-              autoComplete="off"
-              autoCorrect="off"
-              className="ge-scrollbar ge-code-field absolute inset-0 block size-full resize-none overflow-x-auto overflow-y-hidden bg-transparent px-2.5 whitespace-pre text-[var(--text)] tabular-nums outline-none"
-              dir="ltr"
-              name="tikz-source"
-              readOnly={text === null}
-              spellCheck={false}
-              translate="no"
-              wrap="off"
-              onBlur={() => onFocusChange(false)}
-              onCompositionEnd={() => {
-                composingRef.current = false;
-                report();
-              }}
-              onCompositionStart={() => {
-                composingRef.current = true;
-              }}
-              onFocus={() => onFocusChange(true)}
-              onInput={(event) =>
-                handleInput((event.nativeEvent as InputEvent).inputType)
-              }
-              onKeyDown={handleKeyDown}
-            />
-          </div>
+        {selectedLines.map((lines) => (
+          <LineBand key={lines.first} lines={lines} tone="selected" />
+        ))}
+        {problemLines ? <LineBand lines={problemLines} tone="error" /> : null}
+        <LineNumbers count={lineCount} />
+        <div className="relative min-w-0 flex-1 border-l border-[var(--hair)]">
+          <textarea
+            ref={fieldRef}
+            aria-label={copy.sourceAria}
+            aria-describedby={problem ? errorId : undefined}
+            aria-invalid={problem !== null}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            className="ge-scrollbar ge-code-field absolute inset-0 block size-full resize-none overflow-x-auto overflow-y-hidden bg-transparent px-2.5 whitespace-pre text-[var(--text)] tabular-nums outline-none"
+            dir="ltr"
+            name="tikz-source"
+            readOnly={text === null}
+            spellCheck={false}
+            translate="no"
+            wrap="off"
+            onBlur={() => onFocusChange(false)}
+            onCompositionEnd={() => {
+              composingRef.current = false;
+              report();
+            }}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onFocus={() => onFocusChange(true)}
+            onInput={(event) =>
+              handleInput((event.nativeEvent as InputEvent).inputType)
+            }
+            onKeyDown={handleKeyDown}
+          />
         </div>
       </div>
     </div>
@@ -334,7 +341,7 @@ const LineNumbers = memo(function LineNumbers({ count }: { count: number }) {
   return (
     <div
       aria-hidden="true"
-      className="relative min-w-9 pr-2 text-right whitespace-pre text-[var(--muted)] tabular-nums select-none"
+      className="relative min-w-9 px-2 text-right whitespace-pre text-[var(--muted)] tabular-nums select-none"
     >
       {Array.from({ length: count }, (_, index) => index + 1).join("\n")}
     </div>

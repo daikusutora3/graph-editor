@@ -1126,6 +1126,9 @@ assert.equal(urls.size, 0);
   const { graphModelToCytoscapeElements } = await import(
     feature("adapters/cytoscape/cytoscape-adapter.ts")
   );
+  const { getCytoscapeElement } = await import(
+    feature("adapters/cytoscape/cytoscape-ids.ts")
+  );
   const { createEmptyGraphModel } = await import(
     feature("core/graph/graph-factory.ts")
   );
@@ -1141,8 +1144,10 @@ assert.equal(urls.size, 0);
   const { cy } = createCalculationCanvas(graph);
   cy.zoom(1.5);
   cy.pan({ x: -1499550, y: 400 });
+  const draggingNodeIdsRef = { current: new Set() };
   const hook = harness(() =>
     useRenderedHitboxes({
+      draggingNodeIdsRef,
       graph,
       mode: "select",
       layout: "desktop",
@@ -1150,8 +1155,30 @@ assert.equal(urls.size, 0);
   );
   hook.render();
   hook.value.hitboxLayerRef.current = { style: { transform: "" } };
-  hook.value.flushRenderedHitboxes(cy);
-  await hook.flush();
+
+  const vertex = getCytoscapeElement(cy, "b");
+  const readGaps = async () => {
+    hook.value.flushRenderedHitboxes(cy);
+    await hook.flush();
+    return hook.value.nodeHitboxes.map(({ gap }) => gap !== undefined);
+  };
+  assert.deepEqual(await readGaps(), [false, false]);
+  const start = { ...vertex.position() };
+  draggingNodeIdsRef.current = new Set(["b"]);
+  vertex.position({ x: start.x - 60, y: start.y });
+  assert.deepEqual(
+    await readGaps(),
+    [false, false],
+    "press areas keep their size while a vertex is dragged",
+  );
+  draggingNodeIdsRef.current = new Set();
+  assert.deepEqual(
+    await readGaps(),
+    [true, true],
+    "press areas of close vertices shrink when the drag ends",
+  );
+  vertex.position(start);
+  assert.deepEqual(await readGaps(), [false, false]);
   cy.on("pan", () => hook.value.panRenderedHitboxes(cy));
   const moved = {
     ...graph,

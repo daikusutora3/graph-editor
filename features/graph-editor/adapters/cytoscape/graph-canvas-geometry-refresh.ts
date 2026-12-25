@@ -5,6 +5,12 @@ type GeometryRefreshCollection = {
   boundingBox: (options: { useCache: false }) => unknown;
 };
 
+/** Applies styles again that depend on more than the elements themselves. */
+export function refreshCytoscapeStyle(elements: CollectionReturnValue) {
+  if (elements.length > 0)
+    (elements as unknown as GeometryRefreshCollection).updateStyle();
+}
+
 export function refreshCytoscapeGeometry(changed: CollectionReturnValue) {
   if (changed.length === 0 || changed.cy().destroyed()) return 0;
 

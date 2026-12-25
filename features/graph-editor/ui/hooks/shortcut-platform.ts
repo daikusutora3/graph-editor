@@ -49,3 +49,7 @@ export function formatModifierShortcut(
 
   return `Ctrl+${shift ? "Shift+" : ""}${key}`;
 }
+
+export function withShortcut(label: string, shortcut?: string) {
+  return shortcut ? `${label} (${shortcut})` : label;
+}

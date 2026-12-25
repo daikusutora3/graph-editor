@@ -166,7 +166,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     nodeHitboxes,
     panRenderedHitboxes,
     updateRenderedHitboxes,
-  } = useRenderedHitboxes({ layout, graph, mode });
+  } = useRenderedHitboxes({ draggingNodeIdsRef, layout, graph, mode });
 
   const {
     edgeRoutingMeta,

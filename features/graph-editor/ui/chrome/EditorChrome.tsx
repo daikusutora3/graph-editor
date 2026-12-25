@@ -12,6 +12,7 @@ import {
   downloadBlob,
   formatTimestamp,
 } from "../../adapters/browser/file-actions";
+import type { GraphSettings } from "../../core/graph/model";
 import { useI18n } from "../../i18n/I18nProvider";
 import {
   type GraphExportFormat,
@@ -51,7 +52,6 @@ import { useEditorPanel } from "./editor-chrome-state";
 import { CanvasHint, Toast } from "./CanvasHint";
 import { EditorPanelShell } from "./EditorPanelShell";
 import { DesktopTopRow, MobileBottomBar, MobileTopRow } from "./EditorToolbar";
-import { EditorViewBar } from "./EditorViewBar";
 import { StorageNotice } from "./StorageNotice";
 import { EmptyState } from "./EmptyState";
 import { useTimedState } from "../hooks/use-timed-state";
@@ -75,6 +75,7 @@ import {
 } from "../panels/StarterPanel";
 import { useThemeMode } from "../theme/theme";
 import { TikzDock } from "../tikz/TikzDock";
+import { UnfinishedTikzButton } from "../tikz/UnfinishedTikzButton";
 
 type StarterView = "paste" | "sample";
 
@@ -221,11 +222,32 @@ export function EditorChrome() {
     [applyManualLayout, close, requestFit, mobile, integrity, setToast],
   );
 
-  const toggleOffsetEdges = useCallback(() => {
-    updateGraphSettings({
-      autoEdgeRouting: !store.get(graphAtom).settings.autoEdgeRouting,
-    });
-  }, [store, updateGraphSettings]);
+  /** A change made in a panel must not stay hidden under that panel. */
+  const showChange = useCallback(() => {
+    if (!mobile) requestFit(store.get(graphAtom), "uncovered");
+  }, [mobile, requestFit, store]);
+
+  const changeSettings = useCallback(
+    (patch: Partial<GraphSettings>) => {
+      updateGraphSettings(patch);
+      // The grid does not show until a vertex is moved.
+      if (!("snapToGrid" in patch)) showChange();
+    },
+    [showChange, updateGraphSettings],
+  );
+
+  const reverseAllEdges = useCallback(() => {
+    reverseAllDirectedEdges();
+    showChange();
+  }, [reverseAllDirectedEdges, showChange]);
+
+  const toggleOffsetEdges = useCallback(
+    () =>
+      changeSettings({
+        autoEdgeRouting: !store.get(graphAtom).settings.autoEdgeRouting,
+      }),
+    [changeSettings, store],
+  );
 
   const handleClear = useCallback(() => {
     if (graphIsEmpty) {
@@ -252,6 +274,14 @@ export function EditorChrome() {
     setToast,
     undoShortcut,
   ]);
+
+  const closeTikz = useCallback(() => {
+    setEditorView("visual");
+    // As with a closed panel, the focus goes to the button that leads there.
+    document
+      .querySelector<HTMLElement>('[data-editor-panel-trigger="export"]')
+      ?.focus({ preventScroll: true });
+  }, [setEditorView]);
 
   const copyExport = useCallback(async () => {
     if (!exportText) return;
@@ -291,17 +321,6 @@ export function EditorChrome() {
     onTogglePanel: toggle,
     onUndo: undo,
   };
-
-  const viewBar = (
-    <EditorViewBar
-      canRedo={canRedo}
-      canUndo={canUndo}
-      mobile={mobile}
-      onCopyFailed={setToast}
-      onRedo={redo}
-      onUndo={undo}
-    />
-  );
 
   const renderPanel = () => {
     if (!visiblePanel) {
@@ -350,8 +369,8 @@ export function EditorChrome() {
               mobile={mobile}
               onCancelClear={() => setClearArmed(false)}
               onClear={handleClear}
-              onReverseAllEdges={() => reverseAllDirectedEdges()}
-              onUpdateSettings={updateGraphSettings}
+              onReverseAllEdges={reverseAllEdges}
+              onUpdateSettings={changeSettings}
             />
           </EditorPanelShell>
         );
@@ -372,8 +391,8 @@ export function EditorChrome() {
               mobile={mobile}
               onCancelClear={() => setClearArmed(false)}
               onClear={handleClear}
-              onReverseAllEdges={() => reverseAllDirectedEdges()}
-              onUpdateSettings={updateGraphSettings}
+              onReverseAllEdges={reverseAllEdges}
+              onUpdateSettings={changeSettings}
             />
           </EditorPanelShell>
         );
@@ -512,25 +531,28 @@ export function EditorChrome() {
             panel={panel}
             theme={theme}
             onOpenStarter={() => openStarter("paste")}
-            viewBar={viewBar}
             onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
             onTogglePanel={toggle}
           />
           {drawing ? <MobileBottomBar {...toolbarProps} /> : null}
         </>
       ) : (
-        <>
-          <DesktopTopRow
-            {...toolbarProps}
-            theme={theme}
-            wide={wide}
-            onOpenStarter={() => openStarter("paste")}
-            onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
-          />
-          {viewBar}
-        </>
+        <DesktopTopRow
+          {...toolbarProps}
+          theme={theme}
+          wide={wide}
+          onOpenStarter={() => openStarter("paste")}
+          onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+        />
       )}
-      {drawing ? null : <TikzDock mobile={mobile} />}
+      {drawing ? (
+        <UnfinishedTikzButton
+          mobile={mobile}
+          onOpen={() => setEditorView("tikz")}
+        />
+      ) : (
+        <TikzDock mobile={mobile} onClose={closeTikz} onCopyFailed={setToast} />
+      )}
 
       <CanvasHint
         cancelKey={showShortcutHints ? "Esc" : undefined}

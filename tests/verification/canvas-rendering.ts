@@ -13,10 +13,12 @@ import { syncCytoscapeElements } from "../../features/graph-editor/adapters/cyto
 import { afterCytoscapeRender } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-render-request";
 import { startVisibleTimeout } from "../../features/graph-editor/adapters/browser/visible-timeout";
 import {
+  edgeLabelHitArea,
   readNodeHitboxes,
   readEdgeLabelHitboxes,
   readRenderedEdgeLabelPosition,
 } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
+import { keepThinLinesWhole } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-thin-lines";
 import { createEdgeLabelHitboxSnapshot } from "../../features/graph-editor/adapters/cytoscape/hitbox-reconciliation";
 import {
   applyCytoscapeRoutingMeta,
@@ -53,9 +55,60 @@ verifyParallelGeometryExpansion();
 verifyBulkElementRemoval();
 verifyLabelDimensions();
 verifySizedLoopGeometry();
+verifyThinLines();
 verifyVisibleDeadline();
 verifyRenderRequestCancellation();
 finish();
+
+/** Draws with the installed canvas renderer, whose methods the app wraps. */
+function verifyThinLines() {
+  const { cy, renderer } = createCalculationCanvas(fixture());
+  const Canvas = cytoscape("renderer", "canvas") as { prototype: object };
+  Object.setPrototypeOf(renderer, Canvas.prototype);
+  cy.nodes().style("border-width", 2);
+  keepThinLinesWhole(cy);
+
+  const strokedPixels = (method: "drawNode" | "drawEdge", scale: number) => {
+    const strokes: number[] = [];
+    const noop = () => {};
+    const context = {
+      lineWidth: 0,
+      getTransform: () => ({ a: scale }),
+      setLineDash: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: noop,
+      ellipse: noop,
+      translate: noop,
+      fill: noop,
+      stroke() {
+        strokes.push(this.lineWidth * scale);
+      },
+    };
+    const element = method === "drawNode" ? cy.nodes() : cy.edges();
+    const draw = (
+      renderer as unknown as Record<string, (...input: unknown[]) => void>
+    )[method]!;
+    draw.call(renderer, context, element.first(), undefined, false);
+    return strokes.map((pixels) => Number(pixels.toFixed(6)));
+  };
+  const edgeWidth = cy.edges().first().numericStyle("width");
+
+  expect(
+    JSON.stringify(strokedPixels("drawEdge", 2)) ===
+      JSON.stringify([edgeWidth * 2]) &&
+      JSON.stringify(strokedPixels("drawNode", 2)) === "[4]",
+    "lines that are wide enough keep their own width",
+  );
+  expect(
+    JSON.stringify(strokedPixels("drawEdge", 0.1)) === "[1]" &&
+      JSON.stringify(strokedPixels("drawNode", 0.1)) === "[1]",
+    "edges and vertex outlines are still a whole pixel wide when zoomed out",
+  );
+  cy.destroy();
+}
 
 function verifyBulkElementRemoval() {
   const graph: GraphModel = {
@@ -1196,9 +1249,12 @@ function verifyLabelDimensions() {
     const short = hitboxes.find((hitbox) => hitbox.id === "ab")!;
     const long = hitboxes.find((hitbox) => hitbox.id === "ac")!;
     expect(
-      short.labelWidth === 44 &&
-        (short.labelHeight ?? 0) > 32 &&
+      (short.labelWidth ?? 0) > 0 &&
+        (short.labelWidth ?? 0) < 44 &&
+        edgeLabelHitArea(short).width === 44 &&
+        (short.labelHeight ?? 0) > 24 &&
         (long.labelWidth ?? 0) > 112 &&
+        edgeLabelHitArea(long).width === long.labelWidth &&
         long.labelHeight === short.labelHeight,
       "zoomed label backgrounds must fit inside targets without a long-label width cap",
     );

@@ -7,9 +7,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type RefObject,
 } from "react";
 
-import type { GraphModel } from "../core/graph/model";
+import type { GraphModel, NodeId } from "../core/graph/model";
 import type { EditorMode } from "../shell/state/editor-state";
 import type { EditorLayout } from "../core/view/types";
 
@@ -17,17 +18,20 @@ import {
   type EdgeLabelHitbox,
   type NodeHitbox,
 } from "../adapters/cytoscape/graph-canvas-hitboxes";
+import { createHitAreaSpacing } from "../adapters/cytoscape/hit-area-spacing";
 import { createRenderedHitboxReader } from "../adapters/cytoscape/rendered-hitbox-reader";
 import { readGraphOutOfView } from "../adapters/cytoscape/graph-canvas-viewport";
 import { readCytoscapeCoordinateOrigin } from "../adapters/cytoscape/cytoscape-coordinates";
 
 type UseRenderedHitboxesOptions = {
+  draggingNodeIdsRef: RefObject<ReadonlySet<NodeId>>;
   graph: GraphModel;
   mode: EditorMode;
   layout: EditorLayout;
 };
 
 export function useRenderedHitboxes({
+  draggingNodeIdsRef,
   graph,
   mode,
   layout,
@@ -39,6 +43,7 @@ export function useRenderedHitboxes({
     [],
   );
   const [isGraphOutOfView, setIsGraphOutOfView] = useState(false);
+  const [spacing] = useState(createHitAreaSpacing);
 
   const hitboxLayerRef = useRef<HTMLDivElement | null>(null);
   const basePanRef = useRef({ x: 0, y: 0, originX: 0, originY: 0 });
@@ -71,9 +76,12 @@ export function useRenderedHitboxes({
         readerRef.current.reader.read(graph, mode === "select");
       const nextGraphOutOfView = readGraphOutOfView(cy, layout);
 
-      setNodeHitboxes(nextNodeHitboxes);
+      const isDragging = draggingNodeIdsRef.current.size > 0;
 
-      if (nextEdgeLabelHitboxes) setEdgeLabelHitboxes(nextEdgeLabelHitboxes);
+      setNodeHitboxes(spacing.nodes(nextNodeHitboxes, isDragging));
+
+      if (nextEdgeLabelHitboxes)
+        setEdgeLabelHitboxes(spacing.edges(nextEdgeLabelHitboxes, isDragging));
 
       setHitboxPan((current) =>
         current.x === nextPan.x &&
@@ -87,7 +95,7 @@ export function useRenderedHitboxes({
         current === nextGraphOutOfView ? current : nextGraphOutOfView,
       );
     },
-    [layout, graph, mode],
+    [draggingNodeIdsRef, layout, graph, mode, spacing],
   );
 
   useLayoutEffect(() => {

@@ -16,7 +16,7 @@ import { focusRing } from "@/components/ui/control-styles";
 import type { Messages } from "../i18n/messages";
 
 import {
-  edgeLabelHitboxWidth,
+  edgeLabelHitArea,
   nodeHitAreaSize,
   type EdgeLabelHitbox,
   type NodeHitbox,
@@ -427,6 +427,8 @@ const SelectEdgeLabelButton = memo(function SelectEdgeLabelButton({
   handlers,
 }: EdgeHitboxProps & { selected: boolean; weighted: boolean }) {
   const { messages } = useI18n();
+  const { labelHeight = 0, labelWidth = 0 } = edge;
+  const area = edgeLabelHitArea(edge);
   return (
     <button
       type="button"
@@ -442,8 +444,9 @@ const SelectEdgeLabelButton = memo(function SelectEdgeLabelButton({
         left: 0,
         top: 0,
         translate: `${edge.x}px ${edge.y}px`,
-        width: edge.labelWidth ?? edgeLabelHitboxWidth(edge.label),
-        height: edge.labelHeight,
+        // A mouse needs less room around the label than a finger.
+        width: `min(${area.width}px, max(var(--edge-label-area), ${labelWidth}px))`,
+        height: `min(${area.height}px, max(var(--edge-label-area), ${labelHeight}px))`,
       }}
       {...edgeHitboxEventProps(edge, handlers)}
     />

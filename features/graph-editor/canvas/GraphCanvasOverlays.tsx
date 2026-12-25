@@ -136,7 +136,7 @@ export function ZoomBadge({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--ge-top-chrome-bottom,64px)+8px)] z-[60] flex justify-center">
+    <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--ge-top-chrome-bottom,64px)+var(--ge-unfinished-tikz-height)+8px)] z-[60] flex justify-center">
       <span
         role="status"
         aria-live="polite"

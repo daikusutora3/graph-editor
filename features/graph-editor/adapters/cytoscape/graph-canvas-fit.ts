@@ -4,8 +4,9 @@ import { clamp } from "../../core/graph/graph-utils";
 import type { EditorLayout } from "../../core/view/types";
 import {
   readEditorChromeInsets,
-  readFloatingTabs,
+  readOpenPanel,
   readTypedLabelAboveKeyboard,
+  readUnfinishedTikzButton,
 } from "../browser/editor-chrome-insets";
 import {
   applyViewport,
@@ -57,7 +58,7 @@ export function fitGraphToCanvas(cy: Core, layout: EditorLayout) {
   return insets?.besidePanel === true;
 }
 
-/** Fits the graph below the view tabs if one of its nodes would be under them. */
+/** Fits the graph below a floating button if one of its nodes would be under it. */
 function fitGraphToFreeArea(cy: Core, layout: EditorLayout, maxZoom?: number) {
   const container = cy.container();
   if (!container) return undefined;
@@ -65,17 +66,17 @@ function fitGraphToFreeArea(cy: Core, layout: EditorLayout, maxZoom?: number) {
     includeCanvasControls: true,
   });
   fitGraphToAvailableViewport(cy, layout, insets, maxZoom);
-  const tabs = readFloatingTabs(container);
-  if (tabs) {
+  const button = readUnfinishedTikzButton(container);
+  if (button) {
     const view = { zoom: cy.zoom(), pan: cy.pan() };
     const isCovered = cy
       .nodes()
-      .some((node) => overlaps(tabs, project(node.boundingBox(), view)));
+      .some((node) => overlaps(button, project(node.boundingBox(), view)));
     if (isCovered)
       fitGraphToAvailableViewport(
         cy,
         layout,
-        { ...insets, top: tabs.y2 },
+        { ...insets, top: button.y2 },
         maxZoom,
       );
   }
@@ -101,6 +102,40 @@ export function makeRoomForGraph(cy: Core, layout: EditorLayout) {
 }
 
 /**
+ * Moves a graph that is completely in view out from under the open panel, where
+ * there is room beside it. The view chosen before stays the one that a resize
+ * goes back to. Returns how to go back at once, or null if nothing has moved.
+ */
+export function uncoverGraph(cy: Core, layout: EditorLayout) {
+  const container = cy.container();
+  const panel = container && readOpenPanel(container);
+  if (!panel) return null;
+  const before = takeSnapshot(cy, layout);
+  const canvas = { x1: 0, y1: 0, x2: before.width, y2: before.height };
+  if (
+    !contains(canvas, project(graphBounds(cy), before)) ||
+    !cy
+      .elements()
+      .some((element) =>
+        overlaps(panel, project(element.boundingBox(), before)),
+      ) ||
+    !readEditorChromeInsets(container, { includeCanvasControls: true })
+      .besidePanel
+  )
+    return null;
+  const last = views.get(cy);
+  const chosen = last
+    ? chosenView(last, before)
+    : { chosen: before, fitted: null };
+  fitGraphToFreeArea(cy, layout, before.zoom);
+  views.set(cy, { ...chosen, current: takeSnapshot(cy, layout) });
+  return () => {
+    applyViewport(cy, before);
+    views.set(cy, { ...chosen, current: before });
+  };
+}
+
+/**
  * Adapts the view to a canvas whose size or toolbars have changed. A fit that
  * nobody has touched is fitted again. Any other view keeps its zoom and its
  * middle, and a graph that was completely in view stays completely in view.
@@ -117,11 +152,7 @@ export function keepGraphInView(cy: Core, layout: EditorLayout) {
   if (sameCanvas(last.current, now)) return null;
 
   const container = cy.container();
-  const moved = !sameView(last.current, now);
-  const chosen = moved
-    ? { ...last.current, zoom: now.zoom, pan: now.pan }
-    : last.chosen;
-  const fitted = moved ? null : last.fitted;
+  const { chosen, fitted } = chosenView(last, now);
   const remember = () =>
     views.set(cy, { chosen, current: takeSnapshot(cy, layout), fitted });
 
@@ -153,6 +184,13 @@ export function keepGraphInView(cy: Core, layout: EditorLayout) {
     fitGraphToFreeArea(cy, layout, chosen.zoom);
   remember();
   return null;
+}
+
+/** The last chosen view, which is the one now if the user has moved it. */
+function chosenView({ chosen, current, fitted }: CanvasView, now: View) {
+  return sameView(current, now)
+    ? { chosen, fitted }
+    : { chosen: { ...current, zoom: now.zoom, pan: now.pan }, fitted: null };
 }
 
 /** Moves the view just enough to show a label that is being typed. */

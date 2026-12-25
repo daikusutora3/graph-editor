@@ -71,6 +71,15 @@ const rules: Rule[] = [
     fix: "use surface.card or surface.inset",
   },
   {
+    id: "covered-by-button",
+    // The code panel is left out, as it stands in for that button.
+    scope: /^features\/graph-editor\/(?:canvas|ui\/chrome)\//,
+    pattern: (line) =>
+      line.includes("var(--ge-top-chrome-bottom,") &&
+      !line.includes("var(--ge-unfinished-tikz-height)"),
+    fix: "start below the button for unfinished TikZ: add var(--ge-unfinished-tikz-height)",
+  },
+  {
     id: "raw-button",
     // Editor UI composes the shared controls; reading pages use components/content.
     scope: /^features\//,

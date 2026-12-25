@@ -1,13 +1,10 @@
 "use client";
 
-import { ArrowLeft, X } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { useI18n } from "../../i18n/I18nProvider";
-import { IconButton } from "@/components/ui/controls";
 import {
   tabbableElements,
   trapFocusKeyDown,
@@ -16,6 +13,7 @@ import type {
   EditorLayout,
   EditorPanel,
 } from "../../shell/state/editor-layout";
+import { PanelHeader } from "./PanelHeader";
 
 type EditorPanelShellProps = {
   bodyClassName?: string;
@@ -60,7 +58,6 @@ export function EditorPanelShell({
   title,
   width,
 }: EditorPanelShellProps) {
-  const { messages } = useI18n();
   const sectionRef = useRef<HTMLElement | null>(null);
   const closedFromCanvasRef = useRef(false);
   const mobile = layout === "mobile";
@@ -298,45 +295,13 @@ export function EditorPanelShell({
               <span className="h-1 w-9 rounded-full bg-[var(--fill-2)]" />
             </div>
           ) : null}
-          <div
-            className={cn(
-              "flex h-12 shrink-0 items-center justify-between border-b border-[var(--hair)] pr-2",
-              back ? "pl-2" : "pl-4",
-            )}
-          >
-            {back ? (
-              <IconButton
-                label={back.label}
-                size="md"
-                tooltipSide="bottom-start"
-                className="mr-1 text-[var(--muted)] hover:text-[var(--text)]"
-                onClick={back.onClick}
-              >
-                <ArrowLeft className="size-4" aria-hidden="true" />
-              </IconButton>
-            ) : null}
-            <span className="mr-auto flex min-w-0 items-baseline gap-2.5">
-              <h2 className="truncate text-sm font-semibold text-[var(--text)]">
-                {title}
-              </h2>
-              {meta ? (
-                <span className="font-mono text-meta font-medium text-[var(--muted)]">
-                  {meta}
-                </span>
-              ) : null}
-            </span>
-            <IconButton
-              data-panel-close="true"
-              label={messages.common.close}
-              size="md"
-              tooltip={`${messages.common.close} (Esc)`}
-              tooltipSide="bottom-end"
-              className="text-[var(--muted)] hover:text-[var(--text)]"
-              onClick={onClose}
-            >
-              <X className="size-4" />
-            </IconButton>
-          </div>
+          <PanelHeader
+            back={back}
+            closeKey="Esc"
+            meta={meta}
+            title={title}
+            onClose={onClose}
+          />
           <div
             className={cn(
               scrollOwner === "body"

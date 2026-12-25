@@ -26,9 +26,9 @@ User guide: <https://graph-editor.daikusutora3.workers.dev/en/guide>
 
 - **Fast graph input**: paste edge lists, adjacency lists, adjacency
   matrices, or TikZ code. The importer auto-detects common formats.
-- **Draw or write TikZ**: switch between the **Visual** and **TikZ** tabs at any
-  time. Drag a node and its coordinates change in the code; edit the code and
-  the drawing follows. Your comments and formatting stay.
+- **Draw or write TikZ**: choose **Edit TikZ** in the export panel to see the
+  code of your drawing. Drag a node and its coordinates change in the code; edit
+  the code and the drawing follows. Your comments and formatting stay.
 - **Built for graph theory**: switch between directed/undirected and
   weighted/unweighted modes, change the index base, allow self-loops, and keep
   multi-edges readable.
@@ -78,7 +78,7 @@ within ±1,000,000,000; out-of-range data is rejected without changing the graph
 
 ### Editing as TikZ
 
-Open the **TikZ** tab at the top left (shortcut `T`) to see the graph as code.
+Choose **Export → TikZ (TeX) → Edit TikZ** (shortcut `T`) to see the graph as code.
 On computers and tablets the code sits beside the drawing; on phones it takes the
 whole screen. Both sides describe the same graph and share one undo history.
 
@@ -87,7 +87,7 @@ whole screen. Both sides describe the same graph and share one undo history.
   highlighted.
 - Typing changes the drawing after a short pause. While a statement is
   incomplete, the drawing keeps its last state and a message names the line.
-- Existing pictures work too: paste one into the tab, or load a `.tex` or
+- Existing pictures work too: paste one into the code, or load a `.tex` or
   `.tikz` file. `\foreach`, `\newcommand`, scopes, styles, relative positions
   (`right=of a`) and `edge` paths are understood.
 - Commands that the canvas cannot show, such as `\fill`, grids or trees written
@@ -109,8 +109,8 @@ special characters are escaped.
 TikZ exports positions, visible labels, colors, arrows, weights, parallel
 edges, loops and bends as editable drawing commands. It uses a print palette
 and TeX fonts; font metrics and automatic routes may differ from the canvas.
-Large layouts are fitted to a 12 cm coordinate span. If you have edited the code
-in the TikZ tab, the export contains your text. Use JSON for backups.
+Large layouts are fitted to a 12 cm coordinate span. If you have edited the
+TikZ code, the export contains your text. Use JSON for backups.
 
 ## Quick Start
 

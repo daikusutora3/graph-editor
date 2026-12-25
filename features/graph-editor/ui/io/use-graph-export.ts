@@ -31,7 +31,7 @@ export function useGraphExport(
   } | null>(null);
   const isTikz =
     enabled && format === "tikz" && graph !== null && graph.nodes.length > 0;
-  // Once there is a text in the TikZ tab, that is the one to export.
+  // Once the graph has been opened as TikZ, that text is the one to export.
   const hasText = useAtomValue(isTikz ? tikzHasTextAtom : noTextAtom);
   const session = useAtomValue(isTikz ? tikzSessionAtom : noSessionAtom);
   useTikzSync(hasText);

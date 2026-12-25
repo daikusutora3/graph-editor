@@ -914,6 +914,47 @@ function lifecycleFixture(canvas) {
   setPanel(false);
   assert.equal(fits, 1, "the refit happens when that panel closes");
 
+  // A change of the settings moves the graph from under the panel.
+  const changeSettings = () => {
+    test.options.fitRequest = { id: ++fitId, graph, scope: "uncovered" };
+    test.hook.render();
+    besidePanel.renderer.render();
+    test.hook.flush();
+  };
+  const view = () => ({ zoom: cy.zoom(), pan: { ...cy.pan() } });
+  const isBeside = () => {
+    const { x1, x2 } = cy.elements().renderedBoundingBox();
+    return x2 < openPanel.left || x1 > openPanel.right;
+  };
+  openPanel = null;
+  test.options.fitRequest = { id: ++fitId, graph };
+  test.hook.render();
+  besidePanel.renderer.render();
+  test.hook.flush();
+  cy.zoom(0.8);
+  cy.pan({ x: 560, y: 260 });
+  const own = view();
+  fits = 0;
+
+  openPanel = panel;
+  setPanel(true);
+  changeSettings();
+  assert(isBeside(), "the changed graph can be seen beside the panel");
+  openPanel = { left: 100, right: 520, top: 78, bottom: 567 };
+  changeSettings();
+  assert(isBeside(), "it steps aside again when another panel covers it");
+  setPanel(false);
+  assert.deepEqual(view(), own, "closing the panel brings the old view back");
+  assert.equal(fits, 0);
+  assert.equal(test.options.panelFitRef.current, null);
+
+  fitBesidePanel();
+  openPanel = { left: 100, right: 480, top: 78, bottom: 567 };
+  changeSettings();
+  assert(isBeside());
+  setPanel(false);
+  assert.equal(fits, 1, "a fit made in between still ends in a full fit");
+
   refit.unmount();
   test.hook.unmount();
 }

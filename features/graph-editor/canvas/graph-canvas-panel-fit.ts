@@ -8,14 +8,19 @@ import { readViewportSignature } from "../adapters/cytoscape/graph-canvas-lifecy
 import type { GraphModel } from "../core/graph/model";
 
 /** The graph and view right after a fit beside an open panel. */
-export type PanelFit = { nodes: GraphModel["nodes"]; viewport: string };
+export type PanelFit = {
+  nodes: GraphModel["nodes"];
+  viewport: string;
+  /** Goes back to the view before, where that was not a fit of its own. */
+  restore?: () => void;
+};
 
 const PRESS_EVENTS = ["pointerdown", "pointerup", "pointercancel"] as const;
 const GRAPH_ELEMENTS =
   "[data-selection-hitboxes], [data-edge-node-hitbox='true']";
 
 /**
- * Gives a graph that was fitted beside a panel the whole canvas once the panel
+ * Gives a graph that was moved beside a panel the whole canvas once the panel
  * closes. The view stays put when the user has moved it, changed the graph, or
  * closed the panel by pressing a vertex or edge.
  */
@@ -65,7 +70,7 @@ export function useRefitAfterPanel({
         latest.graph.nodes === fit?.nodes &&
         readViewportSignature(cy) === fit.viewport
       )
-        latest.fitView();
+        (fit.restore ?? latest.fitView)();
     };
     const press = pressRef.current;
     if (!press) {

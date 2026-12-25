@@ -14,8 +14,7 @@ import type {
   SyncContextSelectionTarget,
 } from "./graph-canvas-types";
 import {
-  EDGE_LABEL_HITBOX_HEIGHT,
-  edgeLabelHitboxWidth,
+  edgeLabelHitArea,
   nodeHitAreaSize,
   type EdgeLabelHitbox,
   type NodeHitbox,
@@ -67,10 +66,7 @@ export function useGraphCanvasContextActions({
       setContextMenuTarget({
         anchorRect: canvasRect(
           edge,
-          {
-            width: edge.labelWidth ?? edgeLabelHitboxWidth(edge.label),
-            height: edge.labelHeight ?? EDGE_LABEL_HITBOX_HEIGHT,
-          },
+          edgeLabelHitArea(edge),
           hitboxLayerRef.current,
         ),
         kind: "edge",

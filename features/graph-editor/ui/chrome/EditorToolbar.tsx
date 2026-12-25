@@ -13,7 +13,6 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
@@ -27,13 +26,13 @@ import {
   Kbd,
   splitGroup,
   splitStart,
-  type ButtonProps,
 } from "@/components/ui/controls";
 import type { ThemeMode } from "../theme/theme";
 import { editorModes } from "./editor-chrome-state";
 import { RangeSelectionMenu } from "./RangeSelectionMenu";
-import { useShortcutPlatform } from "../hooks/shortcut-platform";
+import { useShortcutPlatform, withShortcut } from "../hooks/shortcut-platform";
 import { useEditorChromeBounds } from "./editor-chrome-bounds";
+import { StackedButton, StackedHistoryButtons } from "./StackedButtons";
 
 type ToolbarSharedProps = {
   canRedo: boolean;
@@ -101,11 +100,10 @@ export function DesktopTopRow({
 }
 
 export function MobileTopRow({
-  viewBar,
   onOpenStarter,
   ...props
 }: Pick<ToolbarSharedProps, "panel" | "onTogglePanel"> &
-  ThemeProps & { viewBar: ReactNode; onOpenStarter: () => void }) {
+  ThemeProps & { onOpenStarter: () => void }) {
   const boundsRef = useEditorChromeBounds("top");
   return (
     <div
@@ -122,11 +120,8 @@ export function MobileTopRow({
       <StackedRail
         {...props}
         captionClass="@max-[18rem]/editor:hidden"
-        // In landscape there is room for the tabs between the two bars.
-        className="@min-[38rem]/editor:order-1 @min-[38rem]/editor:ml-auto"
         onOpenStarter={onOpenStarter}
       />
-      {viewBar}
     </div>
   );
 }
@@ -174,7 +169,7 @@ function BrandPill({
             wide
               ? "@max-[76rem]/editor:hidden"
               : mobile
-                ? "hidden"
+                ? "@max-[599px]/editor:hidden"
                 : "@max-[56rem]/editor:hidden",
           )}
         >
@@ -421,18 +416,13 @@ function DesktopRightRail({
 /** Theme and file actions with their names below the icons. */
 function StackedRail({
   captionClass,
-  className,
   panel,
   theme,
   onOpenStarter,
   onToggleTheme,
   onTogglePanel,
 }: Pick<ToolbarSharedProps, "panel" | "onTogglePanel"> &
-  ThemeProps & {
-    captionClass: string;
-    className?: string;
-    onOpenStarter: () => void;
-  }) {
+  ThemeProps & { captionClass: string; onOpenStarter: () => void }) {
   const { messages } = useI18n();
 
   return (
@@ -442,7 +432,6 @@ function StackedRail({
         floating,
         TOP_BAR_HEIGHT,
         "max-w-full flex-nowrap gap-[2px] justify-self-end px-[4px]",
-        className,
       )}
     >
       <StackedButton
@@ -600,44 +589,6 @@ function RailButton({
   );
 }
 
-/** A button in a stacked bar. `above` marks the bar at the bottom of phones. */
-function StackedButton({
-  above = false,
-  captionClass,
-  className,
-  icon: Icon,
-  label,
-  panelTrigger,
-  text = label,
-  tooltip = label,
-  tooltipSide = above ? "top" : "bottom",
-  ...props
-}: Omit<ButtonProps, "children" | "layout" | "size" | "variant"> & {
-  above?: boolean;
-  /** Hides the caption where the bar would not fit, leaving the tooltip. */
-  captionClass?: string;
-  icon: LucideIcon;
-  label: string;
-  panelTrigger?: EditorPanel;
-  /** A shorter caption than the accessible name. */
-  text?: string;
-}) {
-  return (
-    <Button
-      aria-label={label}
-      data-editor-panel-trigger={panelTrigger}
-      layout="stacked"
-      tooltip={tooltip}
-      tooltipSide={tooltipSide}
-      {...props}
-      className={className}
-    >
-      <Icon className="size-icon-lg" aria-hidden="true" />
-      <span className={captionClass}>{text}</span>
-    </Button>
-  );
-}
-
 function StackedModeButtons({
   above = false,
   captionClass,
@@ -682,45 +633,6 @@ function StackedModeButtons({
   });
 }
 
-function StackedHistoryButtons({
-  above = false,
-  canRedo,
-  canUndo,
-  captionClass,
-  redoShortcut,
-  undoShortcut,
-  onRedo,
-  onUndo,
-}: Pick<
-  ToolbarSharedProps,
-  "canRedo" | "canUndo" | "redoShortcut" | "undoShortcut" | "onRedo" | "onUndo"
-> & { above?: boolean; captionClass?: string }) {
-  const { messages } = useI18n();
-
-  return (
-    <>
-      <StackedButton
-        above={above}
-        captionClass={captionClass}
-        disabled={!canUndo}
-        icon={Undo2}
-        label={messages.toolbar.undo}
-        tooltip={withShortcut(messages.toolbar.undo, undoShortcut)}
-        onClick={onUndo}
-      />
-      <StackedButton
-        above={above}
-        captionClass={captionClass}
-        disabled={!canRedo}
-        icon={Redo2}
-        label={messages.toolbar.redo}
-        tooltip={withShortcut(messages.toolbar.redo, redoShortcut)}
-        onClick={onRedo}
-      />
-    </>
-  );
-}
-
 function Divider({ tall = false }: { tall?: boolean }) {
   return (
     <span
@@ -731,8 +643,4 @@ function Divider({ tall = false }: { tall?: boolean }) {
       )}
     />
   );
-}
-
-function withShortcut(label: string, shortcut?: string) {
-  return shortcut ? `${label} (${shortcut})` : label;
 }

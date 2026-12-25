@@ -15,13 +15,28 @@ import type { TikzProblem } from "../../io/tikz/tikz-picture";
 import type { SourceRange } from "../../io/tikz/tikz-source";
 import { graphIsEmptyAtom } from "../../shell/state/graph-atoms";
 import { tikzSessionAtom } from "../../shell/state/tikz-atoms";
+import { TikzDockHeader } from "./TikzDockHeader";
 import { TikzField, type TikzFieldHandle } from "./TikzField";
 
 /** Half-typed text is no mistake yet, so messages wait for a pause. */
 const PAUSE_MS = 1000;
 
+/** What the row below the code says. A limit has no place in the text. */
+type Message = {
+  kind: "problem" | "limit" | "notices" | "empty";
+  text: string;
+};
+
 /** The TikZ text next to the canvas, or in its place on phones. */
-export function TikzDock({ mobile }: { mobile: boolean }) {
+export function TikzDock({
+  mobile,
+  onClose,
+  onCopyFailed,
+}: {
+  mobile: boolean;
+  onClose: () => void;
+  onCopyFailed: (message: string) => void;
+}) {
   const { locale } = useI18n();
   const copy = tikzCopy[locale];
   const errorId = useId();
@@ -33,18 +48,36 @@ export function TikzDock({ mobile }: { mobile: boolean }) {
   const { isTyping, onType, onLeave } = useTyping();
   const noticeRef = useRef(0);
 
-  const text = session?.draft?.text ?? "";
-  const problem = (!isTyping && session?.draft?.problems?.[0]) || null;
-  const message = problem && copy.problem[problem.code](problem.detail);
+  const draft = session?.draft;
+  const problem = (!isTyping && draft?.problems?.[0]) || null;
   // A limit is about the whole text, not about one of its lines.
   const isLocated = problem !== null && problem.end > 0;
-  const error =
-    message && isLocated
-      ? copy.line(lineAt(text, problem.start) + 1, message)
-      : message;
-  const notices =
-    session && !session.draft ? session.document.picture.notices : [];
+  const notices = draft ? [] : (session?.document.picture.notices ?? []);
+  const describe = (): Message | null => {
+    if (problem && draft) {
+      const text = copy.problem[problem.code](problem.detail);
+      return isLocated
+        ? {
+            kind: "problem",
+            text: copy.line(lineAt(draft.text, problem.start) + 1, text),
+          }
+        : { kind: "limit", text };
+    }
+    if (notices.length > 0)
+      return { kind: "notices", text: copy.notShown(notices.length) };
+    return isEmpty ? { kind: "empty", text: copy.emptyNote } : null;
+  };
+  const latest = describe();
+  const message = useSettledMessage(
+    latest,
+    Boolean(draft) && (isTyping || !draft?.problems),
+  );
+  const isError = message?.kind === "problem" || message?.kind === "limit";
 
+  const showProblem = () => {
+    const place = draft?.problems?.[0];
+    if (place) fieldRef.current?.select(placeToFix(place));
+  };
   const showNextNotice = () => {
     const notice = notices[noticeRef.current % notices.length];
     noticeRef.current += 1;
@@ -59,15 +92,20 @@ export function TikzDock({ mobile }: { mobile: boolean }) {
     <section
       // Marks what takes room away from the canvas, which it covers on phones.
       data-editor-dock={mobile ? undefined : ""}
-      aria-label={copy.views.tikz}
+      aria-label={copy.title}
       className={cn(
         surface.floating,
-        "ge-fade-in absolute z-[65] flex flex-col rounded-xl p-2",
+        "ge-code-panel ge-fade-in absolute top-[calc(var(--ge-top-chrome-bottom,70px)+8px)] z-[65] flex flex-col overflow-hidden rounded-xl",
         mobile
-          ? "inset-x-3 top-[calc(var(--ge-top-chrome-bottom,64px)+8px)] bottom-3"
-          : "top-[calc(var(--ge-top-chrome-bottom,70px)+8px)] bottom-4 left-4 w-[var(--ge-dock-width)] pt-[3.25rem] touch:pt-[3.75rem]",
+          ? "inset-x-3 bottom-3"
+          : "bottom-4 left-4 w-[var(--ge-dock-width)]",
       )}
     >
+      <TikzDockHeader
+        mobile={mobile}
+        onClose={onClose}
+        onCopyFailed={onCopyFailed}
+      />
       <TikzField
         ref={fieldRef}
         errorId={errorId}
@@ -78,61 +116,57 @@ export function TikzDock({ mobile }: { mobile: boolean }) {
         }}
         onType={onType}
       />
-      <div
-        data-tikz-status={error ? "error" : "ok"}
-        className={cn(
-          "flex min-h-14 shrink-0 items-center gap-2 px-1 pt-2",
-          !error && notices.length === 0 && "short:hidden",
-        )}
-      >
-        {error ? (
-          <>
+      {message ? (
+        <div
+          data-tikz-status={isError ? "error" : "ok"}
+          className={cn(
+            "flex shrink-0 flex-wrap items-center gap-x-2 border-t border-[var(--hair)] p-1.5",
+            message.kind === "empty" && "short:hidden",
+          )}
+        >
+          {message.kind === "empty" ? (
+            <p className={cn(textStyle.note, "px-2 py-1.5")}>{message.text}</p>
+          ) : (
             <Button
               variant="ghost"
               size="sm"
               wrap
-              className="min-w-0 flex-1 justify-start text-left"
-              disabled={!isLocated}
-              onClick={() =>
-                problem && fieldRef.current?.select(placeToFix(problem))
-              }
+              // Next to a long button, the text keeps a line of its own.
+              className="min-w-0 grow basis-40 justify-start text-left"
+              disabled={message.kind === "limit"}
+              onClick={isError ? showProblem : showNextNotice}
             >
-              <CircleAlert
-                aria-hidden="true"
-                className="size-4 shrink-0 self-start text-[var(--danger)]"
-              />
-              <span id={errorId}>{error}</span>
+              {/* The icon belongs to the first line, however many there are. */}
+              <span className="flex items-start gap-1.5">
+                {isError ? (
+                  <CircleAlert
+                    aria-hidden="true"
+                    className="size-4 text-[var(--danger)]"
+                  />
+                ) : (
+                  <Info aria-hidden="true" className="size-4" />
+                )}
+                <span id={errorId}>{message.text}</span>
+              </span>
             </Button>
+          )}
+          {isError ? (
             <Button
               variant="secondary"
               size="sm"
+              className="ml-auto"
               tooltip={copy.discardHint}
               tooltipSide="top"
               onClick={discard}
             >
               {copy.discard}
             </Button>
-          </>
-        ) : notices.length > 0 ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            wrap
-            className="min-w-0 flex-1 justify-start text-left"
-            onClick={showNextNotice}
-          >
-            <Info aria-hidden="true" className="size-4 shrink-0 self-start" />
-            {copy.notShown(notices.length)}
-          </Button>
-        ) : (
-          <p className={cn(textStyle.note, "px-2")}>
-            {isEmpty ? copy.emptyNote : copy.note}
-          </p>
-        )}
-      </div>
+          ) : null}
+        </div>
+      ) : null}
       {/* While typing, a message must not talk over what is being typed. */}
       <p role="status" className="sr-only">
-        {isFocused ? null : error}
+        {isFocused || !problem ? null : latest?.text}
       </p>
     </section>
   );
@@ -152,6 +186,18 @@ function placeToFix({ code, detail, end, start }: TikzProblem): SourceRange {
     default:
       return { start: end, end };
   }
+}
+
+/**
+ * Keeps the last message while text is being typed or read, so that the row and
+ * with it the height of the code do not change with every key.
+ */
+function useSettledMessage(latest: Message | null, isUnsettled: boolean) {
+  const [settled, setSettled] = useState(latest);
+  if (isUnsettled) return settled;
+  if (settled?.kind !== latest?.kind || settled?.text !== latest?.text)
+    setSettled(latest);
+  return latest;
 }
 
 function useTyping() {
