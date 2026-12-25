@@ -1,7 +1,7 @@
 "use client";
 import { integrityCopy } from "../../i18n/integrity-copy";
 
-import { useAtomValue, useSetAtom, useStore } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TooltipLayer } from "@/components/ui/TooltipLayer";
 
@@ -28,6 +28,7 @@ import {
 import {
   editorLayoutAtom,
   editorModeAtom,
+  editorViewAtom,
 } from "../../shell/state/editor-atoms";
 import type { EditorMode } from "../../shell/state/editor-state";
 import {
@@ -50,6 +51,7 @@ import { useEditorPanel } from "./editor-chrome-state";
 import { CanvasHint, Toast } from "./CanvasHint";
 import { EditorPanelShell } from "./EditorPanelShell";
 import { DesktopTopRow, MobileBottomBar, MobileTopRow } from "./EditorToolbar";
+import { EditorViewBar } from "./EditorViewBar";
 import { StorageNotice } from "./StorageNotice";
 import { EmptyState } from "./EmptyState";
 import { useTimedState } from "../hooks/use-timed-state";
@@ -72,6 +74,7 @@ import {
   StarterSampleBody,
 } from "../panels/StarterPanel";
 import { useThemeMode } from "../theme/theme";
+import { TikzDock } from "../tikz/TikzDock";
 
 type StarterView = "paste" | "sample";
 
@@ -81,6 +84,10 @@ export function EditorChrome() {
   const layout = useAtomValue(editorLayoutAtom);
   const mobile = layout === "mobile";
   const wide = layout === "desktop";
+  const [editorView, setEditorView] = useAtom(editorViewAtom);
+  const drawing = editorView === "visual";
+  // The text beside the canvas takes the canvas's place on phones.
+  const canvasVisible = drawing || !mobile;
   const { close, open, panel, presence, toggle } = useEditorPanel();
   const visiblePanel = presence.value;
   const graphReadAtom = useMemo(
@@ -285,6 +292,17 @@ export function EditorChrome() {
     onUndo: undo,
   };
 
+  const viewBar = (
+    <EditorViewBar
+      canRedo={canRedo}
+      canUndo={canUndo}
+      mobile={mobile}
+      onCopyFailed={setToast}
+      onRedo={redo}
+      onUndo={undo}
+    />
+  );
+
   const renderPanel = () => {
     if (!visiblePanel) {
       return null;
@@ -382,6 +400,14 @@ export function EditorChrome() {
               exportWarning={
                 exportResult.blocked ? integrity.exportBlocked : undefined
               }
+              onEditTikz={
+                drawing
+                  ? () => {
+                      setEditorView("tikz");
+                      close();
+                    }
+                  : undefined
+              }
               onExportFormatChange={(format) => {
                 setExportFormat(format);
               }}
@@ -471,7 +497,7 @@ export function EditorChrome() {
     <>
       <TooltipLayer />
       <StorageNotice />
-      {graph && graphIsEmpty && mode === "select" ? (
+      {graph && graphIsEmpty && mode === "select" && drawing ? (
         <EmptyState
           mobile={mobile}
           onDraw={() => handleModeChange("node")}
@@ -486,25 +512,30 @@ export function EditorChrome() {
             panel={panel}
             theme={theme}
             onOpenStarter={() => openStarter("paste")}
+            viewBar={viewBar}
             onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
             onTogglePanel={toggle}
           />
-          <MobileBottomBar {...toolbarProps} />
+          {drawing ? <MobileBottomBar {...toolbarProps} /> : null}
         </>
       ) : (
-        <DesktopTopRow
-          {...toolbarProps}
-          theme={theme}
-          wide={wide}
-          onOpenStarter={() => openStarter("paste")}
-          onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
-        />
+        <>
+          <DesktopTopRow
+            {...toolbarProps}
+            theme={theme}
+            wide={wide}
+            onOpenStarter={() => openStarter("paste")}
+            onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+          />
+          {viewBar}
+        </>
       )}
+      {drawing ? null : <TikzDock mobile={mobile} />}
 
       <CanvasHint
         cancelKey={showShortcutHints ? "Esc" : undefined}
         mobile={mobile}
-        visible={!visiblePanel && !toast}
+        visible={!visiblePanel && !toast && canvasVisible}
       />
       <Toast message={toast} mobile={mobile} />
 

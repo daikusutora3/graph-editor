@@ -9,6 +9,7 @@ const formatNames: Record<ImportFormatKind, string> = {
   "adjacency-list": "adjacency list",
   "adjacency-matrix": "adjacency matrix",
   json: "Graph Editor JSON document",
+  tikz: "TikZ picture",
 };
 
 const count = (value: number) => value.toLocaleString("en-US");
@@ -59,5 +60,9 @@ export function describeImportWarning(w: ImportWarning): string {
       return `${at}invalid node count.`;
     case "invalid-edge-count":
       return `${at}invalid edge count.`;
+    case "tikz-problem":
+      return `${at}TikZ cannot be read (${w.problem}${w.detail ? `: ${w.detail}` : ""}).`;
+    case "tikz-not-shown":
+      return `${plural(w.count, "TikZ command")} cannot be shown in the drawing.`;
   }
 }

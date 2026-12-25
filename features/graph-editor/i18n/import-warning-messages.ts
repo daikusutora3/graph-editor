@@ -2,6 +2,7 @@ import type { ImportWarning } from "../io/import-types";
 import { describeImportWarning } from "../io/import-warning-text";
 import type { Locale } from "./locale";
 import { messagesByLocale } from "./messages";
+import { tikzCopy } from "./tikz-copy";
 
 export function formatImportWarning(warning: ImportWarning, locale: Locale) {
   return (formatters[locale] ?? formatters.en)(warning);
@@ -9,8 +10,21 @@ export function formatImportWarning(warning: ImportWarning, locale: Locale) {
 
 const count = (value: number) => value.toLocaleString("en-US");
 
+function formatTikzWarning(
+  warning: Extract<ImportWarning, { code: `tikz-${string}` }>,
+  locale: Locale,
+) {
+  const copy = tikzCopy[locale];
+  if (warning.code === "tikz-not-shown") return copy.notShown(warning.count);
+  const text = copy.problem[warning.problem](warning.detail);
+  return warning.line === undefined ? text : copy.line(warning.line, text);
+}
+
 const formatters: Record<Locale, (warning: ImportWarning) => string> = {
-  en: describeImportWarning,
+  en: (w) =>
+    w.code === "tikz-problem" || w.code === "tikz-not-shown"
+      ? formatTikzWarning(w, "en")
+      : describeImportWarning(w),
   ja: (w) => {
     const at = "line" in w ? `${w.line} 行目: ` : "";
 
@@ -57,6 +71,9 @@ const formatters: Record<Locale, (warning: ImportWarning) => string> = {
         return `${at}頂点数が不正です。`;
       case "invalid-edge-count":
         return `${at}辺数が不正です。`;
+      case "tikz-problem":
+      case "tikz-not-shown":
+        return formatTikzWarning(w, "ja");
     }
   },
   "zh-Hans": (w) => {
@@ -105,6 +122,9 @@ const formatters: Record<Locale, (warning: ImportWarning) => string> = {
         return `${at}顶点数无效。`;
       case "invalid-edge-count":
         return `${at}边数无效。`;
+      case "tikz-problem":
+      case "tikz-not-shown":
+        return formatTikzWarning(w, "zh-Hans");
     }
   },
 };

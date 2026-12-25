@@ -7,6 +7,7 @@ import { useGraphCanvasApi } from "../../canvas/GraphCanvasProvider";
 import {
   editorModeAtom,
   editorPanelAtom,
+  editorViewAtom,
 } from "../../shell/state/editor-atoms";
 import { toggleEditorPanel } from "../../shell/state/editor-layout";
 
@@ -50,6 +51,7 @@ export function useGraphEditorShortcuts() {
   const redo = useSetAtom(redoAtom);
   const panel = useAtomValue(editorPanelAtom);
   const setPanel = useSetAtom(editorPanelAtom);
+  const setView = useSetAtom(editorViewAtom);
   const canvas = useGraphCanvasApi();
 
   useEffect(() => {
@@ -109,6 +111,9 @@ export function useGraphEditorShortcuts() {
         case "toggle-panel":
           setPanel(toggleEditorPanel(panel, shortcut.panel));
           return true;
+        case "toggle-view":
+          setView((view) => (view === "tikz" ? "visual" : "tikz"));
+          return true;
         case "fit-view":
           canvas.fitView();
           return true;
@@ -141,6 +146,7 @@ export function useGraphEditorShortcuts() {
     selectAllGraph,
     setMode,
     setPanel,
+    setView,
     undo,
   ]);
 }

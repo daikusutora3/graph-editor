@@ -225,7 +225,9 @@ function HintPill({
     <div
       data-editor-toast={tone === "toast" ? true : undefined}
       className={cn(
-        "pointer-events-none absolute inset-x-3 z-[60] flex justify-center",
+        "pointer-events-none absolute right-[var(--ge-notice-right)] left-[var(--ge-notice-left)] flex justify-center",
+        // A message about the TikZ text has to show above it on phones.
+        tone === "toast" ? "z-[75]" : "z-[60]",
         position,
       )}
     >

@@ -24,7 +24,7 @@ type NodeCreationMetrics = {
   nodeSize: number;
   newNodeWidth: number;
   actionHeight?: number;
-  viewportInsets?: { top: number; bottom: number };
+  viewportInsets?: { top: number; bottom: number; left?: number };
 };
 
 export function createGraphNodeAtPosition(
@@ -77,7 +77,7 @@ export function findNodeCreationPosition(
   const insets = {
     ...baseInsets,
     top: Math.max(baseInsets.top, metrics?.viewportInsets?.top ?? 0),
-
+    left: Math.max(baseInsets.left, metrics?.viewportInsets?.left ?? 0),
     bottom:
       Math.max(baseInsets.bottom, metrics?.viewportInsets?.bottom ?? 0) +
       (layout === "mobile" ? actionHeight + 12 : 0),

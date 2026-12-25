@@ -13,6 +13,7 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
@@ -100,10 +101,11 @@ export function DesktopTopRow({
 }
 
 export function MobileTopRow({
+  viewBar,
   onOpenStarter,
   ...props
 }: Pick<ToolbarSharedProps, "panel" | "onTogglePanel"> &
-  ThemeProps & { onOpenStarter: () => void }) {
+  ThemeProps & { viewBar: ReactNode; onOpenStarter: () => void }) {
   const boundsRef = useEditorChromeBounds("top");
   return (
     <div
@@ -120,8 +122,11 @@ export function MobileTopRow({
       <StackedRail
         {...props}
         captionClass="@max-[18rem]/editor:hidden"
+        // In landscape there is room for the tabs between the two bars.
+        className="@min-[38rem]/editor:order-1 @min-[38rem]/editor:ml-auto"
         onOpenStarter={onOpenStarter}
       />
+      {viewBar}
     </div>
   );
 }
@@ -169,7 +174,7 @@ function BrandPill({
             wide
               ? "@max-[76rem]/editor:hidden"
               : mobile
-                ? "@max-[599px]/editor:hidden"
+                ? "hidden"
                 : "@max-[56rem]/editor:hidden",
           )}
         >
@@ -416,13 +421,18 @@ function DesktopRightRail({
 /** Theme and file actions with their names below the icons. */
 function StackedRail({
   captionClass,
+  className,
   panel,
   theme,
   onOpenStarter,
   onToggleTheme,
   onTogglePanel,
 }: Pick<ToolbarSharedProps, "panel" | "onTogglePanel"> &
-  ThemeProps & { captionClass: string; onOpenStarter: () => void }) {
+  ThemeProps & {
+    captionClass: string;
+    className?: string;
+    onOpenStarter: () => void;
+  }) {
   const { messages } = useI18n();
 
   return (
@@ -432,6 +442,7 @@ function StackedRail({
         floating,
         TOP_BAR_HEIGHT,
         "max-w-full flex-nowrap gap-[2px] justify-self-end px-[4px]",
+        className,
       )}
     >
       <StackedButton

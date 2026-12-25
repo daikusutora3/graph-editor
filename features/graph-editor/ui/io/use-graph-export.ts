@@ -1,5 +1,6 @@
 "use client";
 
+import { atom, useAtomValue } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 import type { GraphModel } from "../../core/graph/model";
 import {
@@ -7,8 +8,16 @@ import {
   exportGraph,
   type GraphExportFormat,
 } from "../../io/export-graph";
+import {
+  tikzHasTextAtom,
+  tikzSessionAtom,
+  type TikzSession,
+} from "../../shell/state/tikz-atoms";
+import { useTikzSync } from "../../workflows/tikz/use-tikz-session";
 
 const emptyResult = { text: "", blocked: false, pending: false };
+const noTextAtom = atom(false);
+const noSessionAtom = atom<TikzSession | null>(null);
 
 export function useGraphExport(
   graph: GraphModel | null,
@@ -20,9 +29,23 @@ export function useGraphExport(
     text: string;
     blocked: boolean;
   } | null>(null);
+  const isTikz =
+    enabled && format === "tikz" && graph !== null && graph.nodes.length > 0;
+  // Once there is a text in the TikZ tab, that is the one to export.
+  const hasText = useAtomValue(isTikz ? tikzHasTextAtom : noTextAtom);
+  const session = useAtomValue(isTikz ? tikzSessionAtom : noSessionAtom);
+  useTikzSync(hasText);
   const result = useMemo(() => {
     if (!enabled || !graph) return emptyResult;
-    if (format === "tikz" && graph.nodes.length > 0) {
+    if (hasText)
+      return session?.graph === graph
+        ? {
+            text: session.document.picture.text,
+            blocked: false,
+            pending: false,
+          }
+        : { text: "", blocked: false, pending: true };
+    if (isTikz) {
       return completed?.graph === graph
         ? { text: completed.text, blocked: completed.blocked, pending: false }
         : { text: "", blocked: false, pending: true };
@@ -36,17 +59,10 @@ export function useGraphExport(
     } catch {
       return { text: "", blocked: true, pending: false };
     }
-  }, [completed, enabled, format, graph]);
+  }, [completed, enabled, format, graph, hasText, isTikz, session]);
 
   useEffect(() => {
-    if (
-      !enabled ||
-      !graph ||
-      format !== "tikz" ||
-      graph.nodes.length === 0 ||
-      completed?.graph === graph
-    )
-      return;
+    if (!isTikz || hasText || completed?.graph === graph) return;
     const task = createGraphExportTask(graph, format);
     let frame = 0;
     let active = true;
@@ -70,6 +86,6 @@ export function useGraphExport(
       active = false;
       cancelAnimationFrame(frame);
     };
-  }, [completed, enabled, format, graph]);
+  }, [completed, format, graph, hasText, isTikz]);
   return result;
 }

@@ -12,6 +12,28 @@
 }
 @custom-variant short (@media (max-height: 480px));
 
+/* The canvas starts right of the TikZ text while that is open. Hints and notices
+   stay clear of the view tabs, which are in the same place without the text. */
+[data-layout] {
+  --ge-dock-width: clamp(22.5rem, 34vw, 34rem);
+  --ge-canvas-left: 0px;
+  --ge-notice-left: 12.5rem;
+  --ge-notice-right: 12.5rem;
+}
+
+[data-layout][data-view="tikz"] {
+  --ge-canvas-left: calc(var(--ge-dock-width) + 1rem);
+  --ge-notice-left: calc(var(--ge-canvas-left) + 0.75rem);
+  --ge-notice-right: 0.75rem;
+}
+
+[data-layout="mobile"],
+[data-layout="mobile"][data-view="tikz"] {
+  --ge-canvas-left: 0px;
+  --ge-notice-left: 0.75rem;
+  --ge-notice-right: 0.75rem;
+}
+
 [data-layout="mobile"] {
   --ge-mobile-toolbar-height: 3.375rem; /* keep in sync with --spacing-bar */
   --ge-mobile-controls-bottom: calc(var(--ge-mobile-toolbar-height) + 28px);
@@ -365,6 +387,13 @@
 
 .ge-scrollbar:hover::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--faint) 45%, transparent);
+}
+
+/* Lines of code run past the edge, so their field scrolls sideways. What is
+   around the field scrolls it up and down. */
+.ge-code-field {
+  overscroll-behavior: contain auto;
+  touch-action: pan-x pan-y;
 }
 
 /* The lower edge of a panel darkens while more content follows, so a panel that
@@ -765,6 +794,15 @@
   }
 
   [data-keyboard-open="true"] .ge-paste-preview {
+    display: none;
+  }
+
+  /* The keyboard leaves room for the tabs, the text and what is wrong with it. */
+  [data-keyboard-open="true"]
+    [data-view="tikz"]
+    [data-editor-chrome-top]
+    > :not([data-editor-view-bar]),
+  [data-keyboard-open="true"] [data-tikz-status="ok"] {
     display: none;
   }
 }

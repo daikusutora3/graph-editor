@@ -29,6 +29,7 @@ const supportedFormats: readonly ImportFormat[] = [
   "adjacency-list",
   "adjacency-matrix",
   "json",
+  "tikz",
 ];
 const legacySections = ["import", "draw", "layouts", "export", "shortcuts"];
 const escaped = (text: string) =>

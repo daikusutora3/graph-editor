@@ -52,16 +52,26 @@ const text = exportGraph(model, "tikz");
 expect(JSON.stringify(model) === before, "export must not mutate the graph");
 expect(!text.includes("unsafe) id"), "model IDs must not enter TeX syntax");
 expect(
-  text.includes("(v0) at (0,0) {A\\_1}"),
-  "escape labels and translate the origin",
+  text.includes("(v0) at (0,2) {A\\_1}"),
+  "escape labels and start at the corner of the picture",
 );
-expect(text.includes("(v1) at (2,-1) {B}"), "invert the canvas Y axis");
-expect(text.includes("(v2) at (1,-2) {}"), "retain isolated, blank nodes");
 expect(
-  text.includes("text=white") && text.includes("draw=ge-red-stroke"),
+  text.includes("(B) at (2,1) {B}"),
+  "name nodes after their labels and let Y point up",
+);
+expect(text.includes("(v1) at (1,0) {}"), "retain isolated, blank nodes");
+expect(
+  text.includes("text=white") && text.includes("draw=ge-red]"),
   "retain colours and contrasting labels",
 );
-expect(text.includes("-{Stealth[scale=1]}"), "directed edges need arrows");
+expect(
+  text.includes(",-{Stealth}},") &&
+    exportGraph(
+      { ...model, settings: { ...model.settings, arrowScale: 1.4 } },
+      "tikz",
+    ).includes(",-{Stealth[scale=1.4]}},"),
+  "directed edges need arrows of the chosen size",
+);
 expect(
   text.includes("{a b}") &&
     text.includes("{custom}") &&
@@ -70,9 +80,9 @@ expect(
 );
 expect(
   text.includes(
-    ".. controls (0.1843,-0.4648) and (0.8509,-0.7981) .. (v1.170)",
+    "(v0) to[out=-68,in=170,out looseness=0.44,in looseness=1.43] node[ge label] {a b} (B);",
   ),
-  "convert an off-centre quadratic bend to cubic controls",
+  "write an off-centre bend with the angles at both ends",
 );
 const straight = exportGraph(
   {
@@ -86,12 +96,8 @@ const straight = exportGraph(
   "tikz",
 );
 expect(
-  straight.includes("(v0.0) .. controls") && straight.includes(".. (v1.180)"),
-  "straight edges must explicitly connect the facing borders, not node centres",
-);
-expect(
-  text.includes("(v0.292) .. controls") && text.includes(".. (v1.170)"),
-  "curved endpoints follow control-point directions with integer degree anchors",
+  straight.includes("\\draw[ge edge] (A) -- (B);"),
+  "straight edges are plain lines between the nodes",
 );
 expect(
   text.includes("loop,out=220,in=140"),
@@ -132,6 +138,34 @@ expect(
   "escape every TeX metacharacter once and preserve Unicode",
 );
 
+const named = exportGraph(
+  {
+    ...createEmptyGraphModel(),
+    nodes: ["1", "1", "v0", "x y", "A1", "\u65e5\u672c"].map(
+      (label, index) => ({
+        id: `node ${index}`,
+        label,
+        order: index,
+        x: index * 80,
+        y: 0,
+      }),
+    ),
+  },
+  "tikz",
+);
+expect(
+  [...named.matchAll(/\\node\[[^\]]*\] \(([^)]*)\)/g)]
+    .map(([, name]) => name)
+    .join(" ") === "v1 v2 v0 v3 A1 v4",
+  "only a unique label that TikZ accepts names its node",
+);
+expect(
+  named.includes(
+    "% Japanese labels need LuaLaTeX with \\usepackage{luatexja}.",
+  ) && !text.includes("LuaLaTeX"),
+  "Japanese labels say what they need",
+);
+
 const hidden = exportGraph(
   {
     ...model,
@@ -169,8 +203,10 @@ const parallel = exportGraph(
   .split("\n")
   .filter((line) => line.includes("\\draw["));
 expect(
-  parallel.length === 2 && parallel[0] !== parallel[1],
-  "automatic parallel edges get distinct paths",
+  parallel.length === 2 &&
+    parallel[0]!.includes("to[bend right=19]") &&
+    parallel[1]!.includes("to[bend left=19]"),
+  "automatic parallel edges bend to both sides",
 );
 
 const huge = exportGraph(
@@ -186,7 +222,7 @@ const huge = exportGraph(
   "tikz",
 );
 expect(
-  huge.includes("(v2) at (12,0)"),
+  huge.includes("(v1) at (12,0)"),
   "large coordinates stay within TeX dimension limits",
 );
 for (const format of [

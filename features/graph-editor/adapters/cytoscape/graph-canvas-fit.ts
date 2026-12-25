@@ -4,6 +4,7 @@ import { clamp } from "../../core/graph/graph-utils";
 import type { EditorLayout } from "../../core/view/types";
 import {
   readEditorChromeInsets,
+  readFloatingTabs,
   readTypedLabelAboveKeyboard,
 } from "../browser/editor-chrome-insets";
 import {
@@ -46,11 +47,7 @@ const views = new WeakMap<Core, CanvasView>();
  * Returns whether a panel narrowed that area.
  */
 export function fitGraphToCanvas(cy: Core, layout: EditorLayout) {
-  const container = cy.container();
-  const insets = container
-    ? readEditorChromeInsets(container, { includeCanvasControls: true })
-    : undefined;
-  fitGraphToAvailableViewport(cy, layout, insets);
+  const insets = fitGraphToFreeArea(cy, layout);
   const snapshot = takeSnapshot(cy, layout);
   views.set(cy, {
     chosen: snapshot,
@@ -58,6 +55,49 @@ export function fitGraphToCanvas(cy: Core, layout: EditorLayout) {
     fitted: graphBounds(cy),
   });
   return insets?.besidePanel === true;
+}
+
+/** Fits the graph below the view tabs if one of its nodes would be under them. */
+function fitGraphToFreeArea(cy: Core, layout: EditorLayout, maxZoom?: number) {
+  const container = cy.container();
+  if (!container) return undefined;
+  const insets = readEditorChromeInsets(container, {
+    includeCanvasControls: true,
+  });
+  fitGraphToAvailableViewport(cy, layout, insets, maxZoom);
+  const tabs = readFloatingTabs(container);
+  if (tabs) {
+    const view = { zoom: cy.zoom(), pan: cy.pan() };
+    const isCovered = cy
+      .nodes()
+      .some((node) => overlaps(tabs, project(node.boundingBox(), view)));
+    if (isCovered)
+      fitGraphToAvailableViewport(
+        cy,
+        layout,
+        { ...insets, top: tabs.y2 },
+        maxZoom,
+      );
+  }
+  return insets;
+}
+
+/** Whether the area that toolbars leave free shows the whole graph. */
+export function isGraphInView(cy: Core, layout: EditorLayout) {
+  const snapshot = takeSnapshot(cy, layout);
+  return contains(snapshot.area, project(graphBounds(cy), snapshot));
+}
+
+/** Zooms out just enough to show elements that were added out of view. */
+export function makeRoomForGraph(cy: Core, layout: EditorLayout) {
+  if (isGraphInView(cy, layout)) return;
+  fitGraphToFreeArea(cy, layout, cy.zoom());
+  const snapshot = takeSnapshot(cy, layout);
+  views.set(cy, {
+    chosen: snapshot,
+    current: snapshot,
+    fitted: graphBounds(cy),
+  });
 }
 
 /**
@@ -110,14 +150,7 @@ export function keepGraphInView(cy: Core, layout: EditorLayout) {
     contains(chosen.area, project(bounds, chosen)) &&
     !contains(now.area, project(bounds, view))
   )
-    fitGraphToAvailableViewport(
-      cy,
-      layout,
-      container
-        ? readEditorChromeInsets(container, { includeCanvasControls: true })
-        : undefined,
-      chosen.zoom,
-    );
+    fitGraphToFreeArea(cy, layout, chosen.zoom);
   remember();
   return null;
 }
@@ -177,6 +210,10 @@ function contains(outer: Box, inner: Box) {
     inner.x2 <= outer.x2 + TOLERANCE_PX &&
     inner.y2 <= outer.y2 + TOLERANCE_PX
   );
+}
+
+function overlaps(a: Box, b: Box) {
+  return a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
 }
 
 function middle(box: Box): Position {

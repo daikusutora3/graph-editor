@@ -41,7 +41,7 @@ export function NodeCreationAction({
         }
       }}
       className={cn(
-        "absolute z-40 flex min-h-0 max-w-[calc(100%-5.25rem)] flex-col gap-[4px] transition-opacity motion-reduce:transition-none",
+        "absolute z-40 flex min-h-0 max-w-[calc(100%-var(--ge-canvas-left)-5.25rem)] flex-col gap-[4px] transition-opacity motion-reduce:transition-none",
         visible
           ? "pointer-events-auto opacity-100"
           : "pointer-events-none opacity-0",
@@ -52,7 +52,7 @@ export function NodeCreationAction({
                 ? "bottom-[calc(var(--ge-mobile-controls-bottom,92px)-6px)]"
                 : "bottom-[var(--ge-mobile-controls-bottom,92px)]",
             )
-          : "bottom-6 left-6",
+          : "bottom-6 left-[calc(var(--ge-canvas-left)+1.5rem)]",
       )}
       style={
         failed

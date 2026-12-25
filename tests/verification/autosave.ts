@@ -20,6 +20,7 @@ import {
   scheduleStoredGraphWrite,
   uninstallStorageFlushListeners,
 } from "../../features/graph-editor/adapters/browser/stored-graph";
+import { TIKZ_STORAGE_KEY } from "../../features/graph-editor/adapters/browser/stored-tikz";
 import { createVerification } from "./harness";
 const { expect, finish } = createVerification("Autosave");
 const original = {
@@ -34,6 +35,8 @@ let locked = false;
 let hold: (() => void) | null = null;
 const storage = {
   getItem: (key: string) => {
+    // The TikZ text beside the graph has a place of its own.
+    if (key === TIKZ_STORAGE_KEY) return null;
     expect(key === GRAPH_STORAGE_KEY, "reads graph storage only");
     return raw;
   },

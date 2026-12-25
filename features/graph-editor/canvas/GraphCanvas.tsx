@@ -34,6 +34,7 @@ import {
   editorLayoutAtom,
   editorModeAtom,
   editorPanelAtom,
+  editorViewAtom,
   rangeSelectionFilterAtom,
   selectionAtom,
 } from "../shell/state/editor-atoms";
@@ -122,6 +123,12 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   const graph = useAtomValue(graphAtom);
   const layout = useAtomValue(editorLayoutAtom);
   const panelOpen = useAtomValue(editorPanelAtom) !== null;
+  const view = useAtomValue(editorViewAtom);
+  // On phones the text takes the place of the canvas instead of a part of it.
+  const covered = view === "tikz" && layout === "mobile";
+  // Beside the text, a wide window has only as much room as a medium one.
+  const barLayout =
+    view === "tikz" && layout === "desktop" ? "compact" : layout;
   const mode = useAtomValue(editorModeAtom);
   const [edgeDraft, setEdgeDraft] = useAtom(edgeDraftAtom);
   const selection = useAtomValue(selectionAtom);
@@ -133,6 +140,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     completeFit,
     notifyViewportSignature,
     notifyExportScaleSignature,
+    notifyRoutedGraph,
   } = useGraphCanvasApi();
   const fitRequest = useGraphCanvasFitRequest();
   const panelFitRef = useRef<PanelFit | null>(null);
@@ -164,8 +172,12 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     edgeRoutingMeta,
     edgeRoutingOptions,
     acceptRoutingMeta,
+    routeGraph,
     routingReady,
   } = useEdgeRoutingMeta(graph);
+  useEffect(() => {
+    if (routingReady) notifyRoutedGraph({ graph, routes: edgeRoutingMeta });
+  }, [edgeRoutingMeta, graph, notifyRoutedGraph, routingReady]);
 
   const elements = useMemo(() => {
     return graphModelToCytoscapeElements(graph, {
@@ -241,6 +253,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     cyRef,
     elements,
     layout,
+    view,
     graph,
     mode,
     fitRequest,
@@ -319,14 +332,20 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     }
   }, [cancelHtmlNodeDrag, mode]);
 
-  const { fitView, maxZoom, minZoom, resetCanvasZoom, zoomCanvas } =
-    useGraphCanvasViewportActions({
-      canZoom: graphHasElements,
-      layout,
-      cyRef,
-      flushRenderedHitboxes,
-      setZoomPercent,
-    });
+  const {
+    fitView,
+    isGraphInView,
+    maxZoom,
+    minZoom,
+    resetCanvasZoom,
+    zoomCanvas,
+  } = useGraphCanvasViewportActions({
+    canZoom: graphHasElements,
+    layout,
+    cyRef,
+    flushRenderedHitboxes,
+    setZoomPercent,
+  });
   useRefitAfterPanel({ cyRef, fitView, graph, panelFitRef, panelOpen });
 
   const editSelectedNode = useCallback(() => {
@@ -366,17 +385,23 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     registerGraphCanvasApi({
       editSelection,
       fitView,
+      isGraphInView,
       exportPng,
       resetZoom: resetCanvasZoom,
+      routeGraph,
+      adoptRoutes: acceptRoutingMeta,
     });
 
     return () => registerGraphCanvasApi(null);
   }, [
+    acceptRoutingMeta,
     editSelection,
     exportPng,
     fitView,
+    isGraphInView,
     registerGraphCanvasApi,
     resetCanvasZoom,
+    routeGraph,
   ]);
 
   const flushModeHitboxesRef = useRef(flushRenderedHitboxes);
@@ -565,8 +590,8 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
       ) : null}
       <div
         data-canvas-ready={renderReady}
-        style={{ visibility: displayReady ? "visible" : "hidden" }}
-        inert={!displayReady}
+        style={{ visibility: displayReady && !covered ? "visible" : "hidden" }}
+        inert={!displayReady || covered}
         className={[
           "relative h-full min-h-0 w-full overflow-hidden bg-[var(--bg)]",
           "touch-none",
@@ -578,7 +603,12 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
         onPointerLeave={edgePointer.leaveCanvas}
         onPointerMove={edgePointer.moveOnCanvas}
       >
-        <div className="pointer-events-none absolute inset-0 [background-image:radial-gradient(circle,var(--grid)_1px,transparent_1.4px)] [background-size:24px_24px]" />
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-0 [background-image:radial-gradient(circle,var(--grid)_1px,transparent_1.4px)] [background-size:24px_24px]",
+            covered && "visible",
+          )}
+        />
         <div
           ref={containerRef}
           className="relative z-10 h-full w-full"
@@ -611,7 +641,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
               <SelectionActionBar
                 graph={graph}
                 selection={selection}
-                layout={layout}
+                layout={barLayout}
                 onSetSelectionColor={setSelectionColor}
                 onReverseEdges={reverseSelectionEdges}
                 onResetEdgeCurve={resetEdgeCurve}
@@ -625,13 +655,13 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
             return (
               <div
                 className={cn(
-                  "pointer-events-none absolute inset-x-4 bottom-4 z-40 grid items-end gap-3",
-                  layout === "compact"
+                  "pointer-events-none absolute right-4 bottom-4 left-[calc(var(--ge-canvas-left)+1rem)] z-40 grid items-end gap-3",
+                  barLayout === "compact"
                     ? "grid-cols-[minmax(0,1fr)_auto]"
                     : "grid-cols-[1fr_auto_1fr]",
                 )}
               >
-                {layout === "desktop" ? <span /> : null}
+                {barLayout === "desktop" ? <span /> : null}
                 <div className="flex min-w-0 justify-center">
                   {selectionBar}
                 </div>

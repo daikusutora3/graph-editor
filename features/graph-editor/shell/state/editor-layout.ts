@@ -26,6 +26,9 @@ export type EditorPanel =
   | "starter"
   | "shortcuts";
 
+/** Where the graph is edited: as a drawing, or as TikZ text beside it. */
+export type EditorView = "visual" | "tikz";
+
 export function toggleEditorPanel(
   current: EditorPanel | null,
   panel: EditorPanel,

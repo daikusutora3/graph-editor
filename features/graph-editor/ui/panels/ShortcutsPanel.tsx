@@ -51,6 +51,7 @@ export function ShortcutsPanel({ platform }: { platform: ShortcutPlatform }) {
         [items.resetZoom, `${mod}0`],
         [items.layouts, "L"],
         [items.settings, ","],
+        [items.tikz, "T"],
         [items.shortcuts, "?"],
       ],
     },

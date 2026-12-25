@@ -13,9 +13,10 @@ import {
   getRustKernelReady,
   subscribeRustKernel,
 } from "../compute/rust-kernel";
+import { runInSlices } from "../compute/run-in-slices";
 import { computeRoutingInWorker } from "../compute/worker-client";
 
-import type { GraphModel } from "../core/graph/model";
+import type { EdgeId, GraphModel } from "../core/graph/model";
 import { withMeasuredNodeGeometry } from "../adapters/browser/node-geometry";
 import { observeCanvasTypography } from "../adapters/browser/canvas-typography";
 import {
@@ -23,6 +24,8 @@ import {
   computeEdgeRouting,
   createEdgeRoutingTask,
   createEdgeRoutingCacheKey,
+  type EdgeRoutingMeta,
+  type EdgeRoutingOptions,
 } from "../core/layout/edge-routing";
 import {
   emptyEdgeRoutingContinuitySnapshot,
@@ -30,7 +33,7 @@ import {
   updateAutomaticRoutingSnapshot,
 } from "../core/layout/edge-routing-continuity";
 
-type RoutingMeta = ReturnType<typeof computeEdgeRouting>;
+type RoutingMeta = ReadonlyMap<EdgeId, EdgeRoutingMeta>;
 
 export function useEdgeRoutingMeta(graph: GraphModel) {
   const kernelReady = useSyncExternalStore(
@@ -96,6 +99,46 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
       );
     },
     [cacheKey, measured, graph],
+  );
+
+  /**
+   * The routes that a graph would get here if it took the place of the current
+   * one. Null once `signal` is aborted.
+   */
+  const routeGraph = useCallback(
+    async (model: GraphModel, signal: AbortSignal) => {
+      const measuredModel = withMeasuredNodeGeometry(model);
+      const base: EdgeRoutingOptions = {
+        mode: model.settings.autoEdgeRouting ? "quality" : "simple",
+      };
+      let options: EdgeRoutingOptions = {
+        ...base,
+        previousMeta: readPreviousAutomaticRoutingMeta(
+          model,
+          routingSnapshotRef.current,
+        ),
+      };
+      for (;;) {
+        const meta: RoutingMeta | null =
+          // Each round finishes edges that the one before had to leave open.
+          // eslint-disable-next-line no-await-in-loop
+          (await computeRoutingInWorker(measuredModel, options, signal)) ??
+          // eslint-disable-next-line no-await-in-loop
+          (await runInSlices(
+            createEdgeRoutingTask(measuredModel, options),
+            signal,
+          ));
+        if (!meta || signal.aborted) return null;
+        const { pendingEdgeIds } = edgeRoutingProgress(meta);
+        if (pendingEdgeIds.length === 0) return meta;
+        options = {
+          ...base,
+          previousMeta: meta,
+          rerouteEdgeIds: new Set(pendingEdgeIds),
+        };
+      }
+    },
+    [],
   );
 
   const restartFallbackRef = useRef<(() => void) | null>(null);
@@ -179,6 +222,7 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
     edgeRoutingMeta,
     edgeRoutingOptions,
     acceptRoutingMeta,
+    routeGraph,
     routingReady:
       cached.key === cacheKey &&
       edgeRoutingProgress(edgeRoutingMeta).pendingEdgeIds.length === 0,

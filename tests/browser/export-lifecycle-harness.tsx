@@ -394,7 +394,7 @@ export async function verifyExportLifecycle() {
     assert(
       tasks.at(-1)?.error &&
         exportButtons().every((button) => button.disabled) &&
-        !output()?.textContent?.includes("\\endgroup"),
+        !output()?.textContent?.includes("\\end{tikzpicture}"),
       "task errors stop generation and leave actions disabled",
     );
     const failedTaskCount = tasks.length;

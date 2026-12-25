@@ -30,6 +30,7 @@ import {
   flushStoredGraphWrite,
 } from "../../adapters/browser/stored-graph";
 import { commandErrorAtom, executeCommandAtom } from "./history-atoms";
+import { leaveTikzDocumentAtom, openTikzTextAtom } from "./tikz-atoms";
 
 const layoutControllerAtom = atom<AbortController | null>(null);
 
@@ -40,15 +41,24 @@ export const clearInteractionStateAtom = atom(null, (_get, set) => {
 
 export const replaceGraphModelAtom = atom(
   null,
-  (_get, set, model: GraphModel) => {
+  (get, set, model: GraphModel) => {
+    const before = get(graphAtom);
     const result = set(executeCommandAtom, replaceModelCommand(model));
     if (result.status === "rejected") return result;
 
+    set(leaveTikzDocumentAtom, before);
     set(editorModeAtom, "select");
     set(clearInteractionStateAtom);
     return result;
   },
 );
+
+/** Opens a TikZ text that can be read. Its graph follows after a moment. */
+export const openTikzAtom = atom(null, (_get, set, text: string) => {
+  set(openTikzTextAtom, text);
+  set(editorModeAtom, "select");
+  set(clearInteractionStateAtom);
+});
 
 export const clearGraphAtom = atom(null, (get, set) => {
   const graph = get(graphAtom);
@@ -203,8 +213,10 @@ export const resolveStorageConflictAtom = atom(
       set(commandErrorAtom, failure);
       return { status: "rejected" as const, ...failure };
     }
+    const before = get(graphAtom);
     const result = set(executeCommandAtom, replaceModelCommand(model));
     if (result.status === "rejected") return result;
+    if (fresh) set(leaveTikzDocumentAtom, before);
     acceptStorageBaseline(raw);
     if (fresh) scheduleStoredGraphWrite(result.graph);
     return result;

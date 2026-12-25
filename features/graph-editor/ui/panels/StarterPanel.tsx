@@ -70,6 +70,7 @@ const importFormatOptions: ImportFormatKind[] = [
   "adjacency-list",
   "adjacency-matrix",
   "json",
+  "tikz",
 ];
 
 export function StarterPasteBody({
@@ -360,7 +361,7 @@ export function StarterPasteFooter({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".txt,.json,text/plain,application/json"
+        accept=".txt,.json,.tex,.tikz,text/plain,text/x-tex,application/json,application/x-tex"
         hidden
         tabIndex={-1}
         aria-hidden="true"

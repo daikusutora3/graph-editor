@@ -26,6 +26,7 @@ export type GraphEditorShortcut =
   | { type: "delete-selection" }
   | { type: "edit-selection" }
   | { type: "toggle-panel"; panel: EditorPanel }
+  | { type: "toggle-view" }
   | { type: "fit-view" }
   | { type: "reset-zoom" }
   | { type: "nudge-selection"; dx: number; dy: number; repeat?: true };
@@ -109,6 +110,10 @@ export function resolveGraphEditorShortcut(
     return { type: "set-mode", mode };
   }
 
+  if (key === "t") {
+    return { type: "toggle-view" };
+  }
+
   if (key === "c") {
     return { type: "cycle-selection-color" };
   }
@@ -157,6 +162,7 @@ export function shouldPreventDefaultForGraphEditorShortcut(
     case "edit-selection":
     case "fit-view":
     case "toggle-panel":
+    case "toggle-view":
       return consumed;
     case "set-mode":
     case "clear-interaction":

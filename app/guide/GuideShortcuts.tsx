@@ -49,6 +49,7 @@ export function GuideShortcuts({ locale }: { locale: AppLocale }) {
         [items.resetZoom, "Ctrl+0"],
         [items.layouts, "L"],
         [items.settings, ","],
+        [items.tikz, "T"],
         [items.shortcuts, "?"],
       ],
     },

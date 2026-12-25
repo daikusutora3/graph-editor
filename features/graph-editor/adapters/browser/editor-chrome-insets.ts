@@ -14,6 +14,9 @@ export type EditorChromeInsets = {
 const MIN_FIT_SPAN = 280;
 const OPEN_PANEL =
   "[data-editor-panel][data-panel-state='open']:not([aria-modal])";
+/** The TikZ text beside the canvas, which narrows it for as long as it is open. */
+const DOCK = "[data-editor-dock]";
+const FLOATING_TABS = "[data-editor-view-bar]:not([data-editor-chrome-top] *)";
 
 export function measureEditorChromeInsets(
   viewport: Rect,
@@ -37,12 +40,17 @@ export function measureEditorChromeInsets(
 export function measureInsetsBesidePanel(
   viewport: AreaRect,
   panel: AreaRect,
-  { top, bottom }: { top: number; bottom: number },
+  { top, bottom, left = 0 }: { top: number; bottom: number; left?: number },
 ): EditorChromeInsets | null {
   const areas = [
-    { top, bottom, left: 0, right: viewport.right - panel.left },
-    { top, bottom, left: panel.right - viewport.left, right: 0 },
-    { top: panel.bottom - viewport.top, bottom, left: 0, right: 0 },
+    { top, bottom, left, right: viewport.right - panel.left },
+    {
+      top,
+      bottom,
+      left: Math.max(left, panel.right - viewport.left),
+      right: 0,
+    },
+    { top: panel.bottom - viewport.top, bottom, left, right: 0 },
   ].map((insets) => ({
     insets,
     width: viewport.width - insets.left - insets.right,
@@ -85,21 +93,42 @@ export function readTypedLabelAboveKeyboard(viewport: HTMLElement) {
   };
 }
 
+/**
+ * Where on the canvas the view tabs float, if they do. They only take up a
+ * corner, so that a graph may well fit next to them.
+ */
+export function readFloatingTabs(viewport: HTMLElement) {
+  const root = viewport.closest("[data-layout]");
+  const tabs = root?.querySelector(FLOATING_TABS)?.getBoundingClientRect();
+  if (!tabs || root?.querySelector(DOCK)) return null;
+  const { left, top } = viewport.getBoundingClientRect();
+  return {
+    x1: tabs.left - left,
+    y1: tabs.top - top,
+    x2: tabs.right - left,
+    y2: tabs.bottom - top,
+  };
+}
+
 export function readEditorChromeInsets(
   viewport: HTMLElement,
   { includeCanvasControls = false } = {},
 ): EditorChromeInsets {
   const root = viewport.closest("[data-layout]");
   const rect = viewport.getBoundingClientRect();
-  const insets = measureEditorChromeInsets(
-    rect,
-    root
-      ?.querySelector<HTMLElement>("[data-editor-chrome-top]")
-      ?.getBoundingClientRect(),
-    root
-      ?.querySelector<HTMLElement>("[data-editor-chrome-bottom]")
-      ?.getBoundingClientRect(),
-  );
+  const dock = root?.querySelector<HTMLElement>(DOCK)?.getBoundingClientRect();
+  const insets: EditorChromeInsets = {
+    ...measureEditorChromeInsets(
+      rect,
+      root
+        ?.querySelector<HTMLElement>("[data-editor-chrome-top]")
+        ?.getBoundingClientRect(),
+      root
+        ?.querySelector<HTMLElement>("[data-editor-chrome-bottom]")
+        ?.getBoundingClientRect(),
+    ),
+    ...(dock?.width ? { left: Math.max(0, dock.right - rect.left) } : {}),
+  };
   if (includeCanvasControls) {
     for (const selector of [
       // Only reserve space while the keyboard-revealed action is showing.

@@ -69,7 +69,7 @@ export function releaseControlFocus(target: EventTarget | null) {
   const active = document.activeElement;
   if (
     !(active instanceof HTMLElement) ||
-    !active.matches(CONTROL_SELECTOR) ||
+    !active.matches(`${CONTROL_SELECTOR},textarea`) ||
     (target instanceof Node && active.contains(target))
   ) {
     return;

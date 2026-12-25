@@ -262,6 +262,7 @@ type Messages = {
       | "resetZoom"
       | "layouts"
       | "settings"
+      | "tikz"
       | "shortcuts",
       string
     >;
@@ -596,9 +597,10 @@ const ja: Messages = {
       "adjacency-list": "隣接リスト",
       "adjacency-matrix": "隣接行列",
       json: "JSON（位置・色・曲げを含む）",
+      tikz: "TikZ (TeX)",
     },
     formatGuides: {
-      auto: "辺リスト・隣接リスト・隣接行列・JSON\u00a0を貼り付けます。形式は自動で判定します。",
+      auto: "辺リスト・隣接リスト・隣接行列・JSON・TikZ\u00a0を貼り付けます。形式は自動で判定します。",
       "contest-edge-list":
         "1行目に「頂点数 辺数」、続く行に辺を「頂点 頂点」で1本ずつ書きます。重み付きは「頂点 頂点 重み」です。",
       "tree-edge-list":
@@ -613,6 +615,7 @@ const ja: Messages = {
       "adjacency-matrix":
         "頂点数と同じ行数・列数の行列を書きます。0 以外の位置に辺を作り、1 以外の値は重みになります。",
       json: "Graph Editor で書き出した JSON\u00a0を貼り付けます。頂点の位置・色・曲げも復元します。",
+      tikz: "\\node\u00a0と \\draw\u00a0で書かれた TikZ\u00a0の図を貼り付けます。元のコードは残り、「TikZ」タブで続きを編集できます。",
     },
     exampleLabel: "例:",
     preview: "プレビュー",
@@ -825,7 +828,7 @@ const ja: Messages = {
     emptyCards: {
       paste: {
         title: "データから作る",
-        body: "辺リスト・行列・JSON",
+        body: "辺リスト・行列・JSON・TikZ",
       },
       sample: {
         title: "サンプルから選ぶ",
@@ -881,6 +884,7 @@ const ja: Messages = {
       resetZoom: "100% に戻す",
       layouts: "配置",
       settings: "設定",
+      tikz: "ビジュアル / TikZ",
       shortcuts: "この一覧",
     },
   },
@@ -1037,9 +1041,10 @@ const en: Messages = {
       "adjacency-list": "Adjacency list",
       "adjacency-matrix": "Adjacency matrix",
       json: "JSON (positions, colors, bends)",
+      tikz: "TikZ (TeX)",
     },
     formatGuides: {
-      auto: "Paste an edge list, adjacency list, adjacency matrix, or JSON. The format is detected automatically.",
+      auto: "Paste an edge list, adjacency list, adjacency matrix, JSON, or TikZ. The format is detected automatically.",
       "contest-edge-list":
         "First line: “vertices edges”. Then one edge per line as “u v”, or “u v weight” for weighted graphs.",
       "tree-edge-list":
@@ -1054,6 +1059,7 @@ const en: Messages = {
       "adjacency-matrix":
         "A square matrix with one row and column per vertex. Non-zero entries become edges; values other than 1 become weights.",
       json: "Paste JSON exported from Graph Editor. Positions, colors, and curves are restored.",
+      tikz: "Paste a TikZ picture made of \\node and \\draw. Its code is kept, and you can go on editing it in the TikZ tab.",
     },
     exampleLabel: "Example:",
     preview: "Preview",
@@ -1268,7 +1274,7 @@ const en: Messages = {
     emptyCards: {
       paste: {
         title: "Start from data",
-        body: "Edge lists, matrices, JSON",
+        body: "Edge lists, matrices, JSON, TikZ",
       },
       sample: {
         title: "Choose a sample",
@@ -1324,6 +1330,7 @@ const en: Messages = {
       resetZoom: "Reset to 100%",
       layouts: "Layout",
       settings: "Settings",
+      tikz: "Visual / TikZ",
       shortcuts: "This list",
     },
   },
@@ -1480,9 +1487,10 @@ const zhHans: Messages = {
       "adjacency-list": "邻接表",
       "adjacency-matrix": "邻接矩阵",
       json: "JSON（含位置、颜色、弯曲）",
+      tikz: "TikZ (TeX)",
     },
     formatGuides: {
-      auto: "粘贴边列表、邻接表、邻接矩阵或 JSON，格式会自动识别。",
+      auto: "粘贴边列表、邻接表、邻接矩阵、JSON 或 TikZ，格式会自动识别。",
       "contest-edge-list":
         "第一行写“顶点数 边数”，之后每行写一条边“顶点 顶点”。带权图写“顶点 顶点 权”。",
       "tree-edge-list":
@@ -1496,6 +1504,7 @@ const zhHans: Messages = {
       "adjacency-matrix":
         "写出行数和列数都等于顶点数的矩阵。非 0 的位置生成边，1 以外的值作为权。",
       json: "粘贴从 Graph Editor 导出的 JSON。会恢复顶点位置、颜色和弯曲。",
+      tikz: "粘贴由 \\node 和 \\draw 写成的 TikZ 图。原代码会保留，可在“TikZ”标签页中继续编辑。",
     },
     exampleLabel: "示例：",
     preview: "预览",
@@ -1702,7 +1711,7 @@ const zhHans: Messages = {
     starterApplyHint: (keys: string) => `${keys} 应用`,
     starterSamplesTitle: "示例",
     emptyCards: {
-      paste: { title: "从数据创建", body: "边列表、矩阵、JSON" },
+      paste: { title: "从数据创建", body: "边列表、矩阵、JSON、TikZ" },
       sample: { title: "选择示例", body: "环、树、网格等" },
       draw: { title: "自己绘制", body: "放置顶点并连接" },
     },
@@ -1751,6 +1760,7 @@ const zhHans: Messages = {
       resetZoom: "重置为 100%",
       layouts: "布局",
       settings: "设置",
+      tikz: "可视化 / TikZ",
       shortcuts: "此列表",
     },
   },

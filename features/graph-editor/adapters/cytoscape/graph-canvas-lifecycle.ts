@@ -13,8 +13,13 @@ import type { GraphModel } from "../../core/graph/model";
 import type { SelectionState } from "../../core/view/types";
 import type { EditorMode } from "../../shell/state/editor-state";
 import type { EditorLayout } from "../../core/view/types";
+import type { EditorView } from "../../shell/state/editor-layout";
 
-import { fitGraphToCanvas, keepGraphInView } from "./graph-canvas-fit";
+import {
+  fitGraphToCanvas,
+  keepGraphInView,
+  makeRoomForGraph,
+} from "./graph-canvas-fit";
 import {
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
@@ -40,6 +45,7 @@ type UseGraphCanvasLifecycleOptions = {
   cyRef: MutableRefObject<Core | null>;
   elements: ReturnType<typeof graphModelToCytoscapeElements>;
   layout: EditorLayout;
+  view: EditorView;
   graph: GraphModel;
   mode: EditorMode;
   selection: SelectionState;
@@ -64,6 +70,7 @@ export function useGraphCanvasLifecycle({
   cyRef,
   elements,
   layout,
+  view,
   graph,
   mode,
   selection,
@@ -255,7 +262,9 @@ export function useGraphCanvasLifecycle({
     if (fitRequest && !shouldFit) completeFit(fitRequest.id);
     const request = ++requestRef.current;
     const fitToGraph = () => {
-      rememberFit(cy, fitGraphToCanvas(cy, layoutRef.current));
+      if (!shouldReveal && fitRequest?.scope === "added")
+        makeRoomForGraph(cy, layoutRef.current);
+      else rememberFit(cy, fitGraphToCanvas(cy, layoutRef.current));
       updateRenderedHitboxesRef.current(cy);
       setZoomPercentRef.current(readZoomPercent(cy));
     };
@@ -331,11 +340,11 @@ export function useGraphCanvasLifecycle({
     }
 
     resizeCytoscapeCanvas(cy);
-    // The new layout has other toolbars, so the free area has changed too.
+    // Other toolbars, or the text beside the canvas, change the free area too.
     keepViewRef.current(cy);
     flushRenderedHitboxesRef.current(cy);
     setZoomPercentRef.current(readZoomPercent(cy));
-  }, [cyRef, layout]);
+  }, [cyRef, layout, view]);
 
   useEffect(() => {
     const cy = cyRef.current;

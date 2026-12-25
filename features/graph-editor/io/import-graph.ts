@@ -6,6 +6,7 @@ import {
 } from "./import-adjacency";
 import { importStructuredEdgeList } from "./import-edge-list";
 import { tryImportLooseEdgeList } from "./import-loose-edge-list";
+import { importTikz, isTikzInput } from "./import-tikz";
 import {
   tryImportParentList,
   tryImportTreeEdgeList,
@@ -88,6 +89,9 @@ function evaluateGraphInputInternal(
   }
 
   const source = createImportSource(readLines(input));
+
+  if (source.lines.length > 0 && isTikzInput(input, options))
+    return importTikz(input, options);
 
   if (source.lines.length === 0) {
     const result = importFailure({ code: "empty-input" }, options);
@@ -240,6 +244,7 @@ function evidenceForFormat(format: ImportFormatKind) {
       "tree-edge-list": "tree-edge-rows",
       "edge-pairs": "edge-rows",
       json: "json-document",
+      tikz: "tikz-picture",
     }[format],
   ] as ImportCandidate["evidence"];
 }

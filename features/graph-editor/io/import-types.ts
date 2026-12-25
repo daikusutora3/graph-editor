@@ -1,4 +1,5 @@
 import type { GraphModel } from "../core/graph/model";
+import type { TikzProblem } from "./tikz/tikz-picture";
 
 type MatrixEntry = { source: number; target: number; value: number };
 export type NumericImportMatrix = {
@@ -20,7 +21,8 @@ export type ImportFormatKind =
   | "edge-pairs"
   | "adjacency-list"
   | "adjacency-matrix"
-  | "json";
+  | "json"
+  | "tikz";
 
 export type ImportWarning =
   | { code: "empty-input" }
@@ -63,7 +65,14 @@ export type ImportWarning =
   | { code: "missing-target"; line: number }
   | { code: "expected-header"; line: number; got: string }
   | { code: "invalid-node-count"; line: number }
-  | { code: "invalid-edge-count"; line: number };
+  | { code: "invalid-edge-count"; line: number }
+  | {
+      code: "tikz-problem";
+      line?: number;
+      problem: TikzProblem["code"];
+      detail: string;
+    }
+  | { code: "tikz-not-shown"; count: number };
 
 export type ImportResult = {
   status?: "success" | "partial" | "failure" | "empty";
@@ -96,7 +105,8 @@ export type ImportDetectionEvidence =
   | "weighted-parent-rows"
   | "tree-edge-rows"
   | "edge-rows"
-  | "json-document";
+  | "json-document"
+  | "tikz-picture";
 
 export type ImportCandidate = {
   formatKind: ImportFormatKind;

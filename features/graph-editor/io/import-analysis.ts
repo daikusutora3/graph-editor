@@ -17,6 +17,7 @@ import {
   type ImportOptions,
   readLines,
 } from "./import-utils";
+import { importTikz, isTikzInput } from "./import-tikz";
 import {
   createImportSource,
   looksLikeWeightedEdgePairs,
@@ -44,6 +45,7 @@ const compatibilityOrder: ImportFormatKind[] = [
   "edge-pairs",
   "weighted-parent-list",
   "json",
+  "tikz",
 ];
 
 export function analyzeGraphInput(
@@ -72,6 +74,8 @@ export function analyzeGraphInput(
   if (options.format === "json" || looksLikeGraphJson(input)) {
     return analyzeGraphJsonModel(parseGraphModelJson(input));
   }
+
+  if (isTikzInput(input, options)) return importTikz(input, options).analysis;
 
   const lines = readLines(input);
   return analyzeGraphSource(createImportSource(lines), options);

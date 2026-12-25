@@ -54,6 +54,7 @@ function formatRows(locale: AppLocale): CodeSample[] {
     "adjacency-list",
     "adjacency-matrix",
     "json",
+    "tikz",
   ];
   return order.map((format) => ({
     title: formats[format],
@@ -91,7 +92,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
               {
                 title: "「読み込み」を開く",
                 description:
-                  "テキストを貼り付けるか、「ファイルを開く」でテキストファイルか Graph Editor の JSON を選びます。",
+                  "テキストを貼り付けるか、「ファイルを開く」でテキスト、.tex、Graph Editor の JSON のどれかを選びます。",
               },
               {
                 title: "形式とプレビューを確認する",
@@ -230,6 +231,54 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
         ],
       },
       {
+        id: "tikz",
+        navTitle: "TikZ で編集",
+        title: "図と TikZ を行き来して編集する",
+        description:
+          "左上の「ビジュアル」と「TikZ」で編集方法を切り替えます。片方を変えると、もう片方にも反映されます。",
+        subsections: [
+          {
+            id: "switch",
+            title: "コードと図を交互に編集する",
+            navTitle: "切り替え方",
+            steps: [
+              {
+                title: "「TikZ」を開く",
+                description:
+                  "左上の「TikZ」を選ぶか T キーを押すと、今の図のコードが開きます。パソコンでは図の左に並び、スマートフォンでは図と入れ替わります。",
+              },
+              {
+                title: "コードか図を変える",
+                description:
+                  "座標・ラベル・辺を書き換えると図が変わります。頂点を動かすと、コードの座標も変わります。選んだ頂点や辺の行には色が付きます。",
+              },
+              {
+                title: "「ビジュアル」に戻る",
+                description:
+                  "コードに書いたコメントや書式は、図を編集しても残ります。どちらの変更も「戻す」で取り消せます。",
+              },
+            ],
+          },
+          {
+            id: "paste",
+            title: "手持ちの TikZ を開く",
+            navTitle: "TikZ を開く",
+            text: "「読み込み」か「TikZ」に、`\\begin{tikzpicture}` から `\\end{tikzpicture}` までを貼り付けます。文書全体を貼り付けると、最初の図を読み取ります。`\\foreach` や `scope`、`right=of` のような相対位置、自分で決めたスタイルも読み取れます。",
+          },
+          {
+            id: "mistakes",
+            title: "書きかけや間違いがあるとき",
+            navTitle: "間違いの直し方",
+            text: "読み取れない行があると、行番号と直し方が出ます。図は直前のまま残り、行を直すと反映されます。書き換えをやめるときは「図の状態に戻す」を押します。",
+          },
+          {
+            id: "limits",
+            title: "図に出ない記述",
+            text: "`grid`、図形の塗りつぶし、破線、線の太さは図に出ませんが、コードにはそのまま残ります。`\\foreach` で並べた頂点の 1 つを図で動かすと、その部分は 1 行ずつの `\\node` に書き直されます。",
+          },
+        ],
+      },
+      {
         id: "export",
         navTitle: "書き出しと保存",
         title: "形式を選んで書き出す",
@@ -258,7 +307,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "tikz",
             title: "TeX 文書に入れるなら TikZ",
             navTitle: "TikZ",
-            text: "「TikZ (TeX)」を選び、コードをコピーするか .tex ファイルで保存します。必要なパッケージはコード冒頭のコメントに書いてあります。日本語のラベルは LuaLaTeX と luatexja で組版してください。",
+            text: "「TikZ (TeX)」を選び、コードをコピーするか .tex ファイルで保存します。保存したファイルは「読み込み」で開けます。必要なパッケージはコード冒頭のコメントに書いてあります。日本語のラベルは LuaLaTeX と luatexja で組版してください。",
           },
           {
             id: "autosave",
@@ -385,7 +434,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
               {
                 title: "Open Load",
                 description:
-                  "Paste text, or use Open file to pick a text file or a Graph Editor JSON file.",
+                  "Paste text, or use Open file to pick a text file, a .tex file, or a Graph Editor JSON file.",
               },
               {
                 title: "Check the format and preview",
@@ -523,6 +572,54 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
         ],
       },
       {
+        id: "tikz",
+        navTitle: "Edit as TikZ",
+        title: "Switch between the drawing and TikZ",
+        description:
+          "Choose Visual or TikZ at the top left. A change in one shows up in the other.",
+        subsections: [
+          {
+            id: "switch",
+            title: "Edit the code and the drawing in turn",
+            navTitle: "Switching",
+            steps: [
+              {
+                title: "Open TikZ",
+                description:
+                  "Choose TikZ at the top left or press T to see the code of your drawing. On desktop it sits beside the drawing; on phones it takes its place.",
+              },
+              {
+                title: "Change the code or the drawing",
+                description:
+                  "Edit a coordinate, label, or edge, and the drawing follows. Move a node, and its coordinate in the code changes. The lines of selected nodes and edges are highlighted.",
+              },
+              {
+                title: "Return to Visual",
+                description:
+                  "Your comments and formatting stay in the code while you draw. Undo takes back changes made on either side.",
+              },
+            ],
+          },
+          {
+            id: "paste",
+            title: "Open TikZ code you already have",
+            navTitle: "Open TikZ code",
+            text: "Paste everything from `\\begin{tikzpicture}` to `\\end{tikzpicture}` into Load or the TikZ tab. If you paste a whole document, its first picture is read. Loops with `\\foreach`, `scope`, relative positions such as `right=of`, and your own styles are supported.",
+          },
+          {
+            id: "mistakes",
+            title: "Unfinished lines and mistakes",
+            navTitle: "Fixing mistakes",
+            text: "If a line cannot be read, the editor shows its number and how to fix it. The drawing stays as it was and follows again once the line is fixed. To give up your changes, choose Back to the drawing.",
+          },
+          {
+            id: "limits",
+            title: "What the drawing does not show",
+            text: "Grids, filled shapes, dashes, and line widths do not appear in the drawing, but they stay in the code. If you move one of the nodes that a `\\foreach` places, that loop is written out as one `\\node` per line.",
+          },
+        ],
+      },
+      {
         id: "export",
         navTitle: "Export and save",
         title: "Export your graph",
@@ -551,7 +648,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "tikz",
             title: "TikZ for TeX documents",
             navTitle: "TikZ",
-            text: "Choose TikZ (TeX), then copy the code or save a .tex file. The packages you need are listed in the comments at the top. Japanese labels need LuaLaTeX with luatexja; other Unicode labels need a suitable engine and fonts.",
+            text: "Choose TikZ (TeX), then copy the code or save a .tex file, which Load can open again. The packages you need are listed in the comments at the top. Japanese labels need LuaLaTeX with luatexja; other Unicode labels need a suitable engine and fonts.",
           },
           {
             id: "autosave",
@@ -675,7 +772,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
               {
                 title: "打开“加载”",
                 description:
-                  "粘贴文本，或用“打开文件”选择文本文件或 Graph Editor 的 JSON。",
+                  "粘贴文本，或用“打开文件”选择文本文件、.tex 文件或 Graph Editor 的 JSON。",
               },
               {
                 title: "检查格式和预览",
@@ -810,6 +907,54 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
         ],
       },
       {
+        id: "tikz",
+        navTitle: "用 TikZ 编辑",
+        title: "在图与 TikZ 之间切换编辑",
+        description:
+          "用左上角的“可视化”和“TikZ”切换编辑方式。改动其中一方，另一方也会更新。",
+        subsections: [
+          {
+            id: "switch",
+            title: "交替编辑代码和图",
+            navTitle: "切换方法",
+            steps: [
+              {
+                title: "打开“TikZ”",
+                description:
+                  "选择左上角的“TikZ”或按 T 键，即可看到当前图的代码。在电脑上，代码显示在图的左侧；在手机上，代码会取代图。",
+              },
+              {
+                title: "修改代码或图",
+                description:
+                  "改动坐标、标签或边，图会随之变化。移动顶点时，代码中的坐标也会改变。选中的顶点和边所在的行会高亮显示。",
+              },
+              {
+                title: "回到“可视化”",
+                description:
+                  "在图上编辑时，代码中的注释和格式会保留。两边的改动都可以用“撤销”取消。",
+              },
+            ],
+          },
+          {
+            id: "paste",
+            title: "打开已有的 TikZ 代码",
+            navTitle: "打开 TikZ",
+            text: "把从 `\\begin{tikzpicture}` 到 `\\end{tikzpicture}` 的内容粘贴到“加载”或“TikZ”。如果粘贴整篇文档，会读取其中的第一张图。`\\foreach`、`scope`、`right=of` 这样的相对位置以及自定义样式都能识别。",
+          },
+          {
+            id: "mistakes",
+            title: "有未写完或写错的行时",
+            navTitle: "修改错误",
+            text: "如果某一行无法识别，会显示行号和修改方法。图保持原样，改好后就会更新。想放弃这些改动时，点击“恢复为图的状态”。",
+          },
+          {
+            id: "limits",
+            title: "图中不显示的内容",
+            text: "`grid`、填充的图形、虚线和线宽不会显示在图中，但会原样留在代码里。如果在图上移动用 `\\foreach` 排列的某个顶点，这部分会改写成每行一个 `\\node`。",
+          },
+        ],
+      },
+      {
         id: "export",
         navTitle: "导出与保存",
         title: "选择格式导出",
@@ -837,7 +982,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "tikz",
             title: "放进 TeX 文档时用 TikZ",
             navTitle: "TikZ",
-            text: "选择“TikZ (TeX)”，复制代码或保存为 .tex 文件。需要的宏包写在代码开头的注释里。中文等标签需要支持这些字符的引擎和字体。",
+            text: "选择“TikZ (TeX)”，复制代码或保存为 .tex 文件，之后可从“加载”打开。需要的宏包写在代码开头的注释里。中文等标签需要支持这些字符的引擎和字体。",
           },
           {
             id: "autosave",

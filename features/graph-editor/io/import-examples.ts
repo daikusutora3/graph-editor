@@ -22,10 +22,24 @@ export const IMPORT_FORMAT_EXAMPLES: Record<ImportFormat, string> = {
     null,
     2,
   ),
+  tikz: [
+    "\\begin{tikzpicture}[every node/.style={circle,draw}]",
+    "  \\node (1) at (0,0) {1};",
+    "  \\node (2) at (2,1) {2};",
+    "  \\node (3) at (2,-1) {3};",
+    "  \\draw (1) -- (2) -- (3);",
+    "\\end{tikzpicture}",
+  ].join("\n"),
 };
 
+const FIXED_EXAMPLES = new Set<ImportFormat>([
+  "json",
+  "adjacency-matrix",
+  "tikz",
+]);
+
 export function getImportExample(format: ImportFormat, indexBase: 0 | 1) {
-  if (indexBase === 0 || format === "json" || format === "adjacency-matrix")
+  if (indexBase === 0 || FIXED_EXAMPLES.has(format))
     return IMPORT_FORMAT_EXAMPLES[format];
   if (format === "weighted-parent-list") return "4\n1 5\n1 3\n3 2";
   return IMPORT_FORMAT_EXAMPLES[format].replace(/\d+/g, (number, offset) => {

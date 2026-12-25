@@ -4,7 +4,10 @@ import type { Core } from "cytoscape";
 import type { MutableRefObject } from "react";
 import { useCallback } from "react";
 
-import { fitGraphToCanvas } from "../adapters/cytoscape/graph-canvas-fit";
+import {
+  fitGraphToCanvas,
+  isGraphInView as readGraphInView,
+} from "../adapters/cytoscape/graph-canvas-fit";
 import {
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
@@ -48,6 +51,11 @@ export function useGraphCanvasViewportActions({
     syncViewportAfterZoom(cy);
   }, [layout, cyRef, syncViewportAfterZoom]);
 
+  const isGraphInView = useCallback(
+    () => cyRef.current !== null && readGraphInView(cyRef.current, layout),
+    [layout, cyRef],
+  );
+
   const zoomCanvas = useCallback(
     (direction: -1 | 1) => {
       const cy = cyRef.current;
@@ -81,6 +89,7 @@ export function useGraphCanvasViewportActions({
 
   return {
     fitView,
+    isGraphInView,
     maxZoom: MAX_CANVAS_ZOOM,
     minZoom: MIN_CANVAS_ZOOM,
     resetCanvasZoom,

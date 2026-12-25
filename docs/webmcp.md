@@ -15,7 +15,7 @@ WebMCP はツールを公開する仕組みであり、それ自体が AI エー
 - `get_graph_summary`: 件数、設定、現在の選択、Undo／Redo の可否と対象の操作名、保存状態、更新確認用の `revision` を取得します。`section` に `nodes` または `edges` を指定すると要素を最大10件ずつ取得でき、続きがあれば `nextOffset` が返ります。応答が大きくなる場合は1ページの件数がさらに減ります。選択 ID は一部のみ表示する場合があり、`nodeIdsTruncated` / `edgeIdsTruncated` で判別できます。後続ページに最初の `revision` を `expectedRevision` として渡すと、途中の編集を検知できます。選択、履歴と保存状態はグラフの revision とは独立に変わります。
 - `find_graph_elements`: ID・ラベル・両端または色・重み・隣接関係の条件で要素を探し、該当件数とページを返します。画面の選択は変更しません。重複ラベルや平行辺は候補を返し、対象を勝手に選びません。各応答は最大12,000文字です。
 - `get_incident_edges`: 指定した頂点につながる辺と相手の頂点を取得します。有向グラフでは入辺・出辺を指定でき、平行辺は別々に、自己ループは1件として返します。ページングと revision の照合に対応し、応答は最大12,000文字です。
-- `get_graph`: グラフ全体をテキストで取得します。`format` は省略時 `json`、ほかに `edge-list`、`adjacency-list`、`adjacency-matrix`、`tikz` を指定できます。JSON は座標や色などを保持します。数値形式に変換した結果、元の頂点ラベルが連番に置き換わる場合は `nodeLabelsRenumbered` が `true` になります。通常の応答が16,000文字を超える場合は全文を返さず、完全な書き出しが必要なときに `allowLargeOutput: true` で明示的に取得できます。
+- `get_graph`: グラフ全体をテキストで取得します。`format` は省略時 `json`、ほかに `edge-list`、`adjacency-list`、`adjacency-matrix`、`tikz` を指定できます。JSON は座標や色などを保持します。`tikz` はグラフから書き起こしたコードで、「TikZ」タブで書き加えた内容は含みません。数値形式に変換した結果、元の頂点ラベルが連番に置き換わる場合は `nodeLabelsRenumbered` が `true` になります。通常の応答が16,000文字を超える場合は全文を返さず、完全な書き出しが必要なときに `allowLargeOutput: true` で明示的に取得できます。
 - `replace_graph`: グラフ全体を入力データで置き換えます。`input`、入力形式の `format`、最新の `revision` を渡す `expectedRevision` が必要です。形式は `json`、`contest-edge-list`、`tree-edge-list`、`parent-list`、`weighted-parent-list`、`edge-pairs`、`adjacency-list`、`adjacency-matrix` から明示します。テキスト形式では `directed`、`weighted`、`indexBase` も指定できます。
 - `add_node`: 既存の頂点を動かさずに頂点を追加します。ラベルや座標を指定でき、座標を省略した場合は他の頂点と重ならない位置を探します。
 - `add_graph_elements`: 複数の頂点と辺を一度に追加します。新しく作る頂点も一意なラベルで辺の端点に指定できます。全対象と制約が有効な場合に1回の操作として追加します。

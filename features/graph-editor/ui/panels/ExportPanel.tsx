@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCopy, Download } from "lucide-react";
+import { ClipboardCopy, Download, SquarePen } from "lucide-react";
 import { memo, useId, useMemo } from "react";
 
 import {
@@ -13,6 +13,7 @@ import {
 
 import { integrityCopy } from "../../i18n/integrity-copy";
 import { inputGuidanceCopy } from "../../i18n/input-guidance-copy";
+import { tikzCopy } from "../../i18n/tikz-copy";
 import {
   GRAPH_EXPORT_FORMATS,
   type GraphExportFormat,
@@ -28,12 +29,15 @@ export function ExportPanelBody({
   exportText,
   exportWarning,
   pending,
+  onEditTikz,
   onExportFormatChange,
 }: {
   exportFormat: GraphExportFormat;
   exportText: string;
   exportWarning?: string;
   pending: boolean;
+  /** Set where the TikZ text is not open already. */
+  onEditTikz?: () => void;
   onExportFormatChange: (format: GraphExportFormat) => void;
 }) {
   const { messages, locale } = useI18n();
@@ -69,6 +73,12 @@ export function ExportPanelBody({
             </option>
           ))}
         </Select>
+        {exportFormat === "tikz" && onEditTikz ? (
+          <Button size="sm" variant="secondary" onClick={onEditTikz}>
+            <SquarePen className="size-3.5 shrink-0" aria-hidden="true" />
+            {tikzCopy[locale].edit}
+          </Button>
+        ) : null}
       </div>
       {exportWarning ? <Notice>{exportWarning}</Notice> : null}
       <div className="flex min-h-0 flex-col gap-1.5">

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ImportWarning } from "../../io/import-types";
-import { useAtomValue } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import {
   useCallback,
   useEffect,
@@ -16,6 +16,7 @@ import { getImportExample } from "../../io/import-examples";
 import { initializeRustKernel } from "../../compute/rust-kernel";
 import type { ImportFormat, ImportOptions } from "../../io/import-utils";
 import type { ImportEvaluation } from "../../io/import-types";
+import { openTikzAtom } from "../../shell/state/editor-actions";
 import { graphSettingsAtom } from "../../shell/state/graph-atoms";
 import { useDebouncedValue } from "../../ui/hooks/use-debounced-value";
 
@@ -40,6 +41,7 @@ export function useGraphStarterState({
 }: GraphStarterStateOptions) {
   const graphSettings = useAtomValue(graphSettingsAtom);
   const applyGraphModel = useApplyGraphModel();
+  const openTikz = useSetAtom(openTikzAtom);
   const [inputText, setInputText] = useState("");
   const [issues, setIssues] = useState<ImportWarning[]>([]);
   const [importFormat, setImportFormat] = useState<ImportFormat>("auto");
@@ -126,12 +128,12 @@ export function useGraphStarterState({
       return;
     }
 
-    if (applyGraphModel(result.model)) {
-      setInputText("");
-      setImportFormat("auto");
-      importFormatRef.current = "auto";
-      close();
-    }
+    if (currentAnalysis.recommendedFormat === "tikz") openTikz(text);
+    else if (!applyGraphModel(result.model)) return;
+    setInputText("");
+    setImportFormat("auto");
+    importFormatRef.current = "auto";
+    close();
   };
 
   const setInput = (value: string) => {

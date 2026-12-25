@@ -1,37 +1,18 @@
-% Graph Editor: TikZ picture (labels are literal text, not TeX commands).
 % Add to your document preamble:
 % \usepackage{tikz}
 % \usetikzlibrary{arrows.meta,shapes.misc}
-% Then paste this picture or use \input{graph.tex} inside the document.
-% For Japanese labels, use LuaLaTeX with \usepackage{luatexja}.
-% Other Unicode characters require an engine and fonts that support them.
-\begingroup
-\definecolor{ge-paper-fill}{HTML}{FFFFFF}
-\definecolor{ge-paper-stroke}{HTML}{334155}
-\definecolor{ge-white-fill}{HTML}{FFFFFF}
-\definecolor{ge-white-stroke}{HTML}{334155}
-\definecolor{ge-black-fill}{HTML}{111827}
-\definecolor{ge-black-stroke}{HTML}{111827}
-\definecolor{ge-red-fill}{HTML}{FEE2E2}
-\definecolor{ge-red-stroke}{HTML}{B91C1C}
-\definecolor{ge-yellow-fill}{HTML}{FEF3C7}
-\definecolor{ge-yellow-stroke}{HTML}{92400E}
-\definecolor{ge-blue-fill}{HTML}{DBEAFE}
-\definecolor{ge-blue-stroke}{HTML}{1D4ED8}
-\definecolor{ge-green-fill}{HTML}{DCFCE7}
-\definecolor{ge-green-stroke}{HTML}{15803D}
-\definecolor{ge-pink-fill}{HTML}{FCE7F3}
-\definecolor{ge-pink-stroke}{HTML}{BE185D}
 \begin{tikzpicture}[x=1cm,y=1cm,
-  ge vertex/.style={draw,line width=0.6pt,inner sep=2pt,outer sep=0.3pt,font=\small},
-  ge edge/.style={line width=0.6pt},
-  ge label/.style={fill=white,text=black,inner sep=1.5pt,font=\small}]
-  \node[ge vertex,circle,minimum width=0.6cm,minimum height=0.6cm,fill=ge-paper-fill,draw=ge-paper-stroke,text=black] (v0) at (1.0625,0) {1};
-  \node[ge vertex,circle,minimum width=0.6cm,minimum height=0.6cm,fill=ge-paper-fill,draw=ge-paper-stroke,text=black] (v1) at (0,-0.875) {2};
-  \node[ge vertex,circle,minimum width=0.6cm,minimum height=0.6cm,fill=ge-paper-fill,draw=ge-paper-stroke,text=black] (v2) at (2,-0.875) {3};
-  \node[ge vertex,circle,minimum width=0.6cm,minimum height=0.6cm,fill=ge-paper-fill,draw=ge-paper-stroke,text=black] (v3) at (2,-1.75) {4};
-  \draw[ge edge,draw=ge-paper-stroke] (v0.219) .. controls (0.7083,-0.2917) and (0.3542,-0.5833) .. (v1.39) node[ge label,midway] {5};
-  \draw[ge edge,draw=ge-paper-stroke] (v0.317) .. controls (1.375,-0.2917) and (1.6875,-0.5833) .. (v2.137) node[ge label,midway] {2};
-  \draw[ge edge,draw=ge-paper-stroke] (v2.270) .. controls (2,-1.1667) and (2,-1.4583) .. (v3.90) node[ge label,midway] {7};
+  ge vertex/.style={rounded rectangle,draw=ge-ink,fill=white,minimum size=0.6cm,line width=0.6pt,inner sep=2pt,outer sep=0.3pt,font=\small},
+  ge edge/.style={draw=ge-ink,line width=0.6pt},
+  ge label/.style={fill=white,inner sep=1.5pt,font=\small}]
+  \definecolor{ge-ink}{HTML}{334155}
+
+  \node[ge vertex] (1) at (1.06,1.75) {1};
+  \node[ge vertex] (2) at (0,0.88) {2};
+  \node[ge vertex] (3) at (2,0.88) {3};
+  \node[ge vertex] (4) at (2,0) {4};
+
+  \draw[ge edge] (1) -- node[ge label] {5} (2);
+  \draw[ge edge] (1) -- node[ge label] {2} (3);
+  \draw[ge edge] (3) -- node[ge label] {7} (4);
 \end{tikzpicture}
-\endgroup

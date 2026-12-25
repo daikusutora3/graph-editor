@@ -102,7 +102,7 @@ export function StorageNoticeContent({
   return (
     <aside
       data-storage-notice={state.status}
-      className="ge-panel pointer-events-auto absolute inset-x-3 top-[calc(var(--ge-top-chrome-bottom,68px)+12px)] z-[70] mx-auto max-h-[calc(100%-var(--ge-top-chrome-bottom,68px)-var(--ge-mobile-controls-bottom,16px)-20px)] max-w-xl overflow-y-auto overscroll-contain rounded-xl p-3 text-xs leading-relaxed text-[var(--text)]"
+      className="ge-panel pointer-events-auto absolute top-[calc(var(--ge-top-chrome-bottom,68px)+12px)] right-[var(--ge-notice-right)] left-[var(--ge-notice-left)] z-[70] mx-auto max-h-[calc(100%-var(--ge-top-chrome-bottom,68px)-var(--ge-mobile-controls-bottom,16px)-20px)] max-w-xl overflow-y-auto overscroll-contain rounded-xl p-3 text-xs leading-relaxed text-[var(--text)]"
     >
       <div role="status">
         {needsStorageAttention ? (

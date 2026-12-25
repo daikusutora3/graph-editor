@@ -186,7 +186,7 @@ const texSamples = {
   spacing: "\\begin{tikzpicture}[x=1cm,y=1.6cm,",
   resize: "\\resizebox{0.6\\linewidth}{!}{\\input{graph.tex}}",
   styles:
-    "\\begin{tikzpicture}[x=1cm,y=1cm,\n  ge vertex/.style={draw,line width=0.6pt,inner sep=2pt,outer sep=0.3pt,font=\\small},\n  ge edge/.style={line width=0.6pt},\n  ge label/.style={fill=white,text=black,inner sep=1.5pt,font=\\small}]",
+    "\\begin{tikzpicture}[x=1cm,y=1cm,\n  ge vertex/.style={rounded rectangle,draw=ge-ink,fill=white,minimum size=0.6cm,line width=0.6pt,inner sep=2pt,outer sep=0.3pt,font=\\small},\n  ge edge/.style={draw=ge-ink,line width=0.6pt},\n  ge label/.style={fill=white,inner sep=1.5pt,font=\\small}]",
   japanese:
     "\\usepackage{luatexja}\n\\usepackage{tikz}\n\\usetikzlibrary{arrows.meta,shapes.misc}",
 } as const;
@@ -255,7 +255,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           title: "図を graph.tex に保存する",
           paragraphs: [
             "上の図から `graph.tex` を保存すれば、そのまま次の手順に進めます。自分の図を使うときは、エディタで「書き出し」→「TikZ (TeX)」→「.tex で保存」を選びます。",
-            "`graph.tex` に入っているのは図のコードです。エディタで後から編集する場合は、JSON も保存してください。",
+            "`graph.tex` に入っているのは図のコードです。あとで直したくなったら、エディタの「読み込み」で開きます。左上の「TikZ」に切り替えると、図を見ながらコードも書き換えられます。",
           ],
         },
         {
@@ -291,7 +291,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           title: "日本語のラベルを使う",
           paragraphs: [
             "頂点や重みに日本語を使うときは、LuaLaTeX でコンパイルし、プリアンブルに `luatexja` を加えます。`ltjsarticle` など LuaTeX-ja 用のクラスなら、追加は要りません。",
-            "ラベルは文字としてそのまま出力され、`\\` や `$` などの記号は自動でエスケープされます。ラベルに `$x_1$` と書いても数式にはなりません。",
+            "ラベルを `$x_1$` のように `$` で囲むと、PDF では数式になります。それ以外の `\\` や `_` などの記号は自動でエスケープされ、書いたとおりの文字で出ます。",
           ],
           samples: [
             { title: "LuaLaTeX のプリアンブル", code: texSamples.japanese },
@@ -305,7 +305,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           ],
           points: [
             "`Unknown arrow tip kind 'Stealth'`：`\\usetikzlibrary` に `arrows.meta` がありません。有向グラフの矢印に使います。",
-            "`I do not know the key '/tikz/rounded rectangle'`：`shapes.misc` がありません。ラベルの長い頂点に使います。",
+            "`I do not know the key '/tikz/rounded rectangle'`：`shapes.misc` がありません。頂点の形に使います。",
             "beamer で `\\usetikzlibrary` の行が `Undefined control sequence` になる：beamer は tikz を読み込まないので、`\\usepackage{tikz}` も書きます。",
             "`Unicode character … not set up for use with LaTeX`：pdfLaTeX で日本語をコンパイルしています。LuaLaTeX と `luatexja` を使ってください。",
           ],
@@ -373,7 +373,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           title: "Save graph.tex",
           paragraphs: [
             "Download `graph.tex` from the example above, or choose Export → TikZ (TeX) to save your own diagram.",
-            "The exported file contains the picture without a document class. Save a JSON copy as well if you plan to edit it in Graph Editor.",
+            "The exported file contains the picture without a document class. To change it later, open it with Load in Graph Editor. Choose TikZ at the top left to edit the code beside the drawing.",
           ],
         },
         {
@@ -409,7 +409,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           title: "Japanese labels",
           paragraphs: [
             "For Japanese vertex labels or weights, compile with LuaLaTeX and add `luatexja` to the preamble. LuaTeX-ja classes such as `ltjsarticle` need nothing extra.",
-            "Labels are exported as plain text, and characters such as `\\` and `$` are escaped automatically. Writing `$x_1$` in a label will not produce maths.",
+            "A label in dollar signs, such as `$x_1$`, is set as maths in the PDF. Other special characters, such as `\\` and `_`, are escaped automatically and print as you typed them.",
           ],
           samples: [{ title: "LuaLaTeX preamble", code: texSamples.japanese }],
         },
@@ -421,7 +421,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           ],
           points: [
             "`Unknown arrow tip kind 'Stealth'`: `arrows.meta` is missing from `\\usetikzlibrary`. It draws the arrows of directed graphs.",
-            "`I do not know the key '/tikz/rounded rectangle'`: `shapes.misc` is missing. It is used for vertices with long labels.",
+            "`I do not know the key '/tikz/rounded rectangle'`: `shapes.misc` is missing. It draws the outline of the vertices.",
             "`Undefined control sequence` on the `\\usetikzlibrary` line in beamer: beamer doesn't load tikz, so add `\\usepackage{tikz}` as well.",
             "`Unicode character … not set up for use with LaTeX`: the document has Japanese text and is compiled with pdfLaTeX. Use LuaLaTeX with `luatexja`.",
           ],
@@ -489,7 +489,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           title: "保存 graph.tex",
           paragraphs: [
             "从上图下载 `graph.tex`，或在编辑器中选择“导出”→“TikZ (TeX)”来保存自己的图。",
-            "导出的文件包含图的代码，缺少文档头。要保留修改图的能力，请同时保存一份 JSON。",
+            "导出的文件只有图的代码，没有文档头。以后想修改时，在编辑器的“加载”中打开它即可。切换到左上角的“TikZ”，还能对照着图修改代码。",
           ],
         },
         {
@@ -525,7 +525,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           title: "使用中日文标签",
           paragraphs: [
             "顶点或边权中有日文时，用 LuaLaTeX 编译，并在导言区加上 `luatexja`。使用 `ltjsarticle` 等 LuaTeX-ja 文档类时不需要另外添加。中文等其他字符同样需要支持它们的引擎和字体。",
-            "标签按普通文字原样导出，`\\`、`$` 等符号会自动转义。在标签里写 `$x_1$` 不会变成公式。",
+            "用 `$` 括起来的标签（如 `$x_1$`）在 PDF 中会排成公式。其他 `\\`、`_` 等符号会自动转义，按输入的文字显示。",
           ],
           samples: [{ title: "LuaLaTeX 导言区", code: texSamples.japanese }],
         },
@@ -537,7 +537,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           ],
           points: [
             "`Unknown arrow tip kind 'Stealth'`：`\\usetikzlibrary` 中缺少 `arrows.meta`。它用于有向图的箭头。",
-            "`I do not know the key '/tikz/rounded rectangle'`：缺少 `shapes.misc`。它用于标签较长的顶点。",
+            "`I do not know the key '/tikz/rounded rectangle'`：缺少 `shapes.misc`。它用于绘制顶点的外形。",
             "在 beamer 中 `\\usetikzlibrary` 那一行报 `Undefined control sequence`：beamer 不会加载 tikz，需要再写上 `\\usepackage{tikz}`。",
             "`Unicode character … not set up for use with LaTeX`：正在用 pdfLaTeX 编译含有中日文的文档。请改用 LuaLaTeX 等支持这些字符的引擎。",
           ],

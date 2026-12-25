@@ -6,7 +6,6 @@ import {
   GRAPH_MAX_JSON_CHARS,
 } from "../core/graph/graph-limits";
 import { evaluateGraphInput } from "../io/import-graph";
-import type { ImportFormat } from "../io/import-utils";
 import { exportGraph, type GraphExportFormat } from "../io/export-graph";
 import { replaceGraphModelAtom } from "../shell/state/editor-actions";
 import { graphAtom } from "../shell/state/graph-atoms";
@@ -55,7 +54,7 @@ const importFormats = [
   "adjacency-list",
   "adjacency-matrix",
 ] as const;
-type ExplicitImportFormat = Exclude<ImportFormat, "auto">;
+type ExplicitImportFormat = (typeof importFormats)[number];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);

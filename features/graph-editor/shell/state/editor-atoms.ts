@@ -1,7 +1,7 @@
 import { atom } from "jotai";
 
 import type { GraphClipboardPayload } from "../../io/clipboard";
-import type { EditorLayout, EditorPanel } from "./editor-layout";
+import type { EditorLayout, EditorPanel, EditorView } from "./editor-layout";
 import {
   createEmptySelection,
   type EdgeDraft,
@@ -24,3 +24,5 @@ export const graphPasteCountAtom = atom(0);
 export const editorLayoutAtom = atom<EditorLayout>("desktop");
 
 export const editorPanelAtom = atom<EditorPanel | null>(null);
+
+export const editorViewAtom = atom<EditorView>("visual");

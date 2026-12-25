@@ -78,7 +78,7 @@ try {
     await page.waitForFunction(() =>
       document
         .querySelector("pre[aria-label^='Exported']")
-        ?.textContent?.includes("\\endgroup"),
+        ?.textContent?.includes("\\end{tikzpicture}"),
     );
     assert.ok((await output.textContent()) === expected, "exact TikZ output");
     await page.evaluate(

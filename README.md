@@ -24,8 +24,11 @@ User guide: <https://graph-editor.daikusutora3.workers.dev/en/guide>
 
 ## Highlights
 
-- **Fast graph input**: paste edge lists, adjacency lists, or adjacency
-  matrices. The importer auto-detects common formats.
+- **Fast graph input**: paste edge lists, adjacency lists, adjacency
+  matrices, or TikZ code. The importer auto-detects common formats.
+- **Draw or write TikZ**: switch between the **Visual** and **TikZ** tabs at any
+  time. Drag a node and its coordinates change in the code; edit the code and
+  the drawing follows. Your comments and formatting stay.
 - **Built for graph theory**: switch between directed/undirected and
   weighted/unweighted modes, change the index base, allow self-loops, and keep
   multi-edges readable.
@@ -60,16 +63,38 @@ The paste box auto-detects these text formats (or pick one explicitly):
 | Adjacency list                        | `1: 2 3` / `2: 4`                                  |
 | Adjacency matrix                      | `0 1 1` / `1 0 1` / `1 1 0`                        |
 | Graph Editor JSON                     | `{ "version": 1, "nodes": [...], "edges": [...] }` |
+| TikZ picture or whole TeX document    | `\node (a) at (0,0) {1};` / `\draw (a) -- (b);`    |
 
 Export offers the edge list, adjacency list, adjacency matrix, JSON and TikZ. Only
 JSON is lossless: it keeps node positions, colors and manual edge bends, and
-importing it restores the graph exactly. The edge list and adjacency formats carry structure and
-weights only.
+importing it restores the graph exactly. TikZ can be opened again as well. It keeps
+positions, labels, colors and bends, but not hidden labels or settings such as the
+index base. The edge list and adjacency formats carry structure and weights only.
 
 Node labels and edge weights accept at most 256 Unicode code points. Text
 imports report the field and line when this limit is exceeded, and reject the
 whole input without truncating it. JSON node coordinates must be finite and
 within ±1,000,000,000; out-of-range data is rejected without changing the graph.
+
+### Editing as TikZ
+
+Open the **TikZ** tab at the top left (shortcut `T`) to see the graph as code.
+On computers and tablets the code sits beside the drawing; on phones it takes the
+whole screen. Both sides describe the same graph and share one undo history.
+
+- Drawing changes only the statements it has to. Your own styles, macros,
+  comments and line breaks stay, and the lines of selected elements are
+  highlighted.
+- Typing changes the drawing after a short pause. While a statement is
+  incomplete, the drawing keeps its last state and a message names the line.
+- Existing pictures work too: paste one into the tab, or load a `.tex` or
+  `.tikz` file. `\foreach`, `\newcommand`, scopes, styles, relative positions
+  (`right=of a`) and `edge` paths are understood.
+- Commands that the canvas cannot show, such as `\fill`, grids or trees written
+  with `child`, stay in the code and are counted below it. Dashes and line widths
+  stay in the code too, but the canvas draws every line alike.
+
+See [TikZ view](docs/tikz-view.md) for how the two sides are kept in step.
 
 ### Using TikZ in LaTeX
 
@@ -77,14 +102,15 @@ Choose **Export → TikZ (TeX)**, then copy the picture or save `graph.tex`.
 Add `\usepackage{tikz}` and `\usetikzlibrary{arrows.meta,shapes.misc}` to
 your preamble, then place `\input{graph.tex}` inside your document.
 Japanese labels need LuaLaTeX with `\usepackage{luatexja}`; other Unicode
-characters require suitable fonts and an engine that supports them. Labels
-are escaped as literal text, so `$x$` is printed literally.
+characters require suitable fonts and an engine that supports them. A label
+such as `$x_1$` is typeset as math; the canvas shows it as typed. All other
+special characters are escaped.
 
 TikZ exports positions, visible labels, colors, arrows, weights, parallel
 edges, loops and bends as editable drawing commands. It uses a print palette
 and TeX fonts; font metrics and automatic routes may differ from the canvas.
-Large layouts are fitted to a 12 cm coordinate span. TikZ is for inclusion in
-a document and cannot be imported back into the editor; use JSON for backups.
+Large layouts are fitted to a 12 cm coordinate span. If you have edited the code
+in the TikZ tab, the export contains your text. Use JSON for backups.
 
 ## Quick Start
 

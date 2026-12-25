@@ -30,6 +30,10 @@ mock.module("jotai", () => ({
     weightKind: "string",
     indexBase: 0,
   }),
+  useSetAtom:
+    (atom) =>
+    (...values) =>
+      store.set(atom, ...values),
 }));
 mock.module(
   "../../features/graph-editor/workflows/starter/use-apply-graph-model",

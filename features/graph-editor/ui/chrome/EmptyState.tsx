@@ -35,12 +35,18 @@ export function EmptyState({
       className={
         mobile
           ? "pointer-events-none absolute inset-0 z-50 grid place-items-center px-4 pt-[calc(var(--ge-top-chrome-bottom,64px)+8px)] pb-[calc(var(--ge-mobile-controls-bottom,92px)+8px)]"
-          : "pointer-events-none absolute inset-0 z-50 grid place-items-center px-5 pt-[calc(var(--ge-top-chrome-bottom,68px)+12px)] pb-[7.5rem] short:pb-[5.25rem]"
+          : "pointer-events-none absolute inset-0 z-50 grid place-items-center px-5 pt-[calc(var(--ge-top-chrome-bottom,68px)+12px)] pb-[7.5rem] short:pt-[calc(var(--ge-top-chrome-bottom,68px)+74px)] short:pb-[4.5rem]"
       }
     >
       <div className="pointer-events-auto flex max-h-full min-h-0 w-full max-w-[640px] flex-col items-center gap-3 sm:gap-4">
         <div className="flex min-h-0 w-full flex-col items-center gap-3 overflow-y-auto overscroll-contain p-1 sm:gap-5 short:gap-1">
-          <div className="flex shrink-0 items-center gap-2 short:hidden">
+          <div
+            className={cn(
+              "flex shrink-0 items-center gap-2 short:hidden",
+              // The cards matter more where a small phone cannot show both.
+              mobile && "[@media(max-height:600px)]:hidden",
+            )}
+          >
             <BrandLogo size={32} />
             <span
               translate="no"

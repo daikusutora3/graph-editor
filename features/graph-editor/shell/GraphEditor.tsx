@@ -3,7 +3,7 @@
 import { useAtomValue } from "jotai";
 import { useRef } from "react";
 
-import { editorLayoutAtom } from "./state/editor-atoms";
+import { editorLayoutAtom, editorViewAtom } from "./state/editor-atoms";
 import { graphStorageReadyAtom } from "./state/graph-atoms";
 
 import dynamic from "next/dynamic";
@@ -17,6 +17,7 @@ import {
   useGraphEditorShortcuts,
   useGraphExternalStorageSync,
 } from "../workflows/editing/graph-editor-hooks";
+import { useTikzSession } from "../workflows/tikz/use-tikz-session";
 import { useVisualViewport } from "../ui/hooks/use-visual-viewport";
 import { useEditorLayoutObserver } from "../ui/chrome/editor-chrome-state";
 import { EditorChrome } from "../ui/chrome/EditorChrome";
@@ -37,10 +38,17 @@ export function GraphEditor({ initialLocale }: { initialLocale?: Locale }) {
   );
 }
 
+/** Follows every change of the text, which the rest of the editor need not. */
+function TikzSession() {
+  useTikzSession();
+  return null;
+}
+
 function GraphEditorContent() {
   const { locale, messages } = useI18n();
   const graphStorageReady = useAtomValue(graphStorageReadyAtom);
   const layout = useAtomValue(editorLayoutAtom);
+  const view = useAtomValue(editorViewAtom);
   const viewportRef = useRef<HTMLElement | null>(null);
   useVisualViewport(viewportRef);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -69,12 +77,14 @@ function GraphEditorContent() {
       <div
         ref={rootRef}
         data-layout={layout}
+        data-view={view}
         className="@container/editor relative min-h-0 w-full flex-1 overflow-hidden"
       >
         {graphStorageReady ? (
           <>
             <GraphCanvas />
             <EditorChrome />
+            <TikzSession />
           </>
         ) : null}
       </div>

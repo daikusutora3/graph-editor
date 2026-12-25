@@ -51,7 +51,7 @@ async function verifyRendering(name: string, viewport: ViewportSize) {
     await page.waitForFunction(() =>
       document
         .querySelector("pre[aria-label^='Exported']")
-        ?.textContent?.includes("\\endgroup"),
+        ?.textContent?.includes("\\end{tikzpicture}"),
     );
     assert.equal(
       await output.textContent(),

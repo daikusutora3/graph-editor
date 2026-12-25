@@ -188,7 +188,7 @@ for (const locale of locales) {
       texSamples.preamble
         .split("\n")
         .every((line) => tikz.includes(`% ${line}`)) &&
-      tikz.includes("ge label,midway"),
+      tikz.includes("node[ge label]"),
     "the TikZ article's preamble and style snippets match the exporter output",
   );
 }
