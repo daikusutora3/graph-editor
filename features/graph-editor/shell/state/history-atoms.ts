@@ -39,7 +39,12 @@ const historyCostCache = new WeakMap<GraphTransaction, number>();
 
 export const executeCommandAtom = atom(
   null,
-  (get, set, intent: GraphIntent): CommandResult => {
+  (
+    get,
+    set,
+    intent: GraphIntent,
+    { mergeMoves = false }: { mergeMoves?: boolean } = {},
+  ): CommandResult => {
     const graph = get(graphAtom);
     let prepared;
     try {
@@ -66,7 +71,17 @@ export const executeCommandAtom = atom(
       set(edgeDraftAtom, null);
     }
     set(selectionAtom, pruneSelectionForGraph(get(selectionAtom), after));
-    set(historyAtom, appendHistory(get(historyAtom), transaction));
+    const history = get(historyAtom);
+    const merged =
+      mergeMoves && get(futureAtom).length === 0
+        ? mergeMoveTransactions(history.at(-1), transaction)
+        : null;
+    set(
+      historyAtom,
+      merged
+        ? appendHistory(history.slice(0, -1), merged)
+        : appendHistory(history, transaction),
+    );
     set(futureAtom, []);
     return { status: "applied", graph: after };
   },
@@ -141,6 +156,44 @@ export const deleteSelectionAtom = atom(
     set(selectionAtom, createEmptySelection());
   },
 );
+
+/** Joins two moves of the same nodes, so that one undo reverses both. */
+function mergeMoveTransactions(
+  previous: GraphTransaction | undefined,
+  next: GraphTransaction,
+): GraphTransaction | null {
+  if (
+    !previous ||
+    previous.label !== next.label ||
+    previous.afterRevision !== next.beforeRevision
+  ) {
+    return null;
+  }
+
+  const previousIds = updatedNodeIds(previous.forward);
+  const nextIds = updatedNodeIds(next.forward);
+  if (
+    !previousIds ||
+    !nextIds ||
+    previousIds.length !== nextIds.length ||
+    previousIds.some((id, index) => id !== nextIds[index])
+  ) {
+    return null;
+  }
+
+  return {
+    ...next,
+    backward: previous.backward,
+    beforeRevision: previous.beforeRevision,
+  };
+}
+
+/** The patch's node ids, or null if it does more than update existing nodes. */
+function updatedNodeIds({ nodes, edges, settings }: GraphPatch) {
+  return nodes?.put && !nodes.remove && !nodes.order && !edges && !settings
+    ? nodes.put.map((node) => node.id)
+    : null;
+}
 
 function appendHistory(
   history: GraphTransaction[],

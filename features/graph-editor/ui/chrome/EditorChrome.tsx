@@ -31,8 +31,8 @@ import {
 import type { EditorMode } from "../../shell/state/editor-state";
 import {
   graphAtom,
+  graphChangeCountAtom,
   graphIsEmptyAtom,
-  graphRevisionAtom,
 } from "../../shell/state/graph-atoms";
 import {
   canRedoAtom,
@@ -88,7 +88,7 @@ export function EditorChrome() {
   );
   const graph = useAtomValue(graphReadAtom);
   const graphRevision = useAtomValue(
-    visiblePanel === "png" ? graphRevisionAtom : inactiveGraphRevisionAtom,
+    visiblePanel === "png" ? graphChangeCountAtom : inactiveGraphRevisionAtom,
   );
   const store = useStore();
   const graphIsEmpty = useAtomValue(graphIsEmptyAtom);

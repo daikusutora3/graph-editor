@@ -18,6 +18,7 @@ import {
 } from "../../features/graph-editor/shell/state/editor-atoms";
 import {
   graphAtom,
+  graphChangeCountAtom,
   graphHasEdgesAtom,
   graphHasNodesAtom,
   graphIsEmptyAtom,
@@ -42,6 +43,7 @@ const idleChromeGraph = createChromeGraphAtom(null);
 const updates = {
   graph: 0,
   revision: 0,
+  change: 0,
   history: 0,
   future: 0,
   chrome: 0,
@@ -58,6 +60,7 @@ const updates = {
 const unsubscribers = [
   store.sub(graphAtom, () => updates.graph++),
   store.sub(graphRevisionAtom, () => updates.revision++),
+  store.sub(graphChangeCountAtom, () => updates.change++),
   store.sub(historyAtom, () => updates.history++),
   store.sub(futureAtom, () => updates.future++),
   store.sub(idleChromeGraph, () => updates.chrome++),
@@ -95,6 +98,7 @@ for (let index = 0; index < 100; index++) {
 expect(
   updates.graph === 100 &&
     updates.revision === 100 &&
+    updates.change === 100 &&
     updates.history === 100 &&
     updates.future === 100,
   "eager subscriptions notify for every edit in the comparison workload",
@@ -102,7 +106,8 @@ expect(
 expect(
   Object.entries(updates)
     .filter(
-      ([key]) => !["graph", "revision", "history", "future"].includes(key),
+      ([key]) =>
+        !["graph", "revision", "change", "history", "future"].includes(key),
     )
     .every(([, count]) => count === 0),
   "idle chrome, starter, screenshot, and hints receive no irrelevant edit notifications",

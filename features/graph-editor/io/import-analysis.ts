@@ -407,17 +407,27 @@ function probeStructuredEdgeList(source: ImportSource): ImportCandidate | null {
   if (edgeCount > 0 && dataRows.length === 0) {
     return null;
   }
-  const endpoints = dataRows.flatMap((row) => row.slice(0, 2)).map(Number);
-  if (
-    endpoints.some((value) => !Number.isInteger(value)) ||
-    (endpoints.length > 0 &&
-      !endpoints.every((value) => value >= 0 && value < nodeCount) &&
-      !endpoints.every((value) => value >= 1 && value <= nodeCount))
-  ) {
-    return null;
+  const validRowCount = Math.max(
+    countRowsInRange(dataRows, 0, nodeCount - 1),
+    countRowsInRange(dataRows, 1, nodeCount),
+  );
+  const complete = source.lines.length - 1 === edgeCount;
+  if (validRowCount < dataRows.length) {
+    // The first line still looks like "N M", so a few bad rows should not turn it
+    // into an edge. The equal strength makes the user choose between the formats.
+    const likelyHeader =
+      header.length === 2 && complete && validRowCount * 2 >= dataRows.length;
+    return likelyHeader
+      ? {
+          formatKind: "contest-edge-list",
+          strength: "fallback",
+          evidence: ["structured-header"],
+          nodeCount,
+          edgeCount: validRowCount,
+        }
+      : null;
   }
 
-  const complete = source.lines.length - 1 === edgeCount;
   return {
     formatKind: "contest-edge-list",
     strength: complete ? "exact" : "strong",
@@ -425,6 +435,17 @@ function probeStructuredEdgeList(source: ImportSource): ImportCandidate | null {
     nodeCount,
     edgeCount: Math.min(edgeCount, source.lines.length - 1),
   };
+}
+
+function countRowsInRange(rows: string[][], minimum: number, maximum: number) {
+  return rows.filter((row) => endpointsInRange(row, minimum, maximum)).length;
+}
+
+function endpointsInRange(row: string[], minimum: number, maximum: number) {
+  return row.slice(0, 2).every((token) => {
+    const value = Number(token);
+    return Number.isInteger(value) && value >= minimum && value <= maximum;
+  });
 }
 
 function probeLooseEdgeList(source: ImportSource): ImportCandidate | null {
@@ -447,16 +468,8 @@ function probeLooseEdgeList(source: ImportSource): ImportCandidate | null {
     source.rows.some((row) =>
       row.some((token) => Number(token) !== 0 && Number(token) !== 1),
     ) &&
-    source.rows.every((row) =>
-      row
-        .slice(0, 2)
-        .every(
-          (token) =>
-            Number.isInteger(Number(token)) &&
-            Number(token) >= 0 &&
-            Number(token) < source.rows.length,
-        ),
-    );
+    (source.rows.every((row) => endpointsInRange(row, 0, 2)) ||
+      source.rows.every((row) => endpointsInRange(row, 1, 3)));
 
   return {
     formatKind: "edge-pairs",

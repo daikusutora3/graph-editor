@@ -55,7 +55,7 @@ export function useGraphEditorShortcuts() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const shortcut = resolveGraphEditorShortcut(event);
-      if (!shortcut || isEditorShortcutBlockedTarget(event.target)) {
+      if (!shortcut || isEditorShortcutBlockedTarget(event.target, event.key)) {
         return;
       }
 
@@ -116,7 +116,11 @@ export function useGraphEditorShortcuts() {
           canvas.resetZoom();
           return true;
         case "nudge-selection":
-          return nudgeSelectedNodes({ dx: shortcut.dx, dy: shortcut.dy });
+          return nudgeSelectedNodes({
+            dx: shortcut.dx,
+            dy: shortcut.dy,
+            repeat: shortcut.repeat,
+          });
       }
     };
 

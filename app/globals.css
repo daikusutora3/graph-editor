@@ -67,7 +67,7 @@
   --canvas-node-green: #14532d;
   --canvas-node-pink: #881337;
   --canvas-edge-white: #ffffff;
-  --canvas-edge-black: #111827;
+  --canvas-edge-black: #74747c; /* black itself would vanish on the dark canvas */
   --canvas-edge-red: #ef4444;
   --canvas-edge-yellow: #f59e0b;
   --canvas-edge-blue: #3b82f6;
@@ -137,6 +137,7 @@
   --canvas-node-blue: #dbeafe;
   --canvas-node-green: #dcfce7;
   --canvas-node-pink: #ffe4e6;
+  --canvas-edge-black: #111827;
   --canvas-edge-red: #dc2626;
   --canvas-edge-yellow: #d97706;
   --canvas-edge-blue: #2563eb;

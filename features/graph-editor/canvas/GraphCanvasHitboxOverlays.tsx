@@ -64,7 +64,6 @@ export const EdgeNodeHitboxes = memo(function EdgeNodeHitboxes({
             key={node.id}
             type="button"
             data-edge-node-hitbox="true"
-            data-graph-shortcut-target="true"
             aria-label={
               isSource
                 ? messages.canvas.sourceSelected(nodeName)
@@ -420,7 +419,6 @@ const SelectEdgeLabelButton = memo(function SelectEdgeLabelButton({
   return (
     <button
       type="button"
-      data-graph-shortcut-target="true"
       aria-label={
         weighted
           ? messages.canvas.editEdgeWeightOf(edge.label)
@@ -684,7 +682,6 @@ const SelectNodeButton = memo(function SelectNodeButton({
   return (
     <button
       type="button"
-      data-graph-shortcut-target="true"
       aria-label={messages.canvas.selectNode(
         accessibleNodeName(node.label, messages),
       )}

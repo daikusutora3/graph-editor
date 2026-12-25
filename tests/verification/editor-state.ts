@@ -43,6 +43,8 @@ import {
 } from "../../features/graph-editor/shell/state/editor-atoms";
 import {
   graphAtom,
+  graphChangeCountAtom,
+  graphRevisionAtom,
   syncExternalGraphAtom,
 } from "../../features/graph-editor/shell/state/graph-atoms";
 import {
@@ -275,6 +277,15 @@ function verifyShortcutResolver() {
       ),
     ) === JSON.stringify({ type: "nudge-selection", dx: 10, dy: 0 }),
     "Shift+ArrowRight should resolve a 10px nudge",
+  );
+  expect(
+    JSON.stringify(
+      resolveGraphEditorShortcut(
+        shortcutEvent({ key: "ArrowDown", repeat: true }),
+      ),
+    ) ===
+      JSON.stringify({ type: "nudge-selection", dx: 0, dy: 1, repeat: true }),
+    "a held arrow key should be marked as a repeat",
   );
   expect(
     resolveGraphEditorShortcut(shortcutEvent({ metaKey: true, key: "q" })) ===
@@ -820,6 +831,91 @@ function verifyShortcutActions() {
       sparseNudgeStore.get(graphAtom).nodes[1]?.y === 0,
     "one undo should restore a nudge with stale or duplicate ids",
   );
+
+  verifyHeldNudgeHistory();
+  verifyGraphChangeCount();
+}
+
+function verifyHeldNudgeHistory() {
+  const localStore = createStore();
+  localStore.set(syncExternalGraphAtom, graphFixture());
+  const position = (id: string) =>
+    localStore.get(graphAtom).nodes.find((node) => node.id === id)!.x;
+  const hold = (dx: number, repeats: number) => {
+    localStore.set(nudgeSelectedNodesAtom, { dx, dy: 0 });
+    for (let index = 0; index < repeats; index += 1)
+      localStore.set(nudgeSelectedNodesAtom, { dx, dy: 0, repeat: true });
+  };
+
+  localStore.set(selectionAtom, { nodeIds: ["a", "b"], edgeIds: [] });
+  hold(1, 200);
+  expect(
+    localStore.get(historyAtom).length === 1 && position("a") === 201,
+    "holding an arrow key should add one history entry",
+  );
+  hold(1, 9);
+  expect(
+    localStore.get(historyAtom).length === 2,
+    "pressing the key again should start a new entry",
+  );
+  localStore.set(undoAtom);
+  expect(position("a") === 201, "one undo should reverse only the last hold");
+  localStore.set(undoAtom);
+  expect(
+    position("a") === 0 && position("b") === 120,
+    "the next undo should restore the original positions",
+  );
+  localStore.set(redoAtom);
+  localStore.set(redoAtom);
+  expect(
+    position("a") === 211 && position("b") === 331,
+    "redo should restore each hold in full",
+  );
+
+  localStore.set(undoAtom);
+  localStore.set(nudgeSelectedNodesAtom, { dx: 1, dy: 0, repeat: true });
+  expect(
+    localStore.get(historyAtom).length === 2,
+    "a repeat after undo should not join the entry before it",
+  );
+  localStore.set(selectionAtom, { nodeIds: ["a"], edgeIds: [] });
+  localStore.set(nudgeSelectedNodesAtom, { dx: 1, dy: 0, repeat: true });
+  expect(
+    localStore.get(historyAtom).length === 3,
+    "moves of different nodes should stay separate",
+  );
+}
+
+function verifyGraphChangeCount() {
+  const localStore = createStore();
+  localStore.set(syncExternalGraphAtom, graphFixture());
+  localStore.set(selectionAtom, { nodeIds: ["a"], edgeIds: [] });
+  const seen = new Set([localStore.get(graphChangeCountAtom)]);
+  const change = (action: () => void, name: string) => {
+    action();
+    const count = localStore.get(graphChangeCountAtom);
+    expect(!seen.has(count), `${name} should give the graph a new number`);
+    seen.add(count);
+  };
+
+  change(
+    () => localStore.set(nudgeSelectedNodesAtom, { dx: 1, dy: 0 }),
+    "an edit",
+  );
+  const revision = localStore.get(graphRevisionAtom);
+  change(() => localStore.set(undoAtom), "undo");
+  change(
+    () => localStore.set(nudgeSelectedNodesAtom, { dx: 0, dy: 1 }),
+    "a different edit after undo",
+  );
+  expect(
+    localStore.get(graphRevisionAtom) === revision,
+    "revisions are reused, so they cannot identify a PNG preview",
+  );
+  change(
+    () => localStore.set(syncExternalGraphAtom, graphFixture()),
+    "a tab sync",
+  );
 }
 
 function graphFixture(): GraphModel {
@@ -841,6 +937,7 @@ function shortcutEvent({
   key,
   keyCode = 0,
   metaKey = false,
+  repeat = false,
   shiftKey = false,
 }: {
   altKey?: boolean;
@@ -850,6 +947,7 @@ function shortcutEvent({
   key: string;
   keyCode?: number;
   metaKey?: boolean;
+  repeat?: boolean;
   shiftKey?: boolean;
 }) {
   return {
@@ -860,6 +958,7 @@ function shortcutEvent({
     key,
     keyCode,
     metaKey,
+    repeat,
     shiftKey,
   };
 }

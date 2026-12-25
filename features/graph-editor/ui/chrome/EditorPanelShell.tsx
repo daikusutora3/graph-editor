@@ -62,6 +62,7 @@ export function EditorPanelShell({
 }: EditorPanelShellProps) {
   const { messages } = useI18n();
   const sectionRef = useRef<HTMLElement | null>(null);
+  const closedFromCanvasRef = useRef(false);
   const mobile = layout === "mobile";
   const mobileSheet = mobile && panel !== "app";
   const fullscreen = mobile && panel === "starter";
@@ -129,6 +130,7 @@ export function EditorPanelShell({
       return;
     }
 
+    closedFromCanvasRef.current = false;
     const section = sectionRef.current;
     const previouslyFocused =
       document.activeElement instanceof HTMLElement
@@ -147,6 +149,17 @@ export function EditorPanelShell({
 
     return () => {
       window.clearTimeout(focusTimeout);
+
+      // The user has moved on to the graph, so Enter must not reopen the panel.
+      if (closedFromCanvasRef.current) {
+        if (
+          document.activeElement instanceof HTMLElement &&
+          section?.contains(document.activeElement)
+        ) {
+          document.activeElement.blur();
+        }
+        return;
+      }
 
       if (
         previouslyFocused &&
@@ -177,6 +190,9 @@ export function EditorPanelShell({
         return;
       }
 
+      closedFromCanvasRef.current =
+        event.target instanceof Element &&
+        event.target.closest("[data-canvas-ready]") !== null;
       onClose();
     };
 

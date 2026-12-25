@@ -919,6 +919,45 @@ expect(
   "3x3 weighted rows should not silently resolve between matrix and edge-pair interpretations",
 );
 
+expect(
+  evaluateGraphInput("1 2 5\n2 3 4\n1 3 2", { indexBase: 0 }).analysis
+    .status === "ambiguous",
+  "a 1-based weighted triangle should not silently become a matrix",
+);
+expect(
+  evaluateGraphInput("0 2 5\n2 0 4\n5 4 0", { indexBase: 0 }).analysis
+    .recommendedFormat === "adjacency-matrix" &&
+    evaluateGraphInput("0 4 5\n4 0 6\n5 6 0", { indexBase: 0 }).analysis
+      .status === "detected",
+  "a 3x3 matrix whose first columns cannot be endpoints is still detected",
+);
+
+for (const [input, line] of [
+  ["4 4\n1 2\n2 3\n3 4\n4 9", 5],
+  ["3 3\n1 2\n2 x\n3 1", 3],
+] as const) {
+  const { analysis, result } = evaluateGraphInput(input, { indexBase: 0 });
+  expect(
+    analysis.status === "ambiguous" &&
+      analysis.recommendedFormat === "contest-edge-list" &&
+      analysis.candidates.some(
+        (candidate) => candidate.formatKind === "edge-pairs",
+      ) &&
+      result.warnings.some(
+        (warning) => "line" in warning && warning.line === line,
+      ),
+    `a list with a header and one bad row should point at line ${line}, not read the header as an edge`,
+  );
+}
+for (const input of ["1 2\n2 3\n3 4", "2 3\n1 2\n5 6\n7 8", "4 4\n1 9\n9 8"]) {
+  const { analysis } = evaluateGraphInput(input, { indexBase: 0 });
+  expect(
+    analysis.status === "detected" &&
+      analysis.recommendedFormat === "edge-pairs",
+    `plain edge pairs should stay detected: ${JSON.stringify(input)}`,
+  );
+}
+
 const invalidCyclicTree = importGraphInput("4\n1 2\n2 1\n3 4", {
   format: "tree-edge-list",
   indexBase: 1,

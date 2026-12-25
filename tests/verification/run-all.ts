@@ -46,6 +46,10 @@ const suites = [
     name: "graph-serialization",
     path: "tests/verification/graph-serialization.ts",
   },
+  {
+    name: "shortcut-targets",
+    path: "tests/verification/shortcut-targets.ts",
+  },
   { name: "autosave", path: "tests/verification/autosave.ts" },
   { name: "webmcp", path: "tests/verification/webmcp.ts" },
   { name: "webmcp-batch", path: "tests/verification/webmcp-batch.ts" },

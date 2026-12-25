@@ -24,6 +24,7 @@ import {
   measureNodeWidth,
   withMeasuredNodeGeometry,
 } from "../adapters/browser/node-geometry";
+import { releaseControlFocus } from "../adapters/browser/shortcut-targets";
 import { readCanvasPalette } from "../adapters/cytoscape/graph-canvas-viewport";
 import { updateEdgeCommand } from "../core/graph/graph-intents";
 
@@ -599,6 +600,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
           "touch-none",
           mode === "edge" || mode === "node" ? "cursor-crosshair" : "",
         ].join(" ")}
+        onPointerDownCapture={(event) => releaseControlFocus(event.target)}
         onClick={handleCanvasClick}
         onContextMenu={(event) => event.preventDefault()}
         onPointerLeave={handleCanvasPointerLeave}

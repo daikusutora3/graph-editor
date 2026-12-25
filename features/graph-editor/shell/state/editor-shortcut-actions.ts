@@ -109,7 +109,11 @@ export const cycleSelectionColorAtom = atom(null, (get, set) => {
 
 export const nudgeSelectedNodesAtom = atom(
   null,
-  (get, set, { dx, dy }: { dx: number; dy: number }) => {
+  (
+    get,
+    set,
+    { dx, dy, repeat }: { dx: number; dy: number; repeat?: boolean },
+  ) => {
     const graph = get(graphAtom);
     const selection = get(selectionAtom);
 
@@ -128,7 +132,10 @@ export const nudgeSelectedNodesAtom = atom(
       selected.map((node) => [node.id, { x: node.x + dx, y: node.y + dy }]),
     );
 
-    set(executeCommandAtom, createMoveNodesCommand("Nudge node", after));
+    // Holding the key repeats this action. One hold is one undo step.
+    set(executeCommandAtom, createMoveNodesCommand("Nudge node", after), {
+      mergeMoves: repeat,
+    });
     return true;
   },
 );

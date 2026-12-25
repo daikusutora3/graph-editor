@@ -201,7 +201,7 @@ export function useGraphInlineEdit({
         mode !== "select" ||
         inlineEdit ||
         contextMenuTarget ||
-        isEditorShortcutBlockedTarget(event.target)
+        isEditorShortcutBlockedTarget(event.target, event.key)
       ) {
         return;
       }

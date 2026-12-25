@@ -70,7 +70,6 @@ export function NodeCreationAction({
         aria-describedby={
           failed ? `${descriptionId} ${statusId}` : descriptionId
         }
-        data-graph-shortcut-target="true"
         className="ge-panel min-h-11 max-w-full rounded-xl px-3.5"
         style={{ paddingBlock: ".25rem" }}
         onKeyDown={(event) => {

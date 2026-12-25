@@ -55,6 +55,11 @@ for (const theme of ["light", "dark"]) {
     requireContrast("--control-accent", background, 3);
     requireContrast("--focus", background, 3);
   }
+  // The default color and every selectable edge color. The dark block also holds
+  // the shared values, so each theme must define its own black.
+  for (const color of ["", "-black", "-red", "-yellow", "-blue", "-green"]) {
+    requireContrast(`--canvas-edge${color}`, "--bg", 3);
+  }
   const disabled = palette.get("--text-disabled")!;
   const enabled = palette.get("--text-2")!;
   assert(

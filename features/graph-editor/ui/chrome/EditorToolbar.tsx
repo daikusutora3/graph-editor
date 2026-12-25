@@ -214,7 +214,6 @@ function DesktopToolbar({
             active={mode === itemMode}
             aria-label={messages.toolbar.modes[itemMode].label}
             aria-pressed={mode === itemMode}
-            data-graph-shortcut-target="true"
             tooltip={`${messages.toolbar.modes[itemMode].tooltip} (${keyHint})`}
             className={cn(
               modeButtonClass,
@@ -242,7 +241,6 @@ function DesktopToolbar({
       <Divider />
       <IconButton
         className="h-11 w-[44px] touch:w-[44px]"
-        data-graph-shortcut-target="true"
         disabled={!canUndo}
         label={messages.toolbar.undo.label}
         tooltip={withShortcut(messages.toolbar.undo.tooltip, undoShortcut)}
@@ -252,7 +250,6 @@ function DesktopToolbar({
       </IconButton>
       <IconButton
         className="h-11 w-[44px] touch:w-[44px]"
-        data-graph-shortcut-target="true"
         disabled={!canRedo}
         label={messages.toolbar.redo.label}
         tooltip={withShortcut(messages.toolbar.redo.tooltip, redoShortcut)}
@@ -266,7 +263,6 @@ function DesktopToolbar({
         aria-expanded={panel === "layouts"}
         aria-label={messages.chrome.layouts}
         data-editor-panel-trigger="layouts"
-        data-graph-shortcut-target="true"
         tooltip={`${messages.chrome.layouts} (L)`}
         className={modeButtonClass}
         onClick={() => onTogglePanel("layouts")}
@@ -280,7 +276,6 @@ function DesktopToolbar({
         aria-expanded={panel === "settings"}
         aria-label={messages.chrome.settings}
         data-editor-panel-trigger="settings"
-        data-graph-shortcut-target="true"
         tooltip={`${messages.chrome.settings} (,)`}
         className={modeButtonClass}
         onClick={() => onTogglePanel("settings")}
@@ -399,7 +394,6 @@ function MobileTopRail({
           aria-label={label}
           tooltip={label}
           data-editor-panel-trigger={target}
-          data-graph-shortcut-target="true"
           layout="stacked"
           onClick={onClick}
         >
@@ -536,7 +530,6 @@ function ThemeButton({
         aria-label={label}
         tooltip={label}
         tooltipSide="bottom-end"
-        data-graph-shortcut-target="true"
         onClick={onClick}
       >
         <Icon className="size-icon-lg" aria-hidden="true" />
@@ -548,7 +541,6 @@ function ThemeButton({
   return (
     <IconButton
       className="h-11 w-[44px] touch:w-[44px]"
-      data-graph-shortcut-target="true"
       label={
         theme === "dark"
           ? messages.common.switchLightMode
@@ -585,7 +577,6 @@ function RailButton({
       aria-expanded={active}
       aria-label={label}
       data-editor-panel-trigger={panelTrigger}
-      data-graph-shortcut-target="true"
       tooltip={label}
       tooltipSide="bottom-end"
       className={cn(
@@ -637,7 +628,6 @@ function MobileBarButton({
       tooltipSide="top"
       data-editor-panel-trigger={panelTrigger}
       aria-pressed={pressed}
-      data-graph-shortcut-target="true"
       disabled={disabled}
       layout={caption ? "stacked" : "inline"}
       className={cn(

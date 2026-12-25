@@ -20,6 +20,11 @@ const storedGraphAtom = atom<GraphStorageState>({
   status: "pending",
 });
 export const graphRevisionAtom = atom(0);
+/**
+ * Counts every change and never goes back. Undo restores an earlier revision, and
+ * the next edit reuses its number, so a revision cannot identify graph content.
+ */
+export const graphChangeCountAtom = atom(0);
 
 storedGraphAtom.onMount = (setGraph) => {
   const storedGraph = readStoredGraph();
@@ -47,8 +52,9 @@ export const graphHasEdgesAtom = atom((get) => get(graphAtom).edges.length > 0);
 
 export const commitGraphAtom = atom(
   null,
-  (_get, set, graph: GraphModel, serialized?: string) => {
+  (get, set, graph: GraphModel, serialized?: string) => {
     set(storedGraphAtom, { graph, status: "ready" });
+    set(graphChangeCountAtom, get(graphChangeCountAtom) + 1);
     scheduleStoredGraphWrite(graph, serialized);
   },
 );
@@ -59,5 +65,6 @@ export const syncExternalGraphAtom = atom(
     cancelScheduledStoredGraphWrite();
     set(storedGraphAtom, { graph, status: "ready" });
     set(graphRevisionAtom, get(graphRevisionAtom) + 1);
+    set(graphChangeCountAtom, get(graphChangeCountAtom) + 1);
   },
 );

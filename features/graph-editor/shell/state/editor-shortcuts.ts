@@ -9,6 +9,7 @@ type EditorShortcutEvent = {
   key: string;
   keyCode?: number;
   metaKey: boolean;
+  repeat?: boolean;
   shiftKey: boolean;
 };
 
@@ -27,7 +28,7 @@ export type GraphEditorShortcut =
   | { type: "toggle-panel"; panel: EditorPanel }
   | { type: "fit-view" }
   | { type: "reset-zoom" }
-  | { type: "nudge-selection"; dx: number; dy: number };
+  | { type: "nudge-selection"; dx: number; dy: number; repeat?: true };
 
 const ARROW_KEY_TO_DELTA: Record<string, { dx: number; dy: number }> = {
   ArrowLeft: { dx: -1, dy: 0 },
@@ -131,6 +132,7 @@ export function resolveGraphEditorShortcut(
       type: "nudge-selection",
       dx: arrowDelta.dx * step,
       dy: arrowDelta.dy * step,
+      ...(event.repeat ? { repeat: true } : {}),
     };
   }
 
