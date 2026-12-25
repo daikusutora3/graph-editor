@@ -28,8 +28,11 @@ export function DrawingExample({ mode }: { mode: EditorMode }) {
     <svg
       aria-hidden="true"
       focusable="false"
-      viewBox="0 0 148 76"
-      className="order-last w-40 @min-[32rem]/reading:float-right @min-[32rem]/reading:mt-2 @min-[32rem]/reading:ml-6"
+      viewBox={moving ? "-8 -8 164 92" : "-8 5 164 92"}
+      className={cn(
+        "order-last mt-1 w-44 @min-[32rem]/reading:float-right @min-[32rem]/reading:ml-6",
+        reading.drawing,
+      )}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"
@@ -130,20 +133,20 @@ export function TreeRootComparison({ locale }: { locale: AppLocale }) {
     },
   ];
   return (
-    <div className="grid grid-cols-2 gap-1">
+    <div className="grid grid-cols-2 gap-3 pt-1 sm:gap-4">
       {examples.map(({ root, nodes }) => (
-        <figure key={root} className="flex min-w-0 flex-col items-center gap-2">
+        <figure key={root} className="min-w-0">
           <svg
-            viewBox="35 0 225 190"
+            viewBox="0 -8 290 206"
             role="img"
             aria-label={copy.result(root)}
-            className="w-full max-w-52"
+            className={cn("block w-full", reading.drawing)}
           >
             <ArticleGraphDrawing
               example={{ nodes, edges: tree.edges, result: copy.result(root) }}
             />
           </svg>
-          <figcaption className={cn(reading.caption, "text-center")}>
+          <figcaption className={cn(reading.caption, "mt-2 text-center")}>
             {copy.root(root)}
           </figcaption>
         </figure>

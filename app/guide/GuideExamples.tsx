@@ -26,19 +26,21 @@ export function GuideExamples({ locale }: { locale: AppLocale }) {
             headingId={example.id}
             headingLevel={3}
             title={text.title}
-            className="mt-6 sm:mt-8"
+            className="mt-8 sm:mt-10"
           >
             <p className={cn("mt-2", reading.body)}>
               <InlineText text={text.description} />
             </p>
-            <ContentExample
-              input={example.input}
-              title={text.title}
-              labels={copy}
-              hint={copy.rowHint}
-              diagram={{ ...example, result: text.result }}
-              matrix={example.id === "adjacency-matrix"}
-            />
+            <div className={cn("mt-4", reading.frame)}>
+              <ContentExample
+                input={example.input}
+                title={text.title}
+                labels={copy}
+                hint={copy.rowHint}
+                diagram={{ ...example, result: text.result }}
+                matrix={example.id === "adjacency-matrix"}
+              />
+            </div>
           </ContentSection>
         );
       })}

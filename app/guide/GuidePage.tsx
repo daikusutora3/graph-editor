@@ -9,7 +9,10 @@ import {
 import { GuideSectionContent } from "./GuideSectionContent";
 import { RelatedLinks } from "@/components/content/RelatedLinks";
 import { Accordion } from "@/components/content/Accordion";
-import { ContentSection } from "@/components/content/ContentSection";
+import {
+  ContentSection,
+  InlineText,
+} from "@/components/content/ContentSection";
 import {
   articleCopy,
   articlePath,
@@ -117,12 +120,18 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
       structuredData={structuredData}
     >
       <ReadingContainer>
-        <div id="guide-start" tabIndex={-1} className="outline-none">
-          <ReadingIntro title={copy.heading} />
-        </div>
-        <ReadingBody id="guide-content" locale={locale} entries={entries}>
+        <ReadingBody
+          id="guide-content"
+          locale={locale}
+          entries={entries}
+          intro={
+            <div id="guide-start" tabIndex={-1} className="outline-none">
+              <ReadingIntro title={copy.heading} />
+            </div>
+          }
+        >
           <GuideExamples locale={locale} />
-          <div className="mt-10 space-y-10 sm:mt-14 sm:space-y-14">
+          <div className="mt-12 space-y-12 sm:mt-16 sm:space-y-16">
             {copy.sections.map((section) => (
               <ContentSection
                 key={section.id}
@@ -134,7 +143,7 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
                 <RelatedLinks
                   title={articleCopy[locale].relatedTitle}
                   label={`${section.navTitle}: ${articleCopy[locale].relatedTitle}`}
-                  className="mt-4"
+                  className="mt-6"
                   links={getArticlesForGuideSection(locale, section.id).map(
                     (article) => ({
                       href: articlePath(locale, article.slug),
@@ -148,7 +157,7 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
           <ContentSection
             id="guide-faq"
             title={copy.faqTitle}
-            className="mt-10 sm:mt-14"
+            className="mt-12 sm:mt-16"
           >
             <Accordion
               name="guide-faq"
@@ -156,7 +165,11 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
               items={copy.faq.map((entry) => ({
                 id: entry.question,
                 title: entry.question,
-                content: <p>{entry.answer}</p>,
+                content: (
+                  <p>
+                    <InlineText text={entry.answer} />
+                  </p>
+                ),
               }))}
             />
           </ContentSection>

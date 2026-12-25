@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { reading } from "@/components/content/reading";
+import { tieSpaces } from "@/components/content/tie-spaces";
 import { cn } from "@/lib/utils";
 import {
   articleScreenshotCaptions,
@@ -46,7 +47,7 @@ export function ArticleScreenshot({
         )}
       />
       <figcaption className={reading.caption}>
-        {caption}
+        {tieSpaces(caption)}
         {articleScreenshotInterfaceNotes[locale]}
       </figcaption>
     </figure>

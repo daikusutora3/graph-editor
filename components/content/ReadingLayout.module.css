@@ -1,6 +1,8 @@
 .page {
   --reading-gutter: clamp(1rem, 3vw, 2rem);
   --reading-header-height: 60px;
+  /* About 40 Japanese characters. Text, examples, code and pictures all fill it. */
+  --reading-column: 44rem;
 }
 
 .page [id],
@@ -14,7 +16,9 @@
     top: var(--reading-header-height);
     z-index: 10;
     margin-inline: calc(-1 * var(--reading-gutter));
-    padding-inline: var(--reading-gutter);
+    padding-inline: calc(
+      var(--reading-gutter) + max(0px, (100% - var(--reading-column)) / 2)
+    );
     border-bottom: 1px solid var(--line);
     background: var(--panel-solid);
   }
@@ -27,7 +31,11 @@
     position: absolute;
     inset: 100% 0 auto;
     max-height: calc(100dvh - var(--contents-top, 106px) - 12px);
-    padding: 0.5rem var(--reading-gutter) 0.75rem;
+    padding-block: 0.5rem 0.75rem;
+    padding-inline: max(
+      var(--reading-gutter),
+      calc((100% - var(--reading-column)) / 2)
+    );
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--panel-solid);

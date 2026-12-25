@@ -59,6 +59,11 @@ function readText(path: string) {
   return readFileSync(join(root, path), "utf8");
 }
 
+/** Spaces beside numbers do not break on the page; the reader sees the same text. */
+function pageText(html: string) {
+  return html.replaceAll("\u00a0", " ");
+}
+
 function expectFile(path: string) {
   expect(existsSync(join(root, path)), `${path} should exist`);
 }
@@ -335,7 +340,7 @@ for (const locale of locales) {
   );
   expect(
     index.includes(escaped(copy.heading)) &&
-      index.includes(escaped(copy.indexIntro)) &&
+      pageText(index).includes(escaped(copy.indexIntro)) &&
       index.includes('"@type":"ItemList"'),
     `${indexPath} should prerender the index introduction and article list`,
   );
@@ -344,7 +349,7 @@ for (const locale of locales) {
     const html = readText(page);
     expect(
       index.includes(`href="${articlePath(locale, article.slug)}"`) &&
-        index.includes(escaped(article.title)),
+        pageText(index).includes(escaped(article.title)),
       `${indexPath} should link to the localized ${article.slug} article`,
     );
     expect(
@@ -365,13 +370,13 @@ for (const locale of locales) {
       `${page} should include localized article metadata, canonical URL and language`,
     );
     expect(
-      html.includes(escaped(article.introduction)) &&
+      pageText(html).includes(escaped(article.introduction)) &&
         article.sections.every(
           (section) =>
             html.includes(`id="${section.id}"`) &&
             section.paragraphs.every((paragraph) =>
               // Backticks mark inline code and are not shown.
-              html
+              pageText(html)
                 .replace(/<[^>]+>/g, "")
                 .includes(escaped(paragraph.replaceAll("`", ""))),
             ),

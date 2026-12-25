@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { tieSpaces } from "../../components/content/tie-spaces";
 import {
   articleCopy,
   articleIndexPath,
@@ -197,6 +198,20 @@ expect(
     articleIndexPath("en") === "/en/articles" &&
     articleIndexPath("zh-Hans") === "/zh-hans/articles",
   "localized index routes use the existing locale path convention",
+);
+
+expect(
+  tieSpaces("末尾の 2 行を消すと Enter で確定") ===
+    "末尾の\u00a02\u00a0行を消すと Enter\u00a0で確定",
+  "a line does not break between a number or a Latin word and what follows it",
+);
+expect(
+  tieSpaces(" を消します") === "\u00a0を消します",
+  "a line does not start with the particle after inline code",
+);
+expect(
+  tieSpaces("4 4 2 has 1 loop") === "4 4 2 has 1 loop",
+  "English text and inputs keep their ordinary spaces",
 );
 
 finish();

@@ -33,11 +33,12 @@ export function ArticleIndexPage({ locale }: { locale: AppLocale }) {
       skipLabel={copy.skipToContent}
       structuredData={structuredData}
     >
-      <ReadingContainer singleColumn>
+      <ReadingContainer>
         <ReadingIntro title={copy.heading} description={copy.indexIntro} />
         <div id="articles-content" tabIndex={-1} className="outline-none">
           <LinkList
             headingLevel={2}
+            layout="columns"
             items={articles.map((article) => ({
               href: articlePath(locale, article.slug),
               title: article.title,

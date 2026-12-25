@@ -71,7 +71,10 @@ const attribute = (tag: string, name: string) =>
   tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 
 function markupContract(html: string, context: string) {
-  const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
+  // Spaces beside numbers do not break; the reader sees the same text.
+  const markup = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
+    .replaceAll("\u00a0", " ");
   const tags = [...markup.matchAll(/<[a-z][^>]*>/gi)].map((match) => match[0]);
   const ids = tags.flatMap((tag) => {
     const id = attribute(tag, "id");

@@ -6,22 +6,13 @@ import { ContentHeader } from "./ContentNavigation";
 import readingStyles from "./ReadingLayout.module.css";
 import { focusRing } from "@/components/ui/control-styles";
 import { reading } from "./reading";
+import { tieSpaces } from "./tie-spaces";
 import { cn } from "@/lib/utils";
 
-export function ReadingContainer({
-  children,
-  singleColumn = false,
-}: {
-  children: ReactNode;
-  singleColumn?: boolean;
-}) {
+/** The same outer edges as the header. */
+export function ReadingContainer({ children }: { children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "mx-auto px-[var(--reading-gutter)] pt-8 pb-12 sm:pt-12 sm:pb-16",
-        singleColumn ? "max-w-4xl" : "max-w-6xl",
-      )}
-    >
+    <div className="mx-auto max-w-6xl px-[var(--reading-gutter)] pt-8 pb-12 sm:pt-12 sm:pb-16">
       {children}
     </div>
   );
@@ -40,35 +31,49 @@ export function ReadingIntro({
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-4 sm:mb-6 lg:mb-10">
+    <header className="mb-4 max-w-[var(--reading-column)] sm:mb-6 lg:mb-10">
       {before}
-      <h1 className={reading.title}>{title}</h1>
+      <h1 className={reading.title}>{tieSpaces(title)}</h1>
       {description ? (
-        <p className={cn("mt-4", reading.body)}>{description}</p>
+        <p className={cn("mt-4", reading.lead)}>{tieSpaces(description)}</p>
       ) : null}
       {children}
     </header>
   );
 }
 
+/**
+ * The title, the contents and the text. On wide screens the contents sit to the
+ * left of one column that holds the title and the text, so both start at the
+ * same edge.
+ */
 export function ReadingBody({
   id,
   locale,
   entries,
+  intro,
   children,
 }: {
   id: string;
   locale: AppLocale;
   entries: readonly ContentsEntry[];
+  intro: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
+    <div className="min-w-0 lg:grid lg:grid-cols-[13rem_minmax(0,var(--reading-column))] lg:grid-rows-[auto_1fr] lg:gap-x-12 xl:gap-x-20">
+      <div className="mx-auto w-full max-w-[var(--reading-column)] min-w-0 lg:col-start-2">
+        {intro}
+      </div>
       <ContentContents
         title={contentNavigationCopy[locale].contents}
         entries={entries}
       />
-      <article id={id} tabIndex={-1} className="@container/reading min-w-0">
+      <article
+        id={id}
+        tabIndex={-1}
+        className="@container/reading mx-auto w-full max-w-[var(--reading-column)] min-w-0 lg:col-start-2"
+      >
         {children}
       </article>
     </div>

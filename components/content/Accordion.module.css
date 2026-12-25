@@ -1,5 +1,5 @@
 .item[open] > .summary > .chevron {
-  transform: rotate(180deg);
+  transform: rotate(90deg);
 }
 
 @supports (interpolate-size: allow-keywords) and selector(::details-content) and

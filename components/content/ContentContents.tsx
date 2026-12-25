@@ -6,6 +6,7 @@ import { focusRing } from "@/components/ui/control-styles";
 import { cn } from "@/lib/utils";
 import { reading } from "./reading";
 import { observeReadingPosition } from "./reading-position";
+import { tieSpaces } from "./tie-spaces";
 import styles from "./ReadingLayout.module.css";
 
 type ContentsLink = { href: string; title: string };
@@ -115,7 +116,7 @@ export function ContentContents({
       }}
       className={reading.contentsLink}
     >
-      {label}
+      {tieSpaces(label)}
     </a>
   );
   const heading = (
@@ -125,7 +126,12 @@ export function ContentContents({
     </span>
   );
   return (
-    <aside className={cn("mb-5 min-w-0 lg:mb-0", styles.contents)}>
+    <aside
+      className={cn(
+        "mb-5 min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mb-0",
+        styles.contents,
+      )}
+    >
       <nav aria-label={title}>
         <button
           ref={toggle}

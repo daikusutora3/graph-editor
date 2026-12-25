@@ -27,27 +27,33 @@ export function ArticleDiagram({
       className="h-auto max-h-64 w-full text-[var(--text-2)]"
     >
       <ArticleGraphDrawing example={example} row={row} matrix={matrix} />
-      {extraLoop ? (
-        <g
-          opacity={row === null || row === 0 ? 1 : 0.25}
-          stroke="var(--danger)"
-          strokeWidth={row === 0 ? 4 : 2.5}
-          fill="none"
-        >
-          <path d="M 250 140 C 296 116, 296 180, 249 153" />
-          <text
-            x="276"
-            y="126"
-            fontSize="16"
-            stroke="none"
-            textAnchor="middle"
-            fill="var(--danger)"
-          >
-            2
-          </text>
-        </g>
-      ) : null}
+      {extraLoop ? <ExtraLoop row={row} /> : null}
     </svg>
+  );
+}
+
+/** The loop of weight 2 that `4 4 2` adds to vertex 4 of the edge list. */
+export function ExtraLoop({ row = null }: { row?: number | null }) {
+  return (
+    <g
+      opacity={row === null || row === 0 ? 1 : 0.25}
+      stroke="var(--danger)"
+      strokeWidth={row === 0 ? 4 : 2.5}
+      fill="none"
+    >
+      <path d="M 250 140 C 296 116, 296 180, 249 153" />
+      <text
+        x="276"
+        y="126"
+        fontSize="16"
+        fontWeight="600"
+        stroke="none"
+        textAnchor="middle"
+        fill="var(--danger)"
+      >
+        2
+      </text>
+    </g>
   );
 }
 
@@ -93,26 +99,17 @@ export function ArticleGraphDrawing({
               strokeWidth={active ? 4 : 1.8}
             />
             {weight !== undefined ? (
-              <g>
-                <rect
-                  x={x - 11}
-                  y={y - 11}
-                  width="22"
-                  height="22"
-                  rx="7"
-                  fill="var(--panel-solid)"
-                />
-                <text
-                  x={x}
-                  y={y}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fill="currentColor"
-                  fontSize="16"
-                >
-                  {weight}
-                </text>
-              </g>
+              <text
+                x={x}
+                y={y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="currentColor"
+                fontSize="16"
+                fontWeight="500"
+              >
+                {weight}
+              </text>
             ) : null}
           </g>
         );
@@ -141,7 +138,7 @@ export function ArticleGraphDrawing({
             dominantBaseline="central"
             fill="currentColor"
             fontSize="16"
-            fontWeight="500"
+            fontWeight="600"
           >
             {id}
           </text>

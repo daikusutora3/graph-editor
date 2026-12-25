@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { Segment } from "@/components/ui/Segment";
 import { reading } from "@/components/content/reading";
+import { tieSpaces } from "@/components/content/tie-spaces";
+import { cn } from "@/lib/utils";
 
 type Variant = { label: string; content: ReactNode; description: string };
 
@@ -19,10 +21,10 @@ export function ExampleComparison({
   const [choice, setChoice] = useState<"original" | "alternate">("original");
   const selected = choice === "original" ? original : alternate;
   return (
-    <>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div className={cn("mt-4", reading.frame)}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--line)] px-4 py-2">
         <span className={reading.label}>{label}</span>
-        <div className="w-44 max-w-full font-mono" translate="no">
+        <div className="max-w-44 grow basis-32 font-mono" translate="no">
           <Segment
             size="md"
             label={label}
@@ -36,9 +38,15 @@ export function ExampleComparison({
         </div>
       </div>
       <div key={choice}>{selected.content}</div>
-      <p aria-live="polite" className={`mt-2 ${reading.caption}`}>
-        {selected.description}
+      <p
+        aria-live="polite"
+        className={cn(
+          "border-t border-[var(--line)] px-4 py-2.5 @max-[32rem]/reading:text-control",
+          reading.caption,
+        )}
+      >
+        {tieSpaces(selected.description)}
       </p>
-    </>
+    </div>
   );
 }

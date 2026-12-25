@@ -48,7 +48,7 @@ export function articleVariants(article: ArticleContent, copy: ArticleCopy) {
                 height={spaced ? 673 : 475}
                 alt={example.result}
                 unoptimized
-                className="h-auto max-h-full w-44 max-w-full rounded-md object-contain"
+                className="h-auto max-h-full w-44 max-w-full rounded-md border border-[var(--line)] object-contain"
               />
             </div>
             <a

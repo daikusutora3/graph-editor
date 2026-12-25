@@ -58,7 +58,10 @@ for (const locale of locales) {
 
   const html = renderToStaticMarkup(createElement(GuidePage, { locale }));
 
-  const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
+  // Spaces beside numbers do not break; the reader sees the same text.
+  const markup = html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
+    .replaceAll("\u00a0", " ");
   const tags = [...markup.matchAll(/<[a-z][^>]*>/gi)].map((match) => match[0]);
   const ids = tags.flatMap((tag) => {
     const id = attribute(tag, "id");
@@ -277,7 +280,7 @@ for (const locale of locales) {
   ] of formatTable.entries()) {
     const format = supportedFormats[index]!;
     assert(
-      note && markup.includes(escaped(note)),
+      note && markup.includes(escaped(note).replaceAll("\u00a0", " ")),
       "the format includes the editor’s instructions",
     );
     assert.equal(

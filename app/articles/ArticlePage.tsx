@@ -123,33 +123,39 @@ export function ArticlePage({
       structuredData={structuredData}
     >
       <ReadingContainer>
-        <ReadingIntro
-          title={article.title}
-          description={article.introduction}
-          before={
-            <nav
-              aria-label={copy.articlesLink}
-              className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-[var(--muted)]"
-            >
-              <Link
-                href={articleIndexPath(locale)}
-                prefetch={false}
-                className={cn(
-                  focusRing,
-                  "inline-flex min-h-11 items-center rounded-sm hover:text-[var(--text)] sm:min-h-0",
-                )}
-              >
-                {copy.articlesLink}
-              </Link>
-              <span aria-hidden="true" className="text-[var(--disabled)]">
-                /
-              </span>
-              <span>{article.category}</span>
-            </nav>
+        <ReadingBody
+          id="article-content"
+          locale={locale}
+          entries={entries}
+          intro={
+            <ReadingIntro
+              title={article.title}
+              description={article.introduction}
+              before={
+                <nav
+                  aria-label={copy.articlesLink}
+                  className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-[var(--muted)]"
+                >
+                  <Link
+                    href={articleIndexPath(locale)}
+                    prefetch={false}
+                    className={cn(
+                      focusRing,
+                      "inline-flex min-h-11 items-center rounded-sm hover:text-[var(--text)] sm:min-h-0",
+                    )}
+                  >
+                    {copy.articlesLink}
+                  </Link>
+                  <span aria-hidden="true" className="text-[var(--disabled)]">
+                    /
+                  </span>
+                  <span>{article.category}</span>
+                </nav>
+              }
+            />
           }
-        />
-        <ReadingBody id="article-content" locale={locale} entries={entries}>
-          <div className="space-y-10 sm:space-y-14">
+        >
+          <div className="space-y-12 sm:space-y-16">
             <ContentSection id="article-example" title={copy.exampleTitle}>
               <ArticleExamplePreview article={article} copy={copy} />
             </ContentSection>
@@ -220,7 +226,6 @@ export function ArticlePage({
             <ContentSection
               id="article-related"
               title={copy.relatedTitle}
-              className="max-w-3xl"
               action={
                 <TextLink href={articleIndexPath(locale)} arrow>
                   {copy.allArticles}
@@ -228,7 +233,7 @@ export function ArticlePage({
               }
             >
               <LinkList
-                className="mt-3"
+                className="mt-4"
                 items={related.map((relatedArticle) => ({
                   href: articlePath(locale, relatedArticle.slug),
                   title: relatedArticle.title,

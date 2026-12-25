@@ -3,6 +3,7 @@ import { Fragment, useState, useSyncExternalStore } from "react";
 import { ArticleDiagram, type Example } from "./ExampleDiagram";
 import type { ReactNode } from "react";
 import { reading } from "./reading";
+import { surface } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 import styles from "./ContentExample.module.css";
 import { ContentCopyButton } from "./ContentCopyButton";
@@ -10,6 +11,7 @@ import { ContentCopyButton } from "./ContentCopyButton";
 const subscribe = () => () => {};
 const client = () => true;
 const server = () => false;
+/** The input and its drawing, side by side. Put it in a `reading.frame`. */
 export function ContentExample({
   input,
   title,
@@ -44,15 +46,15 @@ export function ContentExample({
   return (
     <div
       className={cn(
-        "mt-4 grid min-w-0 overflow-hidden rounded-xl border border-[var(--line)] @min-[32rem]/reading:grid-cols-2",
+        "grid min-w-0 @min-[32rem]/reading:grid-cols-[3fr_4fr]",
         styles.example,
       )}
     >
-      <div className={cn(styles.input, "min-w-0 bg-[var(--fill)] px-4 pb-4")}>
+      <div className={cn(styles.input, "min-w-0 px-4 pb-4")}>
         <div
           className={cn(
             styles.header,
-            "flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1.5",
+            "-mr-3 flex flex-wrap items-center justify-between gap-x-2 py-1",
           )}
         >
           <p className={reading.label}>{labels.input}</p>
@@ -66,7 +68,7 @@ export function ContentExample({
             }}
           />
         </div>
-        <pre className={reading.exampleCode} translate="no">
+        <pre className={cn("-mx-2 px-2", reading.exampleCode)} translate="no">
           <code
             onMouseLeave={() => setHover(null)}
             onKeyDown={(event) => {
@@ -84,18 +86,13 @@ export function ContentExample({
                     <Fragment key={match.index}>
                       {i > 0 ? "\n" : null}
                       {header ? (
-                        <span
-                          className="px-2"
-                          onMouseEnter={() => setHover(null)}
-                        >
-                          {line}
-                        </span>
+                        <span onMouseEnter={() => setHover(null)}>{line}</span>
                       ) : (
                         <button
                           type="button"
                           aria-pressed={selected === i}
                           className={cn(
-                            "ge-focus ge-focus-inset inline-block w-full cursor-pointer rounded-md px-2 text-left font-mono select-text",
+                            "ge-focus ge-focus-inset -mx-2 inline-block w-[calc(100%+1rem)] cursor-pointer rounded-md px-2 text-left font-mono select-text",
                             row === i && reading.activeLine,
                           )}
                           onMouseEnter={() => setHover(i)}
@@ -116,10 +113,15 @@ export function ContentExample({
           </code>
         </pre>
         {hint ? (
-          <p className={cn(reading.caption, styles.hint, "mt-3")}>{hint}</p>
+          <p className={cn(reading.caption, styles.hint, "mt-2")}>{hint}</p>
         ) : null}
       </div>
-      <figure className="min-w-0 border-t border-[var(--line)] bg-[var(--panel-solid)] px-4 pt-1.5 pb-4 @min-[32rem]/reading:border-t-0 @min-[32rem]/reading:border-l">
+      <figure
+        className={cn(
+          "flex min-w-0 flex-col border-l border-[var(--line)] px-4 pt-1 pb-4",
+          surface.drawing,
+        )}
+      >
         <p
           className={cn(
             reading.label,
@@ -129,7 +131,12 @@ export function ContentExample({
         >
           {labels.result}
         </p>
-        <div className={cn(styles.drawing, "flex items-center justify-center")}>
+        <div
+          className={cn(
+            styles.drawing,
+            "flex flex-1 items-center justify-center",
+          )}
+        >
           {diagram ? (
             <ArticleDiagram
               example={diagram}

@@ -25,7 +25,7 @@ export function GuideSectionContent({
   locale: AppLocale;
 }) {
   return (
-    <div className={cn("mt-3 space-y-5", reading.body)}>
+    <div className={cn("mt-4 space-y-8", reading.body)}>
       {section.description ? (
         <p>
           <InlineText text={section.description} />

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { reading } from "./reading";
+import { tieSpaces } from "./tie-spaces";
 
 /** Longer code still has to wrap in the narrowest text column. */
 const MAX_UNBROKEN_CODE = 24;
@@ -18,14 +19,15 @@ function splitText(text: string, separator: string | RegExp) {
 }
 
 function PlainText({ text }: { text: string }) {
-  return splitText(text, UNBROKEN_NAME).map(({ key, part }, position) =>
-    position % 2 === 1 ? (
-      <span key={key} className="whitespace-nowrap">
-        {part}
-      </span>
-    ) : (
-      part
-    ),
+  return splitText(tieSpaces(text), UNBROKEN_NAME).map(
+    ({ key, part }, position) =>
+      position % 2 === 1 ? (
+        <span key={key} className="whitespace-nowrap">
+          {part}
+        </span>
+      ) : (
+        part
+      ),
   );
 }
 
@@ -71,10 +73,10 @@ export function ContentSection({
   headingId?: string;
   /** An extra anchor kept for old links to this section. */
   anchorId?: string;
-  title: ReactNode;
+  title: string;
   /** A short link beside the heading ("All articles →"). */
   action?: ReactNode;
-  description?: ReactNode;
+  description?: string;
   children: ReactNode;
   headingLevel?: 2 | 3;
   className?: string;
@@ -99,12 +101,12 @@ export function ContentSection({
             headingLevel === 3 ? reading.subheading : reading.heading,
           )}
         >
-          {title}
+          {tieSpaces(title)}
         </Heading>
         {action}
       </div>
       {description ? (
-        <p className={cn("mt-3", reading.body)}>{description}</p>
+        <p className={cn("mt-3", reading.body)}>{tieSpaces(description)}</p>
       ) : null}
       {children}
     </section>
