@@ -125,7 +125,7 @@ export function SettingsPanel({
         ) : null}
       </ControlGroup>
 
-      <ControlGroup label={messages.chrome.display} spacing="tight">
+      <ControlGroup spacing="tight">
         <OptionToggle
           checked={settings.snapToGrid}
           label={messages.settings.snapToGrid}
@@ -138,7 +138,7 @@ export function SettingsPanel({
         />
       </ControlGroup>
 
-      <ControlGroup label={messages.settings.language}>
+      <ControlRow label={messages.settings.language}>
         <Segment
           label={messages.settings.language}
           size={segmentSize}
@@ -146,7 +146,7 @@ export function SettingsPanel({
           options={localeOptions}
           onChange={(value) => setLocale(value as Locale)}
         />
-      </ControlGroup>
+      </ControlRow>
 
       <ClearGraphControl
         clearArmed={clearArmed}

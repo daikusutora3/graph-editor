@@ -8,7 +8,12 @@ import type {
 
 import { cn } from "@/lib/utils";
 
-import { focusRing, pressFeedback, rowControl } from "./control-styles";
+import {
+  focusRing,
+  pressFeedback,
+  rowBleed,
+  rowControl,
+} from "./control-styles";
 
 type RowOptions = {
   /** "panel": rows aligned with panel labels. "menu": items in a floating menu. */
@@ -41,7 +46,7 @@ export function ActionRow(props: ButtonRowProps | LinkRowProps) {
     rowControl,
     focusRing,
     pressFeedback,
-    density === "menu" ? "px-2.5" : "px-1",
+    density === "menu" ? "w-full px-2.5" : rowBleed,
     "disabled:cursor-default disabled:text-[var(--text-disabled)] disabled:hover:bg-transparent",
     tone === "danger"
       ? "text-[var(--danger)] hover:bg-[var(--danger-fill)]"

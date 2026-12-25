@@ -111,14 +111,6 @@ export function useGraphStarterState({
 
   useLayoutEffect(() => {
     cancelFileRead();
-    if (!open) {
-      return cancelFileRead;
-    }
-
-    setInputText("");
-    setIssues([]);
-    setImportFormat("auto");
-    importFormatRef.current = "auto";
     return cancelFileRead;
   }, [cancelFileRead, open]);
 
@@ -134,7 +126,12 @@ export function useGraphStarterState({
       return;
     }
 
-    if (applyGraphModel(result.model)) close();
+    if (applyGraphModel(result.model)) {
+      setInputText("");
+      setImportFormat("auto");
+      importFormatRef.current = "auto";
+      close();
+    }
   };
 
   const setInput = (value: string) => {

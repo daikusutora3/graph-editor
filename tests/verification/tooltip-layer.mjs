@@ -298,6 +298,23 @@ function mount() {
 
 {
   const layer = mount();
+  const trigger = layer.trigger("First button of the panel a shortcut opened");
+  trigger.focusVisible = true;
+  layer.key("Shift");
+  layer.key("l");
+  layer.focus(trigger);
+  layer.advance(350);
+  assert(layer.tooltip.hidden, "opening a panel does not cover it with a hint");
+  layer.dispatch("focusout", trigger, { relatedTarget: layer.body });
+  layer.key("ArrowRight");
+  layer.focus(trigger);
+  layer.advance(0);
+  assert.equal(layer.tooltip.hidden, false, "arrow keys still show hints");
+  layer.unmount();
+}
+
+{
+  const layer = mount();
   const trigger = layer.trigger("Hoverable hint");
   layer.hover(trigger);
   layer.advance(350);

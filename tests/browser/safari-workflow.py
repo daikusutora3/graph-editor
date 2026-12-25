@@ -737,6 +737,7 @@ def run_design_guidelines_review(session):
                     png_geometry = panel_geometry("png")
                     capture("png")
 
+                    session.js("document.querySelector('[data-editor-panel=png] details').open=true;")
                     session.activate(session.button(m["fixedCanvas"]))
                     session.wait("return document.querySelectorAll('[data-editor-panel=png] input[type=number]').length===2")
                     canvas_dimensions = session.js("""return [...document.querySelectorAll('[data-editor-panel=png] input[type=number]')].map(e=>({

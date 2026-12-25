@@ -230,9 +230,9 @@ export function ExportPanelFooter({
         role="status"
         aria-atomic="true"
         className={
-          copyState === "idle"
-            ? "sr-only"
-            : "text-xs leading-relaxed text-[var(--text-2)]"
+          copyState === "blocked"
+            ? "text-xs leading-relaxed text-[var(--text-2)]"
+            : "sr-only"
         }
       >
         {copyState === "blocked"

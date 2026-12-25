@@ -5,6 +5,7 @@ import { ClipboardCopy, Download } from "lucide-react";
 import {
   Button,
   ControlRow,
+  Disclosure,
   Notice,
   PanelActions,
   Segment,
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { EXPORT_BACKGROUND_COLORS } from "../../adapters/cytoscape/graph-canvas-viewport";
 import { useI18n } from "../../i18n/I18nProvider";
 import {
+  DEFAULT_PADDING_PX,
   MAX_LONG_EDGE_PX,
   MAX_PADDING_PX,
   MIN_LONG_EDGE_PX,
@@ -27,7 +29,7 @@ import {
   type ScreenshotPreview,
 } from "../io/graph-io-types";
 import { PngDimensionInput } from "./PngDimensionInput";
-import { surface, textStyle } from "@/components/ui/surfaces";
+import { surface } from "@/components/ui/surfaces";
 
 const LONG_EDGE_STEP = 20;
 const PADDING_STEP = 4;
@@ -73,7 +75,6 @@ export function PngPanelBody({
   const segmentSize = mobile ? "md" : "sm";
   const transparent = background === "transparent";
   const ready = preview.state === "ready" && preview.width && preview.height;
-  const dimensions = ready ? `${preview.width} × ${preview.height} px` : null;
   const previewHeight = ready
     ? Math.min(220, Math.round((340 * preview.height!) / preview.width!))
     : 160;
@@ -82,7 +83,7 @@ export function PngPanelBody({
     <>
       <section
         aria-label={messages.screenshot.preview}
-        className={cn(surface.inset, "relative shrink-0 overflow-hidden")}
+        className={cn(surface.inset, "shrink-0 overflow-hidden")}
       >
         <div
           className={cn(
@@ -113,20 +114,9 @@ export function PngPanelBody({
             </span>
           )}
         </div>
-        {dimensions ? (
-          <span
-            className={cn(
-              surface.floating,
-              textStyle.meta,
-              "absolute right-2 bottom-2 rounded-md px-1.5 py-0.5",
-            )}
-          >
-            {dimensions}
-          </span>
-        ) : null}
       </section>
       <div className="flex min-w-0 flex-col gap-3">
-        <ControlRow label={messages.screenshot.scope} layout="stacked">
+        <ControlRow label={messages.screenshot.scope}>
           <Segment
             label={messages.screenshot.scope}
             size={segmentSize}
@@ -138,7 +128,7 @@ export function PngPanelBody({
             onChange={onScopeChange}
           />
         </ControlRow>
-        <ControlRow label={messages.screenshot.background} layout="stacked">
+        <ControlRow label={messages.screenshot.background}>
           <Segment
             label={messages.screenshot.background}
             size={segmentSize}
@@ -160,25 +150,6 @@ export function PngPanelBody({
           />
         </ControlRow>
 
-        {scope !== "viewport" ? (
-          <ControlRow label={messages.screenshot.imageSize} layout="stacked">
-            <Segment
-              label={messages.screenshot.imageSize}
-              size={segmentSize}
-              value={scope}
-              options={[
-                { label: messages.screenshot.fixedLongEdge, value: "full" },
-                { label: messages.screenshot.natural, value: "natural" },
-                {
-                  label: messages.screenshot.naturalFixed,
-                  value: "natural-fixed",
-                },
-              ]}
-              onChange={onScopeChange}
-            />
-          </ControlRow>
-        ) : null}
-
         {scope === "full" ? (
           <Slider
             label={messages.chrome.pngSize}
@@ -192,43 +163,71 @@ export function PngPanelBody({
           />
         ) : null}
 
-        {scope === "natural-fixed" ? (
-          <div className="grid grid-cols-2 gap-2.5">
-            {(
-              [
-                [
-                  "width",
-                  messages.screenshot.canvasWidth,
-                  canvasWidthPx,
-                  onCanvasWidthChange,
-                ],
-                [
-                  "height",
-                  messages.screenshot.canvasHeight,
-                  canvasHeightPx,
-                  onCanvasHeightChange,
-                ],
-              ] as const
-            ).map(([dimension, label, value, onChange]) => (
-              <PngDimensionInput
-                key={dimension}
-                label={label}
-                value={value}
-                onChange={onChange}
+        <Disclosure
+          label={messages.screenshot.details}
+          defaultOpen={
+            scope === "natural" ||
+            scope === "natural-fixed" ||
+            paddingPx !== DEFAULT_PADDING_PX
+          }
+        >
+          {scope !== "viewport" ? (
+            <ControlRow label={messages.screenshot.imageSize} layout="stacked">
+              <Segment
+                label={messages.screenshot.imageSize}
+                size={segmentSize}
+                value={scope}
+                options={[
+                  { label: messages.screenshot.fixedLongEdge, value: "full" },
+                  { label: messages.screenshot.natural, value: "natural" },
+                  {
+                    label: messages.screenshot.naturalFixed,
+                    value: "natural-fixed",
+                  },
+                ]}
+                onChange={onScopeChange}
               />
-            ))}
-          </div>
-        ) : null}
+            </ControlRow>
+          ) : null}
 
-        <Slider
-          label={messages.chrome.pngPadding}
-          max={MAX_PADDING_PX}
-          min={MIN_PADDING_PX}
-          name="screenshot-padding"
-          step={PADDING_STEP}
-          value={paddingPx}
-          onChange={onPaddingChange}
-        />
+          {scope === "natural-fixed" ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {(
+                [
+                  [
+                    "width",
+                    messages.screenshot.canvasWidth,
+                    canvasWidthPx,
+                    onCanvasWidthChange,
+                  ],
+                  [
+                    "height",
+                    messages.screenshot.canvasHeight,
+                    canvasHeightPx,
+                    onCanvasHeightChange,
+                  ],
+                ] as const
+              ).map(([dimension, label, value, onChange]) => (
+                <PngDimensionInput
+                  key={dimension}
+                  label={label}
+                  value={value}
+                  onChange={onChange}
+                />
+              ))}
+            </div>
+          ) : null}
+
+          <Slider
+            label={messages.chrome.pngPadding}
+            max={MAX_PADDING_PX}
+            min={MIN_PADDING_PX}
+            name="screenshot-padding"
+            step={PADDING_STEP}
+            value={paddingPx}
+            onChange={onPaddingChange}
+          />
+        </Disclosure>
       </div>
 
       {notice ? <Notice>{notice}</Notice> : null}

@@ -45,6 +45,21 @@ for (const locale of SUPPORTED_LOCALES) {
     );
   }
 
+  for (const label of [
+    messages.toolbar.undo,
+    messages.toolbar.redo,
+    messages.chrome.menu,
+  ]) {
+    const button = buttons.find((markup) =>
+      markup.includes(`aria-label="${label}"`),
+    );
+    assert.equal(
+      button?.replace(/<[^>]+>/g, ""),
+      label,
+      `${locale}: touch bars label every button, as tooltips never appear`,
+    );
+  }
+
   const menu = renderToStaticMarkup(
     <I18nProvider initialLocale={locale}>
       <AppMenuPanel onOpenShortcuts={() => {}} />

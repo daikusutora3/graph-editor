@@ -166,14 +166,17 @@ export function StarterPasteBody({
             role="status"
             aria-live="polite"
             className={cn(
-              "min-w-0 truncate font-mono text-meta font-semibold",
+              // Without a preview, the preview area shows the same status.
+              canApply && previewModel
+                ? "min-w-0 truncate font-mono text-meta font-semibold"
+                : "sr-only",
               statusTone,
             )}
           >
             {meta}
           </span>
         </div>
-        <div className="ge-paste-grid grid min-h-[352px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-3 sm:min-h-[260px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-rows-1">
+        <div className="ge-paste-grid grid min-h-[392px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-3 sm:min-h-[260px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-rows-1">
           <textarea
             ref={textareaRef}
             id={inputId}
@@ -220,7 +223,13 @@ export function StarterPasteBody({
                 className="h-full max-h-full w-full"
               />
             ) : (
-              <span className="px-3 text-center text-xs font-semibold text-[var(--muted)]">
+              <span
+                aria-hidden={inputStatus !== "empty"}
+                className={cn(
+                  "px-3 text-center text-xs font-semibold",
+                  statusTone,
+                )}
+              >
                 {inputStatus === "reading"
                   ? messages.starter.readingFile
                   : inputStatus === "checking"
@@ -299,14 +308,10 @@ export function StarterPasteFooter({
   const { messages } = useI18n();
   const inputStatus = getStarterInputStatus(starter);
   const canApply = canApplyStarterInput(inputStatus);
-  const actionLabel = {
-    empty: messages.chrome.starterApply,
-    reading: messages.starter.readingFile,
-    checking: messages.starter.checkingInput,
-    review: messages.starter.reviewInput,
-    ready: messages.chrome.starterApply,
-    warning: messages.starter.applyWithWarnings,
-  }[inputStatus];
+  const actionLabel =
+    inputStatus === "warning"
+      ? messages.starter.applyWithWarnings
+      : messages.chrome.starterApply;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const platform = useShortcutPlatform();

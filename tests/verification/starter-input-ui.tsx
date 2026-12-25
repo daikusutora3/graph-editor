@@ -129,14 +129,10 @@ for (const [value, status] of cases) {
   assert.equal(getStarterInputStatus(value), status);
   for (const locale of SUPPORTED_LOCALES) {
     const messages = messagesByLocale[locale];
-    const expectedLabel = {
-      empty: messages.chrome.starterApply,
-      reading: messages.starter.readingFile,
-      checking: messages.starter.checkingInput,
-      review: messages.starter.reviewInput,
-      ready: messages.chrome.starterApply,
-      warning: messages.starter.applyWithWarnings,
-    }[status];
+    const expectedLabel =
+      status === "warning"
+        ? messages.starter.applyWithWarnings
+        : messages.chrome.starterApply;
     const markup = renderToStaticMarkup(
       <I18nProvider initialLocale={locale}>
         <StarterPasteFooter starter={value} onUseSample={() => {}} />
@@ -231,6 +227,12 @@ for (const [value, status] of cases) {
         ),
       );
     }
+    const visibleStatus = body.match(/<span role="status"[^>]*>/)?.[0];
+    assert.equal(
+      visibleStatus?.includes('class="sr-only'),
+      !canApplyStarterInput(status),
+      "the status shows beside the label or in the empty preview, not both",
+    );
     if (status === "reading") {
       assert.equal(
         [...body.matchAll(/role="status"/g)].length,

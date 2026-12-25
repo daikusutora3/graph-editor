@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from "jotai";
-import { ChevronRight, Copy, RotateCcw, Search, X } from "lucide-react";
+import { Copy, RotateCcw, Search, X } from "lucide-react";
 import {
   type FocusEvent,
   memo,
@@ -42,17 +42,17 @@ import { useApplyGraphModel } from "../../workflows/starter/use-apply-graph-mode
 import {
   Button,
   ControlRow,
+  Disclosure,
   IconButton,
   Select,
   TextInput,
   fieldLabel,
   fieldSurface,
-  focusRing,
 } from "@/components/ui/controls";
 import { SampleGraphPreview } from "./SampleGraphPreview";
 import { SAMPLE_GALLERY_GRID_CLASS } from "./sample-gallery-layout";
 import { focusAfterContentSwitch } from "../primitives/focus-after-content-switch";
-import { surface } from "@/components/ui/surfaces";
+import { surface, textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 
 type SampleValues = Record<string, string>;
@@ -193,17 +193,8 @@ export function SampleGalleryPane({
         tabIndex={0}
         className="ge-scrollbar ge-focus ge-focus-inset flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pb-4"
       >
-        <details className="group/generation shrink-0 text-xs text-[var(--muted)]">
-          <summary
-            className={`flex min-h-8 w-fit cursor-pointer list-none items-center gap-1 rounded-md pr-1.5 font-semibold transition-colors hover:text-[var(--text)] touch:min-h-11 [&::-webkit-details-marker]:hidden ${focusRing}`}
-          >
-            <ChevronRight
-              className="size-3.5 shrink-0 transition-transform group-open/generation:rotate-90 motion-reduce:transition-none"
-              aria-hidden="true"
-            />
-            {messages.samples.generationSettings}
-          </summary>
-          <div className="flex flex-wrap gap-2 pt-2 pb-2">
+        <Disclosure label={messages.samples.generationSettings}>
+          <div className="flex flex-wrap gap-2">
             <label className="flex min-w-0 flex-[1_1_9rem] flex-col gap-1">
               <span className={fieldLabel}>{messages.settings.direction}</span>
               <Select
@@ -254,24 +245,14 @@ export function SampleGalleryPane({
               </Select>
             </label>
           </div>
-          <p>{messages.samples.requiredSettings}</p>
-        </details>
+          <p className={textStyle.note}>{messages.samples.requiredSettings}</p>
+        </Disclosure>
         {filteredSampleGroups.length > 0 ? (
           filteredSampleGroups.map((group) => (
             <section key={group.key} className="flex shrink-0 flex-col gap-2.5">
-              <div className="flex items-start justify-between gap-3 px-0.5">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <h3 className="text-control font-semibold text-[var(--text)]">
-                    {messages.samples.group[group.key].label}
-                  </h3>
-                  <div className="text-xs leading-snug text-[var(--muted)]">
-                    {messages.samples.group[group.key].note}
-                  </div>
-                </div>
-                <div className="mt-0.5 grid h-5 min-w-5 place-items-center rounded-md bg-[var(--fill)] px-1.5 font-mono text-meta font-semibold text-[var(--muted)] tabular-nums">
-                  {group.samples.length}
-                </div>
-              </div>
+              <h3 className="px-0.5 text-control font-semibold text-[var(--text)]">
+                {messages.samples.group[group.key].label}
+              </h3>
               <div className={SAMPLE_GALLERY_GRID_CLASS}>
                 {group.samples.map((sample) => (
                   <SampleCard
@@ -374,6 +355,7 @@ const SampleCard = memo(function SampleCard({
   const copyVersion = useRef(0);
   const isComposingRef = useRef(false);
   const noticeId = useId();
+  const adjustmentsId = useId();
   useEffect(() => {
     const element = previewRef.current;
     if (!element || visible) return;
@@ -487,24 +469,44 @@ const SampleCard = memo(function SampleCard({
           <span className="text-xs leading-snug font-medium [overflow-wrap:anywhere] text-[var(--muted)]">
             {subtitle}
           </span>
+          <span
+            id={noticeId}
+            aria-live="polite"
+            className="text-xs leading-snug text-[var(--muted)] tabular-nums"
+          >
+            {missingValue ? (
+              messages.samples.fillParameters
+            ) : invalidValue ? (
+              messages.samples.integerParameters
+            ) : previewUpdating ? (
+              messages.samples.updatingPreview
+            ) : model ? (
+              <span data-sample-stats>
+                {messages.starter.previewStats(
+                  model.nodes.length,
+                  model.edges.length,
+                )}
+                {model.settings.directed
+                  ? ` · ${messages.settings.directed}`
+                  : ""}
+                {model.settings.weighted
+                  ? ` · ${messages.settings.weighted}`
+                  : ""}
+              </span>
+            ) : null}
+          </span>
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-2 border-t border-[var(--hair)] px-3 py-2.5">
         {parameters.length > 0 ? (
-          <div
-            className={
-              sample.kind === "knight"
-                ? "grid grid-cols-2 items-end gap-2"
-                : "flex flex-wrap items-end gap-2"
-            }
-          >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {parameters.map((parameter) => (
               <CardNumberInput
                 key={parameter.key}
                 parameter={parameter}
                 label={messages.samples.parameterLabels[parameter.key]}
                 value={rawValues[parameter.key] ?? ""}
-                noticeId={noticeId}
+                describedBy={`${noticeId} ${adjustmentsId}`}
                 onChange={(value) =>
                   onValuesChange(sample.kind, {
                     ...rawValues,
@@ -516,94 +518,75 @@ const SampleCard = memo(function SampleCard({
           </div>
         ) : null}
         <div
-          id={noticeId}
-          className="text-xs leading-snug text-[var(--muted)]"
+          id={adjustmentsId}
+          className="text-xs leading-snug text-[var(--muted)] empty:hidden"
           aria-live="polite"
         >
-          {missingValue ? (
-            messages.samples.fillParameters
-          ) : invalidValue ? (
-            messages.samples.integerParameters
-          ) : previewUpdating ? (
-            messages.samples.updatingPreview
-          ) : (
-            <>
-              {model ? (
-                <span data-sample-stats className="font-mono tabular-nums">
-                  {messages.starter.previewStats(
-                    model.nodes.length,
-                    model.edges.length,
-                  )}{" "}
-                  ·{" "}
-                  {model.settings.directed
-                    ? messages.settings.directed
-                    : messages.settings.undirected}
-                  {model.settings.weighted
-                    ? ` · ${messages.settings.weighted}`
-                    : ""}
-                </span>
-              ) : null}
-              {adjustments.length > 0 ? (
-                <p data-sample-adjustments className="mt-1">
-                  {messages.samples.adjustedParameters(adjustments.join(", "))}
-                </p>
-              ) : null}
-            </>
-          )}
-        </div>
-        <div className="mt-auto flex flex-col gap-1.5">
-          {parameters.length > 0 ? (
-            <Button
-              size="sm"
-              className="self-start"
-              disabled={!parametersChanged}
-              aria-label={`${title}: ${messages.samples.resetParameters}`}
-              onClick={() => onValuesChange(sample.kind, defaults)}
-            >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
-              {messages.samples.resetParameters}
-            </Button>
+          {adjustments.length > 0 &&
+          !missingValue &&
+          !invalidValue &&
+          !previewUpdating ? (
+            <p data-sample-adjustments>
+              {messages.samples.adjustedParameters(adjustments.join(", "))}
+            </p>
           ) : null}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
+        </div>
+        <div className="mt-auto flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={
+              missingValue ||
+              invalidValue ||
+              previewUpdating ||
+              copyStatus === "copying"
+            }
+            aria-label={`${title}: ${messages.samples.copyInput}`}
+            aria-description={copyHelp}
+            tooltip={copyHelp}
+            tooltipSide="top-start"
+            onClick={() => {
+              void copyInput();
+            }}
+          >
+            <Copy className="size-3.5" aria-hidden="true" />
+            <span role="status">
+              {copyStatus === "copied"
+                ? messages.common.copied
+                : copyStatus === "failed"
+                  ? messages.common.failed
+                  : copyStatus === "copying"
+                    ? messages.common.copying
+                    : messages.samples.copyInput}
+            </span>
+          </Button>
+          {parametersChanged ? (
+            <IconButton
               size="sm"
-              variant="secondary"
-              disabled={
-                missingValue ||
-                invalidValue ||
-                previewUpdating ||
-                copyStatus === "copying"
-              }
-              aria-label={`${title}: ${messages.samples.copyInput}`}
-              aria-description={copyHelp}
-              tooltip={copyHelp}
-              tooltipSide="top-start"
-              onClick={() => {
-                void copyInput();
+              label={`${title}: ${messages.samples.resetParameters}`}
+              tooltip={messages.samples.resetParameters}
+              tooltipSide="top"
+              onClick={(event) => {
+                // This button disappears, so keep focus on the card.
+                event.currentTarget.form
+                  ?.querySelector<HTMLButtonElement>("[type='submit']")
+                  ?.focus({ preventScroll: true });
+                onValuesChange(sample.kind, defaults);
               }}
             >
-              <Copy className="size-3.5" aria-hidden="true" />
-              <span role="status">
-                {copyStatus === "copied"
-                  ? messages.common.copied
-                  : copyStatus === "failed"
-                    ? messages.common.failed
-                    : copyStatus === "copying"
-                      ? messages.common.copying
-                      : messages.samples.copyInput}
-              </span>
-            </Button>
-            <Button
-              type="submit"
-              disabled={missingValue || invalidValue || previewUpdating}
-              aria-label={`${title}: ${messages.samples.sizedCreate}`}
-              size="sm"
-              variant="secondary"
-              className="ml-auto px-3"
-            >
-              {messages.samples.sizedCreate}
-            </Button>
-          </div>
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+            </IconButton>
+          ) : null}
+          <Button
+            type="submit"
+            disabled={missingValue || invalidValue || previewUpdating}
+            aria-label={`${title}: ${messages.samples.sizedCreate}`}
+            size="sm"
+            variant="secondary"
+            className="ml-auto px-3"
+          >
+            {messages.samples.sizedCreate}
+          </Button>
         </div>
       </div>
     </form>
@@ -614,30 +597,32 @@ function CardNumberInput({
   parameter,
   label,
   value,
-  noticeId,
+  describedBy,
   onChange,
 }: {
   parameter: SampleParameter;
   label: string;
   value: string;
-  noticeId: string;
+  describedBy: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="flex min-w-[80px] flex-[1_1_80px] flex-col gap-1">
+    <label className="flex min-w-0 items-center gap-2">
       <span className={fieldLabel}>{label}</span>
-      <TextInput
-        type="text"
-        inputMode="numeric"
-        value={value}
-        aria-label={label}
-        aria-describedby={noticeId}
-        aria-invalid={!/^\d+$/.test(normalizeSampleParameterInput(value))}
-        title={`${parameter.min}–${parameter.max}${parameter.step > 1 ? ` (step ${parameter.step})` : ""}`}
-        onFocus={selectInputValueOnFocus}
-        onChange={(event) => onChange(event.target.value)}
-        className="font-mono tabular-nums"
-      />
+      <span className="w-16 shrink-0">
+        <TextInput
+          type="text"
+          inputMode="numeric"
+          value={value}
+          aria-label={label}
+          aria-describedby={describedBy}
+          aria-invalid={!/^\d+$/.test(normalizeSampleParameterInput(value))}
+          title={`${parameter.min}–${parameter.max}${parameter.step > 1 ? ` (step ${parameter.step})` : ""}`}
+          onFocus={selectInputValueOnFocus}
+          onChange={(event) => onChange(event.target.value)}
+          className="font-mono tabular-nums"
+        />
+      </span>
     </label>
   );
 }

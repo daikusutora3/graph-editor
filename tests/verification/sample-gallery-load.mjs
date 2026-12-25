@@ -108,6 +108,7 @@ if (originalPrefetch) {
 }
 const { Provider } = await import("jotai");
 const { I18nProvider } = await import(feature("i18n/I18nProvider.tsx"));
+const { messagesByLocale } = await import(feature("i18n/messages.ts"));
 const { GraphCanvasProvider } = await import(
   feature("canvas/GraphCanvasProvider.tsx")
 );
@@ -183,9 +184,17 @@ try {
   } else {
     assert.equal(renderErrors.length, 0);
     assert(
-      html.includes("Search samples") && html.includes("data-sample-kind"),
+      html.includes("Search by name or algorithm") &&
+        html.includes("data-sample-kind"),
       "Healthy lazy loading renders the actual gallery and its cards",
     );
+    const card = html.match(
+      /<form[^>]*data-sample-kind="path".*?<\/form>/s,
+    )?.[0];
+    const { title, subtitle } = messagesByLocale.en.samples.item.path ?? {};
+    for (const text of [title, subtitle].filter(Boolean))
+      assert(card?.includes(text), `the path card shows "${text}"`);
+    assert(title ?? subtitle, "the path sample has a name to check");
   }
 } finally {
   cleanups.reverse().forEach((cleanup) => cleanup());

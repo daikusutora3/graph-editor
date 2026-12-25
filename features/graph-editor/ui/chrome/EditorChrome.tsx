@@ -150,7 +150,11 @@ export function EditorChrome() {
       return;
     }
 
-    const timeoutId = window.setTimeout(() => textareaRef.current?.focus(), 0);
+    const timeoutId = window.setTimeout(() => {
+      // Text kept from last time is selected, so pasting replaces it.
+      textareaRef.current?.focus();
+      textareaRef.current?.select();
+    }, 0);
 
     return () => window.clearTimeout(timeoutId);
   }, [panel, starterView]);
@@ -379,7 +383,11 @@ export function EditorChrome() {
         return (
           <EditorPanelShell
             {...shellProps}
-            meta={nodeEdgeMeta}
+            meta={
+              screenshot.preview.state === "ready"
+                ? `${screenshot.preview.width} × ${screenshot.preview.height} px`
+                : undefined
+            }
             title={messages.chrome.png}
             footer={
               <PngPanelFooter

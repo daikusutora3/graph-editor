@@ -651,7 +651,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
             return (
               <div
                 className={cn(
-                  "pointer-events-none absolute inset-x-6 bottom-6 z-40 grid items-end gap-3",
+                  "pointer-events-none absolute inset-x-4 bottom-4 z-40 grid items-end gap-3",
                   layout === "compact"
                     ? "grid-cols-[minmax(0,1fr)_auto]"
                     : "grid-cols-[1fr_auto_1fr]",

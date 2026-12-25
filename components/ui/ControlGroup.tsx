@@ -46,7 +46,7 @@ export function ControlRow({
       className={cn(
         "grid min-w-0",
         layout === "inline"
-          ? "grid-cols-[4rem_minmax(0,1fr)] items-center gap-2"
+          ? "grid-cols-[4.75rem_minmax(0,1fr)] items-center gap-2"
           : "grid-cols-1 gap-1",
         className,
       )}

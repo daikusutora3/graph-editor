@@ -192,7 +192,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
           {
             id: "grid",
             title: "グリッドにそろえる",
-            text: "「ドラッグをグリッドに吸着」をオンにすると、頂点を動かしたときに位置がそろいます。",
+            text: "「グリッドに吸着」をオンにすると、頂点を動かしたときに位置がそろいます。",
           },
         ],
       },
@@ -246,7 +246,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "png",
             title: "図を共有するなら PNG",
             navTitle: "PNG",
-            text: "「PNG」で範囲（全体か表示範囲）、背景、余白を決めます。画像サイズは長辺の長さ・今の倍率・固定サイズから選び、プレビューを見てから保存かコピーをします。",
+            text: "「PNG」で範囲（全体か表示範囲）、背景、長辺の長さを決め、プレビューを見てから保存かコピーをします。余白や、今の倍率・固定サイズでの出力は「詳細」で選べます。",
           },
           {
             id: "text",
@@ -485,7 +485,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
           {
             id: "grid",
             title: "Snap to grid",
-            text: "Turn on Snap drags to grid to line nodes up as you move them.",
+            text: "Turn on Snap to grid to line nodes up as you move them.",
           },
         ],
       },
@@ -539,7 +539,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "png",
             title: "PNG to share a picture",
             navTitle: "PNG",
-            text: "In PNG, choose the whole graph or the current view, then the background and padding. Size the image by its long edge, the current zoom, or a fixed canvas, check the preview, and save or copy it.",
+            text: "In PNG, choose the whole graph or the current view, then the background and the length of the long edge. Check the preview, and save or copy it. More options has the padding, and sizing by the current zoom or a fixed canvas.",
           },
           {
             id: "text",
@@ -772,7 +772,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
           {
             id: "grid",
             title: "对齐网格",
-            text: "开启“拖动吸附到网格”后，移动顶点时会自动对齐。",
+            text: "开启“吸附到网格”后，移动顶点时会自动对齐。",
           },
         ],
       },
@@ -825,7 +825,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             id: "png",
             title: "用 PNG 分享图像",
             navTitle: "PNG",
-            text: "在“PNG”中选择范围（整张图或当前视图）、背景和留白。图片尺寸可按长边、当前缩放或固定画布设置，看过预览后保存或复制。",
+            text: "在“PNG”中选择范围（整张图或当前视图）、背景和长边长度，看过预览后保存或复制。留白以及按当前缩放或固定画布输出，可在“更多选项”中设置。",
           },
           {
             id: "text",

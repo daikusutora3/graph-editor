@@ -299,9 +299,8 @@ function SelectionColorPalette({
       }}
     >
       <Button
-        active={open}
+        expanded={open}
         aria-label={label}
-        aria-expanded={open}
         aria-controls={open ? id : undefined}
         tooltip={label}
         tooltipSide="top"

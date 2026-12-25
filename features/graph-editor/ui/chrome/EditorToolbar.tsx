@@ -141,7 +141,7 @@ function BrandPill({
         pressFeedback,
         "gap-[8px] justify-self-start pr-[12px] pl-[10px] text-[var(--text)] transition-colors hover:border-[var(--faint)]",
         TOP_BAR_HEIGHT,
-        open && "border-[var(--accent)]",
+        open && "border-[var(--faint)]",
       )}
     >
       <BrandLogo size={22} />
@@ -242,8 +242,8 @@ function DesktopToolbar({
       <IconButton
         className="h-11 w-[44px] touch:w-[44px]"
         disabled={!canUndo}
-        label={messages.toolbar.undo.label}
-        tooltip={withShortcut(messages.toolbar.undo.tooltip, undoShortcut)}
+        label={messages.toolbar.undo}
+        tooltip={withShortcut(messages.toolbar.undo, undoShortcut)}
         onClick={onUndo}
       >
         <Undo2 className="size-4" aria-hidden="true" />
@@ -251,16 +251,15 @@ function DesktopToolbar({
       <IconButton
         className="h-11 w-[44px] touch:w-[44px]"
         disabled={!canRedo}
-        label={messages.toolbar.redo.label}
-        tooltip={withShortcut(messages.toolbar.redo.tooltip, redoShortcut)}
+        label={messages.toolbar.redo}
+        tooltip={withShortcut(messages.toolbar.redo, redoShortcut)}
         onClick={onRedo}
       >
         <Redo2 className="size-4" aria-hidden="true" />
       </IconButton>
       <Divider />
       <Button
-        active={panel === "layouts"}
-        aria-expanded={panel === "layouts"}
+        expanded={panel === "layouts"}
         aria-label={messages.chrome.layouts}
         data-editor-panel-trigger="layouts"
         tooltip={`${messages.chrome.layouts} (L)`}
@@ -272,8 +271,7 @@ function DesktopToolbar({
         <Chevron className={TOOLBAR_LABEL} />
       </Button>
       <Button
-        active={panel === "settings"}
-        aria-expanded={panel === "settings"}
+        expanded={panel === "settings"}
         aria-label={messages.chrome.settings}
         data-editor-panel-trigger="settings"
         tooltip={`${messages.chrome.settings} (,)`}
@@ -311,7 +309,7 @@ function DesktopRightRail({
       <ThemeButton theme={theme} onClick={onToggleTheme} />
       <Divider />
       <RailButton
-        active={panel === "starter"}
+        expanded={panel === "starter"}
         panelTrigger="starter"
         icon={FileInput}
         label={messages.chrome.openStarter}
@@ -320,7 +318,7 @@ function DesktopRightRail({
         onClick={onOpenStarter}
       />
       <RailButton
-        active={panel === "export"}
+        expanded={panel === "export"}
         panelTrigger="export"
         icon={Download}
         label={messages.chrome.export}
@@ -328,7 +326,7 @@ function DesktopRightRail({
         onClick={() => onTogglePanel("export")}
       />
       <RailButton
-        active={panel === "png"}
+        expanded={panel === "png"}
         panelTrigger="png"
         icon={Camera}
         label={messages.chrome.png}
@@ -389,8 +387,7 @@ function MobileTopRail({
       ].map(({ panel: target, icon: Icon, label, text, onClick }) => (
         <Button
           key={target}
-          active={panel === target}
-          aria-expanded={panel === target}
+          expanded={panel === target}
           aria-label={label}
           tooltip={label}
           data-editor-panel-trigger={target}
@@ -444,7 +441,6 @@ export function MobileBottomBar({
           >
             <MobileBarButton
               active={mode === itemMode}
-              caption={messages.toolbar.modes[itemMode].label}
               label={messages.toolbar.modes[itemMode].label}
               pressed={mode === itemMode}
               joined={itemMode === "select" && showRangeMenu}
@@ -466,7 +462,7 @@ export function MobileBottomBar({
       <div className="flex max-w-full flex-wrap items-center justify-center">
         <MobileBarButton
           disabled={!canUndo}
-          label={messages.toolbar.undo.label}
+          label={messages.toolbar.undo}
           onClick={onUndo}
         >
           <Undo2
@@ -477,7 +473,7 @@ export function MobileBottomBar({
         </MobileBarButton>
         <MobileBarButton
           disabled={!canRedo}
-          label={messages.toolbar.redo.label}
+          label={messages.toolbar.redo}
           onClick={onRedo}
         >
           <Redo2
@@ -487,7 +483,6 @@ export function MobileBottomBar({
           />
         </MobileBarButton>
         <MobileBarButton
-          active={panel === "menu"}
           expanded={panel === "menu"}
           label={messages.chrome.menu}
           panelTrigger="menu"
@@ -555,7 +550,7 @@ function ThemeButton({
 }
 
 function RailButton({
-  active,
+  expanded,
   icon: Icon,
   label,
   panelTrigger,
@@ -563,7 +558,7 @@ function RailButton({
   wide,
   onClick,
 }: {
-  active: boolean;
+  expanded: boolean;
   icon: LucideIcon;
   label: string;
   panelTrigger: EditorPanel;
@@ -573,8 +568,7 @@ function RailButton({
 }) {
   return (
     <Button
-      active={active}
-      aria-expanded={active}
+      expanded={expanded}
       aria-label={label}
       data-editor-panel-trigger={panelTrigger}
       tooltip={label}
@@ -598,7 +592,6 @@ function RailButton({
 
 function MobileBarButton({
   active = false,
-  caption,
   children,
   disabled,
   expanded,
@@ -609,7 +602,6 @@ function MobileBarButton({
   onClick,
 }: {
   active?: boolean;
-  caption?: string;
   children: ReactNode;
   disabled?: boolean;
   expanded?: boolean;
@@ -622,23 +614,19 @@ function MobileBarButton({
   return (
     <Button
       active={active}
-      aria-expanded={expanded}
+      expanded={expanded}
       aria-label={label}
       tooltip={label}
       tooltipSide="top"
       data-editor-panel-trigger={panelTrigger}
       aria-pressed={pressed}
       disabled={disabled}
-      layout={caption ? "stacked" : "inline"}
-      className={cn(
-        "rounded-xl",
-        !caption && "size-11 p-0 touch:p-0",
-        joined && splitStart,
-      )}
+      layout="stacked"
+      className={cn("rounded-xl", joined && splitStart)}
       onClick={onClick}
     >
       {children}
-      {caption ? <span>{caption}</span> : null}
+      <span>{label}</span>
     </Button>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { GitCompareArrows } from "lucide-react";
 import { useId, useMemo } from "react";
 
 import {
@@ -11,11 +10,8 @@ import {
 
 import type { GraphModel } from "../../core/graph/model";
 import { useI18n } from "../../i18n/I18nProvider";
-import {
-  manualLayoutDisabledReasonCode,
-  type LayoutDisabledReason,
-  type LayoutKind,
-} from "../../layouts";
+import { manualLayoutDisabledReasonCode, type LayoutKind } from "../../layouts";
+import { LayoutGlyph } from "./LayoutGlyph";
 
 export const layoutPanelOrder: readonly LayoutKind[] = [
   "force",
@@ -48,39 +44,38 @@ export function LayoutsPanel({
 }) {
   const { messages } = useI18n();
   const reasonsId = useId();
-  const disabledReasons = useMemo(
-    () =>
-      new Map(
-        layoutPanelOrder.map((kind) => [
-          kind,
-          manualLayoutDisabledReasonCode(kind, graph),
-        ]),
-      ),
-    [graph],
-  );
-  const disabledReasonGroups = useMemo(() => {
-    const groups = new Map<LayoutDisabledReason, LayoutKind[]>();
+  // Layouts with the same requirement share one line.
+  const requirements = useMemo(() => {
+    const groups = new Map<string, LayoutKind[]>();
     for (const kind of layoutPanelOrder) {
-      const reason = disabledReasons.get(kind);
-      if (reason) groups.set(reason, [...(groups.get(reason) ?? []), kind]);
+      const reason = manualLayoutDisabledReasonCode(kind, graph);
+      if (!reason) continue;
+      const text = messages.layouts.disabled[reason];
+      groups.set(text, [...(groups.get(text) ?? []), kind]);
     }
     return [...groups];
-  }, [disabledReasons]);
+  }, [graph, messages]);
   return (
     <ControlGroup label={showTitle ? messages.chrome.layouts : undefined}>
       <div className="grid grid-cols-3 gap-1.5">
         {layoutPanelOrder.map((kind, index) => {
-          const reason = disabledReasons.get(kind) ?? null;
+          const requirement = requirements.findIndex(([, kinds]) =>
+            kinds.includes(kind),
+          );
+          const disabled = requirement >= 0;
           const layout = messages.layouts[kind];
 
           return (
             <ChoiceButton
               key={kind}
               aria-label={`${layout.label}: ${layout.subtitle}`}
-              aria-disabled={reason ? true : undefined}
-              aria-describedby={reason ? `${reasonsId}-${reason}` : undefined}
-              variant={reason ? "disabled" : "choice"}
-              data-tooltip={reason ? undefined : layout.tooltip}
+              aria-disabled={disabled ? true : undefined}
+              aria-describedby={
+                disabled ? `${reasonsId}-${requirement}` : undefined
+              }
+              variant={disabled ? "disabled" : "choice"}
+              className="flex-col"
+              data-tooltip={disabled ? undefined : layout.tooltip}
               data-tooltip-side={
                 index % 3 === 0
                   ? "bottom-start"
@@ -89,20 +84,21 @@ export function LayoutsPanel({
                     : undefined
               }
               onClick={() => {
-                if (!reason) {
+                if (!disabled) {
                   onApplyLayout(kind);
                 }
               }}
             >
+              <LayoutGlyph kind={kind} />
               {layout.label}
             </ChoiceButton>
           );
         })}
       </div>
-      {disabledReasonGroups.length > 0 ? (
+      {requirements.length > 0 ? (
         <ul className="flex flex-col gap-1 text-xs leading-relaxed text-[var(--muted)]">
-          {disabledReasonGroups.map(([reason, kinds]) => (
-            <li key={reason} id={`${reasonsId}-${reason}`}>
+          {requirements.map(([text, kinds], index) => (
+            <li key={text} id={`${reasonsId}-${index}`}>
               {kinds.length < layoutPanelOrder.length ? (
                 <span className="font-semibold">
                   {kinds
@@ -111,7 +107,7 @@ export function LayoutsPanel({
                   {": "}
                 </span>
               ) : null}
-              {messages.layouts.disabled[reason]}
+              {text}
             </li>
           ))}
         </ul>
@@ -127,7 +123,6 @@ export function LayoutsPanel({
       ) : null}
       <OptionToggle
         checked={graph.settings.autoEdgeRouting}
-        icon={<GitCompareArrows className="size-icon-sm" aria-hidden="true" />}
         label={messages.chrome.offsetEdges}
         onChange={() => onToggleOffsetEdges()}
       />

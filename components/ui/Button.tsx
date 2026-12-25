@@ -82,6 +82,8 @@ export type ButtonProps = Omit<
 > &
   TooltipProps & {
     active?: boolean;
+    /** Set on buttons that open a panel or menu: gray fill, so blue stays the current mode. */
+    expanded?: boolean;
     size?: ButtonSize;
     variant?: ButtonVariant;
 
@@ -120,12 +122,14 @@ const layoutClass: Record<Exclude<ButtonLayout, "inline">, string> = {
 
 export function buttonClass({
   active = false,
+  expanded = false,
   layout = "inline",
   size = "md",
   variant = "ghost",
   wrap = false,
 }: {
   active?: boolean;
+  expanded?: boolean;
   layout?: ButtonLayout;
   size?: ButtonSize;
   variant?: ButtonVariant;
@@ -148,7 +152,9 @@ export function buttonClass({
       ? variant === "choice"
         ? "bg-[var(--accent-fill-soft)] text-[var(--accent-text)]"
         : "bg-[var(--accent-fill)] font-bold text-[var(--accent-text)]"
-      : variantClass[variant],
+      : expanded
+        ? "bg-[var(--fill-2)] text-[var(--text)]"
+        : variantClass[variant],
   );
 }
 
@@ -156,6 +162,7 @@ export function Button({
   active = false,
   children,
   className,
+  expanded,
   layout = "inline",
   size = "md",
   tooltip,
@@ -168,10 +175,11 @@ export function Button({
   return (
     <button
       type={type}
+      aria-expanded={expanded}
       {...tooltipAttributes(tooltip, tooltipSide)}
       {...props}
       className={cn(
-        buttonClass({ active, layout, size, variant, wrap }),
+        buttonClass({ active, expanded, layout, size, variant, wrap }),
         disabledClass(variant),
         className,
       )}
@@ -183,7 +191,7 @@ export function Button({
 
 export type IconButtonProps = Omit<
   ButtonProps,
-  "size" | "wrap" | "layout" | "variant"
+  "expanded" | "size" | "wrap" | "layout" | "variant"
 > & {
   label: string;
   /** xs (24px) is for actions inside a field; touch layouts always get 44px. */

@@ -23,7 +23,6 @@ type Messages = {
     failed: string;
     copied: string;
     copying: string;
-    saved: string;
     copy: string;
     switchLightMode: string;
     switchDarkMode: string;
@@ -38,14 +37,8 @@ type Messages = {
   };
   toolbar: {
     modes: Record<EditorMode, { label: string; tooltip: string }>;
-    undo: {
-      label: string;
-      tooltip: string;
-    };
-    redo: {
-      label: string;
-      tooltip: string;
-    };
+    undo: string;
+    redo: string;
   };
   settings: {
     direction: string;
@@ -74,17 +67,14 @@ type Messages = {
     samplesLoadFailed: string;
     readingFile: string;
     checkingInput: string;
-    reviewInput: string;
     fileReadFailed: string;
     fileTooLarge: (limit: number) => string;
     formatLabel: string;
     autoFormat: string;
-    apply: string;
     applyWithWarnings: string;
     ambiguousTitle: string;
     ambiguousHelp: string;
     needsReview: string;
-    detected: (format: string) => string;
     formats: Record<ImportFormatKind, string>;
     /** How to write each format; shown above the example in the empty input. */
     formatGuides: Record<ImportFormatKind | "auto", string>;
@@ -106,7 +96,6 @@ type Messages = {
   screenshot: {
     title: string;
     scope: string;
-    viewport: string;
     natural: string;
     naturalFixed: string;
     canvasWidth: string;
@@ -114,11 +103,10 @@ type Messages = {
     canvasTooSmall: string;
     background: string;
     imageSize: string;
+    details: string;
     fixedLongEdge: string;
-    padding: string;
     black: string;
     white: string;
-    transparent: string;
     preview: string;
     previewAlt: string;
     previewEmpty: string;
@@ -129,7 +117,6 @@ type Messages = {
     download: string;
     downloadFailed: string;
     emptyGraph: string;
-    downloaded: string;
   };
   canvas: {
     rangeSelection: {
@@ -198,7 +185,6 @@ type Messages = {
     shortcuts: string;
     offsetEdges: string;
     layoutPending: string;
-    display: string;
     clear: string;
     saveAs: (extension: string) => string;
     copy: string;
@@ -230,7 +216,6 @@ type Messages = {
       "paste" | "sample" | "draw",
       { title: string; body: string }
     >;
-    recentSamples: string;
     nodeHintEmpty: string;
     nodeHintConnect: string;
     edgeHintStart: string;
@@ -291,7 +276,7 @@ type Messages = {
     copyInput: string;
     copyInputHelp: (indexBase: number, weighted: boolean) => string;
     sizedCreate: string;
-    group: Record<SampleGraphGroupKey, { label: string; note: string }>;
+    group: Record<SampleGraphGroupKey, { label: string }>;
     item: Partial<
       Record<
         SampleGraphKind,
@@ -535,7 +520,6 @@ const ja: Messages = {
     failed: "失敗",
     copied: "コピー済み",
     copying: "コピー中",
-    saved: "保存済み",
     copy: "コピー",
     switchLightMode: "ライトモードに切り替え",
     switchDarkMode: "ダークモードに切り替え",
@@ -543,8 +527,8 @@ const ja: Messages = {
   appMenu: {
     label: "アプリメニュー",
     open: "アプリメニューを開く",
-    github: "GitHub",
-    reportIssue: "GitHub Issue",
+    github: "ソースコード（GitHub）",
+    reportIssue: "不具合・要望を報告",
     guide: "使い方ガイド",
     shareOnX: "Xで共有",
   },
@@ -554,8 +538,8 @@ const ja: Messages = {
       node: { label: "頂点", tooltip: "キャンバスに頂点を追加" },
       edge: { label: "辺", tooltip: "2つの頂点を辺で接続" },
     },
-    undo: { label: "戻す", tooltip: "直前の操作を戻す" },
-    redo: { label: "進む", tooltip: "戻した操作をやり直す" },
+    undo: "戻す",
+    redo: "進む",
   },
   settings: {
     direction: "向き",
@@ -570,7 +554,7 @@ const ja: Messages = {
     arrowSmall: "小",
     arrowNormal: "標準",
     arrowLarge: "大",
-    snapToGrid: "ドラッグをグリッドに吸着",
+    snapToGrid: "グリッドに吸着",
     showNodeLabels: "頂点ラベルを表示",
     reverseAllEdges: "全辺を反転",
     language: "言語",
@@ -585,19 +569,16 @@ const ja: Messages = {
       "サンプルを読み込めませんでした。再試行するか、貼り付けに戻って続けてください。現在のグラフは保持されています。",
     readingFile: "ファイルを読み込み中…",
     checkingInput: "入力を確認中…",
-    reviewInput: "入力を確認してください",
     fileReadFailed:
       "ファイルを読み込めませんでした。入力内容は保持されています。もう一度選択してください。",
     fileTooLarge: (limit: number) =>
       `ファイルが大きすぎます。${limit.toLocaleString("ja-JP")}文字以内にしてください。入力内容は保持されています。`,
     formatLabel: "形式",
     autoFormat: "自動判定",
-    apply: "グラフに反映",
     applyWithWarnings: "警告を確認して反映",
     ambiguousTitle: "複数の形式として解釈できます",
     ambiguousHelp: "反映する形式を選択してください。",
     needsReview: "要確認",
-    detected: (format: string) => `${format} として認識`,
     formats: {
       "contest-edge-list": "頂点数・辺数つき辺リスト",
       "tree-edge-list": "木の辺リスト",
@@ -609,7 +590,7 @@ const ja: Messages = {
       json: "JSON（位置・色・曲げを含む）",
     },
     formatGuides: {
-      auto: "辺リスト・隣接リスト・隣接行列・JSON などの形式を自動で判定します。形式を選ぶと、その書き方を表示します。",
+      auto: "辺リスト・隣接リスト・隣接行列・JSON を貼り付けます。形式は自動で判定します。",
       "contest-edge-list":
         "1行目に「頂点数 辺数」、続く行に辺を「頂点 頂点」で1本ずつ書きます。重み付きは「頂点 頂点 重み」です。",
       "tree-edge-list":
@@ -638,9 +619,8 @@ const ja: Messages = {
     preparing: "書き出しを準備中",
     exportedAria: (label: string) => `書き出した${label}`,
     tikzNote:
-      "TeX文書に貼り付けるか、保存した .tex を \\input で読み込めます。冒頭コメントのパッケージを追加してください。日本語には LuaLaTeX と luatexja が必要です。ラベルは通常の文字として出力します。",
-    jsonNote:
-      "位置・色・曲げも含めて保存します。読み込みで完全に復元できます。",
+      "TeX文書に貼り付けるか、保存した .tex を \\input で読み込めます。必要なパッケージは冒頭のコメントにあります。日本語には LuaLaTeX と luatexja が必要です。",
+    jsonNote: "位置・色・曲げも保存し、読み込むとそのまま復元できます。",
     formats: {
       "edge-list": "辺リスト",
       "adjacency-list": "隣接リスト",
@@ -652,7 +632,6 @@ const ja: Messages = {
   screenshot: {
     title: "グラフを画像にする",
     scope: "範囲",
-    viewport: "表示中",
     natural: "現在倍率",
     naturalFixed: "倍率＋枠指定",
     canvasWidth: "画像の幅 (px)",
@@ -660,11 +639,10 @@ const ja: Messages = {
     canvasTooSmall: "現在の倍率ではグラフが指定サイズに収まりません",
     background: "背景",
     imageSize: "画像サイズ",
+    details: "詳細",
     fixedLongEdge: "長辺指定",
-    padding: "余白",
     black: "黒",
     white: "白",
-    transparent: "透明",
     preview: "プレビュー",
     previewAlt: "書き出すPNGのプレビュー",
     previewEmpty: "グラフを作成するとプレビューが表示されます",
@@ -675,7 +653,6 @@ const ja: Messages = {
     download: "ダウンロード",
     downloadFailed: "スクショをダウンロードできませんでした",
     emptyGraph: "グラフが空です",
-    downloaded: "ダウンロード済み",
   },
   canvas: {
     rangeSelection: {
@@ -791,12 +768,12 @@ const ja: Messages = {
     },
     disabled: {
       emptyGraph: "頂点がありません",
-      tooLargeGraph: "大きいグラフでは重くなるため無効です",
-      notForest: "木・森ではありません",
-      dagRequiresDirected: "DAG層は有向グラフで使います",
-      notDag: "DAGではないためSCCを先に確認してください",
-      notBipartite: "二部グラフではありません",
-      sccRequiresDirected: "有向グラフで強連結成分を確認します",
+      tooLargeGraph: "頂点や辺が多いため使えません",
+      notForest: "木・森で使えます",
+      dagRequiresDirected: "有向グラフで使えます",
+      notDag: "閉路のない有向グラフで使えます",
+      notBipartite: "二部グラフで使えます",
+      sccRequiresDirected: "有向グラフで使えます",
     },
   },
   chrome: {
@@ -813,7 +790,6 @@ const ja: Messages = {
     shortcuts: "キーボードショートカット",
     offsetEdges: "辺をずらして重なりを避ける",
     layoutPending: "配置を計算しています…",
-    display: "表示",
     clear: "グラフをクリア",
     saveAs: (extension: string) => `.${extension} で保存`,
     copy: "コピー",
@@ -856,7 +832,6 @@ const ja: Messages = {
         body: "頂点を置いて、辺でつなぐ",
       },
     },
-    recentSamples: "よく使うサンプル",
     nodeHintEmpty: "空いている場所をタップして頂点を追加",
     nodeHintConnect: "辺モード（E）で頂点同士を結べます",
     edgeHintStart: "始点の頂点をクリック",
@@ -902,15 +877,14 @@ const ja: Messages = {
     },
   },
   samples: {
-    searchAria: "サンプルを名前やアルゴリズムで検索",
+    searchAria: "名前・アルゴリズムで検索",
     clearSearch: "検索をクリア",
     empty: "該当するサンプルはありません",
     category: "カテゴリ",
     allCategories: "すべてのカテゴリ",
     clearFilters: "絞り込みをクリア",
     generationSettings: "生成設定",
-    requiredSettings:
-      "有向・重み付きなど、サンプルの特徴に必要な設定は優先されます。",
+    requiredSettings: "サンプルの特徴に必要な設定は優先されます。",
     fillParameters: "すべての値を入力してください。",
     integerParameters: "0以上の整数を入力してください（全角数字も使えます）。",
     updatingPreview: "プレビューを更新中…",
@@ -943,36 +917,28 @@ const ja: Messages = {
     group: {
       basics: {
         label: "基本的なグラフ族",
-        note: "最初に触ることが多い基本形",
       },
       extremal: {
         label: "二部・多部・極値",
-        note: "彩色・マッチング・極値で使う族",
       },
       structural: {
         label: "構造的グラフクラス",
-        note: "認識問題や構造定理で出るクラス",
       },
-      planar: { label: "平面・分解・構成", note: "埋め込みと低幅構造" },
+      planar: { label: "平面・分解・構成" },
       algorithmic: {
         label: "アルゴリズムで使う構造",
-        note: "探索・DP・連結性で使う例",
       },
       geometric: {
         label: "交差グラフ・幾何表現",
-        note: "円・弧・距離で表すクラス",
       },
       regular: {
         label: "正則・対称・多面体",
-        note: "正則性や高い対称性を持つ例",
       },
       algebraic: {
         label: "集合・代数的構成",
-        note: "集合族や有限体から作る例",
       },
       small: {
         label: "小さな名前付きグラフ・反例",
-        note: "特徴付けや彩色で出る小例",
       },
     },
     item: {},
@@ -994,7 +960,6 @@ const en: Messages = {
     failed: "Failed",
     copied: "Copied",
     copying: "Copying",
-    saved: "Saved",
     copy: "Copy",
     switchLightMode: "Switch to light mode",
     switchDarkMode: "Switch to dark mode",
@@ -1002,8 +967,8 @@ const en: Messages = {
   appMenu: {
     label: "App menu",
     open: "Open app menu",
-    github: "GitHub",
-    reportIssue: "GitHub Issue",
+    github: "Source code (GitHub)",
+    reportIssue: "Report an issue",
     guide: "User guide",
     shareOnX: "Share on X",
   },
@@ -1014,8 +979,8 @@ const en: Messages = {
       node: { label: "Node", tooltip: "Add nodes on the canvas" },
       edge: { label: "Edge", tooltip: "Connect two nodes with an edge" },
     },
-    undo: { label: "Undo", tooltip: "Undo the last action" },
-    redo: { label: "Redo", tooltip: "Redo the last undone action" },
+    undo: "Undo",
+    redo: "Redo",
   },
   settings: {
     direction: "Direction",
@@ -1030,7 +995,7 @@ const en: Messages = {
     arrowSmall: "Small",
     arrowNormal: "Normal",
     arrowLarge: "Large",
-    snapToGrid: "Snap drags to grid",
+    snapToGrid: "Snap to grid",
     showNodeLabels: "Show node labels",
     reverseAllEdges: "Reverse all edges",
     language: "Language",
@@ -1045,19 +1010,16 @@ const en: Messages = {
       "Samples could not be loaded. Retry or return to Paste to continue. Your current graph is retained.",
     readingFile: "Reading file…",
     checkingInput: "Checking input…",
-    reviewInput: "Review the input",
     fileReadFailed:
       "The file could not be read. Your input is retained. Select the file again to retry.",
     fileTooLarge: (limit: number) =>
       `The file exceeds the ${limit.toLocaleString("en-US")}-character limit. Your input is retained.`,
     formatLabel: "Format",
     autoFormat: "Auto detect",
-    apply: "Apply to graph",
     applyWithWarnings: "Apply after reviewing warnings",
     ambiguousTitle: "This input has multiple interpretations",
     ambiguousHelp: "Select the format you want to apply.",
     needsReview: "Review needed",
-    detected: (format: string) => `Read as ${format}`,
     formats: {
       "contest-edge-list": "edge list with counts",
       "tree-edge-list": "tree edge list",
@@ -1069,7 +1031,7 @@ const en: Messages = {
       json: "JSON (positions, colours, bends)",
     },
     formatGuides: {
-      auto: "Detects edge lists, adjacency lists, adjacency matrices, JSON, and more. Choose a format to see how to write it.",
+      auto: "Paste an edge list, adjacency list, adjacency matrix, or JSON. The format is detected automatically.",
       "contest-edge-list":
         "First line: “vertices edges”. Then one edge per line as “u v”, or “u v weight” for weighted graphs.",
       "tree-edge-list":
@@ -1098,7 +1060,7 @@ const en: Messages = {
     preparing: "Preparing export",
     exportedAria: (label: string) => `Exported ${label}`,
     tikzNote:
-      "Paste into a TeX document or load the saved .tex with \\input. Add the packages listed in the opening comments. Japanese labels need LuaLaTeX and luatexja; other Unicode needs suitable fonts. Labels are exported as literal text.",
+      "Paste into a TeX document or load the saved .tex with \\input. The opening comments list the required packages. Japanese labels need LuaLaTeX and luatexja; other Unicode needs suitable fonts.",
     jsonNote:
       "Includes positions, colours and bends; importing restores the graph exactly.",
     formats: {
@@ -1112,7 +1074,6 @@ const en: Messages = {
   screenshot: {
     title: "Export graph as image",
     scope: "Scope",
-    viewport: "Current view",
     natural: "Current zoom",
     naturalFixed: "Fixed canvas",
     canvasWidth: "Image width (px)",
@@ -1120,11 +1081,10 @@ const en: Messages = {
     canvasTooSmall: "The graph does not fit at the current zoom.",
     background: "Background",
     imageSize: "Image size",
+    details: "More options",
     fixedLongEdge: "Fit long edge",
-    padding: "Padding",
     black: "Black",
     white: "White",
-    transparent: "Transparent",
     preview: "Preview",
     previewAlt: "Preview of the PNG export",
     previewEmpty: "Create a graph to preview the image.",
@@ -1135,7 +1095,6 @@ const en: Messages = {
     download: "Download",
     downloadFailed: "Could not download the screenshot.",
     emptyGraph: "The graph is empty.",
-    downloaded: "Downloaded",
   },
   canvas: {
     rangeSelection: {
@@ -1251,12 +1210,12 @@ const en: Messages = {
     },
     disabled: {
       emptyGraph: "There are no nodes.",
-      tooLargeGraph: "Disabled for large graphs to avoid slow layout.",
-      notForest: "This is not a tree or forest.",
-      dagRequiresDirected: "DAG layers require a directed graph.",
-      notDag: "This graph is not a DAG. Check SCCs first.",
-      notBipartite: "This graph is not bipartite.",
-      sccRequiresDirected: "SCCs require a directed graph.",
+      tooLargeGraph: "Unavailable for large graphs.",
+      notForest: "Needs a tree or forest.",
+      dagRequiresDirected: "Needs a directed graph.",
+      notDag: "Needs a directed graph without cycles.",
+      notBipartite: "Needs a bipartite graph.",
+      sccRequiresDirected: "Needs a directed graph.",
     },
   },
   chrome: {
@@ -1273,7 +1232,6 @@ const en: Messages = {
     shortcuts: "Keyboard shortcuts",
     offsetEdges: "Offset overlapping edges",
     layoutPending: "Calculating layout…",
-    display: "Display",
     clear: "Clear graph",
     saveAs: (extension: string) => `Save as .${extension}`,
     copy: "Copy",
@@ -1317,7 +1275,6 @@ const en: Messages = {
         body: "Place nodes & connect",
       },
     },
-    recentSamples: "Popular samples",
     nodeHintEmpty: "Tap an empty spot to add a node",
     nodeHintConnect: "Switch to edge mode (E) to connect nodes",
     edgeHintStart: "Click the source node",
@@ -1362,15 +1319,14 @@ const en: Messages = {
     },
   },
   samples: {
-    searchAria: "Search samples by name or algorithm",
+    searchAria: "Search by name or algorithm",
     clearSearch: "Clear search",
     empty: "No matching samples",
     category: "Category",
     allCategories: "All categories",
     clearFilters: "Clear filters",
     generationSettings: "Generation settings",
-    requiredSettings:
-      "Settings required by a sample, such as direction or weights, take precedence.",
+    requiredSettings: "Settings a sample requires take precedence.",
     fillParameters: "Enter a value in every field.",
     integerParameters:
       "Enter a non-negative integer (full-width digits work too).",
@@ -1402,38 +1358,30 @@ const en: Messages = {
       `Copy node and edge counts on the first line, then each edge's endpoints${weighted ? " and weight" : ""} (${indexBase}-indexed)`,
     sizedCreate: "Create",
     group: {
-      basics: { label: "Basic families", note: "Common starting shapes" },
+      basics: { label: "Basic families" },
       extremal: {
         label: "Bipartite and extremal",
-        note: "Coloring, matching, and extremal examples",
       },
       structural: {
         label: "Structural classes",
-        note: "Classes used in recognition and structure theorems",
       },
       planar: {
         label: "Planar and decomposed",
-        note: "Embeddings and low-width structures",
       },
       algorithmic: {
         label: "Algorithmic structures",
-        note: "Traversal, DP, and connectivity examples",
       },
       geometric: {
         label: "Intersection and geometry",
-        note: "Graphs represented by arcs, circles, or distance",
       },
       regular: {
         label: "Regular and symmetric",
-        note: "Regular graphs and highly symmetric examples",
       },
       algebraic: {
         label: "Set and algebraic",
-        note: "Examples from set systems and finite fields",
       },
       small: {
         label: "Small named graphs",
-        note: "Small examples used for characterization and coloring",
       },
     },
     item: enSampleItems,
@@ -1455,7 +1403,6 @@ const zhHans: Messages = {
     failed: "失败",
     copied: "已复制",
     copying: "复制中",
-    saved: "已保存",
     copy: "复制",
     switchLightMode: "切换到浅色模式",
     switchDarkMode: "切换到深色模式",
@@ -1463,8 +1410,8 @@ const zhHans: Messages = {
   appMenu: {
     label: "应用菜单",
     open: "打开应用菜单",
-    github: "GitHub",
-    reportIssue: "GitHub Issue",
+    github: "源代码（GitHub）",
+    reportIssue: "反馈问题或建议",
     guide: "使用指南",
     shareOnX: "分享到 X",
   },
@@ -1475,8 +1422,8 @@ const zhHans: Messages = {
       node: { label: "顶点", tooltip: "在画布上添加顶点" },
       edge: { label: "边", tooltip: "连接两个顶点" },
     },
-    undo: { label: "撤销", tooltip: "撤销上一步操作" },
-    redo: { label: "重做", tooltip: "重做已撤销的操作" },
+    undo: "撤销",
+    redo: "重做",
   },
   settings: {
     direction: "方向",
@@ -1491,7 +1438,7 @@ const zhHans: Messages = {
     arrowSmall: "小",
     arrowNormal: "标准",
     arrowLarge: "大",
-    snapToGrid: "拖动吸附到网格",
+    snapToGrid: "吸附到网格",
     showNodeLabels: "显示顶点标签",
     reverseAllEdges: "反转全部边",
     language: "语言",
@@ -1506,18 +1453,15 @@ const zhHans: Messages = {
       "无法加载示例。请重试，或返回粘贴继续操作。当前图已保留。",
     readingFile: "正在读取文件…",
     checkingInput: "正在检查输入…",
-    reviewInput: "请检查输入",
     fileReadFailed: "无法读取文件。已保留当前输入。请重新选择文件后重试。",
     fileTooLarge: (limit: number) =>
       `文件超过 ${limit.toLocaleString("zh-CN")} 个字符的限制。已保留当前输入。`,
     formatLabel: "格式",
     autoFormat: "自动检测",
-    apply: "应用到图",
     applyWithWarnings: "确认警告后应用",
     ambiguousTitle: "此输入可按多种格式解释",
     ambiguousHelp: "请选择要应用的格式。",
     needsReview: "需要确认",
-    detected: (format: string) => `按 ${format} 读取`,
     formats: {
       "contest-edge-list": "带顶点数和边数的边列表",
       "tree-edge-list": "树边列表",
@@ -1529,7 +1473,7 @@ const zhHans: Messages = {
       json: "JSON（含位置、颜色、弯曲）",
     },
     formatGuides: {
-      auto: "自动识别边列表、邻接表、邻接矩阵、JSON 等格式。选择格式后会显示其写法。",
+      auto: "粘贴边列表、邻接表、邻接矩阵或 JSON，格式会自动识别。",
       "contest-edge-list":
         "第一行写“顶点数 边数”，之后每行写一条边“顶点 顶点”。带权图写“顶点 顶点 权”。",
       "tree-edge-list":
@@ -1557,7 +1501,7 @@ const zhHans: Messages = {
     preparing: "正在准备导出",
     exportedAria: (label: string) => `已导出的${label}`,
     tikzNote:
-      "粘贴到 TeX 文档，或使用 \\input 加载保存的 .tex 文件。请添加开头注释中列出的宏包。中文等 Unicode 标签需要支持相应字符的引擎和字体。标签作为普通文本导出。",
+      "粘贴到 TeX 文档，或使用 \\input 加载保存的 .tex 文件。所需宏包见开头注释。中文等 Unicode 标签需要支持相应字符的引擎和字体。",
     jsonNote: "包含位置、颜色和弯曲；导入后可完整还原。",
     formats: {
       "edge-list": "边列表",
@@ -1570,7 +1514,6 @@ const zhHans: Messages = {
   screenshot: {
     title: "导出图像",
     scope: "范围",
-    viewport: "当前视图",
     natural: "当前缩放",
     naturalFixed: "指定画布",
     canvasWidth: "图像宽度 (px)",
@@ -1578,11 +1521,10 @@ const zhHans: Messages = {
     canvasTooSmall: "当前缩放下图形无法放入指定尺寸。",
     background: "背景",
     imageSize: "图像尺寸",
+    details: "更多选项",
     fixedLongEdge: "指定长边",
-    padding: "留白",
     black: "黑色",
     white: "白色",
-    transparent: "透明",
     preview: "预览",
     previewAlt: "导出 PNG 的预览",
     previewEmpty: "创建图表后会显示预览。",
@@ -1593,7 +1535,6 @@ const zhHans: Messages = {
     download: "下载",
     downloadFailed: "无法下载截图。",
     emptyGraph: "图为空。",
-    downloaded: "已下载",
   },
   canvas: {
     ...en.canvas,
@@ -1705,12 +1646,12 @@ const zhHans: Messages = {
     },
     disabled: {
       emptyGraph: "没有顶点。",
-      tooLargeGraph: "大图布局较慢，已禁用。",
-      notForest: "这不是树或森林。",
-      dagRequiresDirected: "DAG 分层需要有向图。",
-      notDag: "此图不是 DAG。请先检查 SCC。",
-      notBipartite: "此图不是二分图。",
-      sccRequiresDirected: "SCC 需要有向图。",
+      tooLargeGraph: "图太大，无法使用。",
+      notForest: "需要树或森林。",
+      dagRequiresDirected: "需要有向图。",
+      notDag: "需要无环有向图。",
+      notBipartite: "需要二分图。",
+      sccRequiresDirected: "需要有向图。",
     },
   },
   chrome: {
@@ -1727,7 +1668,6 @@ const zhHans: Messages = {
     shortcuts: "键盘快捷键",
     offsetEdges: "错开重叠的边",
     layoutPending: "正在计算布局…",
-    display: "显示",
     clear: "清空图",
     saveAs: (extension: string) => `保存为 .${extension}`,
     copy: "复制",
@@ -1761,7 +1701,6 @@ const zhHans: Messages = {
       sample: { title: "选择示例", body: "环、树、网格等" },
       draw: { title: "自己绘制", body: "放置顶点并连接" },
     },
-    recentSamples: "常用示例",
     nodeHintEmpty: "点击空白处添加顶点",
     nodeHintConnect: "切换到边模式（E）连接顶点",
     edgeHintStart: "点击起点顶点",
@@ -1806,14 +1745,14 @@ const zhHans: Messages = {
   },
   samples: {
     ...en.samples,
-    searchAria: "按名称或算法搜索示例",
+    searchAria: "按名称或算法搜索",
     clearSearch: "清除搜索",
     empty: "没有匹配的示例",
     category: "类别",
     allCategories: "所有类别",
     clearFilters: "清除筛选",
     generationSettings: "生成设置",
-    requiredSettings: "示例所需的方向或权重等设置优先。",
+    requiredSettings: "示例必需的设置优先。",
     fillParameters: "请填写所有参数。",
     integerParameters: "请输入非负整数（也可使用全角数字）。",
     updatingPreview: "正在更新预览…",
@@ -1844,15 +1783,15 @@ const zhHans: Messages = {
       `复制第一行的顶点数和边数，以及后续每条边的两个端点编号${weighted ? "和权重" : ""}（顶点编号从 ${indexBase} 开始）`,
     sizedCreate: "创建",
     group: {
-      basics: { label: "基础图族", note: "常见的起始形状" },
-      extremal: { label: "二分与极值", note: "染色、匹配和极值示例" },
-      structural: { label: "结构图类", note: "识别问题和结构定理中的图类" },
-      planar: { label: "平面与分解", note: "嵌入和低宽度结构" },
-      algorithmic: { label: "算法结构", note: "遍历、DP 和连通性示例" },
-      geometric: { label: "相交图与几何图", note: "由圆弧、圆或距离定义的图" },
-      regular: { label: "正则与对称", note: "正则图和高对称示例" },
-      algebraic: { label: "集合与代数", note: "来自集合系统和有限域的示例" },
-      small: { label: "小型命名图", note: "用于刻画和染色的小例子" },
+      basics: { label: "基础图族" },
+      extremal: { label: "二分与极值" },
+      structural: { label: "结构图类" },
+      planar: { label: "平面与分解" },
+      algorithmic: { label: "算法结构" },
+      geometric: { label: "相交图与几何图" },
+      regular: { label: "正则与对称" },
+      algebraic: { label: "集合与代数" },
+      small: { label: "小型命名图" },
     },
     item: zhHansSampleItems,
   },

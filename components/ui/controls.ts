@@ -3,6 +3,7 @@ export { Button, IconButton, buttonClass } from "./Button";
 export { LinkButton } from "./LinkButton";
 export { ChoiceButton } from "./ChoiceButton";
 export { ControlGroup, ControlRow, PanelActions } from "./ControlGroup";
+export { Disclosure } from "./Disclosure";
 export { Select, TextInput } from "./Field";
 export { OptionToggle } from "./OptionToggle";
 export { Segment } from "./Segment";

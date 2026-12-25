@@ -187,6 +187,7 @@ async function verify(viewport: ViewportSize) {
     assert.equal(await count(), 2, "reopening full PNG after zoom reuses it");
     assert.equal(await image.getAttribute("src"), fullUrl);
 
+    await panel.getByText("More options", { exact: true }).click();
     await panel
       .getByRole("radio", { name: "Image size: Current zoom" })
       .click();

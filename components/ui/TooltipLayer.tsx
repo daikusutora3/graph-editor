@@ -15,6 +15,17 @@ function triggerFrom(target: EventTarget | null) {
     : null;
 }
 
+const FOCUS_KEYS = new Set([
+  "Tab",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+]);
+const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
+
 function canShow(trigger: HTMLElement) {
   return (
     trigger.isConnected &&
@@ -51,7 +62,9 @@ export function TooltipLayer() {
     let hovered: HTMLElement | null = null;
     let focused: HTMLElement | null = null;
     let dismissed: HTMLElement | null = null;
-    let keyboardFocus = false;
+    // How focus is about to move. After any other key (a shortcut that opens a panel,
+    // Escape) the app moves it, and a hint would only cover what just appeared.
+    let focusCause: "keyboard" | "app" | null = null;
     let tooltipHovered = false;
     let timer: number | undefined;
     let hideTimer: number | undefined;
@@ -205,7 +218,9 @@ export function TooltipLayer() {
     const onFocusIn = (event: FocusEvent) => {
       const trigger = triggerFrom(event.target);
       focused =
-        trigger && (keyboardFocus || trigger.matches(":focus-visible"))
+        trigger &&
+        (focusCause === "keyboard" ||
+          (focusCause === null && trigger.matches(":focus-visible")))
           ? trigger
           : null;
       if (focused) {
@@ -229,11 +244,12 @@ export function TooltipLayer() {
       hide();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      keyboardFocus = true;
+      if (!MODIFIER_KEYS.has(event.key))
+        focusCause = FOCUS_KEYS.has(event.key) ? "keyboard" : "app";
       if (event.key === "Escape") dismiss();
     };
     const onPointerDown = () => {
-      keyboardFocus = false;
+      focusCause = null;
       dismiss();
     };
 

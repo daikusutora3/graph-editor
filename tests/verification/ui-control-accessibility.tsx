@@ -84,16 +84,7 @@ assert.deepEqual(
 
 const toggles = renderToStaticMarkup(
   <>
-    <OptionToggle
-      checked
-      label="Grid snapping"
-      icon={
-        <svg>
-          <title>Decorative grid</title>
-        </svg>
-      }
-      onChange={() => {}}
-    />
+    <OptionToggle checked label="Grid snapping" onChange={() => {}} />
     <OptionToggle checked={false} label="Node labels" onChange={() => {}} />
   </>,
 );

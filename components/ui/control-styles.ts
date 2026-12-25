@@ -17,7 +17,10 @@ export const fieldLabel =
 export const controlIcon =
   "[&_.lucide]:shrink-0 [&_.lucide]:[stroke-width:1.75]";
 export const rowControl =
-  "flex min-h-10 w-full items-center gap-2.5 rounded-lg text-left text-control font-medium transition-colors touch:min-h-11 [&_.lucide]:shrink-0 [&_.lucide]:[stroke-width:1.75]";
+  "flex min-h-10 items-center gap-2.5 rounded-lg text-left text-control font-medium transition-colors touch:min-h-11 [&_.lucide]:shrink-0 [&_.lucide]:[stroke-width:1.75]";
+
+/** Lines a panel row's text up with the panel labels; only its hover fill reaches past them. */
+export const rowBleed = "-mx-1 w-[calc(100%+0.5rem)] px-1";
 
 /** The groove behind a set of mutually exclusive options (Segment, slider presets). */
 export const segmentTrack =
