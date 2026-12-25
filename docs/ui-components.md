@@ -29,7 +29,7 @@
 - 操作の高さは 32px（`Select`・`TextInput`・`Button size="sm"`・`Segment size="sm"` の外寸）、36px（`md`）、40px（`lg`）の段階に揃え、タッチ環境では44px以上にする。検索欄などの独自の入力枠も同じ高さを使う。
 - 入力・スライダー・選択肢の見出しは `fieldLabel`（`ControlRow` と `Slider` が使用）に揃える。`SectionLabel` は複数の行をまとめるグループ見出しにだけ使う。
 - キャンバス上の浮動バー（上部ツールバー、ブランド、右上の操作、ズーム、選択バー）は `ge-panel`・`rounded-bar`・`min-h-bar` を使う。背景のぼかしは `ge-panel` が持つため、個別に `backdrop-blur-*` を指定しない。ポップオーバーとメニューは `rounded-xl`、メニュー項目は `rounded-lg`・`min-h-9`（タッチでは44px）・`text-control` にする。
-- 無効なボタンは同じ形のまま文字だけを淡くする。塗りのあるボタンは塗りを残し、透明なボタンは透明のままにする。
+- 無効なボタンは同じ形のまま文字だけを `--text-disabled` で淡くする。塗りのあるボタンは塗りを残し、透明なボタンは透明のままにする。
 - キャンバス上に浮かぶメニュー・ポップオーバー・通知の面は `ge-panel` を使う。空状態のカードなど、キャンバスの文書の流れに並ぶ要素だけを `--panel-solid` の面にする。
 - 入力欄・選択欄・検索欄は `fieldSurface`（`--panel-solid` の面と `--control-border` の枠）を使い、枠付きボタンと同じ面に揃える。コードやプレビューの表示面は `--line` の枠と `--bg` の面にする。
 - 読み込みパネルは入力とプレビューを主役にした大きめのモーダル（幅760px、`tall`）にする。形式の選択とガイドへのリンクは1行にまとめ、フッターは等幅ボタン（主操作は右端）にする。
@@ -44,7 +44,7 @@
 
 ## アクセシビリティの設計根拠
 
-[デジタル庁のアクセシビリティ指針](https://design.digital.go.jp/dads/guidance/accessibility/)、[カラーの要件](https://design.digital.go.jp/dads/foundations/color/accessibility/)、[入力のラベルとサポートテキスト](https://design.digital.go.jp/dads/components/input-text/usage/)を基準に、通常の文字は4.5:1以上、操作の境界とフォーカスは3:1以上を確保します。装飾の区切りと無効な操作は同じ基準の検証対象には含めません。
+[デジタル庁のアクセシビリティ指針](https://design.digital.go.jp/dads/guidance/accessibility/)、[カラーの要件](https://design.digital.go.jp/dads/foundations/color/accessibility/)、[入力のラベルとサポートテキスト](https://design.digital.go.jp/dads/components/input-text/usage/)を基準に、通常の文字は4.5:1以上、操作の境界とフォーカスは3:1以上を確保します。無効な操作の文字は、有効な操作と見分けられる淡さにしたうえで3:1以上にします。装飾の区切りは検証対象に含めません。
 
 [Apple HIGのレイアウト](https://developer.apple.com/design/human-interface-guidelines/layout)と[ボタン](https://developer.apple.com/design/human-interface-guidelines/buttons)も参照し、関連する操作をまとめ、表示ラベルと操作対象を結び付け、狭い画面でも内容を確認できる構造を保ちます。ネイティブアプリ固有の素材や外観をそのまま移すのではなく、このウェブアプリに適用できる操作原則を採用しています。
 

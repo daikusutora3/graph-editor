@@ -282,6 +282,7 @@ export function readCanvasPalette(): GraphCanvasPalette {
     edgePink: cssVar("--canvas-edge-pink", "#e11d48"),
     labelBg: cssVar("--canvas-label-bg", "#f9fafb"),
     active: cssVar("--canvas-active", "#2563eb"),
+    selectionRing: cssVar("--control-accent", "#2563eb"),
     selectedNode: cssVar("--canvas-selected-node", "#dbe6fd"),
     selectedNodeText: cssVar("--canvas-selected-node-text", "#1d4ed8"),
     activeOpacity: cssNumber("--canvas-active-opacity", 0.24),

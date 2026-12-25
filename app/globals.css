@@ -29,6 +29,7 @@
   --muted: #a1a1aa;
   --faint: #a1a1aa;
   --disabled: #52525b;
+  --text-disabled: #74747c;
 
   --primary: #f4f4f5;
   --primary-text: #17171a;
@@ -108,6 +109,7 @@
   --muted: #596170;
   --faint: #596170;
   --disabled: #c4c7cd;
+  --text-disabled: #858c9a;
 
   --primary: #111827;
   --primary-text: #ffffff;

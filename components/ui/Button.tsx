@@ -45,7 +45,7 @@ const variantClass: Record<ButtonVariant, string> = {
     "bg-transparent text-[var(--danger)] hover:bg-[var(--danger-fill)]",
   success: "bg-[var(--success)] text-[var(--success-text)]",
   warning: "bg-[var(--warning)] text-[var(--warning-text)]",
-  disabled: "cursor-default bg-[var(--fill)] text-[var(--faint)]",
+  disabled: "cursor-default bg-[var(--fill)] text-[var(--text-disabled)]",
 };
 
 /** Filled looks keep their fill when natively disabled; transparent looks stay transparent. */
@@ -102,8 +102,8 @@ function tooltipAttributes(tooltip?: string, side?: TooltipSide) {
 
 function disabledClass(variant: ButtonVariant) {
   return filledVariants.has(variant)
-    ? "disabled:cursor-default disabled:bg-[var(--fill)] disabled:text-[var(--faint)] disabled:opacity-100 disabled:hover:bg-[var(--fill)]"
-    : "disabled:cursor-default disabled:text-[var(--faint)] disabled:hover:bg-transparent";
+    ? "disabled:cursor-default disabled:bg-[var(--fill)] disabled:text-[var(--text-disabled)] disabled:opacity-100 disabled:hover:bg-[var(--fill)]"
+    : "disabled:cursor-default disabled:text-[var(--text-disabled)] disabled:hover:bg-transparent";
 }
 
 /** Class list for something that should look exactly like a Button (e.g. a link). */

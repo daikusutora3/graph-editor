@@ -22,6 +22,7 @@
 | 操作の境界       | `--control-border`                                            | 入力欄・枠付きボタン。3:1を満たす最も淡い値にしてある |
 | 選択・フォーカス | `--control-accent` / `--focus`                                | 選択中の枠 / フォーカスの輪郭                         |
 | 文字             | `--text` / `--text-2` / `--muted`                             | 本文 / 操作の文字 / 補足・ラベル                      |
+| 無効な文字       | `--text-disabled`                                             | 使えない操作の文字とアイコン。3:1を満たす             |
 | 強調と状態       | `--primary` `--accent*` `--danger*` `--success*` `--warning*` | 主操作、選択中、削除、完了、注意                      |
 
 - Tailwindの色名（`bg-white`、`text-gray-500` など）や16進数を直接書かない。

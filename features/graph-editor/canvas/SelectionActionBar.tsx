@@ -2,6 +2,7 @@
 
 import { ChevronDown, Palette } from "lucide-react";
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -158,26 +159,33 @@ export function SelectionActionBar({
             )}
           >
             {selectableColors.map((color) => (
-              <ColorSwatch
-                key={color}
-                color={color}
-                kind={swatchKind}
-                large={mobile}
-                active={activeColor === color}
-                tabIndex={
-                  activeColor === color ||
-                  ((activeColor == null ||
-                    !selectableColors.includes(activeColor)) &&
-                    color === selectableColors[0])
-                    ? 0
-                    : -1
-                }
-                label={messages.canvas.colorFor(
-                  swatchKind,
-                  messages.canvas.colors[color],
-                )}
-                onPick={() => pickColor(color)}
-              />
+              <Fragment key={color}>
+                <ColorSwatch
+                  color={color}
+                  kind={swatchKind}
+                  large={mobile}
+                  active={activeColor === color}
+                  tabIndex={
+                    activeColor === color ||
+                    ((activeColor == null ||
+                      !selectableColors.includes(activeColor)) &&
+                      color === selectableColors[0])
+                      ? 0
+                      : -1
+                  }
+                  label={messages.canvas.colorFor(
+                    swatchKind,
+                    messages.canvas.colors[color],
+                  )}
+                  onPick={() => pickColor(color)}
+                />
+                {color === "paper" && !mobile ? (
+                  <span
+                    aria-hidden="true"
+                    className="mx-1.5 h-6 border-l border-[var(--line)]"
+                  />
+                ) : null}
+              </Fragment>
             ))}
           </span>
         </SelectionColorPalette>
@@ -213,11 +221,7 @@ export function SelectionActionBar({
             >
               <Icon className="size-icon-sm" aria-hidden="true" />
               {label}
-              {kbd ? (
-                <Kbd size="md" tone={danger ? "danger" : "neutral"}>
-                  {kbd}
-                </Kbd>
-              ) : null}
+              {kbd ? <Kbd>{kbd}</Kbd> : null}
             </Button>
           ),
         )}
@@ -315,11 +319,8 @@ function SelectionColorPalette({
             aria-hidden="true"
             className="size-5 shrink-0 rounded-full"
             style={{
-              background:
-                kind === "node"
-                  ? swatchFill(activeColor)
-                  : swatchStroke(activeColor),
-              border: `1.5px solid ${swatchStroke(activeColor)}`,
+              background: swatchBackground(activeColor, kind),
+              border: `1.5px solid ${swatchBorder(activeColor)}`,
             }}
           />
         ) : (
@@ -371,9 +372,6 @@ function ColorSwatch({
   onPick: () => void;
   tabIndex: number;
 }) {
-  const fill = kind === "node" ? swatchFill(color) : swatchStroke(color);
-  const stroke = swatchStroke(color);
-
   return (
     <button
       type="button"
@@ -398,10 +396,31 @@ function ColorSwatch({
             ? "shadow-[0_0_0_2px_var(--panel-solid),0_0_0_3.5px_var(--accent)]"
             : "shadow-[0_0_0_1px_var(--hair)] group-hover:shadow-[0_0_0_2px_var(--panel-solid),0_0_0_3.5px_var(--fill-2)]",
         )}
-        style={{ background: fill, border: `1.5px solid ${stroke}` }}
+        style={{
+          background: swatchBackground(color, kind),
+          border: `1.5px solid ${swatchBorder(color)}`,
+        }}
       />
     </button>
   );
+}
+
+/**
+ * The default color follows the theme, so its swatch is half white, half black.
+ * That also keeps it distinct from the fixed white and black swatches.
+ */
+function swatchBackground(color: GraphColor, kind: "node" | "edge") {
+  if (color === "paper") {
+    return "linear-gradient(135deg, var(--canvas-node-white) 50%, var(--canvas-node-black) 50%)";
+  }
+  return kind === "node" ? swatchFill(color) : swatchStroke(color);
+}
+
+/** Keeps the black half and the black swatch visible on the dark bar. */
+function swatchBorder(color: GraphColor) {
+  return color === "paper" || color === "black"
+    ? "var(--muted)"
+    : swatchStroke(color);
 }
 
 export function swatchFill(color: GraphColor) {

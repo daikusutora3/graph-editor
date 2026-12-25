@@ -967,6 +967,7 @@ function verifyPreviewPaintMatchesCanvas() {
     edgePink: "var(--canvas-edge-pink)",
     labelBg: "#000",
     active: "#000",
+    selectionRing: "#000",
     selectedNode: "#000",
     selectedNodeText: "#000",
     activeOpacity: 0.4,

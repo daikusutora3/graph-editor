@@ -714,6 +714,7 @@ function verifySelectionAndArrowStyles() {
     edgePink: "#000",
     labelBg: "#000",
     active: "#000",
+    selectionRing: "#00f",
     selectedNode: "#000",
     selectedNodeText: "#000",
     activeOpacity: 0.4,
@@ -788,6 +789,12 @@ function verifySelectionAndArrowStyles() {
       Number(selectedNodeStyle?.["underlay-opacity"]) > 0 &&
       Number(selectedNodeStyle?.["underlay-padding"]) > 0,
     "selected nodes should remain identifiable by an outside halo",
+  );
+  expect(
+    selectedNodeStyle?.["outline-color"] === palette.selectionRing &&
+      Number(selectedNodeStyle?.["outline-width"]) > 0 &&
+      Number(selectedNodeStyle?.["outline-offset"]) > 0,
+    "selected nodes should have a ring separated from their own border",
   );
 
   expect(

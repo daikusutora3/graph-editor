@@ -107,6 +107,23 @@ assert.equal(attribute(actionButton, "aria-label"), "Clear graph");
 assert(textContent(action).includes("Clear"));
 assert(textContent(action).includes("Twice to confirm"));
 
+// `cn` does not merge conflicting utilities, so each tone must set one text color.
+for (const [tone, color] of [
+  ["neutral", "--text-2"],
+  ["danger", "--danger"],
+] as const) {
+  const row = openingTags(
+    renderToStaticMarkup(<ActionRow tone={tone}>Delete</ActionRow>),
+    "button",
+  )[0]!;
+  assert.deepEqual(
+    attribute(row, "class")!
+      .split(/\s+/)
+      .filter((name) => name.startsWith("text-[var(")),
+    [`text-[var(${color})]`],
+  );
+}
+
 const actions = renderToStaticMarkup(
   <PanelActions>
     <Button>Save</Button>

@@ -50,10 +50,17 @@ for (const theme of ["light", "dark"]) {
     for (const foreground of ["--text", "--text-2", "--muted", "--faint"]) {
       requireContrast(foreground, background, 4.5);
     }
+    requireContrast("--text-disabled", background, 3);
     requireContrast("--control-border", background, 3);
     requireContrast("--control-accent", background, 3);
     requireContrast("--focus", background, 3);
   }
+  const disabled = palette.get("--text-disabled")!;
+  const enabled = palette.get("--text-2")!;
+  assert(
+    contrast(disabled, enabled) >= 2,
+    `${theme}: disabled text must look different from enabled text`,
+  );
   requireContrast("--primary-text", "--primary", 4.5);
   requireContrast("--focus", "--fill-2", 3);
 }

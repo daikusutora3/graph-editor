@@ -42,10 +42,10 @@ export function ActionRow(props: ButtonRowProps | LinkRowProps) {
     focusRing,
     pressFeedback,
     density === "menu" ? "px-2.5" : "px-1",
-    "text-[var(--text-2)] disabled:cursor-default disabled:text-[var(--faint)] disabled:hover:bg-transparent",
+    "disabled:cursor-default disabled:text-[var(--text-disabled)] disabled:hover:bg-transparent",
     tone === "danger"
       ? "text-[var(--danger)] hover:bg-[var(--danger-fill)]"
-      : "hover:bg-[var(--fill)] hover:text-[var(--text)]",
+      : "text-[var(--text-2)] hover:bg-[var(--fill)] hover:text-[var(--text)]",
     className,
   );
   const content = (

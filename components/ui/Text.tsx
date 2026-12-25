@@ -4,26 +4,11 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export function Kbd({
-  children,
-  size = "sm",
-  tone = "neutral",
-}: {
-  children: ReactNode;
-  size?: "sm" | "md";
-  tone?: "neutral" | "danger";
-}) {
+export function Kbd({ children }: { children: ReactNode }) {
   return (
     <kbd
       aria-hidden="true"
-      className={cn(
-        "grid place-items-center rounded-md font-mono font-semibold touch:hidden",
-        size === "sm"
-          ? "h-[22px] min-w-6 px-1.5 text-xs"
-          : "h-7 min-w-7 px-1.5 text-sm",
-        tone === "neutral" && "bg-[var(--fill)] text-[var(--muted)]",
-        tone === "danger" && "bg-[var(--danger-fill)] text-[var(--danger)]",
-      )}
+      className="grid h-[22px] min-w-6 place-items-center rounded-md bg-[var(--fill)] px-1.5 font-mono text-xs font-semibold text-[var(--muted)] touch:hidden"
     >
       {children}
     </kbd>

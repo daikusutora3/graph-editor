@@ -290,13 +290,7 @@ function MenuButton({
         density="menu"
         icon={icon}
         tone={danger ? "danger" : "neutral"}
-        trailing={
-          kbd ? (
-            <Kbd size="md" tone={danger ? "danger" : "neutral"}>
-              {kbd}
-            </Kbd>
-          ) : undefined
-        }
+        trailing={kbd ? <Kbd>{kbd}</Kbd> : undefined}
         onClick={onClick}
       >
         {label}

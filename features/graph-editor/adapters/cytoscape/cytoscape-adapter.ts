@@ -83,6 +83,7 @@ export type GraphCanvasPalette = {
   edgePink: string;
   labelBg: string;
   active: string;
+  selectionRing: string;
   selectedNode: string;
   selectedNodeText: string;
   activeOpacity: number;
@@ -98,6 +99,9 @@ export type CytoscapeElementOptions = {
   edgeRoutingOptions?: EdgeRoutingOptions;
 };
 
+/** Drawn outside the node border, so the node keeps its own colors. */
+const SELECTION_RING_WIDTH = 2;
+const SELECTION_RING_OFFSET = 2;
 const SELECTED_EDGE_WIDTH = 3.5;
 const SELECTED_EDGE_ARROW_SCALE = EDGE_WIDTH / SELECTED_EDGE_WIDTH;
 const MULTI_EDGE_WIDTH = EDGE_WIDTH;
@@ -581,6 +585,9 @@ export function createGraphCanvasStylesheet(
     {
       selector: "node:selected",
       style: cytoscapeStyle({
+        "outline-color": palette.selectionRing,
+        "outline-width": SELECTION_RING_WIDTH,
+        "outline-offset": SELECTION_RING_OFFSET,
         "underlay-color": palette.active,
         "underlay-opacity": palette.activeOpacity,
         "underlay-padding": 5,
