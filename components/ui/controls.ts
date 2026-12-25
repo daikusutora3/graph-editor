@@ -1,5 +1,5 @@
 export { ActionRow } from "./ActionRow";
-export { Button, IconButton, buttonClass } from "./Button";
+export { Button, IconButton, buttonClass, type ButtonProps } from "./Button";
 export { LinkButton } from "./LinkButton";
 export { ChoiceButton } from "./ChoiceButton";
 export { ControlGroup, ControlRow, PanelActions } from "./ControlGroup";

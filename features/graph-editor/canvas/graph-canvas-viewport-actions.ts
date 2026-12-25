@@ -5,7 +5,7 @@ import type { MutableRefObject } from "react";
 import { useCallback } from "react";
 
 import {
-  fitGraphToAvailableViewport,
+  fitGraphToCanvas,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
   nextCanvasButtonZoomLevel,
@@ -13,7 +13,6 @@ import {
 } from "../adapters/cytoscape/graph-canvas-viewport";
 
 import type { EditorLayout } from "../core/view/types";
-import { readEditorChromeInsets } from "../adapters/browser/editor-chrome-insets";
 
 type GraphCanvasViewportActionsOptions = {
   canZoom: boolean;
@@ -45,14 +44,7 @@ export function useGraphCanvasViewportActions({
       return;
     }
 
-    const container = cy.container();
-    fitGraphToAvailableViewport(
-      cy,
-      layout,
-      container
-        ? readEditorChromeInsets(container, { includeCanvasControls: true })
-        : undefined,
-    );
+    fitGraphToCanvas(cy, layout);
     syncViewportAfterZoom(cy);
   }, [layout, cyRef, syncViewportAfterZoom]);
 

@@ -56,6 +56,7 @@ import { useCytoscapeInteractionEvents } from "./graph-canvas-interaction-events
 import { useGraphInlineEdit } from "./graph-canvas-inline-edit-state";
 import { useGraphCanvasLifecycle } from "../adapters/cytoscape/graph-canvas-lifecycle";
 import { useGraphCanvasModeEffects } from "./graph-canvas-mode-effects";
+import { type PanelFit, useRefitAfterPanel } from "./graph-canvas-panel-fit";
 import { useRenderedHitboxes } from "./graph-canvas-rendered-hitboxes";
 import { useGraphCanvasSelectionActions } from "./graph-canvas-selection-actions";
 import { useRangeSelectionPointerForwarding } from "./graph-canvas-range-selection-forwarding";
@@ -136,6 +137,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     notifyExportScaleSignature,
   } = useGraphCanvasApi();
   const fitRequest = useGraphCanvasFitRequest();
+  const panelFitRef = useRef<PanelFit | null>(null);
 
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -246,6 +248,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     mode,
     fitRequest,
     completeFit,
+    panelFitRef,
     draggingNodeIdsRef,
     selection,
     selectionRef,
@@ -323,6 +326,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
       flushRenderedHitboxes,
       setZoomPercent,
     });
+  useRefitAfterPanel({ cyRef, fitView, graph, panelFitRef, panelOpen });
 
   const editSelectedNode = useCallback(() => {
     const nodeId = selectionRef.current.nodeIds[0];

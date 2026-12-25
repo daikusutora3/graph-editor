@@ -44,6 +44,8 @@ export function runCanvasHitboxBenchmark(nodeCount = 1_000, edgeCount = 5_000) {
       id: `e${index}`,
       isLoop: false,
       label: "",
+      sourceLabel: `${index % nodeCount}`,
+      targetLabel: `${(index + 1) % nodeCount}`,
       sourceX: (index % 32) * 90,
       sourceY: Math.floor((index % nodeCount) / 32) * 90,
       targetX: ((index + 1) % 32) * 90,

@@ -176,6 +176,12 @@ function verifySharedEndpointSnapshots() {
     first.length === 2 && [...reads.values()].every((count) => count === 1),
     "shared endpoints should read each node's rendered geometry once per snapshot",
   );
+  expect(
+    first.every(
+      (hitbox) => hitbox.sourceLabel === "A" && hitbox.targetLabel === "B",
+    ),
+    "edge targets carry the labels of both ends for their accessible names",
+  );
   sourceX = 12;
   sourceWidth = 96;
   zoom = 2;
@@ -224,6 +230,8 @@ function verifyHitboxReconciliation() {
     id: "ab",
     isLoop: false,
     label: "",
+    sourceLabel: "A",
+    targetLabel: "B",
     sourceX: 0,
     sourceY: 0,
     targetX: 100,
@@ -258,6 +266,8 @@ function verifyHitboxReconciliation() {
   for (const update of [
     { isLoop: true },
     { label: "new" },
+    { sourceLabel: "new" },
+    { targetLabel: "new" },
     { sourceX: 1 },
     { sourceY: 1 },
     { targetX: 101 },
@@ -761,6 +771,31 @@ function verifySelectionAndArrowStyles() {
         nodeDisplayLabel("A", true) === "A",
       "restoring respects the show-labels setting",
     );
+
+    const edge = styledCy.getElementById("ab");
+    const ownLook = () =>
+      ["width", "line-color", "target-arrow-color"]
+        .map((property) => String(edge.style(property)))
+        .join(" / ");
+    const arrowWidth = () => 8.7 * Number(edge.style("arrow-scale"));
+    const outlineWidth = () =>
+      parseFloat(String(edge.style("line-outline-width")));
+    const unselected = ownLook();
+    const unselectedArrowWidth = arrowWidth();
+    expect(outlineWidth() === 0, "unselected edges have no outline");
+    edge.select();
+    expect(
+      ownLook() === unselected &&
+        outlineWidth() === 4 &&
+        String(edge.style("line-outline-color")) === "rgb(0,0,255)" &&
+        String(edge.style("color")) === "rgb(0,0,255)" &&
+        Number(edge.style("underlay-opacity")) === 0,
+      "selected edges keep their color and width inside a ring-colored outline",
+    );
+    expect(
+      Math.abs(arrowWidth() - unselectedArrowWidth - outlineWidth()) < 1e-6,
+      "arrowheads stand out from the outline as far as from an unselected line",
+    );
   } finally {
     styledCy.destroy();
   }
@@ -803,17 +838,17 @@ function verifySelectionAndArrowStyles() {
     ] === 1.5,
     "large arrow setting should scale directed edge arrowheads",
   );
-  const selectedArrowScale = Number(
-    stylesheet.find((rule) => rule.selector === "edge:selected")?.style[
+  const previewArrowScale = Number(
+    stylesheet.find((rule) => rule.selector === "edge.range-preview")?.style[
       "arrow-scale"
     ],
   );
 
-  const expectedSelectedArrowScale = 1.5 * (2.5 / 3.5);
+  const expectedPreviewArrowScale = 1.5 * (2.5 / 3.5);
   expect(
-    Math.abs(selectedArrowScale - expectedSelectedArrowScale) <
+    Math.abs(previewArrowScale - expectedPreviewArrowScale) <
       Number.EPSILON * 2,
-    "selected edges should preserve the configured arrowhead size",
+    "previewed edges should preserve the configured arrowhead size",
   );
 }
 
@@ -822,6 +857,8 @@ function verifyEdgeHitboxPaths() {
     id: "curved",
     isLoop: false,
     label: "",
+    sourceLabel: "",
+    targetLabel: "",
     sourceX: 0,
     sourceY: 0,
     targetX: 100,
@@ -847,6 +884,8 @@ function verifyEdgeHitboxPaths() {
     id: "loop",
     isLoop: true,
     label: "",
+    sourceLabel: "",
+    targetLabel: "",
     sourceX: 20,
     sourceY: 20,
     targetX: 20,

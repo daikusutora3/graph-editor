@@ -597,6 +597,24 @@ for (const kind of ["copy", "download"]) {
     "failed",
     "old failure timer cannot clear the new failure",
   );
+  const currentTimer = [...timers.values()][0];
+  currentTimer();
+  await hook.flush();
+  assert.equal(hook.value.downloadState, "idle", "the button can be retried");
+  assert.equal(
+    hook.value.downloadMessage,
+    "download-failed",
+    "the reason stays readable after the button returns to normal",
+  );
+  assert.equal(timers.size, 0, "a message that stays needs no timer");
+  clipboardMode = "hold";
+  hook.value.copy();
+  await hook.flush();
+  assert.equal(
+    hook.value.downloadMessage,
+    "",
+    "the next action replaces the earlier message",
+  );
   hook.unmount();
 }
 

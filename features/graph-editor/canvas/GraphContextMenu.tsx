@@ -14,6 +14,7 @@ import type {
 import { ActionRow, Kbd } from "@/components/ui/controls";
 import { menuFocusKeyDown } from "../ui/primitives/focus-navigation";
 import {
+  describeSelection,
   resolveSelectionActions,
   selectionForTarget,
 } from "./selection-actions";
@@ -113,6 +114,9 @@ export function GraphContextMenu({
 
   const deleteSelection = selectionForTarget(target, selection);
   const actions = resolveSelectionActions(graph, deleteSelection, messages);
+  const several =
+    deleteSelection.nodeIds.length + deleteSelection.edgeIds.length > 1;
+  const description = describeSelection(graph, deleteSelection, messages);
   const runAction = (id: (typeof actions)[number]["id"]) => {
     switch (id) {
       case "edit":
@@ -157,11 +161,7 @@ export function GraphContextMenu({
         top: menuPosition.top,
       }}
       role="menu"
-      aria-label={
-        target.kind === "node"
-          ? messages.contextMenu.nodeMenu
-          : messages.contextMenu.edgeMenu
-      }
+      aria-label={description}
       onClick={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.preventDefault()}
       onKeyDown={(event) => {
@@ -173,6 +173,12 @@ export function GraphContextMenu({
         menuFocusKeyDown(event);
       }}
     >
+      {/* One item is highlighted beside the menu; several need naming. */}
+      {several ? (
+        <span className="px-2.5 py-1 text-xs text-[var(--muted)]">
+          {description}
+        </span>
+      ) : null}
       {(target.kind === "node" && node) || (target.kind === "edge" && edge)
         ? actions.map(({ id, icon: Icon, label, kbd, danger }, index) => (
             <MenuButton

@@ -66,11 +66,11 @@ try {
   );
   await page.mouse.click(target.x, target.y);
   await page
-    .getByRole("button", { name: "Edit edge label", exact: true })
+    .getByRole("button", { name: "Select edge A–B", exact: true })
     .waitFor();
   assert.equal(
     await page
-      .getByRole("button", { name: "Edit edge label", exact: true })
+      .getByRole("button", { name: "Select edge A–B", exact: true })
       .getAttribute("aria-pressed"),
     "true",
     "the panned edge uses the current selection callback",

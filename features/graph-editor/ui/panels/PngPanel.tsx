@@ -1,12 +1,12 @@
 "use client";
 
 import { ClipboardCopy, Download } from "lucide-react";
+import { useId } from "react";
 
 import {
   Button,
   ControlRow,
   Disclosure,
-  Notice,
   PanelActions,
   Segment,
   Slider,
@@ -40,7 +40,6 @@ type PngPanelBodyProps = {
   canvasWidthPx: number;
   longEdgePx: number;
   mobile: boolean;
-  notice: string;
   paddingPx: number;
   preview: ScreenshotPreview;
   scope: PngExportScope;
@@ -59,7 +58,6 @@ export function PngPanelBody({
   canvasWidthPx,
   longEdgePx,
   mobile,
-  notice,
   paddingPx,
   preview,
   scope,
@@ -88,7 +86,8 @@ export function PngPanelBody({
         <div
           className={cn(
             "relative grid w-full place-items-center overflow-hidden",
-            transparent && "ge-checker",
+            // Only behind the image: the messages would be hard to read on it.
+            transparent && ready && "ge-checker",
           )}
           style={{
             height: previewHeight,
@@ -229,8 +228,6 @@ export function PngPanelBody({
           />
         </Disclosure>
       </div>
-
-      {notice ? <Notice>{notice}</Notice> : null}
     </>
   );
 }
@@ -239,16 +236,20 @@ export function PngPanelFooter({
   copyState,
   downloadState,
   isGraphEmpty,
+  message,
   onCopy,
   onDownload,
 }: {
   copyState: ScreenshotCopyState;
   downloadState: ScreenshotDownloadState;
   isGraphEmpty: boolean;
+  /** Why saving, copying, or the preview failed. */
+  message: string;
   onCopy: () => void;
   onDownload: () => void;
 }) {
   const { messages } = useI18n();
+  const messageId = useId();
   const copyVariant = isGraphEmpty
     ? "disabled"
     : copyState === "copied" || copyState === "saved"
@@ -268,31 +269,44 @@ export function PngPanelFooter({
             : messages.chrome.pngCopy;
 
   return (
-    <PanelActions>
-      <Button
-        aria-busy={downloadState === "saving"}
-        disabled={isGraphEmpty || downloadState === "saving"}
-        size="lg"
-        wrap
-        variant={isGraphEmpty ? "disabled" : "secondary"}
-        onClick={onDownload}
+    <div className="flex w-full min-w-0 flex-col gap-2">
+      <PanelActions>
+        <Button
+          aria-busy={downloadState === "saving"}
+          aria-describedby={message ? messageId : undefined}
+          disabled={isGraphEmpty || downloadState === "saving"}
+          size="lg"
+          wrap
+          variant={isGraphEmpty ? "disabled" : "secondary"}
+          onClick={onDownload}
+        >
+          <Download className="size-icon-sm" aria-hidden="true" />
+          {downloadState === "saving"
+            ? messages.chrome.pngSaving
+            : messages.chrome.pngSave}
+        </Button>
+        <Button
+          aria-busy={copyState === "copying"}
+          aria-describedby={message ? messageId : undefined}
+          disabled={isGraphEmpty || copyState === "copying"}
+          size="lg"
+          wrap
+          variant={copyVariant}
+          onClick={onCopy}
+        >
+          <ClipboardCopy className="size-icon-sm" aria-hidden="true" />
+          {copyLabel}
+        </Button>
+      </PanelActions>
+      <p
+        id={messageId}
+        role="status"
+        className={
+          message ? "text-xs leading-relaxed text-[var(--text-2)]" : "sr-only"
+        }
       >
-        <Download className="size-icon-sm" aria-hidden="true" />
-        {downloadState === "saving"
-          ? messages.chrome.pngSaving
-          : messages.chrome.pngSave}
-      </Button>
-      <Button
-        aria-busy={copyState === "copying"}
-        disabled={isGraphEmpty || copyState === "copying"}
-        size="lg"
-        wrap
-        variant={copyVariant}
-        onClick={onCopy}
-      >
-        <ClipboardCopy className="size-icon-sm" aria-hidden="true" />
-        {copyLabel}
-      </Button>
-    </PanelActions>
+        {message}
+      </p>
+    </div>
   );
 }

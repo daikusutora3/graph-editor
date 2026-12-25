@@ -13,11 +13,10 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
-
 import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
+import type { Messages } from "../../i18n/messages";
 import type { EditorPanel } from "../../shell/state/editor-layout";
 import type { EditorMode } from "../../shell/state/editor-state";
 import { BrandLogo } from "../brand/BrandLogo";
@@ -29,6 +28,7 @@ import {
   pressFeedback,
   splitGroup,
   splitStart,
+  type ButtonProps,
 } from "@/components/ui/controls";
 import type { ThemeMode } from "../theme/theme";
 import { editorModes } from "./editor-chrome-state";
@@ -64,7 +64,11 @@ export function DesktopTopRow({
   wide,
   ...props
 }: ToolbarSharedProps &
-  ThemeProps & { onOpenStarter: () => void; wide: boolean }) {
+  ThemeProps & {
+    onOpenStarter: () => void;
+    /** Labels sit beside the icons only when there is room, below otherwise. */
+    wide: boolean;
+  }) {
   const boundsRef = useEditorChromeBounds("top");
   return (
     <div
@@ -82,9 +86,17 @@ export function DesktopTopRow({
         onClick={() => props.onTogglePanel("app")}
       />
       <div className="@container/top-toolbar flex min-w-0 justify-center">
-        <DesktopToolbar {...props} wide={wide} />
+        {wide ? <DesktopToolbar {...props} /> : <CompactToolbar {...props} />}
       </div>
-      <DesktopRightRail {...props} wide={wide} onOpenStarter={onOpenStarter} />
+      {wide ? (
+        <DesktopRightRail {...props} onOpenStarter={onOpenStarter} />
+      ) : (
+        <StackedRail
+          {...props}
+          captionClass="@max-[48rem]/editor:hidden"
+          onOpenStarter={onOpenStarter}
+        />
+      )}
     </div>
   );
 }
@@ -107,7 +119,11 @@ export function MobileTopRow({
         wide={false}
         onClick={() => props.onTogglePanel("app")}
       />
-      <MobileTopRail {...props} onOpenStarter={onOpenStarter} />
+      <StackedRail
+        {...props}
+        captionClass="@max-[18rem]/editor:hidden"
+        onOpenStarter={onOpenStarter}
+      />
     </div>
   );
 }
@@ -174,20 +190,15 @@ function DesktopToolbar({
   panel,
   redoShortcut,
   undoShortcut,
-  wide,
   onModeChange,
   onRedo,
   onTogglePanel,
   onUndo,
-}: ToolbarSharedProps & { wide: boolean }) {
+}: ToolbarSharedProps) {
   const { messages } = useI18n();
   const showRangeMenu = useShortcutPlatform() !== "touch";
-  const modeButtonClass = cn(
-    "h-11 w-[44px] min-w-[44px] px-0 text-control @min-[40rem]/top-toolbar:w-auto touch:px-0",
-    wide
-      ? "@min-[40rem]/top-toolbar:gap-2 @min-[40rem]/top-toolbar:pr-2.5 @min-[40rem]/top-toolbar:pl-3"
-      : "@min-[40rem]/top-toolbar:gap-1.5 @min-[40rem]/top-toolbar:px-2.5",
-  );
+  const modeButtonClass =
+    "h-11 w-[44px] min-w-[44px] px-0 text-control @min-[40rem]/top-toolbar:w-auto @min-[40rem]/top-toolbar:gap-2 @min-[40rem]/top-toolbar:pr-2.5 @min-[40rem]/top-toolbar:pl-3 touch:px-0";
 
   return (
     <div
@@ -227,11 +238,9 @@ function DesktopToolbar({
             <span className={TOOLBAR_LABEL}>
               {messages.toolbar.modes[itemMode].label}
             </span>
-            {wide ? (
-              <span className="hidden @min-[48rem]/top-toolbar:inline-flex">
-                <Kbd>{keyHint}</Kbd>
-              </span>
-            ) : null}
+            <span className="hidden @min-[48rem]/top-toolbar:inline-flex">
+              <Kbd>{keyHint}</Kbd>
+            </span>
           </Button>
           {itemMode === "select" ? (
             <RangeSelectionMenu onOpen={() => onModeChange("select")} />
@@ -286,15 +295,82 @@ function DesktopToolbar({
   );
 }
 
+/**
+ * The toolbar of medium-width windows. It has the same buttons as the desktop
+ * one, with their names below the icons.
+ */
+function CompactToolbar({
+  canRedo,
+  canUndo,
+  mode,
+  panel,
+  redoShortcut,
+  undoShortcut,
+  onModeChange,
+  onRedo,
+  onTogglePanel,
+  onUndo,
+}: ToolbarSharedProps) {
+  const { messages } = useI18n();
+  const captionClass = "@max-[24rem]/top-toolbar:hidden";
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={messages.chrome.toolbar}
+      data-editor-chrome-control="true"
+      className={cn(
+        floating,
+        TOP_BAR_HEIGHT,
+        "max-w-full flex-nowrap gap-[2px] px-[6px]",
+      )}
+    >
+      <StackedModeButtons
+        captionClass={captionClass}
+        mode={mode}
+        onModeChange={onModeChange}
+      />
+      <Divider />
+      <StackedHistoryButtons
+        canRedo={canRedo}
+        canUndo={canUndo}
+        captionClass={captionClass}
+        redoShortcut={redoShortcut}
+        undoShortcut={undoShortcut}
+        onRedo={onRedo}
+        onUndo={onUndo}
+      />
+      <Divider />
+      <StackedButton
+        captionClass={captionClass}
+        expanded={panel === "layouts"}
+        icon={LayoutGrid}
+        label={messages.chrome.layouts}
+        panelTrigger="layouts"
+        tooltip={`${messages.chrome.layouts} (L)`}
+        onClick={() => onTogglePanel("layouts")}
+      />
+      <StackedButton
+        captionClass={captionClass}
+        expanded={panel === "settings"}
+        icon={SlidersHorizontal}
+        label={messages.chrome.settings}
+        panelTrigger="settings"
+        tooltip={`${messages.chrome.settings} (,)`}
+        onClick={() => onTogglePanel("settings")}
+      />
+    </div>
+  );
+}
+
 function DesktopRightRail({
   panel,
   theme,
-  wide,
   onOpenStarter,
   onToggleTheme,
   onTogglePanel,
 }: Pick<ToolbarSharedProps, "panel" | "onTogglePanel"> &
-  ThemeProps & { onOpenStarter: () => void; wide: boolean }) {
+  ThemeProps & { onOpenStarter: () => void }) {
   const { messages } = useI18n();
 
   return (
@@ -314,7 +390,6 @@ function DesktopRightRail({
         icon={FileInput}
         label={messages.chrome.openStarter}
         shortLabel={messages.chrome.load}
-        wide={wide}
         onClick={onOpenStarter}
       />
       <RailButton
@@ -322,7 +397,6 @@ function DesktopRightRail({
         panelTrigger="export"
         icon={Download}
         label={messages.chrome.export}
-        wide={wide}
         onClick={() => onTogglePanel("export")}
       />
       <RailButton
@@ -331,21 +405,22 @@ function DesktopRightRail({
         icon={Camera}
         label={messages.chrome.png}
         shortLabel={messages.chrome.pngShort}
-        wide={wide}
         onClick={() => onTogglePanel("png")}
       />
     </div>
   );
 }
 
-function MobileTopRail({
+/** Theme and file actions with their names below the icons. */
+function StackedRail({
+  captionClass,
   panel,
   theme,
   onOpenStarter,
   onToggleTheme,
   onTogglePanel,
 }: Pick<ToolbarSharedProps, "panel" | "onTogglePanel"> &
-  ThemeProps & { onOpenStarter: () => void }) {
+  ThemeProps & { captionClass: string; onOpenStarter: () => void }) {
   const { messages } = useI18n();
 
   return (
@@ -354,50 +429,45 @@ function MobileTopRail({
       className={cn(
         floating,
         TOP_BAR_HEIGHT,
-        "max-w-full flex-nowrap gap-[2px] px-[4px]",
+        "max-w-full flex-nowrap gap-[2px] justify-self-end px-[4px]",
       )}
     >
-      <ThemeButton
-        caption={messages.chrome.theme}
-        theme={theme}
+      <StackedButton
+        icon={theme === "dark" ? Sun : Moon}
+        label={themeLabel(theme, messages)}
+        text={messages.chrome.theme}
+        tooltipSide="bottom-end"
         onClick={onToggleTheme}
       />
-      {[
-        {
-          panel: "starter",
-          icon: FileInput,
-          label: messages.chrome.openStarter,
-          text: messages.chrome.load,
-          onClick: onOpenStarter,
-        },
-        {
-          panel: "export",
-          icon: Download,
-          label: messages.chrome.export,
-          text: messages.chrome.export,
-          onClick: () => onTogglePanel("export"),
-        },
-        {
-          panel: "png",
-          icon: Camera,
-          label: messages.chrome.png,
-          text: messages.chrome.pngShort,
-          onClick: () => onTogglePanel("png"),
-        },
-      ].map(({ panel: target, icon: Icon, label, text, onClick }) => (
-        <Button
-          key={target}
-          expanded={panel === target}
-          aria-label={label}
-          tooltip={label}
-          data-editor-panel-trigger={target}
-          layout="stacked"
-          onClick={onClick}
-        >
-          <Icon className="size-icon-lg" aria-hidden="true" />
-          <span className="@max-[18rem]/editor:hidden">{text}</span>
-        </Button>
-      ))}
+      <StackedButton
+        captionClass={captionClass}
+        expanded={panel === "starter"}
+        icon={FileInput}
+        label={messages.chrome.openStarter}
+        panelTrigger="starter"
+        text={messages.chrome.load}
+        tooltipSide="bottom-end"
+        onClick={onOpenStarter}
+      />
+      <StackedButton
+        captionClass={captionClass}
+        expanded={panel === "export"}
+        icon={Download}
+        label={messages.chrome.export}
+        panelTrigger="export"
+        tooltipSide="bottom-end"
+        onClick={() => onTogglePanel("export")}
+      />
+      <StackedButton
+        captionClass={captionClass}
+        expanded={panel === "png"}
+        icon={Camera}
+        label={messages.chrome.png}
+        panelTrigger="png"
+        text={messages.chrome.pngShort}
+        tooltipSide="bottom-end"
+        onClick={() => onTogglePanel("png")}
+      />
     </div>
   );
 }
@@ -407,6 +477,8 @@ export function MobileBottomBar({
   canUndo,
   mode,
   panel,
+  redoShortcut,
+  undoShortcut,
   onModeChange,
   onRedo,
   onTogglePanel,
@@ -414,7 +486,6 @@ export function MobileBottomBar({
 }: ToolbarSharedProps) {
   const { messages } = useI18n();
   const boundsRef = useEditorChromeBounds("bottom");
-  const showRangeMenu = useShortcutPlatform() !== "touch";
 
   return (
     <div
@@ -429,122 +500,56 @@ export function MobileBottomBar({
       )}
     >
       <div className="flex max-w-full flex-wrap items-center justify-center">
-        {editorModes.map(({ mode: itemMode, icon: Icon }) => (
-          <div
-            key={itemMode}
-            className={cn(
-              "flex shrink-0 items-center rounded-xl",
-              itemMode === "select" &&
-                showRangeMenu &&
-                cn(splitGroup(mode === "select"), "rounded-xl"),
-            )}
-          >
-            <MobileBarButton
-              active={mode === itemMode}
-              label={messages.toolbar.modes[itemMode].label}
-              pressed={mode === itemMode}
-              joined={itemMode === "select" && showRangeMenu}
-              onClick={() => onModeChange(itemMode)}
-            >
-              <Icon
-                className="size-icon-lg"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </MobileBarButton>
-            {itemMode === "select" ? (
-              <RangeSelectionMenu above onOpen={() => onModeChange("select")} />
-            ) : null}
-          </div>
-        ))}
+        <StackedModeButtons above mode={mode} onModeChange={onModeChange} />
       </div>
       <Divider tall />
       <div className="flex max-w-full flex-wrap items-center justify-center">
-        <MobileBarButton
-          disabled={!canUndo}
-          label={messages.toolbar.undo}
-          onClick={onUndo}
-        >
-          <Undo2
-            className="size-icon-lg"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-        </MobileBarButton>
-        <MobileBarButton
-          disabled={!canRedo}
-          label={messages.toolbar.redo}
-          onClick={onRedo}
-        >
-          <Redo2
-            className="size-icon-lg"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-        </MobileBarButton>
-        <MobileBarButton
+        <StackedHistoryButtons
+          above
+          canRedo={canRedo}
+          canUndo={canUndo}
+          redoShortcut={redoShortcut}
+          undoShortcut={undoShortcut}
+          onRedo={onRedo}
+          onUndo={onUndo}
+        />
+        <StackedButton
+          above
           expanded={panel === "menu"}
+          icon={SlidersHorizontal}
           label={messages.chrome.menu}
           panelTrigger="menu"
           onClick={() => onTogglePanel("menu")}
-        >
-          <SlidersHorizontal
-            className="size-icon-lg"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-        </MobileBarButton>
+        />
       </div>
     </div>
   );
 }
 
+function themeLabel(theme: ThemeMode, messages: Messages) {
+  return theme === "dark"
+    ? messages.common.switchLightMode
+    : messages.common.switchDarkMode;
+}
+
 function ThemeButton({
-  caption,
-  iconSize = 16,
   theme,
   onClick,
 }: {
-  /** Short visible label for mobile bars, where tooltips are unavailable. */
-  caption?: string;
-  iconSize?: number;
   theme: ThemeMode;
   onClick: () => void;
 }) {
   const { messages } = useI18n();
   const Icon = theme === "dark" ? Sun : Moon;
-  const label =
-    theme === "dark"
-      ? messages.common.switchLightMode
-      : messages.common.switchDarkMode;
-
-  if (caption) {
-    return (
-      <Button
-        layout="stacked"
-        aria-label={label}
-        tooltip={label}
-        tooltipSide="bottom-end"
-        onClick={onClick}
-      >
-        <Icon className="size-icon-lg" aria-hidden="true" />
-        <span>{caption}</span>
-      </Button>
-    );
-  }
 
   return (
     <IconButton
       className="h-11 w-[44px] touch:w-[44px]"
-      label={
-        theme === "dark"
-          ? messages.common.switchLightMode
-          : messages.common.switchDarkMode
-      }
+      label={themeLabel(theme, messages)}
       tooltipSide="bottom-end"
       onClick={onClick}
     >
-      <Icon style={{ width: iconSize, height: iconSize }} aria-hidden="true" />
+      <Icon className="size-4" aria-hidden="true" />
     </IconButton>
   );
 }
@@ -555,7 +560,6 @@ function RailButton({
   label,
   panelTrigger,
   shortLabel,
-  wide,
   onClick,
 }: {
   expanded: boolean;
@@ -563,7 +567,6 @@ function RailButton({
   label: string;
   panelTrigger: EditorPanel;
   shortLabel?: string;
-  wide: boolean;
   onClick: () => void;
 }) {
   return (
@@ -573,61 +576,136 @@ function RailButton({
       data-editor-panel-trigger={panelTrigger}
       tooltip={label}
       tooltipSide="bottom-end"
-      className={cn(
-        "h-11 w-[44px] min-w-[44px] gap-[7px] px-0 text-control touch:px-0",
-        wide &&
-          "@min-[76rem]/editor:w-auto @min-[76rem]/editor:pr-3 @min-[76rem]/editor:pl-2.5",
-      )}
+      className="h-11 w-[44px] min-w-[44px] gap-[7px] px-0 text-control @min-[76rem]/editor:w-auto @min-[76rem]/editor:pr-3 @min-[76rem]/editor:pl-2.5 touch:px-0"
       onClick={onClick}
     >
       <Icon className="size-4" aria-hidden="true" />
-      {wide ? (
-        <span className="hidden @min-[76rem]/editor:inline">
-          {shortLabel ?? label}
-        </span>
-      ) : null}
+      <span className="hidden @min-[76rem]/editor:inline">
+        {shortLabel ?? label}
+      </span>
     </Button>
   );
 }
 
-function MobileBarButton({
-  active = false,
-  children,
-  disabled,
-  expanded,
+/** A button in a stacked bar. `above` marks the bar at the bottom of phones. */
+function StackedButton({
+  above = false,
+  captionClass,
+  className,
+  icon: Icon,
   label,
-  pressed,
   panelTrigger,
-  joined = false,
-  onClick,
-}: {
-  active?: boolean;
-  children: ReactNode;
-  disabled?: boolean;
-  expanded?: boolean;
+  text = label,
+  tooltip = label,
+  tooltipSide = above ? "top" : "bottom",
+  ...props
+}: Omit<ButtonProps, "children" | "layout" | "size" | "variant"> & {
+  above?: boolean;
+  /** Hides the caption where the bar would not fit, leaving the tooltip. */
+  captionClass?: string;
+  icon: LucideIcon;
   label: string;
-  pressed?: boolean;
   panelTrigger?: EditorPanel;
-  joined?: boolean;
-  onClick: () => void;
+  /** A shorter caption than the accessible name. */
+  text?: string;
 }) {
   return (
     <Button
-      active={active}
-      expanded={expanded}
       aria-label={label}
-      tooltip={label}
-      tooltipSide="top"
       data-editor-panel-trigger={panelTrigger}
-      aria-pressed={pressed}
-      disabled={disabled}
       layout="stacked"
-      className={cn("rounded-xl", joined && splitStart)}
-      onClick={onClick}
+      tooltip={tooltip}
+      tooltipSide={tooltipSide}
+      {...props}
+      className={cn(above && "rounded-xl", className)}
     >
-      {children}
-      <span>{label}</span>
+      <Icon className="size-icon-lg" aria-hidden="true" />
+      <span className={captionClass}>{text}</span>
     </Button>
+  );
+}
+
+function StackedModeButtons({
+  above = false,
+  captionClass,
+  mode,
+  onModeChange,
+}: Pick<ToolbarSharedProps, "mode" | "onModeChange"> & {
+  above?: boolean;
+  captionClass?: string;
+}) {
+  const { messages } = useI18n();
+  const showRangeMenu = useShortcutPlatform() !== "touch";
+
+  return editorModes.map(({ mode: itemMode, keyHint, icon }) => {
+    const joined = itemMode === "select" && showRangeMenu;
+    return (
+      <div
+        key={itemMode}
+        className={cn(
+          "flex shrink-0 items-center",
+          joined && splitGroup(mode === "select"),
+          above && "rounded-xl",
+        )}
+      >
+        <StackedButton
+          above={above}
+          active={mode === itemMode}
+          aria-pressed={mode === itemMode}
+          captionClass={captionClass}
+          className={cn(joined && splitStart)}
+          icon={icon}
+          label={messages.toolbar.modes[itemMode].label}
+          tooltip={`${messages.toolbar.modes[itemMode].tooltip} (${keyHint})`}
+          onClick={() => onModeChange(itemMode)}
+        />
+        {itemMode === "select" ? (
+          <RangeSelectionMenu
+            above={above}
+            onOpen={() => onModeChange("select")}
+          />
+        ) : null}
+      </div>
+    );
+  });
+}
+
+function StackedHistoryButtons({
+  above = false,
+  canRedo,
+  canUndo,
+  captionClass,
+  redoShortcut,
+  undoShortcut,
+  onRedo,
+  onUndo,
+}: Pick<
+  ToolbarSharedProps,
+  "canRedo" | "canUndo" | "redoShortcut" | "undoShortcut" | "onRedo" | "onUndo"
+> & { above?: boolean; captionClass?: string }) {
+  const { messages } = useI18n();
+
+  return (
+    <>
+      <StackedButton
+        above={above}
+        captionClass={captionClass}
+        disabled={!canUndo}
+        icon={Undo2}
+        label={messages.toolbar.undo}
+        tooltip={withShortcut(messages.toolbar.undo, undoShortcut)}
+        onClick={onUndo}
+      />
+      <StackedButton
+        above={above}
+        captionClass={captionClass}
+        disabled={!canRedo}
+        icon={Redo2}
+        label={messages.toolbar.redo}
+        tooltip={withShortcut(messages.toolbar.redo, redoShortcut)}
+        onClick={onRedo}
+      />
+    </>
   );
 }
 

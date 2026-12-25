@@ -419,13 +419,12 @@ const SelectEdgeLabelButton = memo(function SelectEdgeLabelButton({
   return (
     <button
       type="button"
-      aria-label={
-        weighted
-          ? messages.canvas.editEdgeWeightOf(edge.label)
-          : edge.label
-            ? messages.canvas.editEdgeLabelOf(edge.label)
-            : messages.canvas.editEdgeLabel
-      }
+      aria-label={messages.canvas.selectEdge(
+        edge.sourceLabel,
+        edge.targetLabel,
+        edge.label,
+        weighted,
+      )}
       aria-pressed={selected}
       className="ge-select-edge-hitbox"
       style={{

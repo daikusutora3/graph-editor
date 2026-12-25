@@ -1,5 +1,6 @@
 import type { Core, Position } from "cytoscape";
 import { clamp } from "../../core/graph/graph-utils";
+import { readEditorChromeInsets } from "../browser/editor-chrome-insets";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
 
 import type { GraphCanvasPalette } from "./cytoscape-adapter";
@@ -25,7 +26,12 @@ type RenderedViewport = {
   x2: number;
   y2: number;
 };
-type MeasuredViewportInsets = { top: number; bottom: number };
+type MeasuredViewportInsets = {
+  top: number;
+  bottom: number;
+  left?: number;
+  right?: number;
+};
 
 export function readZoomPercent(cy: Core) {
   return Math.round(cy.zoom() * 100);
@@ -114,6 +120,19 @@ export function syncCytoscapeSelection(
   selection.edgeIds.forEach((edgeId) =>
     getCytoscapeElement(cy, edgeId).select(),
   );
+}
+
+/**
+ * Fits the graph into the area that toolbars and an open panel leave free.
+ * Returns whether a panel narrowed that area.
+ */
+export function fitGraphToCanvas(cy: Core, layout: EditorLayout) {
+  const container = cy.container();
+  const insets = container
+    ? readEditorChromeInsets(container, { includeCanvasControls: true })
+    : undefined;
+  fitGraphToAvailableViewport(cy, layout, insets);
+  return insets?.besidePanel === true;
 }
 
 export function fitGraphToAvailableViewport(
@@ -327,8 +346,8 @@ export function graphViewportInsets(
     vertical <= maxVertical || vertical === 0 ? 1 : maxVertical / vertical;
 
   return {
-    left: base.left * horizontalScale,
-    right: base.right * horizontalScale,
+    left: Math.max(base.left * horizontalScale, measuredInsets?.left ?? 0),
+    right: Math.max(base.right * horizontalScale, measuredInsets?.right ?? 0),
     top: Math.max(base.top * verticalScale, measuredInsets?.top ?? 0),
     bottom: Math.max(base.bottom * verticalScale, measuredInsets?.bottom ?? 0),
   };

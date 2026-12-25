@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "../../features/graph-editor/i18n/I18nProvider";
 import { SUPPORTED_LOCALES } from "../../features/graph-editor/i18n/locale";
 import { integrityCopy } from "../../features/graph-editor/i18n/integrity-copy";
+import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
 import { GraphCanvasProvider } from "../../features/graph-editor/canvas/GraphCanvasProvider";
 import {
   StorageNotice,
@@ -96,6 +97,7 @@ for (const locale of SUPPORTED_LOCALES) {
           onRetry={() => {}}
           onLoad={() => {}}
           onDownloadOriginal={() => {}}
+          onDismissError={() => {}}
         />
       </I18nProvider>,
     );
@@ -227,9 +229,16 @@ for (const locale of SUPPORTED_LOCALES) {
       ),
       `${locale}/${reason}: rendered explanation follows the typed reason`,
     );
+    const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+    assert.equal(
+      buttons.length,
+      1,
+      `${locale}/${reason}: the graph is still saved, so closing is enough`,
+    );
     assert(
-      html.includes(renderToStaticMarkup(<>{copy.backup}</>)),
-      `${locale}: a recoverable backup remains available`,
+      buttons[0]!.includes(
+        `aria-label="${messagesByLocale[locale].common.close}"`,
+      ),
     );
     assert(!html.includes("Internal diagnostics"));
   }

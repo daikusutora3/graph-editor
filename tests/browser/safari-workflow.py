@@ -2381,7 +2381,7 @@ def run_rust_compute_review(session):
     load(crowded)
     baseline = saved()
     session.open_panel("Layout", "layouts")
-    session.activate(session.button("Resolve overlap: Move nodes apart"))
+    session.activate(session.button("Fix overlap: Move nodes apart"))
     mark("overlap", "resolve_overlaps")
     session.wait("return JSON.parse(localStorage.getItem('graph-editor-graph')).nodes.some(n=>n.y!==0)")
     separated = saved()

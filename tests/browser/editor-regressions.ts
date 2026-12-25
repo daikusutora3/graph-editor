@@ -191,7 +191,7 @@ try {
     };
   });
   assert.notEqual(displayed.bowPx, 0, "fixture has an automatic curve");
-  await button("Edit edge label").click({ button: "right" });
+  await button("Select edge 0–1").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Bend right", exact: true }).click();
   await settle();
   const bent = JSON.parse((await saved())!).edges[0].routing;
@@ -268,7 +268,7 @@ try {
   assert.equal(JSON.parse((await saved())!).nodes[0].label, "更新🧭 ABC");
   await button("Zoom out").click();
   await settle();
-  await button("Edit edge label").dblclick();
+  await button("Select edge 更新🧭 ABC–1").dblclick();
   const edgeInput = page.getByRole("textbox", { name: "Edit edge label" });
   await edgeInput.fill("最新の辺");
   await edgeInput.press("Enter");

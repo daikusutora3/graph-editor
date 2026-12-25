@@ -19,7 +19,7 @@ export function useScreenshotAction<State extends string>(
   });
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<
-    (ActionTicket & { state: State; message: string }) | null
+    (ActionTicket & { state: State | "idle"; message: string }) | null
   >(null);
 
   useEffect(() => {
@@ -57,8 +57,18 @@ export function useScreenshotAction<State extends string>(
     setFeedback(null);
   };
 
+  /** Drops the last result; an action still running reports its own later. */
+  const clearFeedback = () => setFeedback(null);
+
+  // The button label returns to normal, but a message explaining what went
+  // wrong stays until the next action or change.
   useEffect(() => {
-    if (!feedback || feedback.inputKey !== inputKey) return;
+    if (
+      !feedback ||
+      feedback.state === "idle" ||
+      feedback.inputKey !== inputKey
+    )
+      return;
     const timer = window.setTimeout(() => {
       if (
         !mountedRef.current ||
@@ -66,7 +76,13 @@ export function useScreenshotAction<State extends string>(
         owner.current.revision !== feedback.revision
       )
         return;
-      setFeedback((current) => (current?.id === feedback.id ? null : current));
+      setFeedback((current) =>
+        current?.id !== feedback.id
+          ? current
+          : current.message
+            ? { ...current, state: "idle" }
+            : null,
+      );
     }, 2400);
     return () => window.clearTimeout(timer);
   }, [feedback, inputKey, mountedRef]);
@@ -75,6 +91,7 @@ export function useScreenshotAction<State extends string>(
   const state: State | "idle" = visible?.state ?? "idle";
   return {
     begin,
+    clearFeedback,
     finish,
     resetFeedback,
     pending,

@@ -15,8 +15,7 @@ import type { EditorMode } from "../../shell/state/editor-state";
 import type { EditorLayout } from "../../core/view/types";
 
 import {
-  centerGraphOrigin,
-  fitGraphToAvailableViewport,
+  fitGraphToCanvas,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
   readCanvasPalette,
@@ -31,8 +30,8 @@ import { resizeCytoscapeCanvas } from "./graph-canvas-resize";
 import { readGraphViewportPan } from "./cytoscape-coordinates";
 import { startVisibleTimeout } from "../browser/visible-timeout";
 import { observeCanvasTypography } from "../browser/canvas-typography";
-import { readEditorChromeInsets } from "../browser/editor-chrome-insets";
 
+import type { PanelFit } from "../../canvas/graph-canvas-panel-fit";
 import type { CanvasFitRequest } from "../../canvas/GraphCanvasProvider";
 
 type UseGraphCanvasLifecycleOptions = {
@@ -48,6 +47,8 @@ type UseGraphCanvasLifecycleOptions = {
   draggingNodeIdsRef: MutableRefObject<ReadonlySet<string>>;
   fitRequest: CanvasFitRequest | null;
   completeFit: (id: number) => void;
+  /** Set while the graph sits beside an open panel. */
+  panelFitRef: MutableRefObject<PanelFit | null>;
   flushRenderedHitboxes: (cy: Core) => void;
   setZoomPercent: (value: number) => void;
   notifyViewportSignature: (value: string) => void;
@@ -70,6 +71,7 @@ export function useGraphCanvasLifecycle({
   draggingNodeIdsRef,
   fitRequest,
   completeFit,
+  panelFitRef,
   flushRenderedHitboxes,
   setZoomPercent,
   notifyViewportSignature,
@@ -243,18 +245,9 @@ export function useGraphCanvasLifecycle({
     if (fitRequest && !shouldFit) completeFit(fitRequest.id);
     const request = ++requestRef.current;
     const fitToGraph = () => {
-      cy.resize();
-      const container = cy.container();
-      const insets = container
-        ? readEditorChromeInsets(container, { includeCanvasControls: true })
-        : undefined;
-
-      if (cy.elements().length > 0) {
-        fitGraphToAvailableViewport(cy, layoutRef.current, insets);
-      } else {
-        centerGraphOrigin(cy, layoutRef.current, insets);
-      }
-
+      panelFitRef.current = fitGraphToCanvas(cy, layoutRef.current)
+        ? { nodes: graph.nodes, viewport: readViewportSignature(cy) }
+        : null;
       updateRenderedHitboxesRef.current(cy);
       setZoomPercentRef.current(readZoomPercent(cy));
     };
@@ -317,6 +310,7 @@ export function useGraphCanvasLifecycle({
     completeFit,
     draggingNodeIdsRef,
     graph,
+    panelFitRef,
     selectionRef,
     suppressSelectionSyncRef,
   ]);
@@ -418,7 +412,7 @@ export function useGraphCanvasLifecycle({
   };
 }
 
-function readViewportSignature(cy: Core) {
+export function readViewportSignature(cy: Core) {
   const pan = readGraphViewportPan(cy);
 
   return JSON.stringify([

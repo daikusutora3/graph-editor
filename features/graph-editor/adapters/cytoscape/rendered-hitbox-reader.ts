@@ -114,6 +114,7 @@ export function createRenderedHitboxReader(cy: Core) {
               readEdgeLabelHitboxes(cy, graph, {
                 ids: dirtyEdges,
                 edges: modelEdges,
+                labels,
               }),
             );
         } else edges = null;

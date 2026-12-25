@@ -229,8 +229,13 @@ expect(
       graph,
       { nodeIds: ["a", "b"], edgeIds: ["ab"] },
       messages,
-    ) === messages.chrome.selection.mixed(2, 1),
-  "selection descriptions should name nodes and edges",
+    ) === messages.chrome.selection.mixed(2, 1) &&
+    describeSelection(
+      { ...graph, nodes: graph.nodes.map((node) => ({ ...node, label: "" })) },
+      { nodeIds: ["a"], edgeIds: [] },
+      messages,
+    ) === messages.canvas.unlabeledNode,
+  "selection descriptions should name nodes and edges, labeled or not",
 );
 
 expect(

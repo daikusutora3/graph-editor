@@ -22,9 +22,12 @@ type HintId =
   "place-node" | "connect" | "edge-start" | "edge-target" | "select";
 
 export function CanvasHint({
+  cancelKey,
   mobile,
   visible,
 }: {
+  /** Named in hints only where a keyboard is expected. */
+  cancelKey?: string;
   mobile: boolean;
   visible: boolean;
 }) {
@@ -48,7 +51,7 @@ export function CanvasHint({
   });
   const showEdgeStart = useStuckHint({
     id: "edge-start",
-    active: visible && mode === "edge" && !hasSource,
+    active: visible && mode === "edge" && hasNodes && !hasSource,
     done: hasSource || hasEdges,
   });
   const showEdgeTarget = useStuckHint({
@@ -63,29 +66,30 @@ export function CanvasHint({
   });
   const idle = useIdle(
     HINT_IDLE_MS,
-    visible &&
-      (showPlaceNode ||
-        showConnect ||
-        showEdgeStart ||
-        showEdgeTarget ||
-        showSelect),
+    visible && (showConnect || showEdgeStart || showEdgeTarget || showSelect),
   );
 
-  if (!visible || !idle) {
+  // On a blank canvas there is no work to interrupt, so the next step shows at
+  // once. Nothing can be connected there, so that one shows every time.
+  const needsNodes = mode === "edge" && !hasNodes;
+
+  if (!visible || !(idle || showPlaceNode || needsNodes)) {
     return null;
   }
 
-  const text = showPlaceNode
-    ? messages.chrome.nodeHintEmpty
-    : showConnect
-      ? messages.chrome.nodeHintConnect
-      : showEdgeStart
-        ? messages.chrome.edgeHintStart
-        : showEdgeTarget && sourceLabel !== null
-          ? messages.chrome.edgeHintTarget(sourceLabel)
-          : showSelect
-            ? messages.chrome.selectHint
-            : null;
+  const text = needsNodes
+    ? messages.chrome.edgeHintEmpty
+    : showPlaceNode
+      ? messages.chrome.nodeHintEmpty
+      : showConnect
+        ? messages.chrome.nodeHintConnect
+        : showEdgeStart
+          ? messages.chrome.edgeHintStart
+          : showEdgeTarget && sourceLabel !== null
+            ? messages.chrome.edgeHintTarget(sourceLabel, cancelKey)
+            : showSelect
+              ? messages.chrome.selectHint
+              : null;
 
   if (!text) {
     return null;

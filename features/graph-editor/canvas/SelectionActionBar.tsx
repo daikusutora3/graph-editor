@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Palette } from "lucide-react";
+import { Palette } from "lucide-react";
 import {
   Fragment,
   useEffect,
@@ -20,7 +20,7 @@ import {
 } from "../core/graph/colors";
 import type { EdgeId, GraphColor, GraphModel } from "../core/graph/model";
 import type { SelectionState } from "../shell/state/editor-state";
-import { Button, IconButton, Kbd, focusRing } from "@/components/ui/controls";
+import { Button, Kbd, focusRing } from "@/components/ui/controls";
 import { cn } from "@/lib/utils";
 
 import {
@@ -29,6 +29,9 @@ import {
   type SelectionActionId,
 } from "./selection-actions";
 import { menuStyle } from "@/components/ui/surfaces";
+
+/** Divides groups in a row. The bar clips it off a group that starts a row. */
+const groupDivider = "-ml-px border-l border-[var(--line)] pl-1.5";
 
 type SelectionActionBarProps = {
   graph: GraphModel;
@@ -114,135 +117,130 @@ export function SelectionActionBar({
     }
   };
 
+  const palette = (
+    <span
+      role="radiogroup"
+      aria-label={colorLabel}
+      onKeyDown={rovingFocusKeyDown}
+      className={cn(
+        "items-center",
+        mobile
+          ? cn(
+              "grid grid-cols-[repeat(4,44px)]",
+              swatchKind === "node"
+                ? "min-[360px]:grid-cols-[repeat(7,44px)]"
+                : "min-[360px]:grid-cols-[repeat(6,44px)]",
+            )
+          : cn("flex gap-0 py-1 pr-0.5", groupDivider),
+      )}
+    >
+      {selectableColors.map((color) => (
+        <Fragment key={color}>
+          <ColorSwatch
+            color={color}
+            kind={swatchKind}
+            large={mobile}
+            active={activeColor === color}
+            tabIndex={
+              activeColor === color ||
+              ((activeColor == null ||
+                !selectableColors.includes(activeColor)) &&
+                color === selectableColors[0])
+                ? 0
+                : -1
+            }
+            label={messages.canvas.colorFor(
+              swatchKind,
+              messages.canvas.colors[color],
+            )}
+            onPick={() => pickColor(color)}
+          />
+          {color === "paper" && !mobile ? (
+            <span
+              aria-hidden="true"
+              className="mx-1.5 h-6 border-l border-[var(--line)]"
+            />
+          ) : null}
+        </Fragment>
+      ))}
+    </span>
+  );
+
   return (
     <div className="pointer-events-none relative z-30 flex max-w-full justify-center">
       <div
         role="toolbar"
         aria-label={description}
         className={cn(
-          "ge-panel ge-pop pointer-events-auto relative flex min-h-bar max-w-full items-center gap-1",
+          "ge-panel ge-pop pointer-events-auto relative flex min-h-bar max-w-full flex-wrap items-center",
           mobile
-            ? "flex-nowrap rounded-2xl p-1 pl-3"
-            : "flex-wrap rounded-bar py-1 pr-1.5 pl-3",
+            ? "justify-center rounded-2xl p-1"
+            : "gap-1 overflow-x-clip rounded-bar py-1 pr-1.5",
         )}
       >
         <span
           className={cn(
-            "ge-selection-summary min-w-0 truncate text-xs font-semibold text-[var(--muted)]",
-            mobile ? "max-w-40 pr-1" : "max-w-full pr-2.5",
+            "ge-selection-summary max-w-full min-w-0 truncate text-xs font-semibold text-[var(--muted)]",
+            mobile ? "px-2 py-1" : "pr-2.5 pl-3",
           )}
           title={description}
         >
           {description}
         </span>
-        <SelectionColorPalette
-          key={JSON.stringify([selection.nodeIds, selection.edgeIds, mobile])}
-          activeColor={activeColor}
-          kind={swatchKind}
-          label={colorLabel}
-          mobile={mobile}
+        {mobile ? null : palette}
+        {/* Without room for one row, the actions move to the next row together. */}
+        <div
+          className={cn(
+            "flex max-w-full flex-wrap items-center",
+            mobile ? "justify-center" : cn("gap-1 self-stretch", groupDivider),
+          )}
         >
-          <span
-            role="radiogroup"
-            aria-label={colorLabel}
-            onKeyDown={rovingFocusKeyDown}
-            className={cn(
-              "items-center",
-              mobile
-                ? cn(
-                    "grid grid-cols-[repeat(4,44px)]",
-                    swatchKind === "node"
-                      ? "min-[360px]:grid-cols-[repeat(7,44px)]"
-                      : "min-[360px]:grid-cols-[repeat(6,44px)]",
-                  )
-                : "flex gap-0 border-x border-[var(--line)] px-1.5 py-1",
-            )}
-          >
-            {selectableColors.map((color) => (
-              <Fragment key={color}>
-                <ColorSwatch
-                  color={color}
-                  kind={swatchKind}
-                  large={mobile}
-                  active={activeColor === color}
-                  tabIndex={
-                    activeColor === color ||
-                    ((activeColor == null ||
-                      !selectableColors.includes(activeColor)) &&
-                      color === selectableColors[0])
-                      ? 0
-                      : -1
-                  }
-                  label={messages.canvas.colorFor(
-                    swatchKind,
-                    messages.canvas.colors[color],
-                  )}
-                  onPick={() => pickColor(color)}
-                />
-                {color === "paper" && !mobile ? (
-                  <span
-                    aria-hidden="true"
-                    className="mx-1.5 h-6 border-l border-[var(--line)]"
-                  />
-                ) : null}
-              </Fragment>
-            ))}
-          </span>
-        </SelectionColorPalette>
-        {mobile ? (
-          <span
-            aria-hidden="true"
-            className="h-6 shrink-0 border-l border-[var(--line)]"
-          />
-        ) : null}
-        {actions.map(({ id, icon: Icon, label, kbd, danger }) =>
-          mobile ? (
-            <IconButton
-              key={id}
-              label={label}
-              tooltipSide="top"
-              variant={danger ? "danger" : "ghost"}
-              className="size-11 rounded-xl"
-              onClick={() => runAction(id)}
+          {mobile ? (
+            <ColorMenu
+              key={JSON.stringify([selection.nodeIds, selection.edgeIds])}
+              activeColor={activeColor}
+              kind={swatchKind}
+              label={colorLabel}
             >
-              <Icon
-                className="size-icon-lg"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </IconButton>
-          ) : (
+              {palette}
+            </ColorMenu>
+          ) : null}
+          {actions.map(({ id, icon: Icon, label, kbd, danger }) => (
             <Button
               key={id}
               aria-label={label}
               variant={danger ? "danger-ghost" : "ghost"}
-              className="rounded-lg"
+              layout={mobile ? "stacked" : "inline"}
+              className={mobile ? "rounded-xl" : undefined}
               onClick={() => runAction(id)}
             >
-              <Icon className="size-icon-sm" aria-hidden="true" />
-              {label}
-              {kbd ? <Kbd>{kbd}</Kbd> : null}
+              <Icon
+                className={mobile ? "size-icon-lg" : "size-icon-sm"}
+                aria-hidden="true"
+              />
+              <span>{label}</span>
+              {kbd && layout === "desktop" ? <Kbd>{kbd}</Kbd> : null}
             </Button>
-          ),
-        )}
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
-function SelectionColorPalette({
+/** Opens the color palette above the bar on phones, where it does not fit inline. */
+function ColorMenu({
   activeColor,
   children,
   kind,
   label,
-  mobile,
 }: {
   activeColor: GraphColor | null;
   children: ReactNode;
   kind: "node" | "edge";
   label: string;
-  mobile: boolean;
 }) {
+  const { messages } = useI18n();
   const [open, setOpen] = useState(false);
   const id = useId();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -281,8 +279,6 @@ function SelectionColorPalette({
     };
   }, [open]);
 
-  if (!mobile) return children;
-
   return (
     <div
       ref={wrapper}
@@ -302,9 +298,8 @@ function SelectionColorPalette({
         expanded={open}
         aria-label={label}
         aria-controls={open ? id : undefined}
-        tooltip={label}
-        tooltipSide="top"
-        className={cn("gap-1 px-2", mobile ? "h-11 w-14 rounded-xl" : "w-12")}
+        layout="stacked"
+        className="rounded-xl"
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
@@ -316,24 +311,16 @@ function SelectionColorPalette({
         {activeColor ? (
           <span
             aria-hidden="true"
-            className="size-5 shrink-0 rounded-full"
+            className="size-icon-lg shrink-0 rounded-full"
             style={{
               background: swatchBackground(activeColor, kind),
               border: `1.5px solid ${swatchBorder(activeColor)}`,
             }}
           />
         ) : (
-          <Palette
-            className="size-icon-lg"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
+          <Palette className="size-icon-lg" aria-hidden="true" />
         )}
-        <ChevronDown
-          className="size-3 shrink-0"
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
+        <span>{messages.chrome.selection.color}</span>
       </Button>
       {open ? (
         <div

@@ -297,6 +297,7 @@ export function useGraphIOScreenshot({
     if (isGraphEmpty) return;
     const ticket = copyAction.begin();
     if (!ticket) return;
+    downloadAction.clearFeedback();
     const pngBlobPromise = createBlob(currentPreviewInput);
 
     const markFailed = (message: string) => {
@@ -340,6 +341,7 @@ export function useGraphIOScreenshot({
     if (isGraphEmpty) return;
     const ticket = downloadAction.begin();
     if (!ticket) return;
+    copyAction.clearFeedback();
     setPreviewMessage({ inputKey: "", message: "" });
 
     const markFailed = (message: string) => {

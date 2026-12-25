@@ -99,11 +99,13 @@ export type CytoscapeElementOptions = {
   edgeRoutingOptions?: EdgeRoutingOptions;
 };
 
-/** Drawn outside the node border, so the node keeps its own colors. */
+/** Drawn outside the node border or edge line, so both keep their own colors. */
 const SELECTION_RING_WIDTH = 2;
 const SELECTION_RING_OFFSET = 2;
-const SELECTED_EDGE_WIDTH = 3.5;
-const SELECTED_EDGE_ARROW_SCALE = EDGE_WIDTH / SELECTED_EDGE_WIDTH;
+/** Width Cytoscape draws an arrowhead of scale 1 on a line of EDGE_WIDTH. */
+const ARROWHEAD_WIDTH = 8.7;
+const PREVIEW_EDGE_WIDTH = 3.5;
+const PREVIEW_EDGE_ARROW_SCALE = EDGE_WIDTH / PREVIEW_EDGE_WIDTH;
 const MULTI_EDGE_WIDTH = EDGE_WIDTH;
 const SELECTED_EDGE_SELECTORS = [
   "edge:selected",
@@ -354,7 +356,11 @@ export function createGraphCanvasStylesheet(
   arrowScale = 1,
 ): StylesheetJson {
   const normalArrowScale = clampArrowScale(arrowScale);
-  const selectedArrowScale = normalArrowScale * SELECTED_EDGE_ARROW_SCALE;
+  const previewArrowScale = normalArrowScale * PREVIEW_EDGE_ARROW_SCALE;
+  // The arrowhead has to stand out from the outline as far as it normally does
+  // from the line, or the direction gets lost.
+  const selectedArrowScale =
+    normalArrowScale + (SELECTION_RING_WIDTH * 2) / ARROWHEAD_WIDTH;
 
   return [
     {
@@ -568,8 +574,8 @@ export function createGraphCanvasStylesheet(
     {
       selector: "edge.range-preview",
       style: cytoscapeStyle({
-        width: SELECTED_EDGE_WIDTH,
-        "arrow-scale": selectedArrowScale,
+        width: PREVIEW_EDGE_WIDTH,
+        "arrow-scale": previewArrowScale,
         "line-color": palette.active,
         "line-opacity": 0.72,
         "target-arrow-color": palette.active,
@@ -597,13 +603,14 @@ export function createGraphCanvasStylesheet(
     ...SELECTED_EDGE_SELECTORS.map((selector) => ({
       selector,
       style: cytoscapeStyle({
-        width: SELECTED_EDGE_WIDTH,
+        color: palette.selectionRing,
+        // Follows both sides of the line, like the ring around selected
+        // nodes. There is no gap: whether an underlay is drawn above or below
+        // the outline depends on Cytoscape's texture cache.
+        "line-outline-color": palette.selectionRing,
+        "line-outline-width": SELECTION_RING_WIDTH * 2,
         "arrow-scale": selectedArrowScale,
-        "line-outline-width": 0,
-        color: palette.active,
-        "underlay-color": palette.active,
-        "underlay-opacity": palette.activeOpacity,
-        "underlay-padding": 4,
+        "underlay-opacity": 0,
         "z-index": 20,
       }),
     })),

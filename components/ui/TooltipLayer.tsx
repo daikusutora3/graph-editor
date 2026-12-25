@@ -31,6 +31,8 @@ function canShow(trigger: HTMLElement) {
     trigger.isConnected &&
     Boolean(trigger.dataset.tooltip) &&
     trigger.getAttribute("aria-expanded") !== "true" &&
+    // Repeating the visible caption tells nothing new.
+    trigger.innerText.trim() !== trigger.dataset.tooltip &&
     !trigger
       .closest('[role="toolbar"]')
       ?.querySelector("[data-range-selection-controls]")

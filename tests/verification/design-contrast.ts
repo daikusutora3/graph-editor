@@ -67,6 +67,9 @@ for (const theme of ["light", "dark"]) {
     `${theme}: disabled text must look different from enabled text`,
   );
   requireContrast("--primary-text", "--primary", 4.5);
+  requireContrast("--danger", "--danger-fill-2", 4.5);
+  // Labels of selected edges.
+  requireContrast("--control-accent", "--canvas-label-bg", 4.5);
   requireContrast("--focus", "--fill-2", 3);
 }
 

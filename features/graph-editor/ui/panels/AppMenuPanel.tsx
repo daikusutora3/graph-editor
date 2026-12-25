@@ -27,7 +27,8 @@ const APP_ISSUES_URL = `${APP_REPOSITORY_URL}/issues/new`;
 export function AppMenuPanel({
   onOpenShortcuts,
 }: {
-  onOpenShortcuts: () => void;
+  /** Left out on phones, where the shortcuts cannot be used. */
+  onOpenShortcuts?: () => void;
 }) {
   const { locale, messages } = useI18n();
   const shareUrl = createXShareUrl({
@@ -50,17 +51,22 @@ export function AppMenuPanel({
       >
         <Newspaper className="size-4" aria-hidden="true" />
       </MenuLink>
-      <ActionRow
-        role="menuitem"
-        density="menu"
-        icon={
-          <Keyboard className="size-4 text-[var(--muted)]" aria-hidden="true" />
-        }
-        trailing={<Kbd>?</Kbd>}
-        onClick={onOpenShortcuts}
-      >
-        {messages.chrome.shortcuts}
-      </ActionRow>
+      {onOpenShortcuts ? (
+        <ActionRow
+          role="menuitem"
+          density="menu"
+          icon={
+            <Keyboard
+              className="size-4 text-[var(--muted)]"
+              aria-hidden="true"
+            />
+          }
+          trailing={<Kbd>?</Kbd>}
+          onClick={onOpenShortcuts}
+        >
+          {messages.chrome.shortcuts}
+        </ActionRow>
+      ) : null}
       <Hairline className="my-1" />
       <MenuLink href={APP_REPOSITORY_URL} label={messages.appMenu.github}>
         <GitHubLogo className="size-4" aria-hidden="true" />

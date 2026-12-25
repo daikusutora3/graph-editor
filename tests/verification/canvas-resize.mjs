@@ -234,6 +234,7 @@ const baseline = fixture();
 const main = fixture();
 const strictFirst = fixture();
 const strictSecond = fixture();
+const besidePanel = fixture();
 const dirtyCanvas = fixture();
 const batchedCanvas = fixture();
 baseline.size.width = 468;
@@ -393,6 +394,28 @@ batchedCanvas.cy.destroy();
     "measured desktop zoom surface keeps48px fit padding",
   );
   assert(fitted.y1 >= 104 + 48 - 1e-5);
+  fitGraphToAvailableViewport(cy, "desktop", {
+    top: 104,
+    bottom: 117,
+    left: 0,
+    right: 1146,
+  });
+  const left = cy.elements().renderedBoundingBox();
+  assert(
+    left.x1 >= 16 + 48 - 1e-5 && left.x2 <= 1920 - 1146 - 48 + 1e-5,
+    "a panel on the right leaves the graph on its left",
+  );
+  fitGraphToAvailableViewport(cy, "desktop", {
+    top: 104,
+    bottom: 117,
+    left: 1146,
+    right: 0,
+  });
+  const right = cy.elements().renderedBoundingBox();
+  assert(
+    right.x1 >= 1146 + 48 - 1e-5 && right.x2 <= 1920 - 16 - 48 + 1e-5,
+    "a panel on the left leaves the graph on its right",
+  );
   cy.destroy();
 }
 
@@ -404,7 +427,7 @@ mock.module("react", () => ({
   useEffect: (effect, deps) => currentHarness.effect(effect, deps),
 }));
 let creations = 0;
-const cores = [main, strictFirst, strictSecond];
+const cores = [main, strictFirst, strictSecond, besidePanel];
 mock.module("cytoscape", () => ({
   default: () => {
     creations++;
@@ -413,6 +436,8 @@ mock.module("cytoscape", () => ({
 }));
 const { useGraphCanvasLifecycle } =
   await import("../../features/graph-editor/adapters/cytoscape/graph-canvas-lifecycle");
+const { useRefitAfterPanel } =
+  await import("../../features/graph-editor/canvas/graph-canvas-panel-fit");
 
 function sameDeps(previous, next) {
   return (
@@ -510,6 +535,7 @@ function lifecycleFixture(canvas) {
     draggingNodeIdsRef: { current: new Set() },
     fitRequest: null,
     completeFit: (id) => completedFits.push(id),
+    panelFitRef: { current: null },
     flushRenderedHitboxes: () => hitboxRefreshes++,
     updateRenderedHitboxes: () => hitboxRefreshes++,
     panRenderedHitboxes: () => {},
@@ -763,6 +789,119 @@ function lifecycleFixture(canvas) {
   assert.equal(test.hook.value.renderReady, true);
   test.hook.unmount();
   assert.equal(strictSecond.cy.destroyed(), true);
+}
+{
+  const { cy } = besidePanel;
+  const test = lifecycleFixture(besidePanel);
+  assert.equal(
+    test.options.panelFitRef.current,
+    null,
+    "a fit without an open panel uses the whole canvas",
+  );
+
+  // The layout panel as it opens at 1280 x 800.
+  const panel = { left: 490, right: 862, top: 78, bottom: 567 };
+  let openPanel = panel;
+  besidePanel.container.closest = () => ({
+    querySelector: (selector) =>
+      selector.startsWith("[data-editor-panel]") && openPanel
+        ? { getBoundingClientRect: () => openPanel }
+        : null,
+  });
+  Object.assign(besidePanel.size, {
+    left: 0,
+    right: 1280,
+    top: 0,
+    bottom: 800,
+  });
+  globalThis.Element = class {
+    constructor(graphElement) {
+      this.graphElement = graphElement;
+    }
+    closest() {
+      return this.graphElement;
+    }
+  };
+  const press = (graphElement) => new globalThis.Element(graphElement);
+  const pointer = (type, target) => listeners.get(type)?.({ type, target });
+
+  let fits = 0;
+  const refitOptions = {
+    cyRef: test.options.cyRef,
+    fitView: () => fits++,
+    graph,
+    panelFitRef: test.options.panelFitRef,
+    panelOpen: false,
+  };
+  const refit = harness(() => useRefitAfterPanel(refitOptions));
+  const setPanel = (open) => {
+    refitOptions.panelOpen = open;
+    refit.render();
+  };
+  let fitId = 20;
+  const fitBesidePanel = () => {
+    openPanel = panel;
+    setPanel(true);
+    test.options.fitRequest = { id: ++fitId, graph };
+    test.hook.render();
+    besidePanel.renderer.render();
+    test.hook.flush();
+    fits = 0;
+  };
+  const runFrames = () => {
+    const callbacks = [...frames.values()];
+    frames.clear();
+    callbacks.forEach((callback) => callback(0));
+  };
+  refit.render();
+
+  fitBesidePanel();
+  const fitted = cy.elements().renderedBoundingBox();
+  assert(fitted.x2 <= panel.left - 48 + 1e-5, "the graph clears the panel");
+  setPanel(false);
+  assert.equal(fits, 1, "closing the panel gives the graph the whole canvas");
+  setPanel(true);
+  setPanel(false);
+  assert.equal(fits, 1, "the next panel leaves the view alone");
+
+  fitBesidePanel();
+  cy.pan({ x: 5, y: 5 });
+  setPanel(false);
+  assert.equal(fits, 0, "a view the user moved is kept");
+
+  fitBesidePanel();
+  refitOptions.graph = { ...graph, nodes: [...graph.nodes] };
+  setPanel(false);
+  assert.equal(fits, 0, "an edited graph keeps its view");
+  refitOptions.graph = graph;
+
+  fitBesidePanel();
+  pointer("pointerdown", press(null));
+  setPanel(false);
+  assert.equal(fits, 0, "the graph holds still while the canvas is pressed");
+  pointer("pointerup", press(null));
+  runFrames();
+  assert.equal(fits, 1, "the view is refitted once the press is over");
+
+  fitBesidePanel();
+  pointer("pointerdown", press({}));
+  setPanel(false);
+  pointer("pointerup", press({}));
+  runFrames();
+  assert.equal(fits, 0, "pressing a vertex or edge keeps the view");
+
+  fitBesidePanel();
+  pointer("pointerdown", press(null));
+  setPanel(false);
+  pointer("pointerup", press(null));
+  setPanel(true);
+  runFrames();
+  assert.equal(fits, 0, "switching to another panel postpones the refit");
+  setPanel(false);
+  assert.equal(fits, 1, "the refit happens when that panel closes");
+
+  refit.unmount();
+  test.hook.unmount();
 }
 assert.equal(
   frames.size,

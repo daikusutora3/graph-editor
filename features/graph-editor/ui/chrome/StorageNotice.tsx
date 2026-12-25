@@ -1,7 +1,7 @@
 "use client";
 import { useId, useMemo, useSyncExternalStore } from "react";
-import { useAtomValue, useSetAtom, useStore } from "jotai";
-import { ArrowLeftRight, Download } from "lucide-react";
+import { useAtom, useSetAtom, useStore } from "jotai";
+import { ArrowLeftRight, Download, X } from "lucide-react";
 import {
   getStorageSnapshot,
   parseStoredGraph,
@@ -22,7 +22,8 @@ import {
 import { useI18n } from "../../i18n/I18nProvider";
 import { integrityCopy } from "../../i18n/integrity-copy";
 import { useGraphCanvasApi } from "../../canvas/GraphCanvasProvider";
-import { Button } from "@/components/ui/controls";
+import { cn } from "@/lib/utils";
+import { Button, IconButton } from "@/components/ui/controls";
 
 const serverSnapshot = { status: "saved" as const, raw: null };
 function subscribe(callback: () => void) {
@@ -36,7 +37,7 @@ export function StorageNotice() {
     () => serverSnapshot,
   );
   const store = useStore();
-  const error = useAtomValue(commandErrorAtom);
+  const [error, setError] = useAtom(commandErrorAtom);
   const resolveConflict = useSetAtom(resolveStorageConflictAtom);
   const retrySave = useSetAtom(retryGraphSaveAtom);
   const { requestFit } = useGraphCanvasApi();
@@ -58,6 +59,7 @@ export function StorageNotice() {
       onDownloadOriginal={() => {
         if (state.raw !== null) download(state.raw, "graph-original.json");
       }}
+      onDismissError={() => setError(null)}
     />
   );
 }
@@ -69,6 +71,7 @@ export function StorageNoticeContent({
   onRetry,
   onLoad,
   onDownloadOriginal,
+  onDismissError,
 }: {
   state: StorageSnapshot;
   error: CommandFailure | null;
@@ -76,8 +79,9 @@ export function StorageNoticeContent({
   onRetry: () => void;
   onLoad: (fresh: boolean) => void;
   onDownloadOriginal: () => void;
+  onDismissError: () => void;
 }) {
-  const { locale } = useI18n();
+  const { locale, messages } = useI18n();
   const copy = integrityCopy[locale];
   const id = useId();
   const needsStorageAttention =
@@ -105,14 +109,31 @@ export function StorageNoticeContent({
           <p>{conflict ? description : copy[state.status]}</p>
         ) : null}
         {error ? (
-          <p className={needsStorageAttention ? "mt-2" : undefined}>
-            {error.reason === "coordinate-range"
-              ? copy.coordinatesRejected
-              : copy.rejected}
-          </p>
+          <div
+            className={cn(
+              "flex items-start gap-2",
+              needsStorageAttention && "mt-2",
+            )}
+          >
+            <p className="min-w-0 flex-1 py-1.5">
+              {error.reason === "coordinate-range"
+                ? copy.coordinatesRejected
+                : copy.rejected}
+            </p>
+            <IconButton
+              label={messages.common.close}
+              size="sm"
+              tooltipSide="bottom-end"
+              onClick={onDismissError}
+            >
+              <X className="size-4" aria-hidden="true" />
+            </IconButton>
+          </div>
         ) : null}
       </div>
-      {state.status !== "pending" ? (
+      {/* After a rejected change the graph itself is still saved, so there is
+          nothing to recover. */}
+      {needsStorageAttention ? (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <div className="min-w-0">
             <Button

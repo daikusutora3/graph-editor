@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils";
-import { guideVisualCopy } from "@/lib/guide-visual-content";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import type { AppLocale } from "@/lib/site-metadata";
 
@@ -11,7 +10,7 @@ type ShortcutGroup = {
 /** The static guide lists PC keys and explains Mac modifiers above the list. */
 export function GuideShortcuts({ locale }: { locale: AppLocale }) {
   const { chrome } = messagesByLocale[locale];
-  const { drag, nudgeLarge } = guideVisualCopy[locale];
+  const drag = chrome.shortcutDrag;
   const items = chrome.shortcutItems;
   const groups: ShortcutGroup[] = [
     {
@@ -38,7 +37,7 @@ export function GuideShortcuts({ locale }: { locale: AppLocale }) {
         [items.paste, "Ctrl+V"],
         [items.color, "C"],
         [items.nudge, "←↑→↓"],
-        [nudgeLarge, "Shift+←↑→↓"],
+        [items.nudgeLarge, "Shift+←↑→↓"],
         [items.editLabel, "Enter", "F2"],
       ],
     },

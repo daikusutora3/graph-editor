@@ -134,11 +134,16 @@ type Messages = {
     editNodeLabel: string;
     editEdgeWeight: string;
     editEdgeLabel: string;
-    editEdgeWeightOf: (value: string) => string;
-    editEdgeLabelOf: (value: string) => string;
     nodeName: (label: string) => string;
     unlabeledNode: string;
     selectNode: (name: string) => string;
+    /** `value` is the weight in weighted graphs and the label otherwise. */
+    selectEdge: (
+      source: string,
+      target: string,
+      value: string,
+      weighted: boolean,
+    ) => string;
     connectEdgeTo: (name: string) => string;
     sourceSelected: (name: string) => string;
     inlineEditErrors: Record<InlineEditErrorCode, string>;
@@ -160,10 +165,6 @@ type Messages = {
       | "pink",
       string
     >;
-  };
-  contextMenu: {
-    nodeMenu: string;
-    edgeMenu: string;
   };
   layouts: Record<
     LayoutKind,
@@ -218,20 +219,26 @@ type Messages = {
     >;
     nodeHintEmpty: string;
     nodeHintConnect: string;
+    edgeHintEmpty: string;
     edgeHintStart: string;
-    edgeHintTarget: (label: string) => string;
+    /** `cancelKey` is left out where there may be no keyboard. */
+    edgeHintTarget: (label: string, cancelKey?: string) => string;
     selectHint: string;
-    clearedToast: (shortcut: string) => string;
+    /** `shortcut` is left out where there may be no keyboard. */
+    clearedToast: (shortcut?: string) => string;
     selection: {
       node: (label: string) => string;
       nodes: (count: number) => string;
       edge: (source: string, target: string) => string;
       edges: (count: number) => string;
       mixed: (nodeCount: number, edgeCount: number) => string;
+      color: string;
       label: string;
       weight: string;
     };
     shortcutGroups: Record<"modes" | "edit" | "view", string>;
+    /** The pointer half of a shortcut, as in "Shift + drag". */
+    shortcutDrag: string;
     shortcutItems: Record<
       | "select"
       | "node"
@@ -249,6 +256,7 @@ type Messages = {
       | "paste"
       | "color"
       | "nudge"
+      | "nudgeLarge"
       | "editLabel"
       | "fit"
       | "resetZoom"
@@ -671,18 +679,18 @@ const ja: Messages = {
     editNodeLabel: "頂点ラベルを編集",
     editEdgeWeight: "辺の重みを編集",
     editEdgeLabel: "辺ラベルを編集",
-    editEdgeWeightOf: (value: string) => `辺の重み ${value} を編集`,
-    editEdgeLabelOf: (value: string) => `辺ラベル ${value} を編集`,
     nodeName: (label: string) => `頂点 ${label}`,
     unlabeledNode: "ラベルなしの頂点",
     selectNode: (name: string) => `${name}を選択`,
+    selectEdge: (source, target, value, weighted) =>
+      `辺 ${source}–${target}${value && `（${weighted ? "重み" : "ラベル"} ${value}）`}を選択`,
     connectEdgeTo: (name: string) => `${name}に辺を接続`,
     sourceSelected: (name: string) => `${name}を始点に選択中`,
     inlineEditErrors: {
       "invalid-graph":
         "入力を保存できません。文字列は256文字以内にしてください",
     },
-    resetEdgeCurve: "自動配置に戻す",
+    resetEdgeCurve: "曲げを戻す",
     bendEdgeLeft: "左へ曲げる",
     bendEdgeRight: "右へ曲げる",
     reverseEdges: "向き反転",
@@ -700,10 +708,6 @@ const ja: Messages = {
       green: "緑",
       pink: "桃",
     },
-  },
-  contextMenu: {
-    nodeMenu: "頂点メニュー",
-    edgeMenu: "辺メニュー",
   },
   layouts: {
     force: {
@@ -832,14 +836,15 @@ const ja: Messages = {
         body: "頂点を置いて、辺でつなぐ",
       },
     },
-    nodeHintEmpty: "空いている場所をタップして頂点を追加",
-    nodeHintConnect: "辺モード（E）で頂点同士を結べます",
-    edgeHintStart: "始点の頂点をクリック",
-    edgeHintTarget: (label: string) =>
-      `頂点 ${label} → 終点をクリック（Esc で解除）`,
+    nodeHintEmpty: "空いている場所を押すと頂点を追加できます",
+    nodeHintConnect: "「辺」に切り替えると頂点同士を結べます",
+    edgeHintEmpty: "先に「頂点」に切り替えて頂点を置いてください",
+    edgeHintStart: "始点にする頂点を選んでください",
+    edgeHintTarget: (label: string, cancelKey?: string) =>
+      `頂点 ${label} から結ぶ相手を選んでください${cancelKey ? `（${cancelKey} で解除）` : ""}`,
     selectHint: "頂点を選ぶと色やラベルを編集できます · ドラッグで移動",
-    clearedToast: (shortcut: string) =>
-      `グラフをクリアしました（${shortcut} で戻す）`,
+    clearedToast: (shortcut?: string) =>
+      `グラフをクリアしました（${shortcut ? `${shortcut} で戻す` : "「戻す」で元に戻ります"}）`,
     selection: {
       node: (label: string) => `頂点 ${label}`,
       nodes: (count: number) => `${count} 頂点`,
@@ -847,10 +852,12 @@ const ja: Messages = {
       edges: (count: number) => `${count} 辺`,
       mixed: (nodeCount: number, edgeCount: number) =>
         `${nodeCount} 頂点 · ${edgeCount} 辺`,
+      color: "色",
       label: "ラベル",
       weight: "重み",
     },
     shortcutGroups: { modes: "モード", edit: "編集", view: "表示・パネル" },
+    shortcutDrag: "ドラッグ",
     shortcutItems: {
       select: "選択",
       node: "頂点を置く",
@@ -868,6 +875,7 @@ const ja: Messages = {
       paste: "貼り付け",
       color: "色を切り替え",
       nudge: "選択を移動",
+      nudgeLarge: "選択を大きく移動",
       editLabel: "ラベルを編集",
       fit: "全体表示",
       resetZoom: "100% に戻す",
@@ -1113,17 +1121,17 @@ const en: Messages = {
     editNodeLabel: "Edit node label",
     editEdgeWeight: "Edit edge weight",
     editEdgeLabel: "Edit edge label",
-    editEdgeWeightOf: (value: string) => `Edit edge weight ${value}`,
-    editEdgeLabelOf: (value: string) => `Edit edge label ${value}`,
     nodeName: (label: string) => `node ${label}`,
     unlabeledNode: "unlabeled node",
     selectNode: (name: string) => `Select ${name}`,
+    selectEdge: (source, target, value, weighted) =>
+      `Select edge ${source}–${target}${value && ` (${weighted ? "weight" : "label"} ${value})`}`,
     connectEdgeTo: (name: string) => `Connect edge to ${name}`,
     sourceSelected: (name: string) => `${name} selected as source`,
     inlineEditErrors: {
       "invalid-graph": "Cannot save this input. Use at most 256 characters",
     },
-    resetEdgeCurve: "Return to automatic routing",
+    resetEdgeCurve: "Reset curve",
     bendEdgeLeft: "Bend left",
     bendEdgeRight: "Bend right",
     reverseEdges: "Reverse",
@@ -1141,10 +1149,6 @@ const en: Messages = {
       green: "Green",
       pink: "Pink",
     },
-  },
-  contextMenu: {
-    nodeMenu: "Node menu",
-    edgeMenu: "Edge menu",
   },
   layouts: {
     force: {
@@ -1204,7 +1208,7 @@ const en: Messages = {
       tooltip: "Place path-like graphs or input order in a line",
     },
     spread: {
-      label: "Resolve overlap",
+      label: "Fix overlap",
       subtitle: "Move nodes apart",
       tooltip: "Move nearby nodes apart from their current positions",
     },
@@ -1275,13 +1279,15 @@ const en: Messages = {
         body: "Place nodes & connect",
       },
     },
-    nodeHintEmpty: "Tap an empty spot to add a node",
-    nodeHintConnect: "Switch to edge mode (E) to connect nodes",
-    edgeHintStart: "Click the source node",
-    edgeHintTarget: (label: string) =>
-      `Node ${label} → click the target (Esc to cancel)`,
+    nodeHintEmpty: "Select an empty spot to add a node",
+    nodeHintConnect: "Switch to Edge to connect nodes",
+    edgeHintEmpty: "Switch to Node and place some nodes first",
+    edgeHintStart: "Choose the source node",
+    edgeHintTarget: (label: string, cancelKey?: string) =>
+      `Choose the target for node ${label}${cancelKey ? ` (${cancelKey} to cancel)` : ""}`,
     selectHint: "Select a node to edit its color or label · Drag to move",
-    clearedToast: (shortcut: string) => `Graph cleared (${shortcut} to undo)`,
+    clearedToast: (shortcut?: string) =>
+      `Graph cleared (${shortcut ? `${shortcut} to undo` : "Undo brings it back"})`,
     selection: {
       node: (label: string) => `Node ${label}`,
       nodes: (count: number) => `${count} nodes`,
@@ -1289,10 +1295,12 @@ const en: Messages = {
       edges: (count: number) => `${count} edges`,
       mixed: (nodeCount: number, edgeCount: number) =>
         `${nodeCount} nodes · ${edgeCount} edges`,
+      color: "Color",
       label: "Label",
       weight: "Weight",
     },
     shortcutGroups: { modes: "Modes", edit: "Edit", view: "View & panels" },
+    shortcutDrag: "Drag",
     shortcutItems: {
       select: "Select",
       node: "Place node",
@@ -1310,6 +1318,7 @@ const en: Messages = {
       paste: "Paste",
       color: "Cycle color",
       nudge: "Nudge selection",
+      nudgeLarge: "Nudge further",
       editLabel: "Edit label",
       fit: "Fit to view",
       resetZoom: "Reset to 100%",
@@ -1553,17 +1562,17 @@ const zhHans: Messages = {
     editNodeLabel: "编辑顶点标签",
     editEdgeWeight: "编辑边权值",
     editEdgeLabel: "编辑边标签",
-    editEdgeWeightOf: (value: string) => `编辑边权重 ${value}`,
-    editEdgeLabelOf: (value: string) => `编辑边标签 ${value}`,
     nodeName: (label: string) => `顶点 ${label}`,
     unlabeledNode: "无标签顶点",
     selectNode: (name: string) => `选择${name}`,
+    selectEdge: (source, target, value, weighted) =>
+      `选择边 ${source}–${target}${value && `（${weighted ? "权重" : "标签"} ${value}）`}`,
     connectEdgeTo: (name: string) => `连接到${name}`,
     sourceSelected: (name: string) => `${name}已选为起点`,
     inlineEditErrors: {
       "invalid-graph": "无法保存输入。请使用最多256个字符",
     },
-    resetEdgeCurve: "恢复自动布线",
+    resetEdgeCurve: "重置弯曲",
     bendEdgeLeft: "向左弯曲",
     bendEdgeRight: "向右弯曲",
     reverseEdges: "反向",
@@ -1581,10 +1590,6 @@ const zhHans: Messages = {
       green: "绿色",
       pink: "粉色",
     },
-  },
-  contextMenu: {
-    nodeMenu: "顶点菜单",
-    edgeMenu: "边菜单",
   },
   layouts: {
     ...en.layouts,
@@ -1702,11 +1707,14 @@ const zhHans: Messages = {
       draw: { title: "自己绘制", body: "放置顶点并连接" },
     },
     nodeHintEmpty: "点击空白处添加顶点",
-    nodeHintConnect: "切换到边模式（E）连接顶点",
-    edgeHintStart: "点击起点顶点",
-    edgeHintTarget: (label: string) => `顶点 ${label} → 点击终点（Esc 取消）`,
+    nodeHintConnect: "切换到“边”即可连接顶点",
+    edgeHintEmpty: "请先切换到“顶点”放置顶点",
+    edgeHintStart: "请选择起点",
+    edgeHintTarget: (label: string, cancelKey?: string) =>
+      `请选择要与顶点 ${label} 相连的顶点${cancelKey ? `（${cancelKey} 取消）` : ""}`,
     selectHint: "选择顶点可编辑颜色或标签 · 拖动可移动",
-    clearedToast: (shortcut: string) => `已清空图（${shortcut} 撤销）`,
+    clearedToast: (shortcut?: string) =>
+      `已清空图（${shortcut ? `${shortcut} 撤销` : "可用“撤销”恢复"}）`,
     selection: {
       node: (label: string) => `顶点 ${label}`,
       nodes: (count: number) => `${count} 个顶点`,
@@ -1714,10 +1722,12 @@ const zhHans: Messages = {
       edges: (count: number) => `${count} 条边`,
       mixed: (nodeCount: number, edgeCount: number) =>
         `${nodeCount} 个顶点 · ${edgeCount} 条边`,
+      color: "颜色",
       label: "标签",
       weight: "权值",
     },
     shortcutGroups: { modes: "模式", edit: "编辑", view: "视图与面板" },
+    shortcutDrag: "拖动",
     shortcutItems: {
       select: "选择",
       node: "放置顶点",
@@ -1735,6 +1745,7 @@ const zhHans: Messages = {
       paste: "粘贴",
       color: "切换颜色",
       nudge: "移动选区",
+      nudgeLarge: "大步移动选区",
       editLabel: "编辑标签",
       fit: "适应视图",
       resetZoom: "重置为 100%",

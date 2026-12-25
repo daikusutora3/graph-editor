@@ -21,6 +21,9 @@ export type EdgeLabelHitbox = {
 
   isLoop: boolean;
   label: string;
+  /** Labels of the two ends, so each edge can be told apart by name. */
+  sourceLabel: string;
+  targetLabel: string;
   sourceX: number;
   sourceY: number;
   targetX: number;
@@ -86,10 +89,14 @@ export function readEdgeLabelHitboxes(
   options?: {
     ids: ReadonlySet<EdgeId>;
     edges: ReadonlyMap<EdgeId, GraphModel["edges"][number]>;
+    labels?: ReadonlyMap<NodeId, string>;
   },
 ): EdgeLabelHitbox[] {
   const edges =
     options?.edges ?? new Map(graph.edges.map((edge) => [edge.id, edge]));
+  const nodeLabels =
+    options?.labels ??
+    new Map(graph.nodes.map((node) => [node.id, node.label]));
   const collection = options
     ? [...options.ids]
         .map((id) => getCytoscapeElement(cy, id))
@@ -146,6 +153,8 @@ export function readEdgeLabelHitboxes(
       id,
       isLoop: graphEdge.source === graphEdge.target,
       label,
+      sourceLabel: nodeLabels.get(graphEdge.source) ?? "",
+      targetLabel: nodeLabels.get(graphEdge.target) ?? "",
       sourceX: source.position.x,
       sourceY: source.position.y,
       targetX: target.position.x,

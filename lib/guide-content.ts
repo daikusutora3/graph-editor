@@ -187,7 +187,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
           {
             id: "bends",
             title: "辺の曲げ方",
-            text: "手で曲げた辺は「自動配置に戻す」で元の経路に戻ります。右クリックメニューの「左へ曲げる」「右へ曲げる」でも曲げられます。",
+            text: "手で曲げた辺は「曲げを戻す」で元の経路に戻ります。右クリックメニューの「左へ曲げる」「右へ曲げる」でも曲げられます。",
           },
           {
             id: "grid",
@@ -480,7 +480,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
           {
             id: "bends",
             title: "Bending edges",
-            text: "Return to automatic routing undoes a manual bend. You can also bend an edge with Bend left and Bend right in the right-click menu.",
+            text: "Reset curve undoes a manual bend. You can also bend an edge with Bend left and Bend right in the right-click menu.",
           },
           {
             id: "grid",
@@ -507,7 +507,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
             items: [
               "Start with Auto layout, or use Circle or Grid for regular spacing. Use DAG for directed acyclic graphs and Bipartite for bipartite graphs. Unavailable layouts show the reason.",
               "BFS layers puts nodes in rows by distance from a start node; Radial puts those rows on circles. Select a node first to make it the start.",
-              "SCC groups a directed graph by strongly connected component. Line, Concentric, and Resolve overlap are also available.",
+              "SCC groups a directed graph by strongly connected component. Line, Concentric, and Fix overlap are also available.",
             ],
           },
           {
@@ -767,7 +767,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
           {
             id: "bends",
             title: "弯曲边",
-            text: "“恢复自动布线”可以撤销手动弯曲。右键菜单的“向左弯曲”“向右弯曲”也能弯曲边。",
+            text: "“重置弯曲”可以撤销手动弯曲。右键菜单的“向左弯曲”“向右弯曲”也能弯曲边。",
           },
           {
             id: "grid",

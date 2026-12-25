@@ -50,7 +50,9 @@ export function describeSelection(
 
   if (nodeCount === 1 && edgeCount === 0) {
     const node = graph.nodes.find((item) => item.id === selection.nodeIds[0]);
-    return chrome.node(node?.label ?? "");
+    return node?.label
+      ? chrome.node(node.label)
+      : messages.canvas.unlabeledNode;
   }
 
   if (edgeCount === 1 && nodeCount === 0) {

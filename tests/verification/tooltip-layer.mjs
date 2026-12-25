@@ -37,6 +37,7 @@ class TestElement {
   isConnected = false;
   hidden = false;
   textContent = "";
+  innerText = "";
   style = {};
   focusVisible = false;
   rect = { left: 100, top: 100, width: 40, height: 40 };
@@ -310,6 +311,25 @@ function mount() {
   layer.focus(trigger);
   layer.advance(0);
   assert.equal(layer.tooltip.hidden, false, "arrow keys still show hints");
+  layer.unmount();
+}
+
+{
+  const layer = mount();
+  const trigger = layer.trigger("Export");
+  trigger.innerText = "Export";
+  layer.hover(trigger);
+  layer.advance(350);
+  assert(layer.tooltip.hidden, "a hint does not repeat the visible caption");
+  layer.dispatch("pointerout", trigger, { relatedTarget: layer.body });
+  trigger.innerText = "";
+  layer.hover(trigger);
+  layer.advance(350);
+  assert.equal(
+    layer.tooltip.hidden,
+    false,
+    "the hint names a button whose caption is hidden",
+  );
   layer.unmount();
 }
 

@@ -44,6 +44,7 @@
   --accent-ring: color-mix(in oklab, var(--accent) 22%, transparent);
   --danger: #f08a97;
   --danger-fill: rgb(240 138 151 / 0.16);
+  --danger-fill-2: #4d373d;
   --success: rgb(74 222 128 / 0.16);
   --success-text: #86efac;
   --warning: rgb(251 191 36 / 0.16);
@@ -120,6 +121,7 @@
   --accent-ring: color-mix(in oklab, var(--accent) 22%, transparent);
   --danger: #b23a48;
   --danger-fill: #fce3e6;
+  --danger-fill-2: #ffd9dd;
   --success: #dcfce7;
   --success-text: #166534;
   --warning: #fef3c7;
@@ -684,6 +686,15 @@
   .ge-context-menu,
   .ge-fade-in,
   .ge-skeleton {
+    animation: none;
+  }
+
+  /* Closing panels stay mounted for a moment, so hide them at once. */
+  .ge-popover[data-panel-state="closing"],
+  .ge-sheet[data-panel-state="closing"],
+  .ge-scrim[data-panel-state="closing"],
+  .ge-context-menu[data-panel-state="closing"] {
+    opacity: 0;
     animation: none;
   }
 }

@@ -20,7 +20,17 @@ mock.module("jotai", () => ({
 }));
 mock.module(feature("i18n/I18nProvider.tsx"), () => ({
   useI18n: () => ({
-    messages: { chrome: { selectHint: "select a node" } },
+    messages: {
+      chrome: {
+        selectHint: "select a node",
+        nodeHintEmpty: "add a node",
+        nodeHintConnect: "switch to edge",
+        edgeHintEmpty: "add nodes first",
+        edgeHintStart: "choose the source",
+        edgeHintTarget: (label, cancelKey) =>
+          `connect ${label}${cancelKey ? ` (${cancelKey})` : ""}`,
+      },
+    },
   }),
 }));
 const listeners = new Map();
@@ -57,7 +67,7 @@ Object.assign(globalThis, {
 });
 
 const { CanvasHint } = await import(feature("ui/chrome/CanvasHint.tsx"));
-const { editorModeAtom, selectionAtom } = await import(
+const { edgeDraftAtom, editorModeAtom, selectionAtom } = await import(
   feature("shell/state/editor-atoms.ts")
 );
 const { graphAtom, syncExternalGraphAtom } = await import(
@@ -268,6 +278,50 @@ assert.equal(
   [...listeners.values()].reduce((count, entries) => count + entries.size, 0),
   0,
 );
+
+const nodeA = { id: "a", label: "A", order: 0, x: 0, y: 0 };
+const setNodes = (nodes) =>
+  store.set(syncExternalGraphAtom, { ...store.get(graphAtom), nodes });
+let cancelKey;
+const start = harness(() =>
+  CanvasHint({ cancelKey, mobile: true, visible: true }),
+);
+const hintText = () => start.flush()?.props.text;
+setNodes([]);
+store.set(editorModeAtom, "node");
+assert.equal(
+  hintText(),
+  "add a node",
+  "A blank canvas says what to do without waiting for inactivity",
+);
+assert.equal(activityListeners(), 0);
+setNodes([nodeA]);
+assert.equal(hintText(), undefined, "Later steps still wait for inactivity");
+assert.equal(activityListeners(), 4);
+setNodes([]);
+assert.equal(hintText(), undefined, "Placing one node is enough to learn it");
+store.set(editorModeAtom, "edge");
+for (const attempt of ["first", "second"]) {
+  assert.equal(
+    hintText(),
+    "add nodes first",
+    `Edge mode explains a blank canvas every time (${attempt})`,
+  );
+  setNodes([nodeA]);
+  assert.equal(hintText(), undefined);
+  if (attempt === "first") setNodes([]);
+}
+advance(now + 2500);
+assert.equal(hintText(), "choose the source");
+store.set(edgeDraftAtom, "a");
+hintText();
+advance(now + 2500);
+assert.equal(hintText(), "connect A", "Touch hints name no key");
+cancelKey = "Esc";
+assert.equal(hintText(), "connect A (Esc)");
+start.unmount();
+assert.equal(activityListeners(), 0);
+
 console.log(
-  "Hint idle lifecycle passed (activity deadline, learned/hidden dormancy and cleanup)",
+  "Hint lifecycle passed (activity deadline, learned/hidden dormancy, blank canvas and cleanup)",
 );

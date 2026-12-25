@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TooltipLayer } from "@/components/ui/TooltipLayer";
 
 import { useGraphCanvasApi } from "../../canvas/GraphCanvasProvider";
+import { openPanelCoversGraph } from "../../adapters/browser/editor-chrome-insets";
 import {
   copyTextToClipboard,
   downloadBlob,
@@ -204,7 +205,9 @@ export function EditorChrome() {
         setToast(integrity.unresolved(result.overlap.remainingPairs));
       if (kind !== "spread") requestFit(result.graph);
 
-      if (mobile) {
+      // The panel stays open for trying other layouts only while the result
+      // can be seen beside it.
+      if (mobile || openPanelCoversGraph()) {
         close();
       }
     },
@@ -231,7 +234,7 @@ export function EditorChrome() {
     clearGraph();
     setClearArmed(false);
     close();
-    setToast(messages.chrome.clearedToast(undoShortcut ?? "Ctrl+Z"));
+    setToast(messages.chrome.clearedToast(undoShortcut));
   }, [
     clearArmed,
     clearGraph,
@@ -298,7 +301,13 @@ export function EditorChrome() {
       case "app":
         return (
           <EditorPanelShell {...shellProps} title={messages.appMenu.label}>
-            <AppMenuPanel onOpenShortcuts={() => open("shortcuts")} />
+            <AppMenuPanel
+              onOpenShortcuts={
+                mobile && !showShortcutHints
+                  ? undefined
+                  : () => open("shortcuts")
+              }
+            />
           </EditorPanelShell>
         );
       case "layouts":
@@ -394,6 +403,7 @@ export function EditorChrome() {
                 copyState={screenshot.copyState}
                 downloadState={screenshot.downloadState}
                 isGraphEmpty={graphIsEmpty}
+                message={screenshot.copyMessage || screenshot.downloadMessage}
                 onCopy={screenshot.copy}
                 onDownload={screenshot.download}
               />
@@ -405,7 +415,6 @@ export function EditorChrome() {
               canvasWidthPx={screenshot.canvasWidthPx}
               longEdgePx={screenshot.longEdgePx}
               mobile={mobile}
-              notice={screenshot.copyMessage || screenshot.downloadMessage}
               paddingPx={screenshot.paddingPx}
               preview={screenshot.preview}
               scope={screenshot.scope}
@@ -492,7 +501,11 @@ export function EditorChrome() {
         />
       )}
 
-      <CanvasHint mobile={mobile} visible={!visiblePanel && !toast} />
+      <CanvasHint
+        cancelKey={showShortcutHints ? "Esc" : undefined}
+        mobile={mobile}
+        visible={!visiblePanel && !toast}
+      />
       <Toast message={toast} mobile={mobile} />
 
       {renderPanel()}

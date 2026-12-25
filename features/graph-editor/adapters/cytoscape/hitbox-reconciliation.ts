@@ -73,6 +73,8 @@ function sameEdgeLabelHitbox(a: EdgeLabelHitbox, b: EdgeLabelHitbox) {
     a.id === b.id &&
     a.isLoop === b.isLoop &&
     a.label === b.label &&
+    a.sourceLabel === b.sourceLabel &&
+    a.targetLabel === b.targetLabel &&
     a.sourceX === b.sourceX &&
     a.sourceY === b.sourceY &&
     a.targetX === b.targetX &&

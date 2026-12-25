@@ -34,6 +34,8 @@ function overlay(nodeCount: number, edgeCount: number) {
         id: `e${index}`,
         isLoop: false,
         label: "1",
+        sourceLabel: source.label,
+        targetLabel: target.label,
         sourceX: source.x,
         sourceY: source.y,
         targetX: target.x,

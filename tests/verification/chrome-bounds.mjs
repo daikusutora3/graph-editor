@@ -30,9 +30,12 @@ mock.module(feature("i18n/I18nProvider.tsx"), () => ({
 const { useEditorChromeBounds } = await import(
   feature("ui/chrome/editor-chrome-bounds.ts")
 );
-const { measureEditorChromeInsets, readEditorChromeInsets } = await import(
-  feature("adapters/browser/editor-chrome-insets.ts")
-);
+const {
+  measureEditorChromeInsets,
+  measureInsetsBesidePanel,
+  openPanelCoversGraph,
+  readEditorChromeInsets,
+} = await import(feature("adapters/browser/editor-chrome-insets.ts"));
 const { NodeCreationAction } = await import(
   feature("ui/chrome/NodeCreationAction.tsx")
 );
@@ -116,6 +119,86 @@ assert.deepEqual(
   "desktop24px zoom surface extends81px plus36px bottom offset",
 );
 assert.deepEqual(measureEditorChromeInsets(viewport), { top: 0, bottom: 0 });
+
+const area = (x1, y1, x2, y2) => ({
+  left: x1,
+  top: y1,
+  right: x2,
+  bottom: y2,
+  width: x2 - x1,
+  height: y2 - y1,
+});
+const controls = { top: 78, bottom: 117 };
+for (const [name, canvasArea, panelArea, expected] of [
+  [
+    "layouts at 1280px",
+    area(0, 0, 1280, 800),
+    area(490, 78, 862, 567),
+    { ...controls, left: 0, right: 790 },
+  ],
+  [
+    "a panel at the left edge",
+    area(0, 0, 1280, 800),
+    area(16, 78, 280, 400),
+    { ...controls, left: 280, right: 0 },
+  ],
+  [
+    "a portrait tablet",
+    area(0, 0, 820, 1180),
+    area(259, 78, 631, 567),
+    { ...controls, top: 567, left: 0, right: 0 },
+  ],
+])
+  assert.deepEqual(
+    measureInsetsBesidePanel(canvasArea, panelArea, controls),
+    { ...expected, besidePanel: true },
+    `${name}: the graph goes to the largest free area`,
+  );
+assert.equal(
+  measureInsetsBesidePanel(
+    area(0, 0, 800, 900),
+    area(259, 78, 631, 567),
+    controls,
+  ),
+  null,
+  "a narrow window has no readable area beside the panel",
+);
+
+function canvasWithPanel(canvasArea, panelArea) {
+  const layoutRoot = {
+    querySelector: (selector) =>
+      selector.startsWith("[data-editor-panel]") &&
+      selector.includes("[data-panel-state='open']") &&
+      selector.includes(":not([aria-modal])") &&
+      panelArea
+        ? { getBoundingClientRect: () => panelArea }
+        : null,
+  };
+  return {
+    closest: () => layoutRoot,
+    getBoundingClientRect: () => canvasArea,
+  };
+}
+const beside = canvasWithPanel(area(0, 0, 1280, 800), area(490, 78, 862, 567));
+assert.deepEqual(
+  readEditorChromeInsets(beside, { includeCanvasControls: true }),
+  { top: 0, bottom: 0, left: 0, right: 790, besidePanel: true },
+  "fitting reserves the side an open panel covers",
+);
+assert.deepEqual(
+  readEditorChromeInsets(beside),
+  { top: 0, bottom: 0 },
+  "only fitting avoids the panel",
+);
+for (const [canvasElement, covers] of [
+  [beside, false],
+  [canvasWithPanel(area(0, 0, 800, 700), area(259, 78, 631, 567)), true],
+  [canvasWithPanel(area(0, 0, 800, 700), null), false],
+]) {
+  globalThis.document = { querySelector: () => canvasElement };
+  assert.equal(openPanelCoversGraph(), covers);
+}
+delete globalThis.document;
 
 element = top;
 function ChromeBoundsFixture(position) {

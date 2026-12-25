@@ -1,13 +1,33 @@
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { GraphContextMenu } from "../../features/graph-editor/canvas/GraphContextMenu";
+import { describeSelection } from "../../features/graph-editor/canvas/selection-actions";
+import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import { contentNavigationCopy } from "../../lib/content-navigation";
 import { appArticlePaths, appGuidePaths } from "../../lib/site-metadata";
 import { I18nProvider } from "../../features/graph-editor/i18n/I18nProvider";
 import { SUPPORTED_LOCALES } from "../../features/graph-editor/i18n/locale";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
-import { MobileBottomBar } from "../../features/graph-editor/ui/chrome/EditorToolbar";
+import {
+  DesktopTopRow,
+  MobileBottomBar,
+} from "../../features/graph-editor/ui/chrome/EditorToolbar";
 import { AppMenuPanel } from "../../features/graph-editor/ui/panels/AppMenuPanel";
+import { ShortcutsPanel } from "../../features/graph-editor/ui/panels/ShortcutsPanel";
+
+const elements = (markup: string) =>
+  [...markup.matchAll(/<(a|button)\b[^>]*>.*?<\/\1>/g)].map(
+    (match) => match[0],
+  );
+const text = (markup: string) => markup.replace(/<[^>]+>/g, "");
+const graph = {
+  ...createEmptyGraphModel(),
+  nodes: [
+    { id: "a", label: "A", order: 0, x: 0, y: 0 },
+    { id: "b", label: "", order: 1, x: 100, y: 0 },
+  ],
+};
 
 for (const locale of SUPPORTED_LOCALES) {
   const messages = messagesByLocale[locale];
@@ -25,9 +45,7 @@ for (const locale of SUPPORTED_LOCALES) {
       />
     </I18nProvider>,
   );
-  const buttons = [...toolbar.matchAll(/<button\b[^>]*>.*?<\/button>/g)].map(
-    (match) => match[0],
-  );
+  const buttons = elements(toolbar);
   for (const mode of ["select", "node", "edge"] as const) {
     const label = messages.toolbar.modes[mode].label;
     const button = buttons.find((markup) =>
@@ -35,7 +53,7 @@ for (const locale of SUPPORTED_LOCALES) {
     );
     assert(button, `${locale}: ${mode} remains an accessible action`);
     assert.equal(
-      button.replace(/<[^>]+>/g, ""),
+      text(button),
       label,
       `${locale}: ${mode} has a visible translated label`,
     );
@@ -54,22 +72,57 @@ for (const locale of SUPPORTED_LOCALES) {
       markup.includes(`aria-label="${label}"`),
     );
     assert.equal(
-      button?.replace(/<[^>]+>/g, ""),
+      button && text(button),
       label,
       `${locale}: touch bars label every button, as tooltips never appear`,
     );
   }
+
+  const topRow = renderToStaticMarkup(
+    <I18nProvider initialLocale={locale}>
+      <DesktopTopRow
+        canRedo={false}
+        canUndo={false}
+        mode="select"
+        panel={null}
+        theme="light"
+        wide={false}
+        onModeChange={() => {}}
+        onOpenStarter={() => {}}
+        onRedo={() => {}}
+        onTogglePanel={() => {}}
+        onToggleTheme={() => {}}
+        onUndo={() => {}}
+      />
+    </I18nProvider>,
+  );
+  assert.deepEqual(
+    elements(topRow).map(text).filter(Boolean),
+    [
+      messages.toolbar.modes.select.label,
+      messages.toolbar.modes.node.label,
+      messages.toolbar.modes.edge.label,
+      messages.toolbar.undo,
+      messages.toolbar.redo,
+      messages.chrome.layouts,
+      messages.chrome.settings,
+      messages.chrome.theme,
+      messages.chrome.load,
+      messages.chrome.export,
+      messages.chrome.pngShort,
+    ],
+    `${locale}: medium-width bars name every action below its icon`,
+  );
 
   const menu = renderToStaticMarkup(
     <I18nProvider initialLocale={locale}>
       <AppMenuPanel onOpenShortcuts={() => {}} />
     </I18nProvider>,
   );
-  const items = [...menu.matchAll(/<(a|button)\b[^>]*>.*?<\/\1>/g)].map(
-    (match) => match[0],
-  );
+  const items = elements(menu);
+  const names = items.map((item) => text(item).replace(/\?$/, ""));
   assert.deepEqual(
-    items.map((item) => item.replace(/<[^>]+>/g, "").replace(/\?$/, "")),
+    names,
     [
       messages.appMenu.guide,
       contentNavigationCopy[locale].articles,
@@ -84,8 +137,79 @@ for (const locale of SUPPORTED_LOCALES) {
   assert(items[1]!.includes(`href="${appArticlePaths[locale]}"`));
   assert(items[2]!.startsWith("<button"));
   assert(items.every((item) => item.includes('role="menuitem"')));
+
+  const touchMenu = renderToStaticMarkup(
+    <I18nProvider initialLocale={locale}>
+      <AppMenuPanel />
+    </I18nProvider>,
+  );
+  assert.deepEqual(
+    elements(touchMenu).map(text),
+    names.filter((name) => name !== messages.chrome.shortcuts),
+    `${locale}: touch phones are not offered keyboard shortcuts`,
+  );
+
+  const drag = messages.chrome.shortcutDrag;
+  for (const { platform, keys } of [
+    {
+      platform: "mac",
+      keys: [`⇧${drag}`, `⇧⌘${drag}`, `⌥⌘${drag}`, "⇧←↑→↓"],
+    },
+    {
+      platform: "other",
+      keys: [
+        `Shift+${drag}`,
+        `Ctrl+Shift+${drag}`,
+        `Ctrl+Alt+${drag}`,
+        "Shift+←↑→↓",
+      ],
+    },
+  ] as const) {
+    const shortcuts = renderToStaticMarkup(
+      <I18nProvider initialLocale={locale}>
+        <ShortcutsPanel platform={platform} />
+      </I18nProvider>,
+    );
+    for (const key of keys)
+      assert(
+        shortcuts.includes(`>${key}</kbd>`),
+        `${locale}: the ${platform} list uses that keyboard's names (${key})`,
+      );
+  }
+
+  for (const { nodeIds, heading } of [
+    { nodeIds: ["a"], heading: false },
+    { nodeIds: ["b"], heading: false },
+    { nodeIds: ["a", "b"], heading: true },
+  ]) {
+    const selection = { nodeIds, edgeIds: [] };
+    const contextMenu = renderToStaticMarkup(
+      <I18nProvider initialLocale={locale}>
+        <GraphContextMenu
+          graph={graph}
+          selection={selection}
+          target={{ kind: "node", nodeId: nodeIds[0]!, x: 0, y: 0 }}
+          onBendEdge={() => {}}
+          onClose={() => {}}
+          onDeleteSelection={() => {}}
+          onEditEdgeValue={() => {}}
+          onEditNodeLabel={() => {}}
+          onResetEdgeCurve={() => {}}
+          onReverseEdges={() => {}}
+        />
+      </I18nProvider>,
+    );
+    const description = describeSelection(graph, selection, messages);
+    assert(
+      contextMenu.includes(`aria-label="${description}"`),
+      `${locale}: the menu is named after what it acts on`,
+    );
+    assert.equal(
+      text(contextMenu).startsWith(description),
+      heading,
+      `${locale}: the menu only shows a heading for several items`,
+    );
+  }
 }
 
-console.log(
-  "Mobile mode labels and help-first app menu passed in every locale",
-);
+console.log("Toolbar labels, menus and shortcut keys passed in every locale");

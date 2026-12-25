@@ -40,7 +40,7 @@ const variantClass: Record<ButtonVariant, string> = {
   ghost:
     "bg-transparent text-[var(--text-2)] hover:bg-[var(--fill)] hover:text-[var(--text)]",
   danger:
-    "bg-[var(--danger-fill)] text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_22%,var(--panel-solid))]",
+    "bg-[var(--danger-fill)] text-[var(--danger)] hover:bg-[var(--danger-fill-2)]",
   "danger-ghost":
     "bg-transparent text-[var(--danger)] hover:bg-[var(--danger-fill)]",
   success: "bg-[var(--success)] text-[var(--success-text)]",
