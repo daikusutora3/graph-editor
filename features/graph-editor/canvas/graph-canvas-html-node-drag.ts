@@ -33,6 +33,7 @@ import {
 } from "../adapters/cytoscape/cytoscape-adapter";
 import { withCytoscapeBatch } from "../adapters/cytoscape/cytoscape-batch";
 import { refreshCytoscapeGeometry } from "../adapters/cytoscape/graph-canvas-geometry-refresh";
+import { isExtraFinger } from "./graph-canvas-zoom-gestures";
 
 type DragSnapshot = Record<NodeId, Position>;
 type DragPointer = Pick<PointerEvent, "pointerId" | "clientX" | "clientY">;
@@ -360,7 +361,7 @@ export function useHtmlNodeDrag({
     event: ReactPointerEvent<HTMLButtonElement>,
     nodeId: NodeId,
   ) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || isExtraFinger(event)) {
       return;
     }
 
@@ -371,6 +372,7 @@ export function useHtmlNodeDrag({
     }
 
     cancel();
+    const previousSelection = selectionRef.current;
     dragRoutingBaselineRef.current = edgeRoutingMeta;
     originalRoutesRef.current = new Map(edgeRoutingMeta);
     lastDragRoutingAtRef.current = 0;
@@ -413,6 +415,10 @@ export function useHtmlNodeDrag({
     dragCleanupRef.current = listenForDragEnd(event.pointerId, {
       onCancel: cancel,
       onFinish: finishDrag,
+      onPinch: () => {
+        cancel();
+        setSelection(previousSelection);
+      },
     });
 
     setSelection({ nodeIds: selectedNodeIds, edgeIds: [] });
@@ -609,6 +615,7 @@ function listenForDragEnd(
   handlers: {
     onCancel: () => void;
     onFinish: (event: DragPointer) => void;
+    onPinch: () => void;
   },
 ) {
   const finishIfCurrentPointer = (event: PointerEvent) => {
@@ -618,12 +625,17 @@ function listenForDragEnd(
   };
 
   const cancel = () => handlers.onCancel();
+  const pinchWithOtherPointer = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) handlers.onPinch();
+  };
 
   window.addEventListener("pointerup", finishIfCurrentPointer, true);
   window.addEventListener("pointercancel", cancel, true);
   window.addEventListener("blur", cancel);
+  window.addEventListener("pointerdown", pinchWithOtherPointer, true);
 
   return () => {
+    window.removeEventListener("pointerdown", pinchWithOtherPointer, true);
     window.removeEventListener("pointerup", finishIfCurrentPointer, true);
     window.removeEventListener("pointercancel", cancel, true);
     window.removeEventListener("blur", cancel);

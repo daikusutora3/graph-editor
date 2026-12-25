@@ -124,16 +124,13 @@ export function EmptyStateFooter({ mobile }: { mobile: boolean }) {
       </details>
       <span
         aria-hidden="true"
-        className={cn("text-[var(--disabled)]", mobile && "hidden")}
+        className="text-[var(--disabled)] @max-[30rem]/editor:hidden"
       >
         ·
       </span>
       <nav
         aria-label={contentNavigationCopy[locale].navigation}
-        className={cn(
-          "flex max-w-full flex-wrap items-center justify-center gap-x-1",
-          mobile && "w-full",
-        )}
+        className="flex max-w-full flex-wrap items-center justify-center gap-x-1 @max-[30rem]/editor:w-full"
       >
         <LinkButton
           href={appGuidePaths[locale]}

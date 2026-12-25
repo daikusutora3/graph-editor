@@ -269,7 +269,7 @@ export function EditorPanelShell({
                   "ge-sheet bg-[var(--panel-solid)]",
                   fullscreen
                     ? "h-full max-h-full rounded-none"
-                    : "max-h-[calc(var(--ge-viewport-height,100dvh)*0.84)] rounded-t-[20px]",
+                    : "max-h-[calc(var(--ge-viewport-height,100dvh)*0.84)] rounded-t-[20px] short:max-h-[calc(var(--ge-viewport-height,100dvh)-12px)]",
                 )
               : cn(
                   "ge-popover ge-panel rounded-xl",
@@ -338,7 +338,7 @@ export function EditorPanelShell({
           <div
             className={cn(
               scrollOwner === "body"
-                ? "ge-scrollbar flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-4 pt-3.5 [&>*]:shrink-0"
+                ? "ge-scrollbar ge-scroll-more flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-4 pt-3.5 [&>*]:shrink-0"
                 : "flex min-h-0 flex-1 flex-col overflow-hidden",
               scrollOwner === "body" && (footer ? "pb-4" : "pb-2"),
               bodyClassName,

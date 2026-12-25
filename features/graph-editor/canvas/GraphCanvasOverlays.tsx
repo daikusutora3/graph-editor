@@ -1,5 +1,6 @@
 "use client";
 
+import type { Core } from "cytoscape";
 import { Maximize2, Minus, Plus } from "lucide-react";
 import type { CSSProperties, MutableRefObject, RefObject } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -102,29 +103,35 @@ export function FitToViewButton({ onFitView }: { onFitView: () => void }) {
   );
 }
 
+/** Shows the zoom while the user pinches or scrolls to change it. */
 export function ZoomBadge({
-  visible,
+  cyRef,
   zoomPercent,
 }: {
-  visible: boolean;
+  cyRef: RefObject<Core | null>;
   zoomPercent: number;
 }) {
   const [shown, setShown] = useState(false);
-  const initialZoomRef = useRef(zoomPercent);
 
   useEffect(() => {
-    if (!visible || zoomPercent === initialZoomRef.current) {
-      return;
-    }
+    const cy = cyRef.current;
+    if (!cy) return;
 
-    initialZoomRef.current = zoomPercent;
-    setShown(true);
-    const timeoutId = window.setTimeout(() => setShown(false), 1200);
+    let timeoutId: number | undefined;
+    const show = () => {
+      setShown(true);
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(() => setShown(false), 1200);
+    };
+    cy.on("pinchzoom scrollzoom", show);
 
-    return () => window.clearTimeout(timeoutId);
-  }, [visible, zoomPercent]);
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (!cy.destroyed()) cy.off("pinchzoom scrollzoom", show);
+    };
+  }, [cyRef]);
 
-  if (!visible || !shown) {
+  if (!shown) {
     return null;
   }
 
@@ -185,6 +192,9 @@ export function EdgeDraftLine({
   );
 }
 
+/** How far the ring around a new vertex or edge end spreads, in pixels. */
+const FEEDBACK_GROWTH = 44;
+
 export function EditFeedbackNodes({
   feedbackId,
   nodes,
@@ -197,8 +207,17 @@ export function EditFeedbackNodes({
       {nodes.map((node) => (
         <span
           key={`${feedbackId}:${node.id}`}
-          className="ge-edit-feedback-node pointer-events-none absolute z-[18] size-16 rounded-full border-2"
-          style={{ left: node.x, top: node.y }}
+          className="ge-edit-feedback-node pointer-events-none absolute z-[18] rounded-full border-2"
+          style={
+            {
+              left: node.x,
+              top: node.y,
+              width: node.width,
+              height: node.height,
+              "--ge-grow-x": 1 + FEEDBACK_GROWTH / node.width,
+              "--ge-grow-y": 1 + FEEDBACK_GROWTH / node.height,
+            } as CSSProperties
+          }
         />
       ))}
     </>

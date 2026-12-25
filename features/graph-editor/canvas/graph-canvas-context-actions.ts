@@ -1,15 +1,11 @@
 "use client";
 
+import type { RefObject } from "react";
 import { useCallback } from "react";
 
 import { reverseEdgesCommand } from "../core/graph/graph-intents";
 import { selectionColorCommand } from "./selection-color-actions";
-import type {
-  EdgeId,
-  GraphColor,
-  GraphIntent,
-  NodeId,
-} from "../core/graph/model";
+import type { EdgeId, GraphColor, GraphIntent } from "../core/graph/model";
 import type { SelectionState } from "../shell/state/editor-state";
 
 import type {
@@ -20,13 +16,15 @@ import type {
 import {
   EDGE_LABEL_HITBOX_HEIGHT,
   edgeLabelHitboxWidth,
-  NODE_HITBOX_SIZE,
+  nodeHitAreaSize,
   type EdgeLabelHitbox,
+  type NodeHitbox,
 } from "../adapters/cytoscape/graph-canvas-hitboxes";
 
 type UseGraphCanvasContextActionsOptions = {
   cancelInlineEdit: () => void;
   executeCommand: (command: GraphIntent) => void;
+  hitboxLayerRef: RefObject<HTMLElement | null>;
   setContextMenuTarget: (target: GraphContextMenuTarget | null) => void;
   syncContextSelection: (target: SyncContextSelectionTarget) => void;
 };
@@ -34,45 +32,59 @@ type UseGraphCanvasContextActionsOptions = {
 export function useGraphCanvasContextActions({
   cancelInlineEdit,
   executeCommand,
+  hitboxLayerRef,
   setContextMenuTarget,
   syncContextSelection,
 }: UseGraphCanvasContextActionsOptions) {
   const openNodeContextMenu = useCallback(
-    (nodeId: NodeId, position: RenderedPoint) => {
+    (node: NodeHitbox) => {
       cancelInlineEdit();
-      syncContextSelection({ kind: "node", nodeId });
+      syncContextSelection({ kind: "node", nodeId: node.id });
       setContextMenuTarget({
-        anchorRect: rectFromCenter(
-          position,
-          NODE_HITBOX_SIZE,
-          NODE_HITBOX_SIZE,
+        anchorRect: canvasRect(
+          node,
+          nodeHitAreaSize(node, "select"),
+          hitboxLayerRef.current,
         ),
         kind: "node",
-        nodeId,
-        ...position,
+        nodeId: node.id,
+        x: node.x,
+        y: node.y,
       });
     },
-    [cancelInlineEdit, setContextMenuTarget, syncContextSelection],
+    [
+      cancelInlineEdit,
+      hitboxLayerRef,
+      setContextMenuTarget,
+      syncContextSelection,
+    ],
   );
 
   const openEdgeContextMenu = useCallback(
     (edge: EdgeLabelHitbox) => {
       cancelInlineEdit();
       syncContextSelection({ kind: "edge", edgeId: edge.id });
-      const position = { x: edge.x, y: edge.y };
-
       setContextMenuTarget({
-        anchorRect: rectFromCenter(
-          position,
-          edgeLabelHitboxWidth(edge.label),
-          EDGE_LABEL_HITBOX_HEIGHT,
+        anchorRect: canvasRect(
+          edge,
+          {
+            width: edge.labelWidth ?? edgeLabelHitboxWidth(edge.label),
+            height: edge.labelHeight ?? EDGE_LABEL_HITBOX_HEIGHT,
+          },
+          hitboxLayerRef.current,
         ),
         kind: "edge",
         edgeId: edge.id,
-        ...position,
+        x: edge.x,
+        y: edge.y,
       });
     },
-    [cancelInlineEdit, setContextMenuTarget, syncContextSelection],
+    [
+      cancelInlineEdit,
+      hitboxLayerRef,
+      setContextMenuTarget,
+      syncContextSelection,
+    ],
   );
 
   const reverseSelectionEdges = useCallback(
@@ -101,15 +113,23 @@ export function useGraphCanvasContextActions({
   };
 }
 
-function rectFromCenter(
-  position: RenderedPoint,
-  width: number,
-  height: number,
+/** The layer moves with the view while panning; its hitboxes are re-read later. */
+function canvasRect(
+  center: RenderedPoint,
+  size: { width: number; height: number },
+  layer: HTMLElement | null,
 ) {
+  const canvas = layer?.parentElement?.getBoundingClientRect();
+  const moved = layer?.getBoundingClientRect();
   return {
-    height,
-    left: position.x - width / 2,
-    top: position.y - height / 2,
-    width,
+    ...size,
+    left:
+      center.x -
+      size.width / 2 +
+      (canvas && moved ? moved.left - canvas.left : 0),
+    top:
+      center.y -
+      size.height / 2 +
+      (canvas && moved ? moved.top - canvas.top : 0),
   };
 }

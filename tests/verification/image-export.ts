@@ -173,6 +173,10 @@ async function paint() {
 await verifyPrePaintChanges(false);
 await verifyPrePaintChanges(true);
 
+await verifyLabelBackground("white", "rgb(255,255,255)");
+await verifyLabelBackground("black", "rgb(0,0,0)");
+await verifyLabelBackground("transparent", "rgb(249,250,251)");
+
 {
   const f = fixture();
   const replacement = cytoscape({
@@ -368,6 +372,58 @@ await verifyPrePaintChanges(true);
   }
 }
 finish();
+
+async function verifyLabelBackground(
+  background: "white" | "black" | "transparent",
+  painted: string,
+) {
+  const cy = cytoscape({
+    headless: true,
+    styleEnabled: true,
+    elements: [
+      { data: { id: "a" } },
+      { data: { id: "b" } },
+      { data: { id: "ab", source: "a", target: "b", label: "5" } },
+    ],
+    style: [
+      {
+        selector: "edge",
+        style: { label: "data(label)", "text-background-color": "#f9fafb" },
+      },
+    ],
+  });
+  const labelBackground = () => {
+    const color: unknown = cy
+      .getElementById("ab")
+      .style("text-background-color");
+    return color;
+  };
+  let during: unknown;
+  cy.png = (() => {
+    during = labelBackground();
+    return Promise.resolve(new Blob(["png"]));
+  }) as Core["png"];
+  const exportPng = createGraphImageExporter({
+    cyRef: { current: cy },
+    selectionRef: { current: { nodeIds: [], edgeIds: [] } },
+    suppressSelectionSyncRef: { current: false },
+  });
+  try {
+    const image = exportPng({ ...detail, background });
+    await paint();
+    await image;
+    expect(
+      during === painted,
+      `labels cover their edge with the ${background} background of the image`,
+    );
+    expect(
+      labelBackground() === "rgb(249,250,251)",
+      "the canvas on screen keeps its label color",
+    );
+  } finally {
+    cy.destroy();
+  }
+}
 
 async function verifyPrePaintChanges(includeSelection: boolean) {
   const f = fixture();

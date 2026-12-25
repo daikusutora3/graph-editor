@@ -23,7 +23,8 @@ function overlay(nodeCount: number, edgeCount: number) {
     label: "1",
     x: (index % 32) * 90,
     y: Math.floor(index / 32) * 90,
-    width: 72,
+    width: 50,
+    height: 50,
   }));
   const edges: EdgeLabelHitbox[] = Array.from(
     { length: edgeCount },

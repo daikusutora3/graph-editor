@@ -9,7 +9,8 @@ type CanvasRendererCore = {
   };
 };
 
-export function resizeCytoscapeCanvas(cy: Core) {
+/** `keepView` moves the view for the new size, before the canvas is painted. */
+export function resizeCytoscapeCanvas(cy: Core, keepView?: () => void) {
   if (cy.destroyed()) return;
   const renderer = (cy as unknown as CanvasRendererCore).renderer();
   const previousWidth = renderer.canvasWidth;
@@ -20,6 +21,7 @@ export function resizeCytoscapeCanvas(cy: Core) {
     renderer.canvasWidth !== previousWidth ||
     renderer.canvasHeight !== previousHeight
   ) {
+    keepView?.();
     renderer.flushRenderedStyleQueue?.();
     renderer.render?.();
   }

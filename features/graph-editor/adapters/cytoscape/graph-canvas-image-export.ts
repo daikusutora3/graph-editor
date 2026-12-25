@@ -105,17 +105,20 @@ export function createGraphImageExporter({
         }
       });
 
-      const blob = await cy.png({
-        output: "blob-promise",
-        full: detail.scope !== "viewport",
-        scale:
-          detail.scope === "natural" || detail.scope === "natural-fixed"
-            ? cy.zoom()
-            : undefined,
-        maxWidth: detail.maxWidth,
-        maxHeight: detail.maxHeight,
-        bg: readExportBackground(detail.background),
-      });
+      const background = readExportBackground(detail.background);
+      const blob = await withLabelBackground(cy, background, () =>
+        cy.png({
+          output: "blob-promise",
+          full: detail.scope !== "viewport",
+          scale:
+            detail.scope === "natural" || detail.scope === "natural-fixed"
+              ? cy.zoom()
+              : undefined,
+          maxWidth: detail.maxWidth,
+          maxHeight: detail.maxHeight,
+          bg: background,
+        }),
+      );
       detail.signal?.throwIfAborted();
       return blob;
     } catch (error) {
@@ -150,5 +153,31 @@ export function createGraphImageExporter({
         suppressSelectionSyncRef.current = previouslySuppressed;
       }
     }
+  }
+}
+
+/**
+ * Edge labels cover their line with the canvas color, which shows as a box on
+ * the plain background of an image. This gives them that background instead.
+ * Cytoscape draws the image before `cy.png` returns, so the canvas on screen
+ * never changes.
+ */
+function withLabelBackground<T>(
+  cy: Core,
+  background: string | undefined,
+  draw: () => T,
+): T {
+  const labelled = cy.edges().filter((edge) => Boolean(edge.data("label")));
+  if (!background || labelled.empty()) return draw();
+
+  withCytoscapeBatch(cy, () => {
+    labelled.style("text-background-color", background);
+  });
+  try {
+    return draw();
+  } finally {
+    withCytoscapeBatch(cy, () => {
+      labelled.removeStyle("text-background-color");
+    });
   }
 }

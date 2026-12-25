@@ -14,8 +14,8 @@ import type { SelectionState } from "../../core/view/types";
 import type { EditorMode } from "../../shell/state/editor-state";
 import type { EditorLayout } from "../../core/view/types";
 
+import { fitGraphToCanvas, keepGraphInView } from "./graph-canvas-fit";
 import {
-  fitGraphToCanvas,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
   readCanvasPalette,
@@ -97,6 +97,7 @@ export function useGraphCanvasLifecycle({
   const layoutRef = useRef(layout);
   const updateRenderedHitboxesRef = useRef(updateRenderedHitboxes);
   const panRenderedHitboxesRef = useRef(panRenderedHitboxes);
+  const keepViewRef = useRef<(cy: Core) => void>(() => {});
   arrowScaleRef.current = graph.settings.arrowScale;
   flushRenderedHitboxesRef.current = flushRenderedHitboxes;
   setZoomPercentRef.current = setZoomPercent;
@@ -105,6 +106,15 @@ export function useGraphCanvasLifecycle({
   layoutRef.current = layout;
   updateRenderedHitboxesRef.current = updateRenderedHitboxes;
   panRenderedHitboxesRef.current = panRenderedHitboxes;
+  const rememberFit = (cy: Core, besidePanel: boolean) => {
+    panelFitRef.current = besidePanel
+      ? { nodes: graph.nodes, viewport: readViewportSignature(cy) }
+      : null;
+  };
+  keepViewRef.current = (cy) => {
+    const fit = keepGraphInView(cy, layout);
+    if (fit) rememberFit(cy, fit.besidePanel);
+  };
 
   useEffect(() => {
     if (!fitRequest) return;
@@ -173,7 +183,7 @@ export function useGraphCanvasLifecycle({
         return;
       }
 
-      resizeCytoscapeCanvas(cy);
+      resizeCytoscapeCanvas(cy, () => keepViewRef.current(cy));
       updateRenderedHitboxesRef.current(cy);
       setZoomPercentRef.current(readZoomPercent(cy));
     });
@@ -245,9 +255,7 @@ export function useGraphCanvasLifecycle({
     if (fitRequest && !shouldFit) completeFit(fitRequest.id);
     const request = ++requestRef.current;
     const fitToGraph = () => {
-      panelFitRef.current = fitGraphToCanvas(cy, layoutRef.current)
-        ? { nodes: graph.nodes, viewport: readViewportSignature(cy) }
-        : null;
+      rememberFit(cy, fitGraphToCanvas(cy, layoutRef.current));
       updateRenderedHitboxesRef.current(cy);
       setZoomPercentRef.current(readZoomPercent(cy));
     };
@@ -323,6 +331,8 @@ export function useGraphCanvasLifecycle({
     }
 
     resizeCytoscapeCanvas(cy);
+    // The new layout has other toolbars, so the free area has changed too.
+    keepViewRef.current(cy);
     flushRenderedHitboxesRef.current(cy);
     setZoomPercentRef.current(readZoomPercent(cy));
   }, [cyRef, layout]);

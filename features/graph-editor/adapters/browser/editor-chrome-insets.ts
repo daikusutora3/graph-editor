@@ -63,6 +63,28 @@ export function openPanelCoversGraph() {
     .besidePanel;
 }
 
+/**
+ * While the on-screen keyboard is open, returns where on the canvas a label is
+ * being typed, if anywhere. Returns null without a keyboard.
+ */
+export function readTypedLabelAboveKeyboard(viewport: HTMLElement) {
+  if (!viewport.closest("[data-keyboard-open='true']")) return null;
+  const label = viewport
+    .closest("[data-canvas-ready]")
+    ?.querySelector(".ge-inline-edit-form")
+    ?.getBoundingClientRect();
+  if (!label) return { bounds: null };
+  const { left, top } = viewport.getBoundingClientRect();
+  return {
+    bounds: {
+      x1: label.left - left,
+      y1: label.top - top,
+      x2: label.right - left,
+      y2: label.bottom - top,
+    },
+  };
+}
+
 export function readEditorChromeInsets(
   viewport: HTMLElement,
   { includeCanvasControls = false } = {},

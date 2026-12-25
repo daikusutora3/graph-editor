@@ -84,6 +84,8 @@ export function SelectionActionBar({
     (action) => !action.menuOnly,
   );
   const mobile = layout === "mobile";
+  /** Like the top bar: labels sit below the icons unless there is ample room. */
+  const stacked = layout !== "desktop";
   const colorLabel =
     swatchKind === "node"
       ? messages.canvas.nodeColor
@@ -131,7 +133,7 @@ export function SelectionActionBar({
                 ? "min-[360px]:grid-cols-[repeat(7,44px)]"
                 : "min-[360px]:grid-cols-[repeat(6,44px)]",
             )
-          : cn("flex gap-0 py-1 pr-0.5", groupDivider),
+          : cn("flex gap-0 py-1 pr-0.5 touch:py-0", groupDivider),
       )}
     >
       {selectableColors.map((color) => (
@@ -210,16 +212,16 @@ export function SelectionActionBar({
               key={id}
               aria-label={label}
               variant={danger ? "danger-ghost" : "ghost"}
-              layout={mobile ? "stacked" : "inline"}
+              layout={stacked ? "stacked" : "inline"}
               className={mobile ? "rounded-xl" : undefined}
               onClick={() => runAction(id)}
             >
               <Icon
-                className={mobile ? "size-icon-lg" : "size-icon-sm"}
+                className={stacked ? "size-icon-lg" : "size-icon-sm"}
                 aria-hidden="true"
               />
               <span>{label}</span>
-              {kbd && layout === "desktop" ? <Kbd>{kbd}</Kbd> : null}
+              {kbd && !stacked ? <Kbd>{kbd}</Kbd> : null}
             </Button>
           ))}
         </div>
@@ -371,7 +373,7 @@ function ColorSwatch({
       className={cn(
         "group grid shrink-0 place-items-center rounded-full bg-transparent p-0",
         focusRing,
-        large ? "h-11 w-full min-w-0" : "size-[30px]",
+        large ? "h-11 w-full min-w-0" : "size-[30px] touch:h-11 touch:w-9",
       )}
     >
       <span

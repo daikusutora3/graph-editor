@@ -23,7 +23,7 @@ export const menuStyle = {
 
 export const textStyle = {
   /** Supporting sentence under or beside a control (format notes, help). */
-  note: "text-xs leading-relaxed text-[var(--muted)]",
+  note: "text-xs leading-relaxed text-pretty text-[var(--muted)]",
   /** Small monospaced counter or status (N=6 M=5, 79/79, 1920 px). */
   meta: "font-mono text-meta font-semibold text-[var(--muted)] tabular-nums",
 } as const;

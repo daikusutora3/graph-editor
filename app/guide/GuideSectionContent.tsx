@@ -52,7 +52,13 @@ export function GuideSectionContent({
               <ol className={reading.steps}>
                 {part.steps.map((step) => (
                   <li key={step.title} className="pl-1">
-                    <div className={step.mode ? "flow-root" : undefined}>
+                    <div
+                      className={
+                        step.mode
+                          ? "flex flex-col gap-1 @min-[32rem]/reading:flow-root"
+                          : undefined
+                      }
+                    >
                       {step.mode && <DrawingExample mode={step.mode} />}
                       <span className="font-semibold text-[var(--text)]">
                         {step.mode && <DrawingIcon mode={step.mode} />}

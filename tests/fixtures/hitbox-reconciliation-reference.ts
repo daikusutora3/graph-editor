@@ -44,7 +44,8 @@ function sameNodeHitbox(a: NodeHitbox, b: NodeHitbox) {
     a.label === b.label &&
     a.x === b.x &&
     a.y === b.y &&
-    a.width === b.width
+    a.width === b.width &&
+    a.height === b.height
   );
 }
 

@@ -1,6 +1,16 @@
 @import "tailwindcss";
 
-@custom-variant touch (&:where([data-layout="mobile"] *));
+/* The phone layout, and wider screens whose main pointer is a finger. */
+@custom-variant touch {
+  &:where([data-layout="mobile"] *) {
+    @slot;
+  }
+
+  @media (pointer: coarse) {
+    @slot;
+  }
+}
+@custom-variant short (@media (max-height: 480px));
 
 [data-layout="mobile"] {
   --ge-mobile-toolbar-height: 3.375rem; /* keep in sync with --spacing-bar */
@@ -159,6 +169,27 @@
     box-sizing: border-box;
   }
 
+  /* Break Japanese between phrases, and never before a small kana or 「ー」.
+     Browsers without auto-phrase keep breaking between any two characters. */
+  :root:lang(ja) {
+    line-break: strict;
+    word-break: auto-phrase;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  p,
+  li,
+  dd,
+  figcaption {
+    text-wrap: pretty;
+  }
+
   html,
   body {
     height: 100%;
@@ -296,14 +327,22 @@
 
 .ge-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
   overscroll-behavior: contain;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
 }
 
-.ge-scrollbar:hover {
-  scrollbar-color: color-mix(in srgb, var(--faint) 45%, transparent) transparent;
+/* With a mouse the thumb waits for the pointer. A touch screen has no hover, so
+   the system shows its own thumb there while the content moves. */
+@media (hover: hover) {
+  .ge-scrollbar {
+    scrollbar-color: transparent transparent;
+  }
+
+  .ge-scrollbar:hover {
+    scrollbar-color: color-mix(in srgb, var(--faint) 45%, transparent)
+      transparent;
+  }
 }
 
 .ge-scrollbar::-webkit-scrollbar {
@@ -322,6 +361,23 @@
 
 .ge-scrollbar:hover::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--faint) 45%, transparent);
+}
+
+/* The lower edge of a panel darkens while more content follows, so a panel that
+   is cut in the gap between two groups does not look complete. Without scroll
+   timelines the edge stays plain. */
+@supports (animation-timeline: scroll()) {
+  .ge-scroll-more {
+    background-image: linear-gradient(transparent, var(--fill-2));
+    background-position: bottom;
+    background-size: 100% 0;
+    background-repeat: no-repeat;
+    animation-name: ge-scroll-more;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - 24px) 100%;
+  }
 }
 
 .ge-skeleton {
@@ -344,6 +400,7 @@
   font-weight: 600;
   line-height: 1.3;
   text-align: left;
+  text-wrap: pretty;
   white-space: normal;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -370,16 +427,18 @@
 
 .ge-slider {
   --ge-thumb: 16px;
-}
+  --ge-track: 32px;
 
-[data-layout="mobile"] .ge-slider {
-  --ge-thumb: 24px;
+  @variant touch {
+    --ge-thumb: 24px;
+    --ge-track: 44px;
+  }
 }
 
 .ge-range {
   position: relative;
   width: 100%;
-  height: 32px;
+  height: var(--ge-track);
   margin: 0;
   padding: 0;
   appearance: none;
@@ -390,7 +449,7 @@
 }
 
 .ge-range::-webkit-slider-runnable-track {
-  height: 32px;
+  height: var(--ge-track);
   background: transparent;
 }
 
@@ -398,9 +457,9 @@
   -webkit-appearance: none;
   position: relative;
   z-index: 1;
-  width: 16px;
-  height: 16px;
-  margin-top: 8px;
+  width: var(--ge-thumb);
+  height: var(--ge-thumb);
+  margin-top: calc((var(--ge-track) - var(--ge-thumb)) / 2);
   border: 2px solid var(--control-accent);
   border-radius: 999px;
   background: var(--panel-solid);
@@ -408,13 +467,13 @@
 }
 
 .ge-range::-moz-range-track {
-  height: 32px;
+  height: var(--ge-track);
   background: transparent;
 }
 
 .ge-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: var(--ge-thumb);
+  height: var(--ge-thumb);
   border: 2px solid var(--control-accent);
   border-radius: 999px;
   background: var(--panel-solid);
@@ -429,22 +488,6 @@
 .ge-range:focus-visible::-moz-range-thumb {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-}
-
-[data-layout="mobile"] .ge-range,
-[data-layout="mobile"] .ge-range::-webkit-slider-runnable-track {
-  height: 44px;
-}
-
-[data-layout="mobile"] .ge-range::-webkit-slider-thumb {
-  width: 24px;
-  height: 24px;
-  margin-top: 10px;
-}
-
-[data-layout="mobile"] .ge-range::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
 }
 
 .ge-select-node-hitbox,
@@ -470,10 +513,10 @@
   min-height: 2rem;
   border-radius: var(--radius-md);
   cursor: pointer;
-}
 
-[data-layout="mobile"] .ge-select-edge-hitbox {
-  min-height: 2.75rem;
+  @variant touch {
+    min-height: 2.75rem;
+  }
 }
 
 .ge-select-node-hitbox:focus-visible,
@@ -483,7 +526,7 @@
 }
 
 .ge-edit-feedback-node {
-  transform: translate(-50%, -50%) scale(0.76);
+  transform: translate(-50%, -50%);
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   animation: ge-edit-feedback-node 900ms cubic-bezier(0.2, 0, 0, 1) both;
@@ -571,6 +614,12 @@
   line-height: 1;
 }
 
+@keyframes ge-scroll-more {
+  from {
+    background-size: 100% 24px;
+  }
+}
+
 @keyframes ge-pop {
   from {
     opacity: 0;
@@ -654,12 +703,11 @@
 @keyframes ge-edit-feedback-node {
   0% {
     opacity: 0.75;
-    transform: translate(-50%, -50%) scale(0.76);
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(1.5);
+    transform: translate(-50%, -50%) scale(var(--ge-grow-x), var(--ge-grow-y));
   }
 }
 
@@ -709,13 +757,7 @@
 
 @media (max-width: 767px) {
   [data-keyboard-open="true"] .ge-paste-grid {
-    min-height: 120px;
-    flex: none;
-  }
-
-  [data-keyboard-open="true"] .ge-paste-grid textarea {
-    height: 120px;
-    min-height: 120px;
+    grid-template-rows: minmax(120px, 1fr);
   }
 
   [data-keyboard-open="true"] .ge-paste-preview {

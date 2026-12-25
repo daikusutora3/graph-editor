@@ -36,7 +36,8 @@ export function runCanvasHitboxBenchmark(nodeCount = 1_000, edgeCount = 5_000) {
     label: `${index}`,
     x: (index % 32) * 90,
     y: Math.floor(index / 32) * 90,
-    width: 72,
+    width: 50,
+    height: 50,
   }));
   let edges: EdgeLabelHitbox[] = Array.from(
     { length: edgeCount },

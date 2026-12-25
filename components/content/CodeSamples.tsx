@@ -20,9 +20,9 @@ export function CodeSamples({
     <div className={cn("space-y-5", className)}>
       {samples.map((sample) => (
         <div key={sample.title} className="min-w-0">
-          <div className="flex flex-wrap items-center justify-end gap-x-3">
+          <div className="flex items-center justify-end gap-x-3">
             {!hideTitle && (
-              <h3 className="mr-auto text-sm leading-6 font-semibold text-[var(--text)]">
+              <h3 className="min-w-0 flex-1 text-sm leading-6 font-semibold text-[var(--text)]">
                 {sample.title}
               </h3>
             )}

@@ -17,7 +17,7 @@ import type { Messages } from "../i18n/messages";
 
 import {
   edgeLabelHitboxWidth,
-  NODE_HITBOX_SIZE,
+  nodeHitAreaSize,
   type EdgeLabelHitbox,
   type NodeHitbox,
 } from "../adapters/cytoscape/graph-canvas-hitboxes";
@@ -28,6 +28,7 @@ import {
   quadraticControlThroughPoint,
 } from "../core/layout/edge-route-geometry";
 import type { RenderedPoint } from "./graph-canvas-types";
+import { isExtraFinger } from "./graph-canvas-zoom-gestures";
 
 type CanvasPointer = {
   clientX: number;
@@ -39,8 +40,8 @@ type EdgeNodeHitboxesProps = {
   sourceNodeId: NodeId | null;
   onConnect: (nodeId: NodeId, continueFromTarget: boolean) => void;
   onContextMenu: (node: NodeHitbox, event: CanvasPointer) => void;
-  onPointerEnter: (node: NodeHitbox) => void;
-  onPointerLeave: (nodeId: NodeId) => void;
+  onPointerEnter: (nodeId: NodeId) => void;
+  onPointerLeave: (nodeId: NodeId, event: CanvasPointer) => void;
 };
 
 export const EdgeNodeHitboxes = memo(function EdgeNodeHitboxes({
@@ -70,12 +71,16 @@ export const EdgeNodeHitboxes = memo(function EdgeNodeHitboxes({
                 : messages.canvas.connectEdgeTo(nodeName)
             }
             className={cn(
-              "group pointer-events-auto absolute z-20 size-14 -translate-x-1/2 -translate-y-1/2 cursor-crosshair rounded-full",
+              "group pointer-events-auto absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-crosshair rounded-full",
               focusRing,
             )}
-            style={{ left: node.x, top: node.y }}
-            onPointerEnter={() => onPointerEnter(node)}
-            onPointerLeave={() => onPointerLeave(node.id)}
+            style={{
+              left: node.x,
+              top: node.y,
+              ...nodeHitAreaSize(node, "connect"),
+            }}
+            onPointerEnter={() => onPointerEnter(node.id)}
+            onPointerLeave={(event) => onPointerLeave(node.id, event)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ")
                 event.stopPropagation();
@@ -140,19 +145,24 @@ export function SelectEdgeHitboxes(props: SelectEdgeHitboxesProps) {
   } | null>(null);
   const suppressClickRef = useRef(false);
 
-  useLayoutEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    const cancelBend = (event?: PointerEvent) => {
       const bend = bendRef.current;
+      if (!bend || bend.pointerId === event?.pointerId) return;
       bendRef.current = null;
-      suppressClickRef.current = false;
-      if (!bend) return;
       try {
         bend.captureElement.releasePointerCapture(bend.pointerId);
       } catch {}
       if (bend.moved) propsRef.current.onBendCancel(bend.edge.id);
-    },
-    [],
-  );
+    };
+    // A second finger turns the drag into a pinch.
+    window.addEventListener("pointerdown", cancelBend, true);
+    return () => {
+      window.removeEventListener("pointerdown", cancelBend, true);
+      suppressClickRef.current = false;
+      cancelBend();
+    };
+  }, []);
 
   const handlers = useMemo<EdgeHitboxHandlers>(
     () => ({
@@ -162,6 +172,7 @@ export function SelectEdgeHitboxes(props: SelectEdgeHitboxesProps) {
           event.shiftKey ||
           event.metaKey ||
           event.ctrlKey ||
+          isExtraFinger(event) ||
           propsRef.current.rangeSelectionActive
         ) {
           return;
@@ -687,11 +698,10 @@ const SelectNodeButton = memo(function SelectNodeButton({
       aria-pressed={selected}
       className="ge-select-node-hitbox"
       style={{
-        height: NODE_HITBOX_SIZE,
         left: 0,
         top: 0,
         translate: `${node.x}px ${node.y}px`,
-        width: node.width,
+        ...nodeHitAreaSize(node, "select"),
       }}
       onPointerDown={(event) => {
         if (handlers.onRangeSelectionPointerDown(event)) {

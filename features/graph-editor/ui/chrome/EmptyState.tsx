@@ -35,12 +35,12 @@ export function EmptyState({
       className={
         mobile
           ? "pointer-events-none absolute inset-0 z-50 grid place-items-center px-4 pt-[calc(var(--ge-top-chrome-bottom,64px)+8px)] pb-[calc(var(--ge-mobile-controls-bottom,92px)+8px)]"
-          : "pointer-events-none absolute inset-0 z-50 grid place-items-center px-5 pt-[calc(var(--ge-top-chrome-bottom,68px)+12px)] pb-[7.5rem]"
+          : "pointer-events-none absolute inset-0 z-50 grid place-items-center px-5 pt-[calc(var(--ge-top-chrome-bottom,68px)+12px)] pb-[7.5rem] short:pb-[5.25rem]"
       }
     >
       <div className="pointer-events-auto flex max-h-full min-h-0 w-full max-w-[640px] flex-col items-center gap-3 sm:gap-4">
-        <div className="flex min-h-0 w-full flex-col items-center gap-3 overflow-y-auto overscroll-contain p-1 sm:gap-5">
-          <div className="flex shrink-0 items-center gap-2 [@media(max-height:480px)]:hidden">
+        <div className="flex min-h-0 w-full flex-col items-center gap-3 overflow-y-auto overscroll-contain p-1 sm:gap-5 short:gap-1">
+          <div className="flex shrink-0 items-center gap-2 short:hidden">
             <BrandLogo size={28} />
             <span
               translate="no"
@@ -95,15 +95,15 @@ function EmptyCard({
       onClick={onClick}
       className={cn(
         surface.card,
-        "group flex min-w-0 items-center overflow-hidden text-left transition-colors duration-150 hover:border-[var(--accent)] focus-visible:border-[var(--accent)] sm:flex-col sm:items-stretch",
+        "group flex min-w-0 items-stretch overflow-hidden text-left transition-colors duration-150 hover:border-[var(--accent)] focus-visible:border-[var(--accent)] sm:flex-col",
         focusRing,
         pressFeedback,
       )}
     >
-      <span className="pointer-events-none flex h-24 w-24 shrink-0 items-center justify-center border-r border-[var(--line)] bg-[var(--fill)] p-2.5 text-[var(--text-2)] sm:h-32 sm:w-full sm:border-r-0 sm:border-b sm:p-3 @max-[399px]/editor:h-[72px] @max-[399px]/editor:w-[72px] [@media(max-height:480px)]:h-20">
+      <span className="pointer-events-none flex min-h-24 w-24 shrink-0 items-center justify-center border-r border-[var(--line)] bg-[var(--fill)] p-2.5 text-[var(--text-2)] sm:h-32 sm:w-full sm:border-r-0 sm:border-b sm:p-3 @max-[399px]/editor:min-h-[72px] @max-[399px]/editor:w-[72px] short:min-h-0 short:p-2 short:sm:h-16">
         <EmptyStateIllustration method={method} />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-4 sm:px-4 @max-[399px]/editor:px-2">
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-3 py-4 sm:justify-start sm:px-4 @max-[399px]/editor:px-2 short:gap-1 short:py-2.5">
         <span className="flex items-center justify-between gap-2 text-control font-semibold text-[var(--text)] sm:text-sm">
           <span>{title}</span>
           <ArrowRight

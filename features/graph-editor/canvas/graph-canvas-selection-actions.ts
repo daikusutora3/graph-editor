@@ -19,13 +19,13 @@ type CanvasPointer = {
   clientY: number;
 };
 type UseGraphCanvasSelectionActionsOptions = {
-  containerRef: MutableRefObject<HTMLDivElement | null>;
+  hitboxLayerRef: MutableRefObject<HTMLDivElement | null>;
   selectionRef: MutableRefObject<SelectionState>;
   setSelection: AtomSetter<SelectionState>;
 };
 
 export function useGraphCanvasSelectionActions({
-  containerRef,
+  hitboxLayerRef,
   selectionRef,
   setSelection,
 }: UseGraphCanvasSelectionActionsOptions) {
@@ -57,20 +57,22 @@ export function useGraphCanvasSelectionActions({
     [selectionRef, setSelection],
   );
 
-  const renderedPointFromPointer = useCallback(
+  // Hitboxes and the edge being drawn share this layer, which moves with the
+  // view while panning.
+  const hitboxPointFromPointer = useCallback(
     (event: CanvasPointer) => {
-      const rect = containerRef.current?.getBoundingClientRect();
+      const rect = hitboxLayerRef.current?.getBoundingClientRect();
 
       return {
         x: rect ? event.clientX - rect.left : event.clientX,
         y: rect ? event.clientY - rect.top : event.clientY,
       };
     },
-    [containerRef],
+    [hitboxLayerRef],
   );
 
   return {
-    renderedPointFromPointer,
+    hitboxPointFromPointer,
     selectEdge,
     selectNode,
     syncContextSelection,

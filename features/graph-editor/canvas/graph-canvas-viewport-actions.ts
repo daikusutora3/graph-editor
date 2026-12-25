@@ -4,8 +4,8 @@ import type { Core } from "cytoscape";
 import type { MutableRefObject } from "react";
 import { useCallback } from "react";
 
+import { fitGraphToCanvas } from "../adapters/cytoscape/graph-canvas-fit";
 import {
-  fitGraphToCanvas,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
   nextCanvasButtonZoomLevel,

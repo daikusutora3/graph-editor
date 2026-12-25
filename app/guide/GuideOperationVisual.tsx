@@ -29,7 +29,7 @@ export function DrawingExample({ mode }: { mode: EditorMode }) {
       aria-hidden="true"
       focusable="false"
       viewBox="0 0 148 76"
-      className="float-right ml-3 w-[39%] max-w-40 @min-[32rem]/reading:mt-2 @min-[32rem]/reading:ml-6"
+      className="order-last w-40 @min-[32rem]/reading:float-right @min-[32rem]/reading:mt-2 @min-[32rem]/reading:ml-6"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.7"

@@ -598,7 +598,7 @@ const ja: Messages = {
       json: "JSON（位置・色・曲げを含む）",
     },
     formatGuides: {
-      auto: "辺リスト・隣接リスト・隣接行列・JSON を貼り付けます。形式は自動で判定します。",
+      auto: "辺リスト・隣接リスト・隣接行列・JSON\u00a0を貼り付けます。形式は自動で判定します。",
       "contest-edge-list":
         "1行目に「頂点数 辺数」、続く行に辺を「頂点 頂点」で1本ずつ書きます。重み付きは「頂点 頂点 重み」です。",
       "tree-edge-list":
@@ -612,7 +612,7 @@ const ja: Messages = {
       "adjacency-list": "1行に1頂点ずつ「頂点: 隣接する頂点…」を書きます。",
       "adjacency-matrix":
         "頂点数と同じ行数・列数の行列を書きます。0 以外の位置に辺を作り、1 以外の値は重みになります。",
-      json: "Graph Editor で書き出した JSON を貼り付けます。頂点の位置・色・曲げも復元します。",
+      json: "Graph Editor で書き出した JSON\u00a0を貼り付けます。頂点の位置・色・曲げも復元します。",
     },
     exampleLabel: "例:",
     preview: "プレビュー",
@@ -627,7 +627,7 @@ const ja: Messages = {
     preparing: "書き出しを準備中",
     exportedAria: (label: string) => `書き出した${label}`,
     tikzNote:
-      "TeX文書に貼り付けるか、保存した .tex を \\input で読み込めます。必要なパッケージは冒頭のコメントにあります。日本語には LuaLaTeX と luatexja が必要です。",
+      "TeX文書に貼り付けるか、保存した .tex\u00a0を \\input\u00a0で読み込めます。必要なパッケージは冒頭のコメントにあります。日本語には LuaLaTeX と luatexja が必要です。",
     jsonNote: "位置・色・曲げも保存し、読み込むとそのまま復元できます。",
     formats: {
       "edge-list": "辺リスト",
@@ -1024,19 +1024,19 @@ const en: Messages = {
       `The file exceeds the ${limit.toLocaleString("en-US")}-character limit. Your input is retained.`,
     formatLabel: "Format",
     autoFormat: "Auto detect",
-    applyWithWarnings: "Apply after reviewing warnings",
+    applyWithWarnings: "Apply with warnings",
     ambiguousTitle: "This input has multiple interpretations",
     ambiguousHelp: "Select the format you want to apply.",
     needsReview: "Review needed",
     formats: {
-      "contest-edge-list": "edge list with counts",
-      "tree-edge-list": "tree edge list",
-      "parent-list": "parent list",
-      "weighted-parent-list": "weighted parent list",
-      "edge-pairs": "edge pair list",
-      "adjacency-list": "adjacency list",
-      "adjacency-matrix": "adjacency matrix",
-      json: "JSON (positions, colours, bends)",
+      "contest-edge-list": "Edge list with counts",
+      "tree-edge-list": "Tree edge list",
+      "parent-list": "Parent list",
+      "weighted-parent-list": "Weighted parent list",
+      "edge-pairs": "Edge pair list",
+      "adjacency-list": "Adjacency list",
+      "adjacency-matrix": "Adjacency matrix",
+      json: "JSON (positions, colors, bends)",
     },
     formatGuides: {
       auto: "Paste an edge list, adjacency list, adjacency matrix, or JSON. The format is detected automatically.",
@@ -1070,7 +1070,7 @@ const en: Messages = {
     tikzNote:
       "Paste into a TeX document or load the saved .tex with \\input. The opening comments list the required packages. Japanese labels need LuaLaTeX and luatexja; other Unicode needs suitable fonts.",
     jsonNote:
-      "Includes positions, colours and bends; importing restores the graph exactly.",
+      "Includes positions, colors and bends; importing restores the graph exactly.",
     formats: {
       "edge-list": "Edge list",
       "adjacency-list": "Adjacency list",
@@ -1243,7 +1243,7 @@ const en: Messages = {
     copyFailed: "Could not copy",
     pngScopeFull: "Full",
     pngScopeView: "Viewport",
-    pngTransparent: "Clear",
+    pngTransparent: "None",
     pngSize: "Long edge",
     pngPadding: "Padding",
     pngSave: "Save",

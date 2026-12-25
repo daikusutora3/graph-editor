@@ -233,13 +233,13 @@ function HintPill({
         role="status"
         aria-live="polite"
         className={cn(
-          "ge-pop inline-flex max-w-full items-center gap-2 rounded-full px-3 text-xs font-semibold",
+          "ge-pop max-w-full rounded-2xl px-3 text-center text-xs leading-relaxed font-semibold text-balance",
           tone === "hint"
-            ? "min-h-[30px] bg-[var(--primary)] py-1.5 text-center leading-relaxed text-[var(--primary-text)]"
-            : "ge-panel min-h-9 py-2 text-center leading-relaxed text-[var(--text)]",
+            ? "bg-[var(--primary)] py-1.5 text-[var(--primary-text)]"
+            : "ge-panel py-2 text-[var(--text)]",
         )}
       >
-        <span className="whitespace-normal">{text}</span>
+        {text}
       </span>
     </div>
   );

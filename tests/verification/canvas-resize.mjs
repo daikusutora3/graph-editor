@@ -326,15 +326,20 @@ batchedCanvas.cy.destroy();
     getBoundingClientRect: () => ({ width: 320, height: 900 }),
   });
   const positions = cy.nodes().map((node) => ({ ...node.position() }));
+  // A tenth of the 296px that the toolbars leave free across the canvas.
+  const padding = 29.6;
   for (const bottom of [176, 269]) {
     fitGraphToAvailableViewport(cy, "mobile", { top: 196, bottom });
     const bounds = cy.elements().renderedBoundingBox({ includeLabels: true });
-    assert(bounds.y1 >= 196 + 48 - 1e-5, "fit clears actual top rows");
+    assert(bounds.y1 >= 196 + padding - 1e-5, "fit clears actual top rows");
     assert(
-      bounds.y2 <= 900 - bottom - 48 + 1e-5,
+      bounds.y2 <= 900 - bottom - padding + 1e-5,
       "fit clears actual bottom toolbar and visible action",
     );
-    assert(bounds.x1 >= 12 + 48 - 1e-5 && bounds.x2 <= 320 - 12 - 48 + 1e-5);
+    assert(
+      bounds.x1 >= 12 + padding - 1e-5 &&
+        bounds.x2 <= 320 - 12 - padding + 1e-5,
+    );
   }
   assert.deepEqual(
     cy.nodes().map((node) => ({ ...node.position() })),
@@ -702,8 +707,17 @@ function lifecycleFixture(canvas) {
       "layout breakpoints retain the original Cytoscape core",
     );
     assert.equal(main.cy.zoom(), before.zoom, "resize preserves user zoom");
-    assert.deepEqual(main.cy.pan(), before.pan, "resize preserves user pan");
+    assert.equal(
+      main.cy.pan().x - width / 2,
+      before.pan.x - 1280 / 2,
+      "resize keeps the middle of the user's view in the middle",
+    );
   }
+  assert.deepEqual(
+    main.cy.pan(),
+    before.pan,
+    "returning to the original size restores the user's view",
+  );
   assert.equal(
     main.paints - initialPaints,
     5,
@@ -857,7 +871,7 @@ function lifecycleFixture(canvas) {
 
   fitBesidePanel();
   const fitted = cy.elements().renderedBoundingBox();
-  assert(fitted.x2 <= panel.left - 48 + 1e-5, "the graph clears the panel");
+  assert(fitted.x2 <= panel.left - 40, "the graph clears the panel");
   setPanel(false);
   assert.equal(fits, 1, "closing the panel gives the graph the whole canvas");
   setPanel(true);
@@ -921,5 +935,5 @@ assert.equal(
   "StrictMode replay also releases all density listeners",
 );
 console.log(
-  "Canvas resize verification passed (CSS-size and DPR-only changes repaint and keep pan, zoom, selection, readiness and core identity)",
+  "Canvas resize verification passed (CSS-size and DPR-only changes repaint and keep the view, selection, readiness and core identity)",
 );

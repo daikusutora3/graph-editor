@@ -2,6 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { compile } from "tailwindcss";
+
 import { createVerification } from "./harness";
 
 /**
@@ -168,6 +170,23 @@ for (const directory of scanned) {
     });
   }
 }
+
+// Tablets and phones on their side are wider than the phone layout, so finger
+// sizes have to follow the pointer as well as the layout.
+const globals = readFileSync(join(root, "app/globals.css"), "utf8");
+const touchVariant =
+  /^@custom-variant touch(?: \{[\s\S]*?^\}|.*;)$/m.exec(globals)?.[0] ?? "";
+const touch = (await compile(`${touchVariant}\n@tailwind utilities;`)).build([
+  "touch:hidden",
+]);
+expect(
+  /data-layout="mobile"[^{]*\{\s*display/.test(touch),
+  "[touch] the phone layout needs finger sizes",
+);
+expect(
+  /@media \(pointer: coarse\) \{[^{]*\{\s*display/.test(touch),
+  "[touch] tablets need finger sizes in every layout",
+);
 
 expect(
   checked > 50,

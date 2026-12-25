@@ -60,7 +60,9 @@ for (const key of ["Enter", " "]) {
   };
   const buttons = () =>
     EdgeNodeHitboxes.type({
-      nodes: store.get(graphAtom).nodes.map((node) => ({ ...node, width: 72 })),
+      nodes: store
+        .get(graphAtom)
+        .nodes.map((node) => ({ ...node, width: 50, height: 50 })),
       sourceNodeId: store.get(edgeDraftAtom),
       onConnect,
       onContextMenu() {},

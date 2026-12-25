@@ -222,7 +222,7 @@ for (const [value, status] of cases) {
           locale === "ja"
             ? "辺の重み"
             : locale === "en"
-              ? "Edge weight"
+              ? "edge weight"
               : "边权",
         ),
       );

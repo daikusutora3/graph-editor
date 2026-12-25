@@ -42,15 +42,15 @@ export const appLocaleMetadata = {
   en: {
     title: "Graph Editor | Draw, arrange, and export graph theory diagrams",
     description:
-      "Paste an edge list or adjacency matrix and get a graph instantly. Free browser-based graph theory editor with automatic layouts, edge bending, colours, and PNG/JSON/TikZ (TeX) export.",
+      "Paste an edge list or adjacency matrix and get a graph instantly. Free browser-based graph theory editor with automatic layouts, edge bending, colors, and PNG/JSON/TikZ (TeX) export.",
     headline: "Graph theory diagrams, in the browser",
     tagline:
       "Paste an edge list, start from a sample, or draw directly. Built for competitive programming and lecture material.",
     features: [
       "Auto-detects edge lists, adjacency lists, adjacency matrices, and parent arrays",
       "12 automatic layouts: tree, DAG, bipartite, circle, grid, and more",
-      "Node colours, edge bending, weights, and labels",
-      "Export to PNG, TikZ (TeX), text formats, or lossless JSON with positions and colours",
+      "Node colors, edge bending, weights, and labels",
+      "Export to PNG, TikZ (TeX), text formats, or lossless JSON with positions and colors",
     ],
     ogImage: "/brand/og-en.png",
     keywords: [

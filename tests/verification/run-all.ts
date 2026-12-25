@@ -232,6 +232,15 @@ const suites = [
   { name: "image-export", path: "tests/verification/image-export.ts" },
   { name: "canvas-lifecycle", path: "tests/verification/canvas-lifecycle.mjs" },
   { name: "canvas-resize", path: "tests/verification/canvas-resize.mjs" },
+  { name: "canvas-view", path: "tests/verification/canvas-view.ts" },
+  {
+    name: "canvas-hit-areas",
+    path: "tests/verification/canvas-hit-areas.ts",
+  },
+  {
+    name: "canvas-gestures",
+    path: "tests/verification/canvas-gestures.ts",
+  },
   { name: "privacy", path: "tests/verification/privacy-check.ts" },
   { name: "privacy-git", path: "tests/verification/privacy-git.ts" },
   { name: "i18n", path: "tests/verification/i18n-literals.ts" },

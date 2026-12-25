@@ -202,7 +202,14 @@ function verifySharedEndpointSnapshots() {
 }
 
 function verifyHitboxReconciliation() {
-  const node: NodeHitbox = { id: "a", label: "A", x: 0, y: 0, width: 72 };
+  const node: NodeHitbox = {
+    id: "a",
+    label: "A",
+    x: 0,
+    y: 0,
+    width: 50,
+    height: 50,
+  };
   const secondNode: NodeHitbox = { ...node, id: "b" };
   const nodeSnapshot = createNodeHitboxSnapshot();
   const nodes = nodeSnapshot.reset([node, secondNode]);
@@ -216,6 +223,14 @@ function verifyHitboxReconciliation() {
     moved !== nodes && moved[0] === movedNode && moved[1] === secondNode,
     "moving one node should preserve every other node reference",
   );
+  for (const size of ["width", "height"] as const) {
+    const resized = { ...node, [size]: 75 };
+    nodeSnapshot.reset(nodes);
+    expect(
+      nodeSnapshot.reset([resized, { ...secondNode }])[0] === resized,
+      `a new ${size} should replace the hitbox`,
+    );
+  }
   nodeSnapshot.reset(nodes);
   const reordered = nodeSnapshot.reset([{ ...secondNode }, { ...node }]);
   expect(

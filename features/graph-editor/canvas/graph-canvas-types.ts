@@ -16,7 +16,9 @@ export type SyncContextSelectionTarget =
   { kind: "node"; nodeId: NodeId } | { kind: "edge"; edgeId: EdgeId };
 
 export type GraphContextMenuTarget = SyncContextSelectionTarget & {
-  anchorRect?: ContextMenuAnchorRect;
+  /** The item on the canvas, which the menu opens next to. */
+  anchorRect: ContextMenuAnchorRect;
+  /** Center of the item in the hitbox layer, where its label is edited. */
   x: number;
   y: number;
 };

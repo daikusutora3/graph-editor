@@ -99,6 +99,7 @@ for (const locale of SUPPORTED_LOCALES) {
   assert.deepEqual(
     elements(topRow).map(text).filter(Boolean),
     [
+      messages.app.title,
       messages.toolbar.modes.select.label,
       messages.toolbar.modes.node.label,
       messages.toolbar.modes.edge.label,
@@ -188,7 +189,13 @@ for (const locale of SUPPORTED_LOCALES) {
         <GraphContextMenu
           graph={graph}
           selection={selection}
-          target={{ kind: "node", nodeId: nodeIds[0]!, x: 0, y: 0 }}
+          target={{
+            kind: "node",
+            nodeId: nodeIds[0]!,
+            anchorRect: { left: 0, top: 0, width: 72, height: 72 },
+            x: 36,
+            y: 36,
+          }}
           onBendEdge={() => {}}
           onClose={() => {}}
           onDeleteSelection={() => {}}

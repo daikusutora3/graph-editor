@@ -752,6 +752,10 @@ console.warn = originalWarn;
   let zoomReads = 0;
   const previews = [];
   const commits = [];
+  const cancels = [];
+  const listeners = new Map();
+  window.addEventListener = (type, callback) => listeners.set(type, callback);
+  window.removeEventListener = (type) => listeners.delete(type);
   const edge = { id: "e", sourceX: 0, sourceY: 0, targetX: 44.9, targetY: 0 };
   const hook = harness(() =>
     SelectEdgeHitboxes({
@@ -769,7 +773,7 @@ console.warn = originalWarn;
       onRangeSelectionPointerDown: () => false,
       onBendPreview: (_id, bend) => previews.push(bend),
       onBendCommit: (_id, bend) => commits.push(bend),
-      onBendCancel() {},
+      onBendCancel: (id) => cancels.push(id),
     }),
   );
   const overlay = hook.render();
@@ -803,7 +807,24 @@ console.warn = originalWarn;
     previews,
     "fractional zoom bend is committed without rounding error",
   );
+
+  const finger = { ...event, isPrimary: true, pointerType: "touch" };
+  const secondFinger = { ...finger, isPrimary: false, pointerId: 2 };
+  handlers.onPointerDown(edge, finger);
+  handlers.onPointerMove(edge, { ...finger, clientX: 22.45, clientY: 2.245 });
+  listeners.get("pointerdown")(finger);
+  assert.deepEqual(cancels, [], "the bending finger does not stop itself");
+  listeners.get("pointerdown")(secondFinger);
+  assert.deepEqual(cancels, ["e"], "a second finger undoes the bend to zoom");
+  handlers.onPointerDown(edge, secondFinger);
+  for (const pointer of [finger, secondFinger]) {
+    handlers.onPointerMove(edge, { ...pointer, clientX: 40, clientY: 30 });
+    handlers.onPointerUp(edge, pointer);
+  }
+  assert.equal(previews.length, 2, "neither finger bends the edge from there");
+  assert.equal(commits.length, 1);
   hook.unmount();
+  assert.equal(listeners.size, 0);
   cy.destroy();
 }
 assert.equal(urls.size, 0);
@@ -842,6 +863,8 @@ assert.equal(urls.size, 0);
   const frames = new Map();
   let nextFrame = 0;
   const listeners = new Map();
+  const dragListeners = () =>
+    [...listeners.keys()].filter((type) => /^(pointer|blur)/.test(type));
   globalThis.getComputedStyle = () => ({
     getPropertyValue: () => "",
     fontSize: "16px",
@@ -981,11 +1004,11 @@ assert.equal(urls.size, 0);
         "Window pointerup commits its final coordinates even without a move event or after a superseded preview",
       );
       assert.equal(capturedPointers.size, 0);
-      for (const type of ["pointerup", "pointercancel", "blur"])
-        assert(
-          !listeners.has(type),
-          `${type} listener is removed after release`,
-        );
+      assert.deepEqual(
+        dragListeners(),
+        [],
+        "the drag listeners are removed after release",
+      );
       store.set(undoAtom);
       sync();
       assert.deepEqual(store.get(graphAtom), graph);
@@ -993,9 +1016,17 @@ assert.equal(urls.size, 0);
       sync();
       assert.deepEqual(store.get(graphAtom), moved);
     }
-    for (const end of ["blur", "pointercancel", "react-pointercancel", "tap"]) {
+    const selected = { nodeIds: [], edgeIds: ["selected-before"] };
+    for (const end of [
+      "blur",
+      "pointercancel",
+      "react-pointercancel",
+      "tap",
+      "pinch",
+    ]) {
       store.set(syncExternalGraphAtom, graph);
       sync();
+      selectionRef.current = selected;
       hook.value.start(event, "__proto__");
       if (end !== "tap")
         hook.value.update({ ...event, clientX: 846, clientY: 444 });
@@ -1013,7 +1044,32 @@ assert.equal(urls.size, 0);
           clientX: 11,
           clientY: 21,
         });
-      else listeners.get(end)({ ...event, type: end });
+      else if (end === "pinch") {
+        const secondFinger = {
+          ...event,
+          isPrimary: false,
+          pointerId: 10,
+          pointerType: "touch",
+        };
+        listeners.get("pointerdown")(event);
+        assert.equal(
+          dragListeners().length,
+          4,
+          "its own press does not end the drag",
+        );
+        listeners.get("pointerdown")(secondFinger);
+        assert.equal(
+          selectionRef.current,
+          selected,
+          "a pinch that starts on a vertex leaves the selection alone",
+        );
+        hook.value.start(secondFinger, "constructor");
+        assert.equal(
+          selectionRef.current,
+          selected,
+          "the second finger drags no vertex either",
+        );
+      } else listeners.get(end)({ ...event, type: end });
       assert.deepEqual(
         store.get(graphAtom),
         graph,
@@ -1026,11 +1082,11 @@ assert.equal(urls.size, 0);
           `${end} restores the domain snapshot without committing terminal coordinates`,
         );
       assert.equal(capturedPointers.size, 0);
-      for (const type of ["pointerup", "pointercancel", "blur"])
-        assert(
-          !listeners.has(type),
-          `${type} listener is removed after ${end}`,
-        );
+      assert.deepEqual(
+        dragListeners(),
+        [],
+        `the drag listeners are removed after ${end}`,
+      );
     }
     hook.unmount();
     cancelScheduledStoredGraphWrite();
@@ -1130,6 +1186,185 @@ assert.equal(urls.size, 0);
     "zoom at a stable distant origin retains the renderer-local pan delta",
   );
   hook.unmount();
+  cy.destroy();
+}
+
+{
+  // Hitboxes are read once, then their layer follows the view while panning.
+  const { useGraphCanvasContextActions } = await import(
+    feature("canvas/graph-canvas-context-actions.ts")
+  );
+  const { useGraphCanvasSelectionActions } = await import(
+    feature("canvas/graph-canvas-selection-actions.ts")
+  );
+  const { useGraphCanvasModeEffects } = await import(
+    feature("canvas/graph-canvas-mode-effects.ts")
+  );
+  const { createEmptyGraphModel } = await import(
+    feature("core/graph/graph-factory.ts")
+  );
+  const { createCalculationCanvas } =
+    await import("../fixtures/calculation-canvas");
+  const at = (left, top) => ({ getBoundingClientRect: () => ({ left, top }) });
+  const canvas = at(100, 50);
+  const moved = { x: 15, y: -140 };
+  const hitboxLayerRef = {
+    current: { ...at(100 + moved.x, 50 + moved.y), parentElement: canvas },
+  };
+  const targets = [];
+  const setContextMenuTarget = (target) => targets.push(target);
+
+  const actions = harness(() =>
+    useGraphCanvasContextActions({
+      cancelInlineEdit() {},
+      executeCommand() {},
+      hitboxLayerRef,
+      setContextMenuTarget,
+      syncContextSelection() {},
+    }),
+  );
+  actions.render();
+  const node = { id: "a", label: "A", x: 200, y: 300, width: 48, height: 48 };
+  actions.value.openNodeContextMenu(node);
+  actions.value.openEdgeContextMenu({
+    id: "e",
+    label: "7",
+    x: 400,
+    y: 300,
+    labelWidth: 44,
+    labelHeight: 32,
+  });
+  assert.deepEqual(
+    targets.map(({ anchorRect }) => ({
+      x: anchorRect.left + anchorRect.width / 2,
+      y: anchorRect.top + anchorRect.height / 2,
+    })),
+    [
+      { x: 200 + moved.x, y: 300 + moved.y },
+      { x: 400 + moved.x, y: 300 + moved.y },
+    ],
+    "the menu opens at the item, not where it was before panning",
+  );
+  assert.deepEqual(
+    targets.map(({ x, y }) => ({ x, y })),
+    [
+      { x: 200, y: 300 },
+      { x: 400, y: 300 },
+    ],
+    "the label field stays in the coordinates of its layer",
+  );
+  actions.unmount();
+
+  const pointer = harness(() =>
+    useGraphCanvasSelectionActions({
+      hitboxLayerRef,
+      selectionRef: { current: { nodeIds: [], edgeIds: [] } },
+      setSelection() {},
+    }),
+  );
+  pointer.render();
+  assert.deepEqual(
+    pointer.value.hitboxPointFromPointer({
+      clientX: 100 + moved.x + node.x,
+      clientY: 50 + moved.y + node.y,
+    }),
+    { x: node.x, y: node.y },
+    "an edge being drawn ends at the pointer after panning",
+  );
+  pointer.unmount();
+
+  const { useEdgePointer } = await import(
+    feature("canvas/graph-canvas-edge-pointer.ts")
+  );
+  const { getGraphCanvasViewState } = await import(
+    feature("canvas/graph-canvas-view-state.ts")
+  );
+  globalThis.Element = Function;
+  let layerX = moved.x;
+  let hitboxes = [node];
+  let active = true;
+  const hitboxPointFromPointer = ({ clientX, clientY }) => ({
+    x: clientX - layerX,
+    y: clientY,
+  });
+  const drawing = harness(() =>
+    useEdgePointer({ active, hitboxPointFromPointer, nodeHitboxes: hitboxes }),
+  );
+  drawing.render();
+  drawing.value.moveOnCanvas({ target: null, clientX: 500, clientY: 80 });
+  await drawing.flush();
+  assert.deepEqual(drawing.value.cursor, { x: 500 - moved.x, y: 80 });
+  layerX += 60;
+  drawing.value.layerMoved();
+  await drawing.flush();
+  assert.deepEqual(
+    drawing.value.cursor,
+    { x: 440 - moved.x, y: 80 },
+    "the draft line ends at the pointer that has just moved the view",
+  );
+  layerX = 0;
+  hitboxes = [{ ...node }];
+  drawing.render();
+  await drawing.flush();
+  assert.deepEqual(
+    drawing.value.cursor,
+    { x: 500, y: 80 },
+    "the draft line stays at a resting pointer when zooming resets the layer",
+  );
+  const target = { ...node, id: "b", x: 900 };
+  const draftEnd = (nodeHitboxes) =>
+    getGraphCanvasViewState({
+      edgeCursor: drawing.value.cursor,
+      edgeDraft: "a",
+      edgeHoverNodeId: drawing.value.hoverNodeId,
+      editFeedback: null,
+      graph: createEmptyGraphModel(),
+      inlineEditActive: false,
+      nodeHitboxes,
+      selection: { nodeIds: [], edgeIds: [] },
+    }).draftSegment.target.x;
+  drawing.value.enterNode("b");
+  await drawing.flush();
+  assert.equal(
+    draftEnd([node, target]) - draftEnd([node, { ...target, x: 700 }]),
+    200,
+    "zooming on the target takes the end of the draft line with it",
+  );
+  drawing.value.leaveNode("b", { clientX: 640, clientY: 90 });
+  await drawing.flush();
+  assert.equal(drawing.value.hoverNodeId, null);
+  assert.deepEqual(drawing.value.cursor, { x: 640, y: 90 });
+  active = false;
+  drawing.render();
+  await drawing.flush();
+  assert.equal(drawing.value.cursor, null, "other modes draw no line");
+  drawing.unmount();
+
+  const graph = {
+    ...createEmptyGraphModel(),
+    nodes: [{ id: "a", label: "A", order: 0, x: 0, y: 0 }],
+  };
+  const { cy } = createCalculationCanvas(graph);
+  const effects = harness(() =>
+    useGraphCanvasModeEffects({
+      contextMenuTarget: targets[0],
+      cyRef: { current: cy },
+      edgeDraft: null,
+      graph,
+      mode: "select",
+      setContextMenuTarget,
+      setEdgeDraft() {},
+      setInlineEdit() {},
+      setSelection() {},
+    }),
+  );
+  effects.render();
+  targets.length = 0;
+  cy.panBy({ x: 5, y: 0 });
+  assert.deepEqual(targets, [null], "moving the view closes the menu");
+  effects.unmount();
+  cy.panBy({ x: 5, y: 0 });
+  assert.equal(targets.length, 1);
   cy.destroy();
 }
 assert.equal(timers.size, 0);

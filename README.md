@@ -37,7 +37,7 @@ User guide: <https://graph-editor.daikusutora3.workers.dev/en/guide>
   radial, circular, grid, line, concentric, and spread layouts.
 - **Export options**: copy or save edge lists, adjacency lists, adjacency
   matrices, TikZ (TeX), PNG images with background and padding controls, and lossless
-  JSON that keeps positions, colours, and edge bends.
+  JSON that keeps positions, colors, and edge bends.
 - **User guide**: documents the formats, layouts, shortcuts, and FAQ in
   [Japanese](https://graph-editor.daikusutora3.workers.dev/guide),
   [English](https://graph-editor.daikusutora3.workers.dev/en/guide), and
@@ -62,7 +62,7 @@ The paste box auto-detects these text formats (or pick one explicitly):
 | Graph Editor JSON                     | `{ "version": 1, "nodes": [...], "edges": [...] }` |
 
 Export offers the edge list, adjacency list, adjacency matrix, JSON and TikZ. Only
-JSON is lossless: it keeps node positions, colours and manual edge bends, and
+JSON is lossless: it keeps node positions, colors and manual edge bends, and
 importing it restores the graph exactly. The edge list and adjacency formats carry structure and
 weights only.
 
@@ -80,7 +80,7 @@ Japanese labels need LuaLaTeX with `\usepackage{luatexja}`; other Unicode
 characters require suitable fonts and an engine that supports them. Labels
 are escaped as literal text, so `$x$` is printed literally.
 
-TikZ exports positions, visible labels, colours, arrows, weights, parallel
+TikZ exports positions, visible labels, colors, arrows, weights, parallel
 edges, loops and bends as editable drawing commands. It uses a print palette
 and TeX fonts; font metrics and automatic routes may differ from the canvas.
 Large layouts are fitted to a 12 cm coordinate span. TikZ is for inclusion in

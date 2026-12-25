@@ -126,7 +126,11 @@ export function StarterPasteBody({
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <label htmlFor={formatId} className={fieldLabel}>
+        <label
+          htmlFor={formatId}
+          // The narrowest phones need the room to show the chosen format.
+          className={cn(fieldLabel, "@max-[359px]/editor:sr-only")}
+        >
           {messages.starter.formatLabel}
         </label>
         <Select
@@ -157,7 +161,7 @@ export function StarterPasteBody({
           {messages.chrome.starterHelp}
         </p>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+      <div className="flex flex-1 flex-col gap-1.5">
         <div className="flex min-w-0 items-center justify-between gap-3">
           <label htmlFor={inputId} className={fieldLabel}>
             {messages.starter.inputLabel}
@@ -168,7 +172,10 @@ export function StarterPasteBody({
             className={cn(
               // Without a preview, the preview area shows the same status.
               canApply && previewModel
-                ? "min-w-0 truncate font-mono text-meta font-semibold"
+                ? cn(
+                    "min-w-0 truncate font-semibold",
+                    hasIssues ? "text-xs" : "font-mono text-meta",
+                  )
                 : "sr-only",
               statusTone,
             )}
@@ -176,7 +183,13 @@ export function StarterPasteBody({
             {meta}
           </span>
         </div>
-        <div className="ge-paste-grid grid min-h-[392px] flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-3 sm:min-h-[260px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-rows-1">
+        <div
+          className={cn(
+            "ge-paste-grid grid flex-1 auto-rows-[minmax(clamp(120px,23dvh,180px),1fr)] grid-cols-1 gap-3 sm:grid-cols-2",
+            // On phones an empty preview leaves the room to the format help.
+            inputStatus === "empty" && "max-sm:grid-rows-[1fr_96px]",
+          )}
+        >
           <textarea
             ref={textareaRef}
             id={inputId}
@@ -202,7 +215,7 @@ export function StarterPasteBody({
               }
             }}
             className={cn(
-              "ge-focus ge-scrollbar h-full min-h-[220px] w-full resize-none rounded-lg px-3.5 py-3 font-mono text-sm leading-[1.6] text-[var(--text)] outline-none placeholder:text-[var(--muted)]",
+              "ge-focus ge-scrollbar h-full w-full resize-none rounded-lg px-3.5 py-3 font-mono text-sm leading-[1.6] text-[var(--text)] outline-none placeholder:text-[var(--muted)]",
               fieldSurface,
             )}
           />
@@ -211,7 +224,10 @@ export function StarterPasteBody({
             className={cn(
               "ge-paste-preview",
               surface.inset,
-              "grid min-h-[160px] place-items-center overflow-hidden [background-image:radial-gradient(circle,var(--grid)_1px,transparent_1.4px)] [background-size:16px_16px] p-3 sm:min-h-0",
+              // On phones the formats to choose from take the preview's place.
+              analysis?.status === "ambiguous" && "max-sm:hidden",
+              // The drawing takes the size of its box instead of stretching it.
+              "grid grid-rows-1 place-items-center overflow-hidden [background-image:radial-gradient(circle,var(--grid)_1px,transparent_1.4px)] [background-size:16px_16px] p-3 [contain:size]",
             )}
           >
             {canApply && previewModel ? (
@@ -260,7 +276,7 @@ export function StarterPasteBody({
           id={issuesId}
           data-import-issues
           className={cn(
-            "flex flex-col gap-1 text-xs font-medium",
+            "flex flex-col gap-1 text-xs leading-relaxed font-medium text-pretty",
             issueSeverity === "error"
               ? "text-[var(--danger)]"
               : "text-[var(--warning-text)]",
@@ -269,13 +285,14 @@ export function StarterPasteBody({
           {visibleIssues.slice(0, 3).map((issue) => (
             <div
               key={formatImportWarning(issue, locale)}
-              className="flex items-center gap-1.5"
+              className="flex items-start gap-1.5"
             >
-              <CircleAlert
-                className="size-[13px] shrink-0"
-                aria-hidden="true"
-              />
-              {formatImportWarning(issue, locale)}
+              <span className="flex h-[1lh] shrink-0 items-center">
+                <CircleAlert className="size-[13px]" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                {formatImportWarning(issue, locale)}
+              </span>
             </div>
           ))}
           {visibleIssues.length > 3 ? (

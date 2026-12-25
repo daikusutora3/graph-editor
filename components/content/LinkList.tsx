@@ -52,7 +52,7 @@ export function LinkList({
                   {item.meta}
                 </span>
               ) : null}
-              <Title className="block text-base leading-7 font-semibold text-pretty text-[var(--text)] underline-offset-4 group-hover:underline md:text-lg">
+              <Title className="block text-base leading-7 font-semibold text-balance text-[var(--text)] underline-offset-4 group-hover:underline md:text-lg">
                 {item.title}
               </Title>
               {item.description ? (

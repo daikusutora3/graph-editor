@@ -758,7 +758,7 @@ expect(
       "zh-Hans",
     ) === "输入过大: 1,001 顶点，上限是 1,000。" &&
     formatImportWarning({ code: "weight-not-numeric", line: 2 }, "en") ===
-      "line 2: weight must be numeric.",
+      "Line 2: weight must be numeric.",
   "import warning display should localize known warnings and preserve English",
 );
 

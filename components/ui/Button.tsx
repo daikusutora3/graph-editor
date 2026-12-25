@@ -68,7 +68,7 @@ const sizeClass: Record<ButtonSize, string> = {
 const wrapSizeClass: Record<ButtonSize, string> = {
   sm: "min-h-8 gap-1.5 px-2.5 py-2 text-xs touch:min-h-11 touch:px-3",
   md: "min-h-9 gap-1.5 px-2.5 py-2 text-control touch:min-h-11 touch:px-3",
-  lg: "min-h-10 gap-2 px-3.5 py-2 text-control touch:min-h-11",
+  lg: "min-h-10 gap-2 px-3.5 py-2 text-control touch:min-h-11 touch:gap-1.5 touch:px-2.5",
 };
 
 type TooltipProps = {

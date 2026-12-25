@@ -1,6 +1,5 @@
 import type { Core, Position } from "cytoscape";
 import { clamp } from "../../core/graph/graph-utils";
-import { readEditorChromeInsets } from "../browser/editor-chrome-insets";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
 
 import type { GraphCanvasPalette } from "./cytoscape-adapter";
@@ -12,7 +11,12 @@ import type {
 export const MIN_CANVAS_ZOOM = 0.04;
 export const MAX_CANVAS_ZOOM = 1.5;
 const ZOOM_STEP = 0.1;
-const CANVAS_FIT_PADDING = 48;
+/** Room left around a fitted graph: a tenth of the free area, within limits. */
+const FIT_PADDING_RATIO = 0.1;
+const MIN_FIT_PADDING = 20;
+const MAX_FIT_PADDING = 48;
+/** The default toolbar insets shrink on a canvas too small to leave this free. */
+const MIN_FREE_SPAN = 96;
 const CHROME_INSETS = {
   desktop: { left: 16, right: 16, top: 76, bottom: 60 },
   compact: { left: 16, right: 16, top: 76, bottom: 60 },
@@ -122,23 +126,11 @@ export function syncCytoscapeSelection(
   );
 }
 
-/**
- * Fits the graph into the area that toolbars and an open panel leave free.
- * Returns whether a panel narrowed that area.
- */
-export function fitGraphToCanvas(cy: Core, layout: EditorLayout) {
-  const container = cy.container();
-  const insets = container
-    ? readEditorChromeInsets(container, { includeCanvasControls: true })
-    : undefined;
-  fitGraphToAvailableViewport(cy, layout, insets);
-  return insets?.besidePanel === true;
-}
-
 export function fitGraphToAvailableViewport(
   cy: Core,
   layout: EditorLayout,
   measuredInsets?: MeasuredViewportInsets,
+  maxZoom = MAX_CANVAS_ZOOM,
 ) {
   const container = cy.container();
 
@@ -162,23 +154,20 @@ export function fitGraphToAvailableViewport(
   }
 
   const insets = graphViewportInsets(rect, layout, measuredInsets);
-  if (
-    measuredInsets &&
-    (rect.width - insets.left - insets.right <= CANVAS_FIT_PADDING * 2 ||
-      rect.height - insets.top - insets.bottom <= CANVAS_FIT_PADDING * 2)
-  )
-    return;
-  const availableWidth = Math.max(
-    1,
-    rect.width - insets.left - insets.right - CANVAS_FIT_PADDING * 2,
+  const freeWidth = rect.width - insets.left - insets.right;
+  const freeHeight = rect.height - insets.top - insets.bottom;
+  const freeSpan = Math.min(freeWidth, freeHeight);
+  if (measuredInsets && freeSpan <= MIN_FIT_PADDING * 2) return;
+  const padding = clamp(
+    freeSpan * FIT_PADDING_RATIO,
+    MIN_FIT_PADDING,
+    MAX_FIT_PADDING,
   );
-  const availableHeight = Math.max(
-    1,
-    rect.height - insets.top - insets.bottom - CANVAS_FIT_PADDING * 2,
-  );
+  const availableWidth = Math.max(1, freeWidth - padding * 2);
+  const availableHeight = Math.max(1, freeHeight - padding * 2);
   const availableCenter = {
-    x: insets.left + CANVAS_FIT_PADDING + availableWidth / 2,
-    y: insets.top + CANVAS_FIT_PADDING + availableHeight / 2,
+    x: insets.left + freeWidth / 2,
+    y: insets.top + freeHeight / 2,
   };
   const bounds = elements.boundingBox({ includeLabels: true });
   const graphWidth = Math.max(bounds.w, 1);
@@ -186,7 +175,7 @@ export function fitGraphToAvailableViewport(
   const zoom = clamp(
     Math.min(availableWidth / graphWidth, availableHeight / graphHeight),
     MIN_CANVAS_ZOOM,
-    MAX_CANVAS_ZOOM,
+    maxZoom,
   );
   const graphCenter = {
     x: bounds.x1 + bounds.w / 2,
@@ -313,7 +302,7 @@ export function readCanvasPalette(): GraphCanvasPalette {
   };
 }
 
-function applyViewport(
+export function applyViewport(
   cy: Core,
   {
     pan,
@@ -334,8 +323,8 @@ export function graphViewportInsets(
   measuredInsets?: MeasuredViewportInsets,
 ) {
   const base = CHROME_INSETS[layout];
-  const maxHorizontal = Math.max(0, rect.width - CANVAS_FIT_PADDING * 2);
-  const maxVertical = Math.max(0, rect.height - CANVAS_FIT_PADDING * 2);
+  const maxHorizontal = Math.max(0, rect.width - MIN_FREE_SPAN);
+  const maxVertical = Math.max(0, rect.height - MIN_FREE_SPAN);
   const horizontal = base.left + base.right;
   const vertical = base.top + base.bottom;
   const horizontalScale =

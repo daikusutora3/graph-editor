@@ -39,7 +39,7 @@ export function Notice({ children }: { children: ReactNode }) {
     <div
       role="status"
       className={cn(
-        "rounded-lg px-3 py-2 text-xs leading-snug font-semibold",
+        "rounded-lg px-3 py-2 text-xs leading-relaxed font-semibold text-pretty",
         "bg-[var(--warning)] text-[var(--warning-text)]",
       )}
     >

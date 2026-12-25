@@ -90,7 +90,8 @@ export function PngPanelBody({
             transparent && ready && "ge-checker",
           )}
           style={{
-            height: previewHeight,
+            // Short screens keep the options in view below the preview.
+            height: `min(${previewHeight}px, max(120px, 28dvh))`,
             background: transparent
               ? undefined
               : EXPORT_BACKGROUND_COLORS[solidBackground],

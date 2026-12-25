@@ -19,6 +19,7 @@ import type { InlineEditTarget } from "./graph-canvas-types";
 type AtomSetter<T> = (value: T | ((current: T) => T)) => void;
 
 type GraphCanvasModeEffectsOptions = {
+  contextMenuTarget: GraphContextMenuTarget | null;
   cyRef: MutableRefObject<Core | null>;
   edgeDraft: EdgeDraft;
   graph: GraphModel;
@@ -30,6 +31,7 @@ type GraphCanvasModeEffectsOptions = {
 };
 
 export function useGraphCanvasModeEffects({
+  contextMenuTarget,
   cyRef,
   edgeDraft,
   graph,
@@ -83,6 +85,18 @@ export function useGraphCanvasModeEffects({
     setContextMenuTarget(null);
     setInlineEdit(null);
   }, [graph, mode, setContextMenuTarget, setInlineEdit]);
+
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy || !contextMenuTarget) return;
+
+    // The menu stays put, so it would no longer point at its item.
+    const close = () => setContextMenuTarget(null);
+    cy.on("viewport", close);
+    return () => {
+      if (!cy.destroyed()) cy.off("viewport", close);
+    };
+  }, [contextMenuTarget, cyRef, setContextMenuTarget]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {

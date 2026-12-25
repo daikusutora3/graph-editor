@@ -1,21 +1,55 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { reading } from "./reading";
 
-/** Running text where `backticks` mark code, as written in the content files. */
-export function InlineText({ text }: { text: string }) {
+/** Longer code still has to wrap in the narrowest text column. */
+const MAX_UNBROKEN_CODE = 24;
+/** Setting names that would otherwise break after the hyphen. */
+const UNBROKEN_NAME = /([01]-indexed)/;
+
+/** Splits text and gives each part a stable key: its place in the text. */
+function splitText(text: string, separator: string | RegExp) {
   let offset = 0;
-  return text.split("`").map((part, position) => {
+  return text.split(separator).map((part) => {
     const key = offset;
     offset += part.length + 1;
-    return position % 2 === 1 ? (
-      <code key={key} className={reading.inlineCode} translate="no">
+    return { key, part };
+  });
+}
+
+function PlainText({ text }: { text: string }) {
+  return splitText(text, UNBROKEN_NAME).map(({ key, part }, position) =>
+    position % 2 === 1 ? (
+      <span key={key} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
+/**
+ * Running text where `backticks` mark code, as written in the content files.
+ * Short code and the names "0-indexed" and "1-indexed" stay on one line.
+ */
+export function InlineText({ text }: { text: string }) {
+  return splitText(text, "`").map(({ key, part }, position) =>
+    position % 2 === 1 ? (
+      <code
+        key={key}
+        className={cn(
+          reading.inlineCode,
+          part.length <= MAX_UNBROKEN_CODE && "whitespace-nowrap",
+        )}
+        translate="no"
+      >
         {part}
       </code>
     ) : (
-      <Fragment key={key}>{part}</Fragment>
-    );
-  });
+      <PlainText key={key} text={part} />
+    ),
+  );
 }
 
 /**

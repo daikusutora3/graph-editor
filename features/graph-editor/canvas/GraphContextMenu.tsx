@@ -12,7 +12,9 @@ import type {
   RenderedPoint,
 } from "./graph-canvas-types";
 import { ActionRow, Kbd } from "@/components/ui/controls";
+import { readEditorChromeInsets } from "../adapters/browser/editor-chrome-insets";
 import { menuFocusKeyDown } from "../ui/primitives/focus-navigation";
+import { contextMenuPosition } from "./context-menu-position";
 import {
   describeSelection,
   resolveSelectionActions,
@@ -58,13 +60,30 @@ export function GraphContextMenu({
       ? graph.edges.find((item) => item.id === target.edgeId)
       : null;
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [menuPosition, setMenuPosition] = useState(() =>
-    getContextMenuPosition(target, DEFAULT_MENU_SIZE, DEFAULT_CANVAS_SIZE),
-  );
+  const [menuPosition, setMenuPosition] = useState<RenderedPoint>(() => ({
+    x: target.anchorRect.left,
+    y: target.anchorRect.top,
+  }));
 
   const restoreFocusRef = useRef<(() => void) | null>(null);
 
   useEffect(() => () => restoreFocusRef.current?.(), []);
+
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !menuRef.current?.contains(event.target)
+      )
+        onClose();
+    };
+    window.addEventListener("pointerdown", dismiss, true);
+    window.addEventListener("blur", onClose);
+    return () => {
+      window.removeEventListener("pointerdown", dismiss, true);
+      window.removeEventListener("blur", onClose);
+    };
+  }, [onClose]);
 
   useLayoutEffect(() => {
     const menu = menuRef.current;
@@ -92,21 +111,15 @@ export function GraphContextMenu({
       }
     };
 
-    const nextPosition = getContextMenuPosition(
-      target,
-      {
-        width: menu.offsetWidth || DEFAULT_MENU_SIZE.width,
-        height: menu.offsetHeight || DEFAULT_MENU_SIZE.height,
-      },
-      {
-        width: canvas.clientWidth || DEFAULT_CANVAS_SIZE.width,
-        height: canvas.clientHeight || DEFAULT_CANVAS_SIZE.height,
-        leftInset: MENU_PADDING,
-      },
+    const nextPosition = contextMenuPosition(
+      target.anchorRect,
+      { width: menu.offsetWidth, height: menu.offsetHeight },
+      { width: canvas.clientWidth, height: canvas.clientHeight },
+      readEditorChromeInsets(canvas, { includeCanvasControls: true }),
     );
 
     setMenuPosition((current) =>
-      current.left === nextPosition.left && current.top === nextPosition.top
+      current.x === nextPosition.x && current.y === nextPosition.y
         ? current
         : nextPosition,
     );
@@ -154,11 +167,11 @@ export function GraphContextMenu({
       data-panel-state={panelState}
       className={cn(
         menuStyle.surface,
-        "ge-context-menu pointer-events-auto absolute z-40 flex max-h-[calc(100%-1rem)] w-[min(14rem,calc(100%-1rem))] flex-col gap-0.5 overflow-y-auto text-control text-[var(--text)]",
+        "ge-context-menu pointer-events-auto absolute z-[95] flex max-h-[calc(100%-1rem)] w-[min(14rem,calc(100%-1rem))] flex-col gap-0.5 overflow-y-auto text-control text-[var(--text)]",
       )}
       style={{
-        left: menuPosition.left,
-        top: menuPosition.top,
+        left: menuPosition.x,
+        top: menuPosition.y,
       }}
       role="menu"
       aria-label={description}
@@ -194,81 +207,6 @@ export function GraphContextMenu({
         : null}
     </div>
   );
-}
-
-const DEFAULT_MENU_SIZE = { width: 240, height: 112 };
-const DEFAULT_CANVAS_SIZE = { width: 1058, height: 994, leftInset: 8 };
-const HITBOX_MENU_GAP = 8;
-const MENU_PADDING = 8;
-const POINTER_MENU_OFFSET = 10;
-
-function getContextMenuPosition(
-  target: GraphContextMenuTarget,
-  menu: { width: number; height: number },
-  canvas: { width: number; height: number; leftInset: number },
-) {
-  if (target.anchorRect) {
-    return getAnchorRectContextMenuPosition(target.anchorRect, menu, canvas);
-  }
-
-  return getPointerContextMenuPosition(target, menu, canvas);
-}
-
-function getAnchorRectContextMenuPosition(
-  anchor: { height: number; left: number; top: number; width: number },
-  menu: { width: number; height: number },
-  canvas: { width: number; height: number; leftInset: number },
-) {
-  const right = anchor.left + anchor.width;
-  const preferredRight = right + HITBOX_MENU_GAP;
-  const preferredLeft = anchor.left - HITBOX_MENU_GAP - menu.width;
-  const fitsRight = preferredRight + menu.width <= canvas.width - MENU_PADDING;
-  const fitsLeft = preferredLeft >= canvas.leftInset;
-
-  return {
-    left: clamp(
-      fitsRight || !fitsLeft ? preferredRight : preferredLeft,
-      canvas.leftInset,
-      canvas.width - menu.width - MENU_PADDING,
-    ),
-    top: clamp(
-      anchor.top,
-      MENU_PADDING,
-      canvas.height - menu.height - MENU_PADDING,
-    ),
-  };
-}
-
-function getPointerContextMenuPosition(
-  target: RenderedPoint,
-  menu: { width: number; height: number },
-  canvas: { width: number; height: number; leftInset: number },
-) {
-  const rawLeft =
-    target.x + POINTER_MENU_OFFSET + menu.width <= canvas.width - MENU_PADDING
-      ? target.x + POINTER_MENU_OFFSET
-      : target.x - POINTER_MENU_OFFSET - menu.width;
-  const rawTop =
-    target.y + POINTER_MENU_OFFSET + menu.height <= canvas.height - MENU_PADDING
-      ? target.y + POINTER_MENU_OFFSET
-      : target.y - POINTER_MENU_OFFSET - menu.height;
-
-  return {
-    left: clamp(
-      rawLeft,
-      canvas.leftInset,
-      canvas.width - menu.width - MENU_PADDING,
-    ),
-    top: clamp(
-      rawTop,
-      MENU_PADDING,
-      canvas.height - menu.height - MENU_PADDING,
-    ),
-  };
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
 function MenuButton({

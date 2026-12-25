@@ -48,7 +48,6 @@ import { GraphContextMenu } from "./GraphContextMenu";
 import { useGraphCanvasContextActions } from "./graph-canvas-context-actions";
 import type { GraphContextMenuTarget } from "./graph-canvas-types";
 import { getGraphCanvasViewState } from "./graph-canvas-view-state";
-import type { RenderedPoint } from "./graph-canvas-types";
 import { useEditFeedback } from "./graph-canvas-edit-feedback";
 import { useHtmlNodeDrag } from "./graph-canvas-html-node-drag";
 import { useGraphImageExport } from "../adapters/cytoscape/graph-canvas-image-export";
@@ -59,6 +58,8 @@ import { useGraphCanvasModeEffects } from "./graph-canvas-mode-effects";
 import { type PanelFit, useRefitAfterPanel } from "./graph-canvas-panel-fit";
 import { useRenderedHitboxes } from "./graph-canvas-rendered-hitboxes";
 import { useGraphCanvasSelectionActions } from "./graph-canvas-selection-actions";
+import { useEdgePointer } from "./graph-canvas-edge-pointer";
+import { useZoomGestures } from "./graph-canvas-zoom-gestures";
 import { useRangeSelectionPointerForwarding } from "./graph-canvas-range-selection-forwarding";
 import { useRangeSelectionPreview } from "./graph-canvas-range-selection-preview";
 import { useGraphCanvasViewportActions } from "./graph-canvas-viewport-actions";
@@ -94,7 +95,6 @@ import {
   useGraphCanvasApi,
   useGraphCanvasFitRequest,
 } from "./GraphCanvasProvider";
-import type { NodeHitbox } from "../adapters/cytoscape/graph-canvas-hitboxes";
 
 const BEND_STEP_PX = 48;
 
@@ -110,8 +110,6 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   const getZoom = useCallback(() => cyRef.current?.zoom() ?? 1, []);
   const draggingNodeIdsRef = useRef<ReadonlySet<NodeId>>(new Set());
   const suppressSelectionSyncRef = useRef(false);
-  const [edgeCursor, setEdgeCursor] = useState<RenderedPoint | null>(null);
-  const [edgeHoverNodeId, setEdgeHoverNodeId] = useState<NodeId | null>(null);
   const rangeSelectionKeyActive = useRangeSelectionKey();
   const rangeSelectionFilter = useAtomValue(rangeSelectionFilterAtom);
   const [zoomPercent, setZoomPercent] = useState(100);
@@ -177,13 +175,6 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   }, [edgeRoutingMeta, edgeRoutingOptions, graph]);
   const graphHasElements = elements.length > 0;
 
-  useEffect(() => {
-    if (mode !== "edge") {
-      setEdgeCursor(null);
-      setEdgeHoverNodeId(null);
-    }
-  }, [mode]);
-
   const { addNodeAtGraphPosition, drawEdgeFromNode } = useGraphEditingActions({
     edgeDraft,
     executeCommand,
@@ -228,15 +219,21 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   );
 
   const {
-    renderedPointFromPointer,
+    hitboxPointFromPointer,
     selectEdge,
     selectNode,
     syncContextSelection,
   } = useGraphCanvasSelectionActions({
-    containerRef,
+    hitboxLayerRef,
     selectionRef,
     setSelection,
   });
+  const edgePointer = useEdgePointer({
+    active: mode === "edge",
+    hitboxPointFromPointer,
+    nodeHitboxes,
+  });
+  useZoomGestures({ containerRef, hitboxLayerRef });
 
   const { displayReady, displayError, renderReady } = useGraphCanvasLifecycle({
     routingReady,
@@ -258,7 +255,10 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     notifyExportScaleSignature,
     suppressSelectionSyncRef,
     updateRenderedHitboxes,
-    panRenderedHitboxes,
+    panRenderedHitboxes: (cy) => {
+      panRenderedHitboxes(cy);
+      edgePointer.layerMoved();
+    },
   });
 
   const inlineEditState = useGraphInlineEdit({
@@ -288,6 +288,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   } = inlineEditState;
 
   useGraphCanvasModeEffects({
+    contextMenuTarget,
     cyRef,
     edgeDraft,
     graph,
@@ -403,22 +404,10 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   } = useGraphCanvasContextActions({
     cancelInlineEdit,
     executeCommand,
+    hitboxLayerRef,
     setContextMenuTarget,
     syncContextSelection,
   });
-  const handleEdgeNodePointerEnter = useCallback((node: NodeHitbox) => {
-    setEdgeCursor({ x: node.x, y: node.y });
-    setEdgeHoverNodeId(node.id);
-  }, []);
-  const handleEdgeNodePointerLeave = useCallback((nodeId: NodeId) => {
-    setEdgeCursor(null);
-    setEdgeHoverNodeId((current) => (current === nodeId ? null : current));
-  }, []);
-  const handleEdgeNodeContextMenu = useCallback(
-    (node: NodeHitbox) =>
-      openNodeContextMenu(node.id, { x: node.x, y: node.y }),
-    [openNodeContextMenu],
-  );
 
   useCytoscapeInteractionEvents({
     cyRef,
@@ -431,9 +420,9 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   });
 
   const viewState = getGraphCanvasViewState({
-    edgeCursor,
+    edgeCursor: edgePointer.cursor,
     edgeDraft,
-    edgeHoverNodeId,
+    edgeHoverNodeId: edgePointer.hoverNodeId,
     editFeedback,
     graph,
     inlineEditActive: Boolean(inlineEdit),
@@ -525,31 +514,10 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
       executeCommand(updateEdgeCommand(edgeId, { routing: undefined })),
     [executeCommand],
   );
-  const handleCanvasClick = useCallback(() => {
-    setContextMenuTarget(null);
-  }, [setContextMenuTarget]);
-  const handleCanvasPointerMove = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (mode !== "edge") {
-        return;
-      }
-
-      if (
-        event.target instanceof Element &&
-        event.target.closest("[data-edge-node-hitbox='true']")
-      ) {
-        return;
-      }
-
-      setEdgeCursor(renderedPointFromPointer(event));
-    },
-    [mode, renderedPointFromPointer],
+  const closeContextMenu = useCallback(
+    () => setContextMenuTarget(null),
+    [setContextMenuTarget],
   );
-  const handleCanvasPointerLeave = useCallback(() => {
-    if (mode === "edge") {
-      setEdgeCursor(null);
-    }
-  }, [mode]);
   const previewRangeSelectionPointerDown = useRangeSelectionPreview({
     containerRef,
     cyRef,
@@ -605,10 +573,10 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
           mode === "edge" || mode === "node" ? "cursor-crosshair" : "",
         ].join(" ")}
         onPointerDownCapture={(event) => releaseControlFocus(event.target)}
-        onClick={handleCanvasClick}
+        onClick={closeContextMenu}
         onContextMenu={(event) => event.preventDefault()}
-        onPointerLeave={handleCanvasPointerLeave}
-        onPointerMove={handleCanvasPointerMove}
+        onPointerLeave={edgePointer.leaveCanvas}
+        onPointerMove={edgePointer.moveOnCanvas}
       >
         <div className="pointer-events-none absolute inset-0 [background-image:radial-gradient(circle,var(--grid)_1px,transparent_1.4px)] [background-size:24px_24px]" />
         <div
@@ -622,7 +590,9 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
             previewRangeSelectionPointerDown(event);
           }}
         />
-        <ZoomBadge visible={layout === "mobile"} zoomPercent={zoomPercent} />
+        {displayReady && layout === "mobile" ? (
+          <ZoomBadge cyRef={cyRef} zoomPercent={zoomPercent} />
+        ) : null}
         {mode === "node" && !panelOpen ? (
           <NodeCreationAction
             mobile={layout === "mobile"}
@@ -698,9 +668,9 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
           {mode === "edge" ? (
             <>
               <EdgeDraftLine
-                segment={viewState.edgeDraftSegment}
+                segment={viewState.draftSegment}
                 hasError={viewState.edgeCandidateBlocked}
-                showTargetMarker={!edgeHoverNodeId}
+                showTargetMarker={!edgePointer.hoverNodeId}
               />
             </>
           ) : null}
@@ -722,10 +692,10 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
             <EdgeNodeHitboxes
               nodes={nodeHitboxes}
               sourceNodeId={edgeDraft}
-              onPointerEnter={handleEdgeNodePointerEnter}
-              onPointerLeave={handleEdgeNodePointerLeave}
+              onPointerEnter={edgePointer.enterNode}
+              onPointerLeave={edgePointer.leaveNode}
               onConnect={drawEdgeFromNode}
-              onContextMenu={handleEdgeNodeContextMenu}
+              onContextMenu={openNodeContextMenu}
             />
           ) : null}
           <Activity mode={mode === "select" ? "visible" : "hidden"}>
@@ -792,9 +762,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
 
                   openNodeLabelEdit(node.id, { x: node.x, y: node.y });
                 }}
-                onContextMenu={(node) =>
-                  openNodeContextMenu(node.id, { x: node.x, y: node.y })
-                }
+                onContextMenu={openNodeContextMenu}
               />
             </div>
           </Activity>
@@ -805,7 +773,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
             graph={graph}
             panelState={contextMenuPresence.state}
             selection={selection}
-            onClose={() => setContextMenuTarget(null)}
+            onClose={closeContextMenu}
             onEditNodeLabel={openNodeLabelEdit}
             onEditEdgeValue={openEdgeInlineEdit}
             onDeleteSelection={deleteSelection}

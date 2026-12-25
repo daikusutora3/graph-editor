@@ -366,7 +366,7 @@ def run_design_guidelines_review(session):
         "en": {"path": "/en", "load": "Load a graph", "apply": "Apply to graph", "export": "Export", "image": "PNG image",
                "input": "Graph data", "format": "Format",
                "fixedCanvas": "Fixed canvas", "modes": ["Select", "Node", "Edge"],
-               "addNode": "Add node near center", "undo": "Undo", "redo": "Redo", "transparent": "Clear",
+               "addNode": "Add node near center", "undo": "Undo", "redo": "Redo", "transparent": "None",
                "guide": "User guide", "articles": "Articles", "shortcuts": "Keyboard shortcuts",
                "samples": "Use a sample", "clearSearch": "Clear search", "clearFilters": "Clear filters"},
         "zh-hans": {"path": "/zh-hans", "load": "加载图", "apply": "应用到图", "export": "导出", "image": "PNG 图像",

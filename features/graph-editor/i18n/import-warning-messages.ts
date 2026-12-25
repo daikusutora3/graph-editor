@@ -44,7 +44,7 @@ const formatters: Record<Locale, (warning: ImportWarning) => string> = {
       case "expected-integers":
         return `${at}${w.expected} 個の整数（${w.shape}）が必要ですが、${w.got} 個でした。`;
       case "node-out-of-range":
-        return `${at}頂点番号 ${w.source} または ${w.target} が範囲外です（${w.min}, ${w.max}）。`;
+        return `${at}頂点番号 ${w.source} または ${w.target} が範囲外です（${w.min}〜${w.max}）。`;
       case "weight-not-numeric":
         return `${at}重みは数値で入力してください。`;
       case "missing-source":
@@ -92,7 +92,7 @@ const formatters: Record<Locale, (warning: ImportWarning) => string> = {
       case "expected-integers":
         return `${at}需要 ${w.expected} 个整数（${w.shape}），但得到 ${w.got} 个。`;
       case "node-out-of-range":
-        return `${at}顶点编号 ${w.source} 或 ${w.target} 超出范围（${w.min}, ${w.max}）。`;
+        return `${at}顶点编号 ${w.source} 或 ${w.target} 超出范围（${w.min}–${w.max}）。`;
       case "weight-not-numeric":
         return `${at}权值必须是数字。`;
       case "missing-source":

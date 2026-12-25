@@ -353,7 +353,7 @@ const articleText: Record<AppLocale, readonly ArticleText[]> = {
           title: "Missing arrows or an unexpected tree",
           paragraphs: [
             "The pair `1 2` alone does not specify direction. If travel is only allowed from 1 to 2, choose Directed in Settings.",
-            "If N is followed by pairs, check what each pair means. In Format, choose tree edge list for two endpoints, or weighted parent list for a parent and a weight.",
+            "If N is followed by pairs, check what each pair means. In Format, choose Tree edge list for two endpoints, or Weighted parent list for a parent and a weight.",
           ],
         },
       ],

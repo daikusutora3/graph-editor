@@ -75,7 +75,7 @@ export function ExportPanelBody({
         <div
           className={cn(
             surface.inset,
-            "grid min-h-[240px] grid-cols-[max-content_minmax(0,1fr)] content-start py-3",
+            "grid min-h-[clamp(120px,32dvh,240px)] grid-cols-[max-content_minmax(0,1fr)] content-start py-3",
           )}
         >
           <div

@@ -12,7 +12,7 @@ import { focusRing } from "@/components/ui/control-styles";
 export const reading = {
   /** Page title (one `h1` per page). */
   title:
-    "max-w-3xl text-[clamp(1.625rem,1.125rem+2.5vw,2.25rem)] leading-tight font-semibold tracking-tight text-balance",
+    "max-w-3xl text-[clamp(1.625rem,1.125rem+2.5vw,2.25rem)] leading-tight font-semibold tracking-tight",
   /** Section heading (`h2`). */
   heading: "text-xl leading-snug font-semibold tracking-tight sm:text-2xl",
   /** Heading inside a section (`h3`). */

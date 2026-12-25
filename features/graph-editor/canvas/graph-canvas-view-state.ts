@@ -5,8 +5,8 @@ import type { EditFeedback } from "./graph-canvas-edit-feedback";
 import type { NodeHitbox } from "../adapters/cytoscape/graph-canvas-hitboxes";
 import type { RenderedPoint } from "./graph-canvas-types";
 import {
+  edgeDraftSegment,
   isEdgeCandidateBlocked,
-  trimRenderedSegment,
 } from "./graph-canvas-edge-draft";
 
 type GraphCanvasViewStateOptions = {
@@ -41,16 +41,20 @@ export function getGraphCanvasViewState({
   const feedbackNodeHitboxes = editFeedback
     ? nodeHitboxes.filter((node) => editFeedback.nodeIds.includes(node.id))
     : [];
-  const edgeDraftSegment =
-    sourceHitbox && edgeCursor
-      ? trimRenderedSegment(sourceHitbox, edgeCursor, 28)
+  const targetHitbox = edgeHoverNodeId
+    ? nodeHitboxes.find((node) => node.id === edgeHoverNodeId)
+    : null;
+  const draftEnd = targetHitbox ?? edgeCursor;
+  const draftSegment =
+    sourceHitbox && draftEnd
+      ? edgeDraftSegment(sourceHitbox, draftEnd, targetHitbox)
       : null;
   const hasSelection =
     selection.nodeIds.length > 0 || selection.edgeIds.length > 0;
 
   return {
     edgeCandidateBlocked,
-    edgeDraftSegment,
+    draftSegment,
     feedbackNodeHitboxes,
     showSelectionActionBar: !inlineEditActive && hasSelection,
   };

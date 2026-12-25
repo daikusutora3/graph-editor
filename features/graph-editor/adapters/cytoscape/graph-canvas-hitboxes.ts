@@ -13,7 +13,9 @@ export type NodeHitbox = {
   x: number;
   y: number;
 
+  /** Size of the drawn vertex, border included. */
   width: number;
+  height: number;
 };
 
 export type EdgeLabelHitbox = {
@@ -48,9 +50,23 @@ export type EdgeLabelHitbox = {
   loopPoints?: readonly RenderedPoint[];
 };
 
-export const NODE_HITBOX_SIZE = 72;
-const NODE_HITBOX_MARGIN = 12;
+/** Room around a drawn vertex: wide to grab it, narrow while drawing edges. */
+const HIT_AREAS = {
+  select: { min: 72, margin: 12 },
+  connect: { min: 56, margin: 3 },
+};
 export const EDGE_LABEL_HITBOX_HEIGHT = 32;
+
+export function nodeHitAreaSize(
+  node: Pick<NodeHitbox, "width" | "height">,
+  use: keyof typeof HIT_AREAS,
+) {
+  const { min, margin } = HIT_AREAS[use];
+  return {
+    width: Math.max(min, node.width + margin * 2),
+    height: Math.max(min, node.height + margin * 2),
+  };
+}
 
 export function readNodeHitboxes(
   cy: Core,
@@ -75,10 +91,8 @@ export function readNodeHitboxes(
       label: labels.get(id) ?? id,
       x: position.x,
       y: position.y,
-      width: Math.max(
-        NODE_HITBOX_SIZE,
-        node.renderedOuterWidth() + NODE_HITBOX_MARGIN * 2,
-      ),
+      width: node.renderedOuterWidth(),
+      height: node.renderedOuterHeight(),
     };
   });
 }

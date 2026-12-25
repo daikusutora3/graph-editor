@@ -155,26 +155,29 @@ function BrandPill({
         floating,
         focusRing,
         pressFeedback,
-        "gap-[8px] justify-self-start pr-[12px] pl-[10px] text-[var(--text)] transition-colors hover:border-[var(--faint)]",
+        "gap-[8px] justify-self-start pr-[12px] pl-[10px] text-[var(--text)] transition-colors hover:border-[var(--faint)] @max-[21rem]/editor:pr-[10px]",
         TOP_BAR_HEIGHT,
         open && "border-[var(--faint)]",
       )}
     >
       <BrandLogo size={22} />
-      {wide || mobile ? (
-        <span
-          translate="no"
-          className={cn(
-            "text-sm font-bold whitespace-nowrap",
-            wide ? "@max-[76rem]/editor:hidden" : "@max-[599px]/editor:hidden",
-          )}
-        >
-          {messages.app.title}
-        </span>
-      ) : null}
+      <span
+        translate="no"
+        className={cn(
+          "text-sm font-bold whitespace-nowrap",
+          wide
+            ? "@max-[76rem]/editor:hidden"
+            : mobile
+              ? "@max-[599px]/editor:hidden"
+              : "@max-[56rem]/editor:hidden",
+        )}
+      >
+        {messages.app.title}
+      </span>
       <ChevronDown
         className={cn(
-          "size-[13px] text-[var(--muted)] transition-transform",
+          // The narrowest phones need its width to keep the bar on one row.
+          "size-[13px] text-[var(--muted)] transition-transform @max-[21rem]/editor:hidden",
           open && "rotate-180",
         )}
         aria-hidden="true"
@@ -198,7 +201,7 @@ function DesktopToolbar({
   const { messages } = useI18n();
   const showRangeMenu = useShortcutPlatform() !== "touch";
   const modeButtonClass =
-    "h-11 w-[44px] min-w-[44px] px-0 text-control @min-[40rem]/top-toolbar:w-auto @min-[40rem]/top-toolbar:gap-2 @min-[40rem]/top-toolbar:pr-2.5 @min-[40rem]/top-toolbar:pl-3 touch:px-0";
+    "h-11 w-[44px] min-w-[44px] px-0 text-control @min-[40rem]/top-toolbar:w-auto @min-[40rem]/top-toolbar:gap-2 @min-[40rem]/top-toolbar:pr-2.5 @min-[40rem]/top-toolbar:pl-3";
 
   return (
     <div
@@ -249,7 +252,7 @@ function DesktopToolbar({
       ))}
       <Divider />
       <IconButton
-        className="h-11 w-[44px] touch:w-[44px]"
+        className="size-11"
         disabled={!canUndo}
         label={messages.toolbar.undo}
         tooltip={withShortcut(messages.toolbar.undo, undoShortcut)}
@@ -258,7 +261,7 @@ function DesktopToolbar({
         <Undo2 className="size-4" aria-hidden="true" />
       </IconButton>
       <IconButton
-        className="h-11 w-[44px] touch:w-[44px]"
+        className="size-11"
         disabled={!canRedo}
         label={messages.toolbar.redo}
         tooltip={withShortcut(messages.toolbar.redo, redoShortcut)}
@@ -544,7 +547,7 @@ function ThemeButton({
 
   return (
     <IconButton
-      className="h-11 w-[44px] touch:w-[44px]"
+      className="size-11"
       label={themeLabel(theme, messages)}
       tooltipSide="bottom-end"
       onClick={onClick}
@@ -576,7 +579,7 @@ function RailButton({
       data-editor-panel-trigger={panelTrigger}
       tooltip={label}
       tooltipSide="bottom-end"
-      className="h-11 w-[44px] min-w-[44px] gap-[7px] px-0 text-control @min-[76rem]/editor:w-auto @min-[76rem]/editor:pr-3 @min-[76rem]/editor:pl-2.5 touch:px-0"
+      className="h-11 w-[44px] min-w-[44px] gap-[7px] px-0 text-control @min-[76rem]/editor:w-auto @min-[76rem]/editor:pr-3 @min-[76rem]/editor:pl-2.5"
       onClick={onClick}
     >
       <Icon className="size-4" aria-hidden="true" />
