@@ -114,9 +114,9 @@ const layoutClass: Record<Exclude<ButtonLayout, "inline">, string> = {
   /** Grid tiles that may wrap their label (ChoiceButton). */
   compact:
     "min-h-10 min-w-0 gap-1.5 px-2 py-2 text-control [overflow-wrap:anywhere] whitespace-normal touch:min-h-11",
-  /** Icon above a short label, for mobile bars. */
+  /** Keep the icon's minimum width fixed. Visible captions can grow with text size. */
   stacked:
-    "h-11 min-w-11 flex-col gap-1 px-1.5 text-xs leading-none whitespace-nowrap",
+    "h-11 min-w-[44px] flex-col gap-1 px-1.5 text-xs leading-none whitespace-nowrap",
 };
 
 export function buttonClass({

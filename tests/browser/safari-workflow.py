@@ -1029,6 +1029,17 @@ def run_responsive_text_review(session, selected_case=None):
                             &&(root.dataset.layout!=='mobile'||bottom&&Math.abs(parseFloat(root.style.getPropertyValue('--ge-mobile-controls-bottom'))-(r.bottom-bottom.top+12))<1);""")
                     session.focus_window()
                     geometry = inspect_chrome()
+                    prefix = f"responsive-{locale}-{theme}-root{font_size}-{width}x{height}"
+                    screenshots = []
+
+                    def capture(stage):
+                        name = f"{prefix}-{stage}"
+                        session.screenshot(name)
+                        screenshots.append(name + ".png")
+
+                    # The outer failure handler runs after restore_styles().
+                    # Save the simulated viewport before checking its bounds.
+                    capture("chrome")
                     assert_chrome(geometry, font_size, width, height)
                     empty_state = session.js("""const box=e=>{const r=e.getBoundingClientRect();return {
                         left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
@@ -1050,15 +1061,6 @@ def run_responsive_text_review(session, selected_case=None):
                     visible_card_height = min(empty_state["scroll"]["bottom"], empty_state["firstCard"]["bottom"]) - max(empty_state["scroll"]["top"], empty_state["firstCard"]["top"])
                     assert visible_card_height >= 44, empty_state
                     empty_state["firstCardVisibleHeight"] = visible_card_height
-                    prefix = f"responsive-{locale}-{theme}-root{font_size}-{width}x{height}"
-                    screenshots = []
-
-                    def capture(stage):
-                        name = f"{prefix}-{stage}"
-                        session.screenshot(name)
-                        screenshots.append(name + ".png")
-
-                    capture("chrome")
                     session.activate(session.button(m["node"]))
                     add_node = session.button(m["add"])
                     action_bounds = session.js("const r=document.querySelector('[data-node-creation-action] button').getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};")

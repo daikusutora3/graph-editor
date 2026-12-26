@@ -114,6 +114,22 @@ for (const locale of SUPPORTED_LOCALES) {
     ],
     `${locale}: medium-width bars name every action below its icon`,
   );
+  const stacked = elements(topRow).filter((button) =>
+    button.includes("flex-col"),
+  );
+  assert.equal(stacked.length, 11);
+  for (const button of stacked) {
+    assert(
+      button.includes("min-w-[44px]"),
+      `${locale}: icon-only buttons retain a 44px minimum when text grows`,
+    );
+    assert.match(
+      button,
+      /<span class="[^"]*@max-\[[^\]]+\]\/(?:editor|top-toolbar):hidden/,
+      `${locale}: all compact captions can yield space at large text sizes`,
+    );
+    assert.match(button, /aria-label="[^"]+"/);
+  }
 
   const menu = renderToStaticMarkup(
     <I18nProvider initialLocale={locale}>

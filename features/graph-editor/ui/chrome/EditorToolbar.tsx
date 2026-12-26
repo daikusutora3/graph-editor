@@ -435,6 +435,7 @@ function StackedRail({
       )}
     >
       <StackedButton
+        captionClass={captionClass}
         icon={theme === "dark" ? Sun : Moon}
         label={themeLabel(theme, messages)}
         text={messages.chrome.theme}
