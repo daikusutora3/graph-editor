@@ -31,10 +31,10 @@ probe and three trusted Shift+ArrowDown sequences. Confirm matching run IDs,
 session closure and driver shutdown. Artifacts include screenshots, exports
 and failure diagnostics. Preserve the evidence before it expires.
 
-On a fresh hosted Mac, SafariDriver launches the browser when creating its
-first session. If that request times out, the runner stops the driver and
-restarts Safari before retrying. Three consecutive timeouts
-without progress fail the run. Inspect `driverRecoveries` in `results.json`.
+On a hosted Mac, SafariDriver launches the browser. After a timeout the runner
+stops the driver, confirms that Safari exited and lets a fresh driver open
+the next session. Three consecutive timeouts without progress fail the run.
+Inspect `driverRecoveries` in `results.json`.
 
 These checks cover policy and lifecycle behavior without launching Safari.
 

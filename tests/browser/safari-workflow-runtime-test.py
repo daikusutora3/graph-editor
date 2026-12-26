@@ -151,6 +151,7 @@ class WorkflowRuntimeTests(unittest.TestCase):
             return run
 
         restart = Mock(return_value={"status": "restarted", "exitConfirmed": True, "opened": True})
+        stop = Mock(return_value={"status": "stopped", "exitConfirmed": True, "opened": False})
         utilities = {name: Mock() for name in ("run_promo_recording", "run_self_loop_review", "run_text_weight_review")}
         replacements = {
             "OUTPUT": output,
@@ -158,6 +159,7 @@ class WorkflowRuntimeTests(unittest.TestCase):
             "_start_driver": start_driver,
             "_wait_driver": Mock(),
             "restart_safari": restart,
+            "stop_safari": stop,
             "policy_checks": Mock(),
             "runtime_policy_checks": Mock(),
             "run_feedback_preflight": Mock(return_value=[{"stage": "feedback-preflight", "case": 0}]),
@@ -186,7 +188,7 @@ class WorkflowRuntimeTests(unittest.TestCase):
         argv_patch.start()
         self.addCleanup(argv_patch.stop)
         return {"output": output, "drivers": drivers, "sessions": sessions,
-                "calls": calls, "restart": restart, "snapshots": snapshots,
+                "calls": calls, "restart": restart, "stop": stop, "snapshots": snapshots,
                 "utilities": utilities}
 
     def read(self, fixture, name):
@@ -748,6 +750,7 @@ class WorkflowRuntimeTests(unittest.TestCase):
         fixture = self.fixture(authorized=True)
         workflow.main()
         fixture["restart"].assert_not_called()
+        fixture["stop"].assert_not_called()
         self.assertEqual(len(fixture["sessions"]), 1)
         self.assertEqual(fixture["sessions"][0].navigations, ["/"])
         self.assertEqual(self.read(fixture, "results.json")["status"], "passed")
@@ -771,7 +774,8 @@ class WorkflowRuntimeTests(unittest.TestCase):
         self.assertEqual(json.loads(request.call_args.args[0].data), {
             "capabilities": {"alwaysMatch": {"browserName": "safari"}},
         })
-        fixture["restart"].assert_called_once_with(True)
+        fixture["restart"].assert_not_called()
+        fixture["stop"].assert_called_once_with(True)
         self.assertEqual(len(fixture["drivers"]), 2)
         self.assertEqual(fixture["drivers"][0].signals, ["terminate"])
         summary = self.read(fixture, "results.json")
@@ -789,12 +793,29 @@ class WorkflowRuntimeTests(unittest.TestCase):
             with self.assertRaises(workflow.DriverTimeoutError):
                 workflow.main()
         self.assertEqual(request.call_count, 3)
+        fixture["restart"].assert_not_called()
+        self.assertEqual(fixture["stop"].call_count, 3)
         self.assertEqual([driver.signals for driver in fixture["drivers"]], [["terminate"]] * 3)
         summary = self.read(fixture, "results.json")
         self.assertEqual(summary["status"], "failed_or_blocked")
         self.assertEqual(summary["results"], [])
         self.assertEqual(summary["driverRecoveries"][-1]["status"], "not-retried")
-        self.assertTrue(self.read(fixture, "cleanup.json")["driverStopped"])
+        cleanup = self.read(fixture, "cleanup.json")
+        self.assertTrue(cleanup["driverStopped"])
+        self.assertEqual(cleanup["method"], "authorized-browser-stop")
+
+    @patch.dict(os.environ, HOSTED)
+    def test_hosted_cleanup_failure_cannot_report_a_pass(self):
+        fixture = self.fixture(authorized=True, close_error=workflow.DriverTimeoutError("delete timeout"))
+        fixture["stop"].side_effect = RuntimeError("exit not confirmed")
+        with self.assertRaisesRegex(RuntimeError, "exit not confirmed"):
+            workflow.main()
+        fixture["restart"].assert_not_called()
+        fixture["stop"].assert_called_once_with(True)
+        self.assertEqual(self.read(fixture, "results.json")["status"], "failed_or_blocked")
+        cleanup = self.read(fixture, "cleanup.json")
+        self.assertTrue(cleanup["driverStopped"])
+        self.assertFalse(cleanup["sessionClosed"])
 
     def test_session_recovery_excludes_other_errors_commands_and_local_runs(self):
         for authorized, runner, path, error in [

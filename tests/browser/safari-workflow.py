@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from safari_runtime import restart_safari, self_test as runtime_policy_checks
+from safari_runtime import restart_safari, self_test as runtime_policy_checks, stop_safari
 
 ORIGIN = "http://127.0.0.1:3323"
 DRIVER = "http://127.0.0.1:4447"
@@ -2802,14 +2802,16 @@ def main():
             summary["capabilities"] = session.capabilities
             save()
 
-    def restart_browser(reason, stage=None, attempt=None):
+    def reset_browser(reason, stage=None, attempt=None):
         entry = {"reason": reason, "stage": stage, "attempt": attempt, "status": "running"}
         if summary is not None:
             summary["browserRestarts"].append(entry)
             save()
         try:
-            entry["report"] = restart_safari(True)
-            entry["status"] = "restarted"
+            # A replacement driver must own the next launch just like the first.
+            reset = stop_safari if _github_hosted() else restart_safari
+            entry["report"] = reset(NATIVE_ACTIVATION_AUTHORIZED)
+            entry["status"] = entry["report"]["status"]
             save()
         except Exception as error:
             entry.update({"status": "failed", "error": str(error)})
@@ -2825,7 +2827,7 @@ def main():
         # A disposable runner starts clean. Let SafariDriver launch Safari in
         # automation mode before any native activation or window restoration.
         if NATIVE_ACTIVATION_AUTHORIZED and not _github_hosted():
-            restart_browser("initial-fresh-browser")
+            reset_browser("initial-fresh-browser")
         if summary is None:
             start_session()
             if promo_request.exists():
@@ -2924,9 +2926,9 @@ def main():
                     recovery["driverStop"] = _stop_driver(driver)
                     driver = None
                     session = None
-                    recovery["status"] = "restarting-browser"
+                    recovery["status"] = "resetting-browser"
                     save()
-                    restart_browser("stage-driver-timeout", name, attempt)
+                    reset_browser("stage-driver-timeout", name, attempt)
                     pending_driver_timeout = False
                     recovery["status"] = "retrying-incomplete-cases" if checkpointed else "retrying-whole-stage"
                     save()
@@ -2971,8 +2973,9 @@ def main():
                 cleanup["driverStop"] = _stop_driver(driver)
                 driver = None
                 session = None
-                restart_browser("cleanup-of-unresponsive-session")
-                cleanup.update({"sessionClosed": True, "method": "authorized-browser-restart"})
+                reset_browser("cleanup-of-unresponsive-session")
+                cleanup.update({"sessionClosed": True, "method": "authorized-browser-stop" if _github_hosted()
+                                else "authorized-browser-restart"})
             elif close_failed:
                 cleanup["sessionClosed"] = False
         except Exception as error:

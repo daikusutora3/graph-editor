@@ -37,9 +37,9 @@ def _safari_pid():
     return pid
 
 
-def restart_safari(authorized: bool):
+def stop_safari(authorized: bool):
     if authorized is not True:
-        raise PermissionError("Safari restart requires explicit user authorization")
+        raise PermissionError("Safari control requires explicit user authorization")
     report = {"status": "running", "quitReturnCode": None,
               "quitTimedOut": False, "terminatedPid": None,
               "exitConfirmed": False, "opened": False, "openAttempts": []}
@@ -88,6 +88,12 @@ def restart_safari(authorized: bool):
             raise RuntimeError("Safari did not exit; refusing to reopen it")
         time.sleep(0.1)
 
+    report["status"] = "stopped"
+    return report
+
+
+def restart_safari(authorized: bool):
+    report = stop_safari(authorized)
     time.sleep(1)
     for attempt in (1, 2):
         entry = {"attempt": attempt, "returnCode": None, "timedOut": False, "stderr": ""}
@@ -184,11 +190,22 @@ def self_test():
 
         def test_authorization_precedes_every_operation(self):
             with patch.object(module.subprocess, "run") as run, patch.object(module.os, "kill") as kill:
-                for value in (False, None, 0, 1, "true", object()):
-                    with self.subTest(value=value), self.assertRaises(PermissionError):
-                        restart_safari(value)
+                for operation in (stop_safari, restart_safari):
+                    for value in (False, None, 0, 1, "true", object()):
+                        with self.subTest(operation=operation.__name__, value=value), self.assertRaises(PermissionError):
+                            operation(value)
                 run.assert_not_called()
                 kill.assert_not_called()
+
+        def test_stop_confirms_exit_without_opening_another_browser(self):
+            commands, kill = self.fixture(processes=[123, None])
+            report = stop_safari(True)
+            self.assertEqual(report["status"], "stopped")
+            self.assertTrue(report["exitConfirmed"])
+            self.assertFalse(report["opened"])
+            self.assertEqual(report["openAttempts"], [])
+            self.assert_no_open(commands)
+            kill.assert_not_called()
 
         def test_normal_quit_needs_no_signal(self):
             commands, kill = self.fixture()
