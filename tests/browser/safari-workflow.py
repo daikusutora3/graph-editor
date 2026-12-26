@@ -672,15 +672,19 @@ def run_design_guidelines_review(session):
                     session.wait("return !!document.querySelector(arguments[0])".replace(
                         "arguments[0]", json.dumps(f"[data-editor-panel={settings_panel}]")))
                     settings_geometry = panel_geometry(settings_panel)
-                    checkboxes = session.js("""return [...document.querySelectorAll(arguments[0]+' [role=checkbox]')].map(e=>({
-                        label:(e.getAttribute('aria-labelledby')||'').split(/\\s+/).map(id=>document.getElementById(id)?.textContent.trim()||'').join(' '),
-                        checked:e.getAttribute('aria-checked'),height:e.getBoundingClientRect().height}));""", f"[data-editor-panel={settings_panel}]")
-                    assert len(checkboxes) >= 2 and all(c["label"] and c["checked"] in ("true", "false") and c["height"] >= 44 for c in checkboxes), checkboxes
-                    checkbox = session.element(f"[data-editor-panel={settings_panel}] [role=checkbox]")
+                    checkbox_selector = f"[data-editor-panel={settings_panel}] [role=checkbox]"
+                    checkboxes = session.js("""return [...document.querySelectorAll(arguments[0])].map(e=>({
+                        label:(e.getAttribute('aria-label')||'').trim(),text:e.innerText.trim(),
+                        checked:e.getAttribute('aria-checked'),height:e.getBoundingClientRect().height}));""", checkbox_selector)
+                    # The mobile menu also contains the edge offset toggle from Layout.
+                    assert len(checkboxes) == (3 if settings_panel == "menu" else 2), checkboxes
+                    assert all(c["text"] and c["label"] == c["text"] and c["checked"] in ("true", "false")
+                               and c["height"] >= 44 for c in checkboxes), checkboxes
+                    checkbox = session.element(checkbox_selector)
                     session.js("arguments[0].focus();", {ELEMENT: checkbox})
                     key(" ")
-                    session.wait("return document.querySelector(arguments[0]).getAttribute('aria-checked')!==".replace(
-                        "arguments[0]", json.dumps(f"[data-editor-panel={settings_panel}] [role=checkbox]")) + json.dumps(checkboxes[0]["checked"]))
+                    toggled = "false" if checkboxes[0]["checked"] == "true" else "true"
+                    session.wait(f"return document.querySelector({json.dumps(checkbox_selector)})?.getAttribute('aria-checked')==={json.dumps(toggled)}")
                     capture("settings")
                     before_clear = session.js("return JSON.parse(localStorage.getItem('graph-editor-graph'))")
                     session.activate(session.element('[data-clear-trigger]'))
