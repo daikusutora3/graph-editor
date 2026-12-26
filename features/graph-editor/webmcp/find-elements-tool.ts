@@ -1,3 +1,4 @@
+import { createToolPage, hasValidPage, MAX_PAGE_SIZE } from "./tool-pages";
 import type { GraphEdge, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import {
@@ -17,10 +18,6 @@ import {
   edgeFilterSchema,
   resolveFilterTargets,
 } from "./element-filters";
-
-// The limit covers the complete JSON result, including revision and metadata.
-const MAX_RESULT_CHARS = 12_000;
-const MAX_PAGE_SIZE = 10;
 
 export function createFindElementsTool({
   store,
@@ -82,15 +79,7 @@ export function createFindElementsTool({
         ).length !== 1 ||
         (input.node !== undefined && !isNodeSelector(input.node)) ||
         (input.edge !== undefined && !isEdgeSelector(input.edge)) ||
-        (input.offset !== undefined &&
-          (!Number.isSafeInteger(input.offset) ||
-            (input.offset as number) < 0)) ||
-        (input.limit !== undefined &&
-          (!Number.isSafeInteger(input.limit) ||
-            (input.limit as number) < 1 ||
-            (input.limit as number) > MAX_PAGE_SIZE)) ||
-        (input.expectedRevision !== undefined &&
-          typeof input.expectedRevision !== "string")
+        !hasValidPage(input)
       ) {
         return fail(
           "invalid-input",
@@ -161,26 +150,22 @@ export function createFindElementsTool({
         );
       }
 
-      const offset = (input.offset ?? 0) as number;
-      const limit = (input.limit ?? MAX_PAGE_SIZE) as number;
-      const remaining = matches.slice(offset, offset + limit);
-      const items: Array<GraphNode | GraphEdge> = [];
-      const result = () => ({
-        ok: true,
-        revision: currentRevision,
-        kind,
-        matchCount: matches.length,
-        ...(input.edgeFilter !== undefined ? { nonNumericWeights } : {}),
+      const offset = input.offset ?? 0;
+      const limit = input.limit ?? MAX_PAGE_SIZE;
+      const page = createToolPage<GraphNode | GraphEdge>(
+        {
+          ok: true,
+          revision: currentRevision,
+          kind,
+          matchCount: matches.length,
+          ...(input.edgeFilter !== undefined ? { nonNumericWeights } : {}),
+        },
         offset,
-        nextOffset:
-          offset + items.length < matches.length ? offset + items.length : null,
-        items,
-      });
-      for (const item of remaining) {
-        items.push(item);
-        if (JSON.stringify(result()).length > MAX_RESULT_CHARS) {
-          items.pop();
-          if (!items.length) {
+        matches.length,
+      );
+      for (const item of matches.slice(offset, offset + limit)) {
+        if (!page.append(item)) {
+          if (!page.result().items.length) {
             return fail(
               "element-too-large",
               "A matching element exceeds the response limit. Its data was not returned.",
@@ -189,7 +174,7 @@ export function createFindElementsTool({
           break;
         }
       }
-      return result();
+      return page.result();
     },
   };
 }

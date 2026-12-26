@@ -176,6 +176,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "algorithmic-samples.ts",
   ],
   webmcp: [
+    "webmcp-registration.ts",
     "webmcp.ts",
     "webmcp-batch.ts",
     "webmcp-large.ts",

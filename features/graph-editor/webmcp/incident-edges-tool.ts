@@ -1,3 +1,4 @@
+import { createToolPage, hasValidPage, MAX_PAGE_SIZE } from "./tool-pages";
 import type { GraphEdge, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import {
@@ -8,9 +9,6 @@ import {
   nodeSelectorSchema,
 } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
-
-const MAX_RESULT_CHARS = 12_000;
-const MAX_PAGE_SIZE = 10;
 
 /** Inspect the actual edges touching one node without exporting the graph. */
 export function createIncidentEdgesTool({
@@ -71,15 +69,7 @@ export function createIncidentEdgesTool({
           input.direction !== "all" &&
           input.direction !== "in" &&
           input.direction !== "out") ||
-        (input.offset !== undefined &&
-          (!Number.isSafeInteger(input.offset) ||
-            (input.offset as number) < 0)) ||
-        (input.limit !== undefined &&
-          (!Number.isSafeInteger(input.limit) ||
-            (input.limit as number) < 1 ||
-            (input.limit as number) > MAX_PAGE_SIZE)) ||
-        (input.expectedRevision !== undefined &&
-          typeof input.expectedRevision !== "string")
+        !hasValidPage(input)
       ) {
         return fail(
           "invalid-input",
@@ -125,46 +115,43 @@ export function createIncidentEdgesTool({
       const nodeById = new Map<string, GraphNode>(
         graph.nodes.map((item) => [item.id, item]),
       );
-      const offset = (input.offset ?? 0) as number;
-      const limit = (input.limit ?? MAX_PAGE_SIZE) as number;
+      const offset = input.offset ?? 0;
+      const limit = input.limit ?? MAX_PAGE_SIZE;
       type IncidentEdge = Pick<
         GraphEdge,
         "id" | "source" | "target" | "weight" | "label" | "color"
       > & {
         neighbor: { id: string; label: string };
       };
-      const items: IncidentEdge[] = [];
-      const result = () => ({
-        ok: true,
-        revision: currentRevision,
-        directed: graph.settings.directed,
-        weighted: graph.settings.weighted,
-        direction,
-        matchCount: incident.length,
+      const page = createToolPage<IncidentEdge>(
+        {
+          ok: true,
+          revision: currentRevision,
+          directed: graph.settings.directed,
+          weighted: graph.settings.weighted,
+          direction,
+          matchCount: incident.length,
+        },
         offset,
-        nextOffset:
-          offset + items.length < incident.length
-            ? offset + items.length
-            : null,
-        items,
-      });
+        incident.length,
+      );
       for (const edge of incident.slice(offset, offset + limit)) {
         const neighborId = edge.source === node.id ? edge.target : edge.source;
         const neighbor = nodeById.get(neighborId);
         if (!neighbor)
           return fail("invalid-graph", "An edge refers to a missing node.");
-        items.push({
-          id: edge.id,
-          source: edge.source,
-          target: edge.target,
-          ...(edge.weight === undefined ? {} : { weight: edge.weight }),
-          ...(edge.label === undefined ? {} : { label: edge.label }),
-          ...(edge.color === undefined ? {} : { color: edge.color }),
-          neighbor: { id: neighbor.id, label: neighbor.label },
-        });
-        if (JSON.stringify(result()).length > MAX_RESULT_CHARS) {
-          items.pop();
-          if (items.length === 0)
+        if (
+          !page.append({
+            id: edge.id,
+            source: edge.source,
+            target: edge.target,
+            ...(edge.weight === undefined ? {} : { weight: edge.weight }),
+            ...(edge.label === undefined ? {} : { label: edge.label }),
+            ...(edge.color === undefined ? {} : { color: edge.color }),
+            neighbor: { id: neighbor.id, label: neighbor.label },
+          })
+        ) {
+          if (page.result().items.length === 0)
             return fail(
               "element-too-large",
               "A matching edge exceeds the response limit. Its data was not returned.",
@@ -172,7 +159,7 @@ export function createIncidentEdgesTool({
           break;
         }
       }
-      return result();
+      return page.result();
     },
   };
 }
