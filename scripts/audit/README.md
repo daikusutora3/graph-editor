@@ -14,12 +14,12 @@ Restart the preview after rebuilding to reload the CSP hashes.
 
 ### Hosted Safari
 
-Use the [Safari workflow](../../.github/workflows/safari.yml) on the disposable
-GitHub-hosted Mac. Changes to the workflow or `tests/browser/` trigger it on
-push. The default job uses Intel. If the job cannot acquire a runner, use
-**Run workflow** on the same ref and select Apple silicon. Both hosts run
-the same checks. See `environment.json` for the commit, architecture, OS and
-SafariDriver version. Diagnose failures on the runner.
+The full 78-case review runs only on manual dispatch. In GitHub Actions,
+open [Safari regression](../../.github/workflows/safari.yml), choose **Run
+workflow** and select the ref to check. The default job uses a disposable
+Intel Mac. If the job cannot acquire a runner, select Apple silicon for the
+same ref. Both hosts run the same checks. See `environment.json` for the
+commit, architecture, OS and SafariDriver version. Diagnose failures on the runner.
 Do not launch or control local Safari without the specific request and
 focus-interference authorization described in [AGENTS.md](../../AGENTS.md).
 
@@ -36,12 +36,12 @@ stops the driver, confirms that Safari exited and lets a fresh driver open
 the next session. Three consecutive timeouts without progress fail the run.
 Inspect `driverRecoveries` in `results.json`.
 
-These checks cover policy and lifecycle behavior without launching Safari.
+The regular verification job runs these quick policy and lifecycle checks
+without launching Safari.
 
 ```sh
 bun run policy:check
-python3 tests/browser/safari_runtime.py --self-test
-python3 tests/browser/safari-workflow-runtime-test.py
+bun run test safari-runtime
 ```
 
 ### Panel keyboard checks

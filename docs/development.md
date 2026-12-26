@@ -227,7 +227,9 @@ restart the server after rebuilding so CSP hashes match the new HTML.
 [Verify](../.github/workflows/verify.yml) runs `check-all` on pushes and pull
 requests. It checks public Git identities and history, installs pinned tools
 and locked dependencies, then runs `node scripts/toolchain.mjs run check:all`.
-[Safari regression](../.github/workflows/safari.yml) runs separately for pushes
-touching browser tests or its own workflow, or on manual dispatch.
+The `safari-runtime` suite in `@harness` checks Safari lifecycle behavior with
+mocks on the same Linux runner. It also checks that the hosted browser matrix
+remains a manual job. For real browser coverage, use **Run workflow** on
+[Safari regression](../.github/workflows/safari.yml).
 Both workflows have read-only repository access. Confirm deployment status
 with the hosting service before reporting a release.

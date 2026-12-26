@@ -155,6 +155,11 @@ for (const [value, status] of cases) {
       </I18nProvider>,
     );
     const input = body.match(/<textarea\b[^>]*>/)?.[0];
+    assert.match(
+      input ?? "",
+      /\bge-focus\b/,
+      "input receives invalid field styles",
+    );
     const inputId = input?.match(/\bid="([^"]+)"/)?.[1];
     assert(inputId, "graph input has a stable label target");
     assert(

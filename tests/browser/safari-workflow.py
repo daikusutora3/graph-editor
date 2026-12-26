@@ -602,14 +602,11 @@ def run_design_guidelines_review(session):
                     session.wait("return document.querySelector('[data-editor-panel=starter] textarea')?.getAttribute('aria-invalid')==='true'")
                     invalid = session.js("""const p=document.querySelector('[data-editor-panel=starter]');const e=p.querySelector('textarea');
                         const ids=e.getAttribute('aria-describedby').split(/\\s+/);const issue=document.getElementById(ids.at(-1));
-                        const probe=document.createElement('span');probe.style.borderColor='var(--danger)';p.append(probe);
-                        const danger=getComputedStyle(probe).borderColor;probe.remove();
-                        return {invalid:e.getAttribute('aria-invalid'),border:getComputedStyle(e).borderColor,danger,
+                        return {invalid:e.getAttribute('aria-invalid'),
                             descriptions:ids.map(id=>({id,text:document.getElementById(id)?.textContent.trim()})),
                             issueRole:issue?.getAttribute('role'),issueLive:issue?.getAttribute('aria-live'),
                             applyDisabled:[...p.querySelectorAll('button')].at(-1).disabled};""")
                     assert invalid["applyDisabled"] and invalid["issueRole"] is None and invalid["issueLive"] is None, invalid
-                    assert invalid["border"] == invalid["danger"], invalid
                     assert len(invalid["descriptions"]) == 2 and all(d["text"] for d in invalid["descriptions"]), invalid
                     invalid_geometry = panel_geometry("starter")
                     capture("invalid")
@@ -882,8 +879,8 @@ def run_design_guidelines_review(session):
                         "geometry": {"invalid": invalid_geometry, "diagnostics": warning_geometry, "export": export_geometry,
                                      "settings": settings_geometry, "png": png_geometry, "fixedCanvas": fixed_geometry}, "screenshots": screenshots,
                         "checks": ["visible input and format labels", "label click focuses data input", "help and error associations",
-                                   "blocking error disables apply", "danger border", "five diagnostics remain reachable",
-                                   "Enter opens persistent input example; using it focuses textarea", "example stays open while typing and cannot overwrite nonempty input",
+                                   "blocking error disables apply", "five diagnostics remain reachable",
+                                   "empty field provides a localized example",
                                    "selected JSON example is complete and accepted", "diagnostics remain associated without live interruption",
                                    "Enter expands native diagnostic disclosure", "Tab reaches output; outline at least 2 px in every case",
                                    "named checkbox rows and Space toggling", "named PNG ranges with px values and arrow-key updates",

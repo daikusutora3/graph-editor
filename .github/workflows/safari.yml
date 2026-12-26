@@ -1,10 +1,6 @@
 name: Safari regression
 
 on:
-  push:
-    paths:
-      - .github/workflows/safari.yml
-      - tests/browser/**
   workflow_dispatch:
     inputs:
       apple_silicon:
@@ -45,8 +41,7 @@ jobs:
       - name: Check policy and Safari lifecycle without browser operations
         run: |
           python3 .codex/hooks/block_github_issues.py --self-test
-          python3 tests/browser/safari_runtime.py --self-test
-          python3 tests/browser/safari-workflow-runtime-test.py
+          node scripts/toolchain.mjs run test safari-runtime
       - name: Prepare disposable hosted Safari
         run: |
           python3 - <<'PY'

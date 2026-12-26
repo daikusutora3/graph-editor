@@ -6,6 +6,13 @@ const css = readFileSync(
   "utf8",
 );
 
+// Browser snapshots can sample a frame in the middle of the color transition.
+assert.match(
+  css,
+  /\.ge-focus\[aria-invalid="true"\]\s*\{[^}]*border-color:\s*var\(--danger\)/,
+  "Invalid fields use the danger border",
+);
+
 type Channels = [red: number, green: number, blue: number];
 
 function themeBlock(theme: string) {
@@ -94,6 +101,7 @@ for (const theme of ["light", "dark"]) {
     }
     requireContrast("--text-disabled", background, 3);
     requireContrast("--control-border", background, 3);
+    requireContrast("--danger", background, 3);
     requireContrast("--control-accent", background, 3);
     requireContrast("--focus", background, 3);
   }
