@@ -4,6 +4,9 @@ The [TypeScript compute layer](../features/graph-editor/compute/) owns worker
 messages and conversion of graph data. The [Rust kernels](../rust/graph-kernels/src/)
 batch numeric work for layout, collision and obstacle checks, interactive routing
 and import. Keep graph IDs, history, DOM measurement and rendering in TypeScript.
+The [routing entry points](../rust/graph-kernels/src/routing.rs) handle Wasm
+buffers and scoring. The [geometry module](../rust/graph-kernels/src/routing/geometry.rs)
+shares curve subdivision and node distances between candidate and final routes.
 
 The [worker](../features/graph-editor/compute/graph-compute.worker.ts) receives a
 snapshot including measured node sizes. It yields between routing stages so
@@ -38,6 +41,8 @@ bun run test @compute
 Commit the generated [manifest](../features/graph-editor/compute/kernel-asset.ts)
 and [content-addressed binary](../public/wasm/) together. The
 [build script](../scripts/build-wasm.ts) replaces the previous binary.
+It hashes the Cargo manifest and lockfile, the pinned toolchain and every Rust
+file under `src/`, including nested modules and tests.
 Ordinary application builds verify the source hash, artifact hash and Wasm
 validity without compiling Rust. Run `bun run check:all` to include native tests,
 the [static export](development.md#static-build-and-headers) and release checks.

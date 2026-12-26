@@ -18,10 +18,12 @@ const generated = resolve(
   "features/graph-editor/compute/kernel-asset.ts",
 );
 const sourceFiles = [
+  "Cargo.lock",
   "Cargo.toml",
   "rust-toolchain.toml",
-  ...readdirSync(resolve(crate, "src"))
+  ...readdirSync(resolve(crate, "src"), { recursive: true, encoding: "utf8" })
     .filter((name) => name.endsWith(".rs"))
+    .map((name) => name.replaceAll("\\", "/"))
     .sort()
     .map((name) => `src/${name}`),
 ];
