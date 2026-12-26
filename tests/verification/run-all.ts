@@ -1,18 +1,21 @@
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { checkInventory, selectSuites, suites } from "./suites";
+import { checkInventory, selectSuites, suites, suiteSets } from "./suites";
 
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const list = args.includes("--list");
 
 if (args.length === 1 && args[0] === "--help") {
-  console.log(`bun run test [--list] [--json] [@group | suite ...]
-Run all suites by default. Combine names and groups to run each matching suite once.
+  console.log(`bun run test [--list] [--json] [@group | set | suite ...]
+Run all suites by default. Combine groups, sets and suite names to run each matching suite once.
 --list  Show the matching groups, names and files without running them.
 --json  Write one JSON object to stdout. Suite logs go to stderr.
 
 ${[...new Set(suites.map(({ group }) => `@${group}`))].join(" ")}
+
+Sets include the following suites
+${[...suiteSets].map(([name, members]) => `  ${name}  ${members.join(" ")}`).join("\n")}
 
 Try bun run test @tikz io`);
   process.exit(0);

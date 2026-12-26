@@ -1,6 +1,7 @@
 import { runTask } from "@/tests/fixtures/run-task";
 /* oxlint-disable no-await-in-loop -- Each comparison depends on the global kernel state from the previous step. */
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
@@ -36,6 +37,7 @@ import {
   type SampleGraphKind,
 } from "@/features/graph-editor/samples/sample-graphs";
 import { createVerification } from "../assertions";
+import { selectSuites } from "../suites";
 
 const { expect, finish } = createVerification("Rust routing");
 const bytes = readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`);
@@ -686,7 +688,10 @@ expect(
 console.log(
   JSON.stringify({ maximumNodeScoreDifference, maximumLabelScoreDifference }),
 );
-await import("../routing/edge-routing");
+// Repeat the routing contracts in this process with the Rust kernel loaded.
+for (const suite of selectSuites(["edge-routing"])) {
+  await import(resolve(suite.path));
+}
 finish();
 
 function close(a: number, b: number) {

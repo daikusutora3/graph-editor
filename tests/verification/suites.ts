@@ -1,3 +1,14 @@
+const suiteName = (file: string) => file.replace(/\.[^.]+$/, "");
+
+// A named set keeps a focused command available after splitting a suite.
+export const suiteSets = new Map<string, string[]>();
+
+function suiteSet(name: string, ...files: [string, ...string[]]) {
+  if (suiteSets.has(name)) throw new Error(`Duplicate suite set: ${name}`);
+  suiteSets.set(name, files.map(suiteName));
+  return files;
+}
+
 // Each key is a directory and an @group selector. A tuple preserves an existing short name.
 const groups: Record<string, (string | [file: string, name: string])[]> = {
   // Surface a blocked loopback port before starting expensive suites.
@@ -49,7 +60,15 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "overlap-boundary.ts",
   ],
   routing: [
-    "edge-routing.ts",
+    ...suiteSet(
+      "edge-routing",
+      "route-continuity.ts",
+      "route-obstacles.ts",
+      "route-manual.ts",
+      "route-loops.ts",
+      "route-work.ts",
+      "route-labels.ts",
+    ),
     "routing-node-height.ts",
     "loop-preparation.ts",
     "routing-hook-lifecycle.mjs",
@@ -57,11 +76,23 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "routing-parallel-spacing.mjs",
   ],
   canvas: [
-    ["cytoscape-adapter.ts", "cytoscape"],
+    ...suiteSet(
+      "cytoscape",
+      "cytoscape-elements.ts",
+      "cytoscape-routing.ts",
+      "cytoscape-hitboxes.ts",
+      "cytoscape-appearance.ts",
+    ),
     "cytoscape-ids.ts",
     ["canvas-logic.ts", "canvas"],
     "canvas-coordinates.ts",
-    "canvas-rendering.ts",
+    ...suiteSet(
+      "canvas-rendering",
+      "canvas-hitbox-updates.ts",
+      "canvas-hitbox-geometry.ts",
+      "canvas-render-geometry.ts",
+      "canvas-paint.ts",
+    ),
     "canvas-lifecycle.mjs",
     "drag-preview.mjs",
     "canvas-resize.mjs",
@@ -91,7 +122,15 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
   ],
   io: [
     "screenshot-lifecycle.mjs",
-    ["io-contracts.ts", "io"],
+    ...suiteSet(
+      "io",
+      "import-source-contracts.ts",
+      "export-roundtrip.ts",
+      "import-detection.ts",
+      "import-validation.ts",
+      "import-limits.ts",
+      "matrix-import.ts",
+    ),
     "import-text-contracts.ts",
     "import-source-reuse.mjs",
     "starter-import-guard.mjs",
@@ -118,7 +157,13 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "sample-gallery-load.mjs",
     "sample-gallery-boundary.mjs",
     "sample-gallery-controls.mjs",
-    "sample-preview.ts",
+    ...suiteSet(
+      "sample-preview",
+      "sample-preview-bounds.ts",
+      "sample-preview-fit.ts",
+      "sample-preview-paths.ts",
+      "sample-preview-paint.ts",
+    ),
     "sample-parameters.ts",
     "algorithmic-samples.ts",
   ],
@@ -151,9 +196,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
 export const suites = Object.entries(groups).flatMap(([group, files]) =>
   files.map((entry) => {
     const [file, name] =
-      typeof entry === "string"
-        ? [entry, entry.replace(/\.[^.]+$/, "")]
-        : entry;
+      typeof entry === "string" ? [entry, suiteName(entry)] : entry;
     return { group, name, path: `tests/verification/${group}/${file}` };
   }),
 );
@@ -167,7 +210,8 @@ export function checkInventory(files: string[], registered = suites) {
     supportFiles.map((file) => `tests/verification/${file}`),
   );
   for (const { name, path } of registered) {
-    if (names.has(name)) throw new Error(`Duplicate suite name: ${name}`);
+    if (names.has(name) || suiteSets.has(name))
+      throw new Error(`Duplicate suite name: ${name}`);
     if (paths.has(path))
       throw new Error(`Duplicate verification file: ${path}`);
     names.add(name);
@@ -190,7 +234,9 @@ export function checkInventory(files: string[], registered = suites) {
 export function selectSuites(args: string[]) {
   const selectors = args.filter((arg) => arg !== "--list" && arg !== "--json");
   if (!selectors.length) return suites;
-  const requested = new Set(selectors);
+  const requested = new Set(
+    selectors.flatMap((selector) => suiteSets.get(selector) ?? [selector]),
+  );
   const matches = suites.filter(
     ({ group, name }) => requested.has(`@${group}`) || requested.has(name),
   );
@@ -200,7 +246,7 @@ export function selectSuites(args: string[]) {
   }
   if (requested.size) {
     throw new Error(
-      `Unknown suite or group: ${[...requested].join(", ")}. Run bun run test --list for valid selectors.`,
+      `Unknown suite or group: ${[...requested].join(", ")}. Use bun run test --help for sets and --list for individual suites.`,
     );
   }
   return matches;

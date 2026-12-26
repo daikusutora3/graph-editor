@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
-import { checkInventory, selectSuites, suites } from "../suites";
+import { checkInventory, selectSuites, suites, suiteSets } from "../suites";
 
 const dir = "tests/verification";
 const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).map(
@@ -42,6 +42,22 @@ for (const { group, path } of suites) {
   );
 }
 assert.equal(selectSuites([]), suites);
+assert.throws(
+  () =>
+    checkInventory(files, [{ ...suites[0], name: "io" }, ...suites.slice(1)]),
+  /Duplicate suite name/,
+);
+for (const [name, members] of suiteSets) {
+  const selected = selectSuites([name]);
+  assert.deepEqual(
+    selected.map((suite) => suite.name),
+    members,
+  );
+  assert.deepEqual(selectSuites([...members, name, name]), selected);
+  const group = `@${selected[0]!.group}`;
+  assert.deepEqual(selectSuites([name, group]), selectSuites([group]));
+}
+assert.ok(selectSuites(["io"]).some(({ name }) => name === "export-roundtrip"));
 assert.deepEqual(
   selectSuites(["core", "@tikz", "tikz", "core"]),
   suites.filter(({ group, name }) => name === "core" || group === "tikz"),

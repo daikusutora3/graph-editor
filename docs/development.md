@@ -127,9 +127,13 @@ used only by tests under `tests/fixtures/`.
 ## Choose checks for the change
 
 [`package.json`](../package.json) defines the commands. The
-[runner](../tests/verification/run-all.ts) accepts exact suite names and
-`@group` selectors. It runs the union once in registry order, each suite in its
-own Bun process. Unknown selectors stop the run before any suite starts.
+[runner](../tests/verification/run-all.ts) accepts suite names, named sets and
+`@group` selectors. For example, `bun run test import-detection` checks format
+detection alone, `bun run test io` checks import and export contracts, and
+`bun run test @io` adds the rest of the I/O directory. Use `--help` to see
+the members of each set. The runner executes each matching suite once in
+registry order, in its own Bun process. Unknown selectors stop the run
+before any suite starts.
 
 ```bash
 bun run test --help

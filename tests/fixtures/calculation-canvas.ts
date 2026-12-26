@@ -26,7 +26,7 @@ export function createCalculationCanvas(
     styleEnabled: true,
 
     layout: { name: "preset", fit: false },
-    elements: definitions(graph, edgeRoutingMeta),
+    elements: calculationElements(graph, edgeRoutingMeta),
     style: [
       { selector: "node", style: { width: 48, height: 48, shape: "ellipse" } },
       {
@@ -96,7 +96,7 @@ export function createCalculationCanvas(
   return { cy, renderer };
 }
 
-function definitions(
+export function calculationElements(
   graph: GraphModel,
   edgeRoutingMeta?: ReadonlyMap<string, EdgeRoutingMeta>,
 ) {
