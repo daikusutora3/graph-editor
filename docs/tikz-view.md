@@ -13,6 +13,8 @@
 | 新しいコード | まだコードがないグラフを書き起こす。「書き出し」も同じ処理を使い、編集したコードがあれば、そのコードを書き出す | `tikz-write.ts`                                       |
 | 入力の途中   | 入力中に図が変わったら、行ごとに両方の変更を合わせる                                                           | `tikz-draft.ts`                                       |
 
+- 読み取りの入口は `tikz-parse.ts` です。[parse](../features/graph-editor/io/tikz/parse/) では、文と繰り返しを `body.ts`、パスを `path.ts`、座標を `points.ts`、頂点と辺への変換を `elements.ts` が扱います。エラーや注意の表示位置は `diagnostics.ts` が決めます。
+- 部分更新の入口は `tikz-patch.ts` です。[patch](../features/graph-editor/io/tikz/patch/) では、文の分割と移動を `statements.ts`、名前の衝突を `names.ts`、頂点と辺の変更を `elements.ts` が扱います。`finish.ts` が更新後のコードを読み直します。
 - 状態は `shell/state/tikz-atoms.ts`、反映と保存のタイミングは `workflows/tikz/use-tikz-session.ts`、画面は `ui/tikz/` にあります。
 - 「読み込み」は `io/import-tikz.ts` で同じ読み取りを使い、コードをそのまま渡します。次にコードを開くと、書かれたとおりに出ます。
 - 図の自動の曲げとコードの線が違う辺は、曲げを固定してコードに合わせます（`pinTikzShapes`）。
