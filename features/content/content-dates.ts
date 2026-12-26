@@ -23,6 +23,7 @@ const GUIDE_CONTENT_PATHS = [
   "features/content/guide",
   "features/graph-editor/io/import-examples.ts",
   "features/graph-editor/i18n/messages.ts",
+  "features/graph-editor/i18n/messages",
 ];
 
 function lastCommitDate(paths: string[]): Date {
@@ -46,6 +47,7 @@ export const ARTICLES_LAST_MODIFIED = lastCommitDate([
   ...SHARED_CONTENT_PATHS,
   "features/content/articles",
   "features/content/guide/guide-content.ts",
+  "features/content/guide/copy",
   "features/graph-editor/samples/article-examples.ts",
   "public/articles",
 ]);
