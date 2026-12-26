@@ -1,5 +1,7 @@
 import importlib.util
+import io
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -18,6 +20,7 @@ workflow = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = workflow
 spec.loader.exec_module(workflow)
 REAL_SESSION = workflow.Session
+HOSTED = {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"}
 REAL_CHECKPOINT_REVIEWS = {
     "design-guidelines": workflow.run_design_guidelines_review,
     "editor-workflow": workflow.run_editor_review,
@@ -30,6 +33,14 @@ def case_result(stage, index):
     if stage in workflow.CASE_KEY_FIELDS:
         result.update(zip(workflow.CASE_KEY_FIELDS[stage], workflow.EXPECTED_CASE_KEYS[stage][index]))
     return result
+
+
+def session_error(message="The session timed out while connecting to a Safari instance.",
+                  code="session not created", status=500):
+    body = json.dumps({"value": {"error": code, "message": message}}).encode()
+    return workflow.urllib.error.HTTPError(
+        workflow.DRIVER + "/session", status, "Driver error", {}, io.BytesIO(body),
+    )
 
 
 class FakeDriver:
@@ -710,6 +721,65 @@ class WorkflowRuntimeTests(unittest.TestCase):
                 with self.assertRaises(workflow.DriverTimeoutError):
                     REAL_SESSION.request(method, "/session/mock/url", {} if method == "POST" else None)
                 self.assertEqual(urlopen.call_count, 1)
+
+    @patch.dict(os.environ, HOSTED)
+    def test_hosted_session_timeout_replaces_driver_before_first_case(self):
+        fixture = self.fixture(authorized=True)
+        fake_session = workflow.Session
+
+        def create_session():
+            if len(fixture["drivers"]) == 1:
+                return REAL_SESSION()
+            return fake_session()
+
+        with patch.object(workflow, "Session", side_effect=create_session), patch.object(
+            workflow.urllib.request, "urlopen", side_effect=session_error(),
+        ) as request:
+            workflow.main()
+        request.assert_called_once()
+        self.assertEqual(len(fixture["drivers"]), 2)
+        self.assertEqual(fixture["drivers"][0].signals, ["terminate"])
+        summary = self.read(fixture, "results.json")
+        self.assertEqual(summary["driverRecoveries"][0]["stage"], "feedback-preflight")
+        self.assertEqual(summary["status"], "passed")
+        self.assertEqual(len(summary["results"]), 78)
+        self.assertTrue(self.read(fixture, "cleanup.json")["sessionClosed"])
+
+    @patch.dict(os.environ, HOSTED)
+    def test_repeated_hosted_session_timeouts_stop_after_three_fresh_drivers(self):
+        fixture = self.fixture(authorized=True)
+        with patch.object(workflow, "Session", REAL_SESSION), patch.object(
+            workflow.urllib.request, "urlopen", side_effect=[session_error() for _ in range(3)],
+        ) as request:
+            with self.assertRaises(workflow.DriverTimeoutError):
+                workflow.main()
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual([driver.signals for driver in fixture["drivers"]], [["terminate"]] * 3)
+        summary = self.read(fixture, "results.json")
+        self.assertEqual(summary["status"], "failed_or_blocked")
+        self.assertEqual(summary["results"], [])
+        self.assertEqual(summary["driverRecoveries"][-1]["status"], "not-retried")
+        self.assertTrue(self.read(fixture, "cleanup.json")["driverStopped"])
+
+    def test_session_recovery_excludes_other_errors_commands_and_local_runs(self):
+        for authorized, runner, path, error in [
+            (False, "github-hosted", "/session", session_error()),
+            (True, "self-hosted", "/session", session_error()),
+            (True, "github-hosted", "/session/mock/actions", session_error()),
+            (True, "github-hosted", "/session", session_error("Automation is disabled")),
+            (True, "github-hosted", "/session", session_error(code="unknown error")),
+            (True, "github-hosted", "/session", session_error(status=503)),
+        ]:
+            with self.subTest(runner=runner, path=path, error=error), patch.dict(
+                os.environ, {**HOSTED, "RUNNER_ENVIRONMENT": runner},
+            ), patch.object(workflow, "NATIVE_ACTIVATION_AUTHORIZED", authorized), patch.object(
+                workflow.urllib.request, "urlopen", side_effect=error,
+            ) as request:
+                with self.assertRaises(RuntimeError) as raised:
+                    REAL_SESSION.request("POST", path, {})
+                self.assertNotIsInstance(raised.exception, workflow.DriverTimeoutError)
+                self.assertIs(raised.exception.__cause__, error)
+                request.assert_called_once()
 
     def test_failed_session_latches_timeout_without_further_http(self):
         session = REAL_SESSION.__new__(REAL_SESSION)

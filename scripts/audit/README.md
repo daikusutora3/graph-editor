@@ -28,6 +28,10 @@ probe and three trusted Shift+ArrowDown sequences. Confirm matching run IDs,
 session closure and driver shutdown. Artifacts include screenshots, exports
 and failure diagnostics. Preserve the evidence before it expires.
 
+If SafariDriver reports a connection timeout while creating a hosted session,
+the runner stops the driver and starts fresh. Three consecutive timeouts
+without progress fail the run. Inspect `driverRecoveries` in `results.json`.
+
 These checks cover policy and lifecycle behavior without launching Safari.
 
 ```sh

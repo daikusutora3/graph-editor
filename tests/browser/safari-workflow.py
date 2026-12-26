@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -70,6 +71,21 @@ def _case_completed(stage, case):
 
 class DriverTimeoutError(RuntimeError):
     pass
+
+
+def _hosted_session_timeout(method, path, status, body):
+    if not (NATIVE_ACTIVATION_AUTHORIZED
+            and os.environ.get("GITHUB_ACTIONS") == "true"
+            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            and (method, path, status) == ("POST", "/session", 500)):
+        return False
+    try:
+        value = json.loads(body)["value"]
+    except (ValueError, KeyError, TypeError):
+        return False
+    return (isinstance(value, dict) and value.get("error") == "session not created"
+            and isinstance(value.get("message"), str)
+            and "timed out while connecting to a Safari instance" in value["message"])
 
 
 def approved(url):
@@ -217,14 +233,21 @@ class Session:
             with urllib.request.urlopen(request, timeout=40) as response:
                 result = json.load(response)
         except urllib.error.HTTPError as error:
-            raise RuntimeError(error.read().decode()) from error
+            body = error.read().decode()
+            if not _hosted_session_timeout(method, path, error.code, body):
+                raise RuntimeError(body) from error
         except (TimeoutError, socket.timeout) as error:
             raise DriverTimeoutError(f"Safari driver timed out: {method} {path}") from error
-        value = result.get("value")
-        if isinstance(value, dict) and "error" in value:
-            raise RuntimeError(json.dumps(value))
-        time.sleep(0.02)
-        return value
+        else:
+            value = result.get("value")
+            if isinstance(value, dict) and "error" in value:
+                raise RuntimeError(json.dumps(value))
+            time.sleep(0.02)
+            return value
+        # SafariDriver can report its own connection timeout before urlopen times
+        # out. Raise outside the handler so _substantive_exception sees a single
+        # timeout. The stage loop stops the driver before creating a new session.
+        raise DriverTimeoutError(f"Safari session startup timed out (HTTP 500): {body}")
 
     def command(self, method, path, data=None, check=True):
         if self.transport_error is not None:
