@@ -109,7 +109,12 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     ),
     "canvas-lifecycle.mjs",
     "drag-preview.mjs",
-    "canvas-resize.mjs",
+    ...suiteSet(
+      "canvas-resize",
+      "canvas-repaint.mjs",
+      "canvas-viewport-fit.mjs",
+      "canvas-resize-lifecycle.mjs",
+    ),
     "canvas-view.ts",
     "canvas-hit-areas.ts",
     "canvas-gestures.ts",
