@@ -13,6 +13,11 @@ export function installHookHarness() {
     useCallback: (callback, deps) => currentHarness.memo(() => callback, deps),
     useEffect: (effect, deps) => currentHarness.effect(effect, deps),
     useLayoutEffect: (effect, deps) => currentHarness.effect(effect, deps),
+    useEffectEvent: (callback) => {
+      const latest = currentHarness.ref(callback);
+      latest.current = callback;
+      return (...args) => latest.current(...args);
+    },
     useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
   }));
 

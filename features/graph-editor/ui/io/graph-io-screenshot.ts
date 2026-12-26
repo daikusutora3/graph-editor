@@ -1,41 +1,35 @@
 "use client";
 
-import {
-  EXPORT_BACKGROUND_COLORS,
-  IMAGE_EXPORT_ERROR,
-} from "../../adapters/cytoscape/graph-canvas-viewport";
+import { IMAGE_EXPORT_ERROR } from "../../adapters/cytoscape/graph-canvas-viewport";
 import { useEffect, useMemo, useRef, useState } from "react";
-
 import {
   useGraphCanvasApi,
   useGraphCanvasExportScaleSignature,
   useGraphCanvasViewportSignature,
 } from "../../canvas/GraphCanvasProvider";
-import {
-  downloadBlob,
-  ensurePngBlob,
-  formatTimestamp,
-} from "../../adapters/browser/file-actions";
 import { useI18n } from "../../i18n/I18nProvider";
-import type {
-  PngExportBackground,
-  PngExportScope,
-  ScreenshotCopyState,
-  ScreenshotDownloadState,
-  ScreenshotPreview,
+import {
+  type PngExportBackground,
+  type PngExportScope,
+  type ScreenshotCopyState,
+  type ScreenshotDownloadState,
+  DEFAULT_PADDING_PX,
+  DEFAULT_LONG_EDGE_PX,
 } from "./graph-io-types";
-import { DEFAULT_PADDING_PX, DEFAULT_LONG_EDGE_PX } from "./graph-io-types";
 import {
   clampLongEdgePx,
   clampPaddingPx,
-  clampPaddingPxForLongEdge,
-  createEmptyScreenshotPreview,
   makeScreenshotInputKey,
-  resolvePngCanvasLayout,
+  isCanvasTooSmall,
 } from "./graph-io-screenshot-state";
 import type { ThemeMode } from "@/lib/theme";
-import { useDebouncedValue } from "../hooks/use-debounced-value";
 import { useScreenshotAction } from "./graph-io-screenshot-action";
+import { useScreenshotPreview } from "./use-screenshot-preview";
+import {
+  createScreenshotBlob,
+  downloadScreenshot,
+} from "./graph-io-screenshot-blob";
+import { writePngBlobToClipboard } from "../../adapters/browser/png-clipboard";
 
 type GraphIOScreenshotOptions = {
   graphRevision: number;
@@ -51,21 +45,12 @@ export function useGraphIOScreenshot({
   theme,
 }: GraphIOScreenshotOptions) {
   const { messages } = useI18n();
-  const [previewMessage, setPreviewMessage] = useState({
-    inputKey: "",
-    message: "",
-  });
   const [transparent, setTransparent] = useState(false);
   const [longEdgePx, setLongEdgePxState] = useState(DEFAULT_LONG_EDGE_PX);
   const [canvasWidthPx, setCanvasWidthPx] = useState(1920);
   const [canvasHeightPx, setCanvasHeightPx] = useState(1080);
   const [paddingPx, setPaddingPxState] = useState(DEFAULT_PADDING_PX);
   const [scope, setScopeState] = useState<PngExportScope>("full");
-  const [preview, setPreview] = useState<ScreenshotPreview>(
-    createEmptyScreenshotPreview,
-  );
-  const previewUrlRef = useRef("");
-  const previewRequestRef = useRef(0);
   const mountedRef = useRef(true);
   const { exportPng } = useGraphCanvasApi();
   const exportScaleSignature = useGraphCanvasExportScaleSignature(
@@ -105,14 +90,18 @@ export function useGraphIOScreenshot({
       viewportSignature,
     ],
   );
-  const debouncedPreviewInput = useDebouncedValue(currentPreviewInput, 150);
   const currentPreviewInputKey = useMemo(
     () => makeScreenshotInputKey(currentPreviewInput),
     [currentPreviewInput],
   );
-  const debouncedPreviewInputKey = useMemo(
-    () => makeScreenshotInputKey(debouncedPreviewInput),
-    [debouncedPreviewInput],
+  const { preview, canvasTooSmall, clearPreviewMessage } = useScreenshotPreview(
+    {
+      input: currentPreviewInput,
+      inputKey: currentPreviewInputKey,
+      enabled: previewEnabled,
+      exportPng,
+      isGraphEmpty,
+    },
   );
   const copyAction = useScreenshotAction<
     Exclude<ScreenshotCopyState, "copying">
@@ -129,176 +118,20 @@ export function useGraphIOScreenshot({
   const copyMessage = copyAction.message;
   const downloadMessage =
     downloadAction.message ||
-    (previewMessage.inputKey === currentPreviewInputKey
-      ? previewMessage.message
-      : "");
-  const visiblePreview = isGraphEmpty
-    ? createEmptyScreenshotPreview()
-    : preview;
-  const previewStale = visiblePreview.inputKey !== currentPreviewInputKey;
-
-  const previewReadyToRefresh =
-    currentPreviewInputKey === debouncedPreviewInputKey &&
-    (previewStale || visiblePreview.state !== "ready");
+    (canvasTooSmall ? messages.screenshot.canvasTooSmall : "");
 
   const resetFeedback = () => {
     copyAction.resetFeedback();
     downloadAction.resetFeedback();
-    setPreviewMessage({ inputKey: "", message: "" });
+    clearPreviewMessage();
   };
-
-  const createBlob = async (
-    {
-      background: exportBackground,
-      canvasHeightPx: exportCanvasHeightPx,
-      canvasWidthPx: exportCanvasWidthPx,
-      longEdgePx: exportLongEdgePx,
-      paddingPx: exportPaddingPx,
-      scope: exportScope,
-    }: {
-      background: PngExportBackground;
-      canvasHeightPx: number;
-      canvasWidthPx: number;
-      longEdgePx: number;
-      paddingPx: number;
-      scope: PngExportScope;
-    },
-    signal?: AbortSignal,
-  ) => {
-    signal?.throwIfAborted();
-    if (isGraphEmpty) {
-      throw new Error(IMAGE_EXPORT_ERROR.emptyGraph);
-    }
-
-    const safePaddingPx =
-      exportScope === "full"
-        ? clampPaddingPxForLongEdge(exportPaddingPx, exportLongEdgePx)
-        : clampPaddingPx(exportPaddingPx);
-    const contentLongEdgePx = Math.max(1, exportLongEdgePx - safePaddingPx * 2);
-    const sizeOptions =
-      exportScope === "full"
-        ? { maxHeight: contentLongEdgePx, maxWidth: contentLongEdgePx }
-        : {};
-
-    const blob = await exportPng({
-      scope: exportScope,
-      background: exportBackground,
-      ...sizeOptions,
-      includeSelection: false,
-      signal,
-    });
-    signal?.throwIfAborted();
-    return addPngPadding(
-      ensurePngBlob(blob),
-      {
-        background: exportBackground,
-        paddingPx: safePaddingPx,
-        targetWidthPx:
-          exportScope === "natural-fixed" ? exportCanvasWidthPx : undefined,
-        targetHeightPx:
-          exportScope === "natural-fixed" ? exportCanvasHeightPx : undefined,
-      },
-      signal,
-    );
-  };
-
-  function clearPreview() {
-    previewRequestRef.current += 1;
-    revokePreviewUrl();
-    setPreview(createEmptyScreenshotPreview());
-  }
-
-  function revokePreviewUrl() {
-    if (!previewUrlRef.current) {
-      return;
-    }
-
-    URL.revokeObjectURL(previewUrlRef.current);
-    previewUrlRef.current = "";
-  }
-
-  async function refreshPreview(signal: AbortSignal) {
-    const inputKey = debouncedPreviewInputKey;
-    const requestId = previewRequestRef.current + 1;
-    previewRequestRef.current = requestId;
-
-    if (isGraphEmpty) {
-      clearPreview();
-      return;
-    }
-
-    setPreview((currentPreview) =>
-      currentPreview.state === "ready" && currentPreview.url
-        ? currentPreview
-        : {
-            height: null,
-            inputKey,
-            state: "loading",
-            url: "",
-            width: null,
-          },
-    );
-
-    let objectUrl = "";
-    try {
-      const blob = await createBlob(debouncedPreviewInput, signal);
-      signal.throwIfAborted();
-      objectUrl = URL.createObjectURL(blob);
-      const { height, width } = await readImageDimensions(objectUrl, signal);
-
-      if (
-        signal.aborted ||
-        !mountedRef.current ||
-        previewRequestRef.current !== requestId
-      ) {
-        return;
-      }
-
-      revokePreviewUrl();
-      previewUrlRef.current = objectUrl;
-      setPreviewMessage({ inputKey: "", message: "" });
-      setPreview({
-        height,
-        inputKey,
-        state: "ready",
-        url: objectUrl,
-        width,
-      });
-
-      objectUrl = "";
-    } catch (error) {
-      if (signal.aborted || !mountedRef.current) return;
-      console.warn("Screenshot preview failed", error);
-      if (previewRequestRef.current === requestId) {
-        if (
-          error instanceof Error &&
-          error.message === "image-export:canvas-too-small"
-        ) {
-          setPreviewMessage({
-            inputKey,
-            message: messages.screenshot.canvasTooSmall,
-          });
-        }
-        revokePreviewUrl();
-        setPreview({
-          height: null,
-          inputKey,
-          state: "failed",
-          url: "",
-          width: null,
-        });
-      }
-    } finally {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    }
-  }
 
   const copy = () => {
     if (isGraphEmpty) return;
     const ticket = copyAction.begin();
     if (!ticket) return;
     downloadAction.clearFeedback();
-    const pngBlobPromise = createBlob(currentPreviewInput);
+    const pngBlobPromise = createScreenshotBlob(exportPng, currentPreviewInput);
 
     const markFailed = (message: string) => {
       if (mountedRef.current) console.warn("Screenshot copy failed", message);
@@ -313,10 +146,7 @@ export function useGraphIOScreenshot({
         console.warn("Clipboard image write failed", error);
         try {
           const pngBlob = await pngBlobPromise;
-          downloadBlob(
-            pngBlob,
-            `graph-editor-${formatTimestamp(new Date())}.png`,
-          );
+          downloadScreenshot(pngBlob);
           copyAction.finish(
             ticket,
             "saved",
@@ -325,8 +155,7 @@ export function useGraphIOScreenshot({
         } catch (downloadError) {
           console.warn("Fallback screenshot download failed", downloadError);
           markFailed(
-            downloadError instanceof Error &&
-              downloadError.message === "image-export:canvas-too-small"
+            isCanvasTooSmall(downloadError)
               ? messages.screenshot.canvasTooSmall
               : messages.screenshot.copyFailed,
           );
@@ -342,7 +171,7 @@ export function useGraphIOScreenshot({
     const ticket = downloadAction.begin();
     if (!ticket) return;
     copyAction.clearFeedback();
-    setPreviewMessage({ inputKey: "", message: "" });
+    clearPreviewMessage();
 
     const markFailed = (message: string) => {
       if (mountedRef.current)
@@ -352,10 +181,7 @@ export function useGraphIOScreenshot({
 
     const saveBlob = (pngBlob: Blob) => {
       try {
-        downloadBlob(
-          pngBlob,
-          `graph-editor-${formatTimestamp(new Date())}.png`,
-        );
+        downloadScreenshot(pngBlob);
         downloadAction.finish(ticket, "saved");
       } catch (error) {
         console.warn("PNG download failed", error);
@@ -363,15 +189,14 @@ export function useGraphIOScreenshot({
       }
     };
 
-    void createBlob(currentPreviewInput)
+    void createScreenshotBlob(exportPng, currentPreviewInput)
       .then(saveBlob)
       .catch((error) =>
         markFailed(
           error instanceof Error &&
             error.message === IMAGE_EXPORT_ERROR.emptyGraph
             ? messages.screenshot.emptyGraph
-            : error instanceof Error &&
-                error.message === "image-export:canvas-too-small"
+            : isCanvasTooSmall(error)
               ? messages.screenshot.canvasTooSmall
               : messages.screenshot.downloadFailed,
         ),
@@ -412,31 +237,8 @@ export function useGraphIOScreenshot({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      previewRequestRef.current += 1;
-      revokePreviewUrl();
     };
   }, []);
-
-  useEffect(() => {
-    if (isGraphEmpty) {
-      clearPreview();
-      return;
-    }
-    if (!previewEnabled || !previewReadyToRefresh) {
-      return;
-    }
-
-    const controller = new AbortController();
-    void refreshPreview(controller.signal);
-    return () => controller.abort();
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    currentPreviewInputKey,
-    debouncedPreviewInputKey,
-    isGraphEmpty,
-    previewEnabled,
-  ]);
 
   return {
     canvasHeightPx,
@@ -450,7 +252,7 @@ export function useGraphIOScreenshot({
     effectiveBackground,
     longEdgePx,
     paddingPx,
-    preview: visiblePreview,
+    preview,
     scope,
     setBackground,
     setCanvasHeightPx: setCanvasHeight,
@@ -460,172 +262,4 @@ export function useGraphIOScreenshot({
     setScope,
     solidBackground,
   };
-}
-
-function readImageDimensions(url: string, signal?: AbortSignal) {
-  return new Promise<{ height: number; width: number }>((resolve, reject) => {
-    const image = new Image();
-    const cleanup = () => {
-      signal?.removeEventListener("abort", onAbort);
-      image.onload = null;
-      image.onerror = null;
-    };
-    const onAbort = () => {
-      cleanup();
-      image.src = "";
-      reject(signal?.reason);
-    };
-    if (signal?.aborted) {
-      onAbort();
-      return;
-    }
-    signal?.addEventListener("abort", onAbort, { once: true });
-    image.onload = () => {
-      cleanup();
-      resolve({
-        height: image.naturalHeight,
-        width: image.naturalWidth,
-      });
-    };
-    image.onerror = () => {
-      cleanup();
-      reject(new Error("Could not read PNG dimensions"));
-    };
-    image.src = url;
-  });
-}
-
-async function addPngPadding(
-  blob: Blob,
-  {
-    background,
-    paddingPx,
-    targetHeightPx,
-    targetWidthPx,
-  }: {
-    background: PngExportBackground;
-    paddingPx: number;
-    targetHeightPx?: number;
-    targetWidthPx?: number;
-  },
-  signal?: AbortSignal,
-) {
-  signal?.throwIfAborted();
-  if (paddingPx === 0 && !targetWidthPx && !targetHeightPx) {
-    return blob;
-  }
-
-  const image = await createImageBitmap(blob);
-  let canvas: HTMLCanvasElement;
-  try {
-    signal?.throwIfAborted();
-    const layout = resolvePngCanvasLayout(
-      image.width,
-      image.height,
-      paddingPx,
-      targetWidthPx,
-      targetHeightPx,
-    );
-    canvas = document.createElement("canvas");
-    canvas.width = layout.width;
-    canvas.height = layout.height;
-
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Could not prepare padded PNG");
-
-    if (background !== "transparent") {
-      context.fillStyle = EXPORT_BACKGROUND_COLORS[background];
-      context.fillRect(0, 0, canvas.width, canvas.height);
-    }
-
-    context.drawImage(image, layout.x, layout.y);
-  } finally {
-    image.close();
-  }
-
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((paddedBlob) => {
-      if (signal?.aborted) {
-        reject(signal.reason);
-        return;
-      }
-      if (paddedBlob) {
-        resolve(paddedBlob);
-        return;
-      }
-
-      reject(new Error("Could not create padded PNG"));
-    }, "image/png");
-  });
-}
-
-async function writePngBlobToClipboard(pngBlobPromise: Promise<Blob>) {
-  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
-    throw new DOMException(
-      "Clipboard image write is unavailable",
-      "NotAllowedError",
-    );
-  }
-
-  const itemData: Record<string, Blob | Promise<Blob | string> | string> = {
-    "image/png": pngBlobPromise,
-  };
-  const ClipboardItemClass = ClipboardItem as typeof ClipboardItem & {
-    supports?: (type: string) => boolean;
-  };
-
-  if (ClipboardItemClass.supports?.("text/html")) {
-    itemData["text/html"] = pngBlobPromise.then(createClipboardImageHtml);
-  }
-
-  await navigator.clipboard.write([
-    new ClipboardItemClass(itemData, { presentationStyle: "inline" }),
-  ]);
-}
-
-async function createClipboardImageHtml(blob: Blob) {
-  const [dataUrl, dimensions] = await Promise.all([
-    readBlobAsDataUrl(blob),
-    readBlobDimensions(blob),
-  ]);
-
-  return [
-    `<img src="${escapeHtmlAttribute(dataUrl)}"`,
-    `width="${dimensions.width}"`,
-    `height="${dimensions.height}"`,
-    `style="width:${dimensions.width}px;height:${dimensions.height}px"`,
-    `alt="">`,
-  ].join(" ");
-}
-
-function readBlobAsDataUrl(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-        return;
-      }
-
-      reject(new Error("Could not prepare clipboard image HTML"));
-    };
-    reader.onerror = () =>
-      reject(reader.error ?? new Error("Could not read PNG for clipboard"));
-    reader.readAsDataURL(blob);
-  });
-}
-
-async function readBlobDimensions(blob: Blob) {
-  const image = await createImageBitmap(blob);
-  const dimensions = {
-    height: image.height,
-    width: image.width,
-  };
-  image.close();
-
-  return dimensions;
-}
-
-function escapeHtmlAttribute(value: string) {
-  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 }

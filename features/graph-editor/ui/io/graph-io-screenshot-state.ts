@@ -13,7 +13,7 @@ import {
   MIN_PADDING_PX,
 } from "./graph-io-types";
 
-type ScreenshotPreviewInput = {
+export type ScreenshotPreviewInput = {
   background: PngExportBackground;
   canvasHeightPx?: number;
   canvasWidthPx?: number;
@@ -92,6 +92,12 @@ export function clampPaddingPxForLongEdge(
   return Math.min(paddingPx, Math.max(0, Math.floor((longEdgePx - 1) / 2)));
 }
 
+const CANVAS_TOO_SMALL = "image-export:canvas-too-small";
+
+export function isCanvasTooSmall(error: unknown) {
+  return error instanceof Error && error.message === CANVAS_TOO_SMALL;
+}
+
 export function resolvePngCanvasLayout(
   imageWidth: number,
   imageHeight: number,
@@ -105,7 +111,7 @@ export function resolvePngCanvasLayout(
     (targetWidthPx != null && targetWidthPx < minimumWidth) ||
     (targetHeightPx != null && targetHeightPx < minimumHeight)
   ) {
-    throw new Error("image-export:canvas-too-small");
+    throw new Error(CANVAS_TOO_SMALL);
   }
   const width = targetWidthPx ?? minimumWidth;
   const height = targetHeightPx ?? minimumHeight;
