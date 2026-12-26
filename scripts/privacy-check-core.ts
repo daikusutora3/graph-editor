@@ -3,7 +3,7 @@ export type PrivacyFinding = {
   source: string;
 };
 
-export type PushUpdate = {
+type PushUpdate = {
   localOid: string;
   localRef: string;
   remoteOid: string;

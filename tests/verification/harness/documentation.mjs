@@ -43,7 +43,15 @@ function brokenLink(file, href) {
 }
 
 // Check references only. Never execute commands or request external links.
-function checkCommands(code) {
+function checkReferences(code) {
+  // Check literal repository paths in prose, skipping globs and placeholders.
+  if (
+    /^(?:app|components|docs|features|lib|public|scripts|tests)\/[^\s<>{}*]+$/.test(
+      code,
+    ) &&
+    !existsSync(code)
+  )
+    return `missing repository path ${code}`;
   for (const line of code.split(/\n|&&/)) {
     const path = line.match(
       /\b(?:bun(?: run)?|node|python3) ((?:scripts|tests)\/\S+)/,
@@ -75,22 +83,32 @@ assert.equal(
   true,
 );
 assert.match(
-  checkCommands("bun run missing-command"),
+  checkReferences("bun run missing-command"),
   /unknown package script/,
 );
 assert.match(
-  checkCommands("node scripts/toolchain.mjs run test @typo"),
+  checkReferences("node scripts/toolchain.mjs run test @typo"),
   /Unknown suite/,
 );
-assert.match(checkCommands("bun run test --typo"), /Unknown suite/);
+assert.match(checkReferences("bun run test --typo"), /Unknown suite/);
 assert.match(
-  checkCommands("bun tests/verification/missing.ts"),
+  checkReferences("bun tests/verification/missing.ts"),
   /missing script file/,
 );
+assert.match(
+  checkReferences("tests/benchmarks/missing.ts"),
+  /missing repository path/,
+);
+assert.equal(checkReferences("tests/verification/<group>/"), null);
+
+for (const [name, command] of Object.entries(scripts)) {
+  const error = checkReferences(command);
+  expect(!error, `package.json (${name}): ${error}`);
+}
 
 for (const page of pages) {
   function checkCode(text) {
-    const error = checkCommands(text);
+    const error = checkReferences(text);
     expect(!error, `${page}: ${error}`);
     return text;
   }

@@ -6,9 +6,9 @@ const OUT_DIR = "out";
 const PLACEHOLDER = "__INLINE_SCRIPT_HASHES__";
 
 export const HEADERS_LINE_LIMIT = 2000;
-export const HEADERS_RULE_LIMIT = 100;
+const HEADERS_RULE_LIMIT = 100;
 
-export type PageScriptHashes = { route: string; hashes: string[] };
+type PageScriptHashes = { route: string; hashes: string[] };
 
 function walkHtmlFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -22,7 +22,7 @@ function walkHtmlFiles(dir: string): string[] {
   });
 }
 
-export function routeForHtmlFile(relativePath: string) {
+function routeForHtmlFile(relativePath: string) {
   const posixPath = relativePath
     .split(sep)
     .join("/")
@@ -73,12 +73,6 @@ export function collectPageScriptHashes(outDir = OUT_DIR): PageScriptHashes[] {
   return pages.sort((a, b) => a.route.localeCompare(b.route));
 }
 
-export function collectInlineScriptHashes(outDir = OUT_DIR) {
-  return [
-    ...new Set(collectPageScriptHashes(outDir).flatMap((page) => page.hashes)),
-  ].sort();
-}
-
 function parseTemplate(template: string) {
   const lines = template.split("\n").filter((line) => !line.startsWith("#"));
   const cspTemplate = lines.find((line) => line.includes(PLACEHOLDER));
@@ -108,7 +102,7 @@ export function fitInlineScripts(html: string, template: string) {
   );
 }
 
-export function renderHeaders(template: string, pages: PageScriptHashes[]) {
+function renderHeaders(template: string, pages: PageScriptHashes[]) {
   const { lines, cspTemplate } = parseTemplate(template);
   const base = lines
     .filter((line) => line !== cspTemplate)
@@ -142,7 +136,7 @@ export function renderHeaders(template: string, pages: PageScriptHashes[]) {
   return output;
 }
 
-export type HeaderRule = {
+type HeaderRule = {
   pattern: RegExp;
   set: Array<[name: string, value: string]>;
   unset: string[];
@@ -221,8 +215,9 @@ if (import.meta.main) {
     if (compact !== html) writeFileSync(file, compact);
   }
   const pages = collectPageScriptHashes();
+  const hashCount = new Set(pages.flatMap((page) => page.hashes)).size;
   writeFileSync(join(OUT_DIR, "_headers"), renderHeaders(template, pages));
   console.log(
-    `out/_headers written with per-page CSP rules for ${pages.length} pages (${collectInlineScriptHashes().length} inline script hashes)`,
+    `out/_headers written with per-page CSP rules for ${pages.length} pages (${hashCount} inline script hashes)`,
   );
 }

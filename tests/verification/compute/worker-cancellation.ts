@@ -1,4 +1,4 @@
-import { benchmarkWorkerCancellation } from "@/tests/benchmarks/worker-cancellation-performance";
+import { benchmarkWorkerCancellation } from "../../fixtures/worker-cancellation";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Real Worker cancellation");

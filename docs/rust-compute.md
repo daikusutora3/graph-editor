@@ -49,7 +49,9 @@ results, traps and retries. Worker tests cover message transport, cancellation,
 stale replies, fallbacks and history.
 
 - `bun run benchmark:wasm` compares numeric layouts and routing against JavaScript.
-- `bun run benchmark:wasm-import` covers input conversion.
+- `bun run benchmark:wasm-import` checks the JavaScript and Wasm import results
+  for equality before reporting timings. Add `--baseline-root <checkout>` to
+  include the importer from another checkout.
 - `bun run benchmark:wasm-routing-distances` and `bun run benchmark:wasm-routing-optimizations` isolate routing geometry.
 - `bun run benchmark:loop-preparation` and `bun run benchmark:wasm-loop-obstacles` cover self-loops.
 

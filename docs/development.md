@@ -174,25 +174,28 @@ Run the same fixtures sequentially on the same machine with locked dependencies.
 Save results outside the checkout. Check output signatures before comparing
 performance. A Bun CPU measurement excludes browser paint and input latency.
 
-| Question                                             | Start with                                                                                             |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Did the initial editor download change?              | `bun run build` followed by `bun run benchmark:bundle`                                                 |
-| Did a layout or route change?                        | `bun run benchmark:layouts`, `bun run benchmark:routing`, `bun run benchmark:edge-routing`             |
-| Are drag updates and cooperative slices fast enough? | `bun tests/benchmarks/editor-operations.ts`, `bun tests/benchmarks/interactive-routing-performance.ts` |
-| Did validation or import change?                     | `bun tests/benchmarks/graph-validation-performance.ts`, `bun tests/benchmarks/import-performance.ts`   |
-| Did editing or export change?                        | `bun tests/benchmarks/history-clipboard-performance.ts`, `bun tests/benchmarks/tikz-performance.ts`    |
-| How do JS and Wasm compare?                          | [Kernel checks](rust-compute.md#verification-and-measurement)                                          |
+| Question                                             | Start with                                                                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Did the initial editor download change?              | `bun run build` followed by `bun run benchmark:bundle`                                                                |
+| Did a layout or route change?                        | `bun run benchmark:layouts`, `bun run benchmark:routing`, `bun run benchmark:edge-routing`                            |
+| Are drag updates and cooperative slices fast enough? | `bun tests/benchmarks/editor/editor-operations.ts`, `bun tests/benchmarks/routing/interactive-routing-performance.ts` |
+| Did validation or import change?                     | `bun tests/benchmarks/editor/graph-validation-performance.ts`, `bun tests/benchmarks/editor/import-performance.ts`    |
+| Did editing or export change?                        | `bun tests/benchmarks/editor/history-clipboard-performance.ts`, `bun tests/benchmarks/editor/tikz-performance.ts`     |
+| How do JS and Wasm compare?                          | [Kernel checks](rust-compute.md#verification-and-measurement)                                                         |
 
 For example, run the first command before changing the importer and the second
 afterward. Use a new destination for each baseline.
 
 ```sh
-bun tests/benchmarks/import-performance.ts --output /tmp/graph-import-before.json
-bun tests/benchmarks/import-performance.ts --baseline /tmp/graph-import-before.json
+bun tests/benchmarks/editor/import-performance.ts --output /tmp/graph-import-before.json
+bun tests/benchmarks/editor/import-performance.ts --baseline /tmp/graph-import-before.json
 ```
 
-See [benchmarks](../tests/benchmarks/) for targeted fixtures and
-[browser audits](../scripts/audit/README.md) for rendered interactions.
+The [benchmarks](../tests/benchmarks/) directory groups CPU measurements by
+editor, canvas, layout, routing and compute. For selection pruning, mixed color
+edits and toolbar rendering, run `bun tests/benchmarks/editor/selection-performance.ts`.
+Keep measurements that require a browser in [browser](../tests/benchmarks/browser/).
+See [browser audits](../scripts/audit/README.md) for rendered interactions.
 
 ## Completion evidence
 

@@ -22,8 +22,8 @@ Keep product instructions in the localized READMEs, shared engineering commands
 in the development guide, and specialized checks beside their scripts.
 Update the relevant page when behavior changes. Keep dated reports, screenshots
 and benchmark results outside the source tree. Git history holds earlier versions.
-Run `bun run test documentation` to check local Markdown links and command examples
-without accessing the network.
+Run `bun run test documentation` to check local Markdown links, repository paths,
+command examples and package scripts without accessing the network.
 
 The [code and test map](development.md#code-boundaries) keeps the next check
 close to the code it covers. This follows OpenAI's
