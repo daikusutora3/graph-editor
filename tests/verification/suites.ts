@@ -70,6 +70,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "range-selection-preview.ts",
     "node-creation.tsx",
     "edge-native-activation.mjs",
+    "selection-editing.mjs",
   ],
   ui: [
     "shortcut-targets.ts",
@@ -88,6 +89,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "integrity-feedback.tsx",
   ],
   io: [
+    "screenshot-lifecycle.mjs",
     ["io-contracts.ts", "io"],
     "import-text-contracts.ts",
     "import-source-reuse.mjs",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
-import * as React from "react";
+import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 import cytoscape from "cytoscape";
 import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
@@ -424,13 +424,7 @@ batchedCanvas.cy.destroy();
   cy.destroy();
 }
 
-let currentHarness;
-mock.module("react", () => ({
-  ...React,
-  useState: (initial) => currentHarness.state(initial),
-  useRef: (initial) => currentHarness.ref(initial),
-  useEffect: (effect, deps) => currentHarness.effect(effect, deps),
-}));
+const harness = installHookHarness();
 let creations = 0;
 const cores = [main, strictFirst, strictSecond, besidePanel];
 mock.module("cytoscape", () => ({
@@ -444,84 +438,6 @@ const { useGraphCanvasLifecycle } =
 const { useRefitAfterPanel } =
   await import("@/features/graph-editor/canvas/graph-canvas-panel-fit");
 
-function sameDeps(previous, next) {
-  return (
-    previous &&
-    next &&
-    previous.length === next.length &&
-    next.every((value, index) => Object.is(value, previous[index]))
-  );
-}
-function harness(renderHook) {
-  const slots = [];
-  const effects = new Map();
-  let cursor = 0;
-  let dirty = false;
-  let pending = [];
-  let value;
-  const api = {
-    state(initial) {
-      const index = cursor++;
-      if (!(index in slots)) slots[index] = initial;
-      return [
-        slots[index],
-        (next) => {
-          const resolved =
-            typeof next === "function" ? next(slots[index]) : next;
-          if (!Object.is(slots[index], resolved)) {
-            slots[index] = resolved;
-            dirty = true;
-          }
-        },
-      ];
-    },
-    ref(initial) {
-      const index = cursor++;
-      return (slots[index] ??= { current: initial });
-    },
-    effect(effect, deps) {
-      const index = cursor++;
-      const previous = effects.get(index);
-      if (!sameDeps(previous?.deps, deps))
-        pending.push(() => {
-          previous?.cleanup?.();
-          effects.set(index, { deps, effect, cleanup: effect() });
-        });
-    },
-    render() {
-      currentHarness = api;
-      cursor = 0;
-      dirty = false;
-      pending = [];
-      value = renderHook();
-      pending.forEach((effect) => effect());
-      return value;
-    },
-    flush() {
-      for (let step = 0; step < 10; step++) {
-        const callbacks = [...frames.values()];
-        frames.clear();
-        callbacks.forEach((callback) => callback(step));
-        if (dirty) api.render();
-        if (!dirty && frames.size === 0) break;
-      }
-      return value;
-    },
-    replayEffects() {
-      effects.forEach(({ cleanup }) => cleanup?.());
-      effects.forEach((entry) => {
-        entry.cleanup = entry.effect();
-      });
-    },
-    unmount() {
-      effects.forEach(({ cleanup }) => cleanup?.());
-    },
-    get value() {
-      return value;
-    },
-  };
-  return api;
-}
 function lifecycleFixture(canvas) {
   const viewportSignatures = [];
   const exportScaleSignatures = [];
@@ -554,7 +470,7 @@ function lifecycleFixture(canvas) {
   hook.render();
 
   canvas.renderer.render();
-  hook.flush();
+  hook.flushFrames(frames);
   assert.equal(hook.value.displayReady, true);
   assert.equal(hook.value.renderReady, true);
   return {
@@ -689,7 +605,7 @@ function lifecycleFixture(canvas) {
     test.options.layout =
       width < 640 ? "mobile" : width < 1024 ? "compact" : "desktop";
     test.hook.render();
-    test.hook.flush();
+    test.hook.flushFrames(frames);
     assert.equal(
       test.hook.value.displayReady,
       true,
@@ -757,7 +673,7 @@ function lifecycleFixture(canvas) {
   test.options.fitRequest = { id: 7, graph };
   test.hook.render();
   main.renderer.render();
-  test.hook.flush();
+  test.hook.flushFrames(frames);
   assert.deepEqual(
     test.completedFits,
     [7],
@@ -792,7 +708,7 @@ function lifecycleFixture(canvas) {
   const test = lifecycleFixture(strictFirst);
   test.hook.replayEffects();
   strictSecond.renderer.render();
-  test.hook.flush();
+  test.hook.flushFrames(frames);
   assert.equal(strictFirst.cy.destroyed(), true);
   assert.equal(test.options.cyRef.current, strictSecond.cy);
   assert.equal(
@@ -859,7 +775,7 @@ function lifecycleFixture(canvas) {
     test.options.fitRequest = { id: ++fitId, graph };
     test.hook.render();
     besidePanel.renderer.render();
-    test.hook.flush();
+    test.hook.flushFrames(frames);
     fits = 0;
   };
   const runFrames = () => {
@@ -919,7 +835,7 @@ function lifecycleFixture(canvas) {
     test.options.fitRequest = { id: ++fitId, graph, scope: "uncovered" };
     test.hook.render();
     besidePanel.renderer.render();
-    test.hook.flush();
+    test.hook.flushFrames(frames);
   };
   const view = () => ({ zoom: cy.zoom(), pan: { ...cy.pan() } });
   const isBeside = () => {
@@ -930,7 +846,7 @@ function lifecycleFixture(canvas) {
   test.options.fitRequest = { id: ++fitId, graph };
   test.hook.render();
   besidePanel.renderer.render();
-  test.hook.flush();
+  test.hook.flushFrames(frames);
   cy.zoom(0.8);
   cy.pan({ x: 560, y: 260 });
   const own = view();

@@ -1,19 +1,13 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
-import * as React from "react";
+import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 import { createStore } from "jotai/vanilla";
 import * as Jotai from "jotai";
 
 const feature = (path) =>
   new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
 const store = createStore();
-let currentHarness;
-mock.module("react", () => ({
-  ...React,
-  useState: (initial) => currentHarness.state(initial),
-  useRef: (initial) => currentHarness.ref(initial),
-  useEffect: (effect, deps) => currentHarness.effect(effect, deps),
-}));
+const harness = installHookHarness();
 mock.module("jotai", () => ({
   ...Jotai,
   useAtomValue: (atom) => store.get(atom),
@@ -80,83 +74,6 @@ store.set(syncExternalGraphAtom, {
 });
 store.set(editorModeAtom, "select");
 
-function sameDeps(previous, next) {
-  return (
-    previous && next.every((value, index) => Object.is(value, previous[index]))
-  );
-}
-function harness(component) {
-  const slots = [];
-  const effects = new Map();
-  let cursor;
-  let pending;
-  let dirty;
-  let value;
-  let mounted = true;
-  let lateUpdates = 0;
-  const api = {
-    state(initial) {
-      const index = cursor++;
-      if (!(index in slots)) {
-        const slot = {
-          value: typeof initial === "function" ? initial() : initial,
-        };
-        slot.set = (next) => {
-          if (!mounted) {
-            lateUpdates++;
-            return;
-          }
-          const resolved = typeof next === "function" ? next(slot.value) : next;
-          if (!Object.is(resolved, slot.value)) {
-            slot.value = resolved;
-            dirty = true;
-          }
-        };
-        slots[index] = slot;
-      }
-      return [slots[index].value, slots[index].set];
-    },
-    ref(initial) {
-      const index = cursor++;
-      return (slots[index] ??= { current: initial });
-    },
-    effect(effect, deps) {
-      const index = cursor++;
-      const previous = effects.get(index);
-      if (!sameDeps(previous?.deps, deps)) {
-        pending.push(() => {
-          previous?.cleanup?.();
-          effects.set(index, { effect, deps, cleanup: effect() });
-        });
-      }
-    },
-    flush() {
-      for (let pass = 0; pass < 40; pass++) {
-        dirty = false;
-        cursor = 0;
-        pending = [];
-        currentHarness = api;
-        value = component();
-        pending.forEach((effect) => effect());
-        if (!dirty) return value;
-      }
-      throw new Error("Hint did not settle");
-    },
-    replayEffects() {
-      effects.forEach(({ cleanup }) => cleanup?.());
-      effects.forEach((entry) => (entry.cleanup = entry.effect()));
-      return api.flush();
-    },
-    unmount() {
-      mounted = false;
-      effects.forEach(({ cleanup }) => cleanup?.());
-    },
-    get lateUpdates() {
-      return lateUpdates;
-    },
-  };
-  return api;
-}
 function dispatch(name) {
   for (const listener of listeners.get(name) ?? []) listener();
 }
@@ -182,7 +99,7 @@ function advance(target) {
 
 let visible = false;
 const hint = harness(() => CanvasHint({ mobile: false, visible }));
-hint.flush();
+hint.renderUntilSettled();
 console.log(
   `Hidden hint observer: ${activityListeners()} activity listeners, ${timers.size} timers`,
 );
@@ -193,14 +110,18 @@ assert.equal(
 );
 assert.equal(timers.size, 0);
 visible = true;
-assert.equal(hint.flush(), null, "A newly available hint waits for inactivity");
+assert.equal(
+  hint.renderUntilSettled(),
+  null,
+  "A newly available hint waits for inactivity",
+);
 assert.equal(activityListeners(), 4);
 assert.equal(timers.size, 1);
 const baseline = { timerCreations, timerCancellations };
 now = 1000;
 for (let index = 0; index < 10000; index++)
   dispatch(index % 2 ? "pointermove" : "wheel");
-hint.flush();
+hint.renderUntilSettled();
 console.log(
   `10,000 activity events: ${timerCreations - baseline.timerCreations} timer creations, ${timerCancellations - baseline.timerCancellations} cancellations`,
 );
@@ -211,10 +132,10 @@ assert.equal(
 );
 assert.equal(timerCancellations, baseline.timerCancellations);
 advance(2499);
-assert.equal(hint.flush(), null);
+assert.equal(hint.renderUntilSettled(), null);
 advance(2500);
 assert.equal(
-  hint.flush(),
+  hint.renderUntilSettled(),
   null,
   "The first timeout must honor the most recent activity",
 );
@@ -224,22 +145,23 @@ assert.equal(
   "Continued activity keeps exactly one pending timeout",
 );
 advance(3499);
-assert.equal(hint.flush(), null);
+assert.equal(hint.renderUntilSettled(), null);
 advance(3500);
 assert.equal(
-  hint.flush()?.props.text,
+  hint.renderUntilSettled()?.props.text,
   "select a node",
   "The hint appears after a full idle interval",
 );
 assert.equal(timers.size, 0);
 dispatch("keydown");
 assert.equal(
-  hint.flush(),
+  hint.renderUntilSettled(),
   null,
   "Interaction hides an already visible hint immediately",
 );
 assert.equal(timers.size, 1);
 hint.replayEffects();
+hint.renderUntilSettled();
 assert.equal(
   activityListeners(),
   4,
@@ -247,18 +169,18 @@ assert.equal(
 );
 assert.equal(timers.size, 1);
 visible = false;
-assert.equal(hint.flush(), null);
+assert.equal(hint.renderUntilSettled(), null);
 assert.equal(activityListeners(), 0);
 assert.equal(timers.size, 0);
 advance(9000);
 visible = true;
 assert.equal(
-  hint.flush(),
+  hint.renderUntilSettled(),
   null,
   "Reopening restarts the idle interval instead of showing a stale hint",
 );
 store.set(selectionAtom, { nodeIds: ["a"], edgeIds: [] });
-hint.flush();
+hint.renderUntilSettled();
 assert.equal(stored.get("graph-editor-hint-learned:select"), "1");
 assert.equal(
   activityListeners(),
@@ -267,7 +189,7 @@ assert.equal(
 );
 assert.equal(timers.size, 0);
 store.set(selectionAtom, { nodeIds: [], edgeIds: [] });
-hint.flush();
+hint.renderUntilSettled();
 assert.equal(activityListeners(), 0, "A learned hint remains dormant");
 hint.unmount();
 assert.equal(activityListeners(), 0);
@@ -286,7 +208,7 @@ let cancelKey;
 const start = harness(() =>
   CanvasHint({ cancelKey, mobile: true, visible: true }),
 );
-const hintText = () => start.flush()?.props.text;
+const hintText = () => start.renderUntilSettled()?.props.text;
 setNodes([]);
 store.set(editorModeAtom, "node");
 assert.equal(

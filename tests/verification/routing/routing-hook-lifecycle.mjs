@@ -1,20 +1,11 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
-import * as React from "react";
+import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import * as routing from "@/features/graph-editor/core/layout/edge-routing";
 import * as kernel from "@/features/graph-editor/compute/rust-kernel";
 
-let currentHarness;
-mock.module("react", () => ({
-  ...React,
-  useState: (initial) => currentHarness.state(initial),
-  useRef: (initial) => currentHarness.ref(initial),
-  useMemo: (create, deps) => currentHarness.memo(create, deps),
-  useCallback: (callback, deps) => currentHarness.memo(() => callback, deps),
-  useEffect: (effect, deps) => currentHarness.effect(effect, deps),
-  useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
-}));
+const harness = installHookHarness();
 const feature = (path) =>
   new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
 let kernelReady = false;
@@ -151,87 +142,6 @@ const { useEdgeRoutingMeta } = await import(
   feature("canvas/use-edge-routing-meta.ts")
 );
 
-const sameDeps = (a, b) =>
-  a &&
-  b &&
-  a.length === b.length &&
-  a.every((value, index) => Object.is(value, b[index]));
-function harness(renderHook) {
-  const slots = [],
-    effects = new Map();
-  let cursor = 0,
-    queued = [],
-    dirty = false,
-    mounted = true,
-    value;
-  const api = {
-    lateUpdates: 0,
-    state(initial) {
-      const index = cursor++;
-      if (!(index in slots))
-        slots[index] = typeof initial === "function" ? initial() : initial;
-      return [
-        slots[index],
-        (update) => {
-          if (!mounted) {
-            api.lateUpdates++;
-            return;
-          }
-          const next =
-            typeof update === "function" ? update(slots[index]) : update;
-          if (!Object.is(slots[index], next)) {
-            slots[index] = next;
-            dirty = true;
-          }
-        },
-      ];
-    },
-    ref(initial) {
-      const index = cursor++;
-      return (slots[index] ??= { current: initial });
-    },
-    memo(create, deps) {
-      const index = cursor++;
-      if (!sameDeps(slots[index]?.deps, deps))
-        slots[index] = { value: create(), deps };
-      return slots[index].value;
-    },
-    effect(effect, deps) {
-      const index = cursor++,
-        previous = effects.get(index);
-      if (!sameDeps(previous?.deps, deps))
-        queued.push(() => {
-          previous?.cleanup?.();
-          effects.set(index, { effect, deps, cleanup: effect() });
-        });
-    },
-    render() {
-      currentHarness = api;
-      cursor = 0;
-      dirty = false;
-      queued = [];
-      value = renderHook();
-      queued.forEach((effect) => effect());
-      return value;
-    },
-    async flush() {
-      for (let turn = 0; turn < 8; turn++) {
-        // oxlint-disable-next-line no-await-in-loop
-        await Promise.resolve();
-        if (mounted && dirty) api.render();
-      }
-      return value;
-    },
-    unmount() {
-      mounted = false;
-      effects.forEach(({ cleanup }) => cleanup?.());
-    },
-    get value() {
-      return value;
-    },
-  };
-  return api;
-}
 function fixture(nodeCount = 3, settings = {}) {
   assert.equal(frames.size, 0);
   assert.equal(fonts.size, 0);
