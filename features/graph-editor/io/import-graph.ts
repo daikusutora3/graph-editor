@@ -51,13 +51,6 @@ export const MULTIPLE_FORMATS_AMBIGUITY_WARNING: ImportWarning = {
   code: "ambiguous-formats",
 };
 
-export function importGraphInput(
-  input: string,
-  options: ImportOptions = {},
-): ImportResult {
-  return evaluateGraphInput(input, options).result;
-}
-
 function evaluateGraphInputInternal(
   input: string,
   options: ImportOptions,

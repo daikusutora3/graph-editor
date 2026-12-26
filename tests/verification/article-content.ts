@@ -5,12 +5,12 @@ import {
   articleIndexPath,
   articlePath,
   articleSamples,
-  articleSlugs,
   getArticle,
   getArticles,
   getArticlesForGuideSection,
 } from "../../lib/article-content";
 import {
+  articleSlugs,
   createArticleExampleGraph,
   getArticleExample,
 } from "../../lib/article-examples";

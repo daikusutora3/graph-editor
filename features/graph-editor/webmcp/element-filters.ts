@@ -1,38 +1,12 @@
-import {
-  SELECTABLE_EDGE_COLORS,
-  SELECTABLE_NODE_COLORS,
-} from "../core/graph/colors";
-import { stripUndefinedProperties } from "../core/graph/graph-utils";
-import type { GraphColor, GraphModel } from "../core/graph/model";
-import { graphAtom } from "../shell/state/graph-atoms";
-import { executeCommandAtom } from "../shell/state/history-atoms";
+import { GRAPH_COLORS, normalizeGraphColor } from "../core/graph/colors";
+import type { GraphModel } from "../core/graph/model";
 import {
   fail,
   hasOnly,
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
-} from "./batch-edit-primitives";
-import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
-
-const FILTER_COLORS: GraphColor[] = [
-  "paper",
-  "white",
-  "black",
-  "red",
-  "yellow",
-  "blue",
-  "green",
-  "pink",
-];
-
-function inColors(
-  value: unknown,
-  colors: readonly GraphColor[],
-): value is GraphColor {
-  return typeof value === "string" && colors.includes(value as GraphColor);
-}
-
+} from "./tool-primitives";
 type Decimal = { sign: -1 | 0 | 1; digits: string; order: number };
 
 // Compare decimal notation without rounding its significand to an IEEE double.
@@ -84,7 +58,7 @@ export const nodeFilterSchema = {
   properties: {
     color: {
       type: "string",
-      enum: FILTER_COLORS,
+      enum: GRAPH_COLORS,
       description: "Match this color; paper means the default.",
     },
     neighborOf: {
@@ -109,7 +83,7 @@ export const edgeFilterSchema = {
   properties: {
     color: {
       type: "string",
-      enum: FILTER_COLORS,
+      enum: GRAPH_COLORS,
       description: "Match this color; paper means the default.",
     },
     minWeight: {
@@ -145,7 +119,7 @@ export function resolveFilterTargets(
     (!isRecord(nf) ||
       !hasOnly(nf, ["color", "neighborOf"]) ||
       Object.keys(nf).length === 0 ||
-      (nf.color !== undefined && !inColors(nf.color, FILTER_COLORS)) ||
+      (nf.color !== undefined && normalizeGraphColor(nf.color) === undefined) ||
       (nf.neighborOf !== undefined &&
         (!isRecord(nf.neighborOf) ||
           !hasOnly(nf.neighborOf, ["node", "direction"]) ||
@@ -164,7 +138,7 @@ export function resolveFilterTargets(
     (!isRecord(ef) ||
       !hasOnly(ef, ["color", "minWeight", "maxWeight"]) ||
       Object.keys(ef).length === 0 ||
-      (ef.color !== undefined && !inColors(ef.color, FILTER_COLORS)) ||
+      (ef.color !== undefined && normalizeGraphColor(ef.color) === undefined) ||
       (ef.minWeight !== undefined && !minWeight) ||
       (ef.maxWeight !== undefined && !maxWeight) ||
       (minWeight && maxWeight && compareDecimal(minWeight, maxWeight) > 0))
@@ -280,119 +254,4 @@ export function resolveFilterTargets(
       nonNumericWeights,
     };
   return { nodeIds, edgeIds, nonNumericWeights };
-}
-
-export function createFilterEditTool({
-  store,
-  revision,
-}: WebMcpToolContext): WebMcpTool {
-  return {
-    name: "update_graph_elements_by_filter",
-    description:
-      "Color all nodes or edges matching conditions in one atomic undo step without retrieving their IDs. Use for requests like 'make blue nodes red', 'color edges with weight at least 10 blue', or 'color neighbors of node 4 red'. Conditions within each filter are ANDed. Supply a nonempty nodeFilter with nodeColor and/or a nonempty edgeFilter with edgeColor; no implicit all-elements selection. Read get_graph_summary first and pass expectedRevision. If nonNumericWeights is greater than zero, tell the user those weights could not be compared and were excluded.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        nodeFilter: nodeFilterSchema,
-        nodeColor: { type: "string", enum: SELECTABLE_NODE_COLORS },
-        edgeFilter: edgeFilterSchema,
-        edgeColor: { type: "string", enum: SELECTABLE_EDGE_COLORS },
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from a read tool.",
-        },
-      },
-      required: ["expectedRevision"],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: false, untrustedContentHint: true },
-    execute: async (input, options) => {
-      if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "nodeFilter",
-          "nodeColor",
-          "edgeFilter",
-          "edgeColor",
-          "expectedRevision",
-        ]) ||
-        typeof input.expectedRevision !== "string"
-      )
-        return fail(
-          "invalid-input",
-          "Provide filters, target colors, and the current revision.",
-        );
-      if (
-        (input.nodeFilter === undefined) !== (input.nodeColor === undefined) ||
-        (input.edgeFilter === undefined) !== (input.edgeColor === undefined) ||
-        (input.nodeFilter === undefined && input.edgeFilter === undefined)
-      )
-        return fail(
-          "invalid-input",
-          "Provide a nonempty filter and a target color for each requested element type.",
-        );
-      if (
-        (input.nodeColor !== undefined &&
-          !inColors(input.nodeColor, SELECTABLE_NODE_COLORS)) ||
-        (input.edgeColor !== undefined &&
-          !inColors(input.edgeColor, SELECTABLE_EDGE_COLORS))
-      )
-        return fail("invalid-input", "Invalid target color.");
-      if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before editing.",
-        );
-      const graph = store.get(graphAtom);
-      const resolved = resolveFilterTargets(
-        graph,
-        input.nodeFilter,
-        input.edgeFilter,
-      );
-      if (!("nodeIds" in resolved) || !resolved.nodeIds || !resolved.edgeIds)
-        return resolved;
-      const { nodeIds, edgeIds, nonNumericWeights } = resolved;
-      if (options?.signal.aborted)
-        return fail(
-          "cancelled",
-          "The operation was cancelled before the graph changed.",
-        );
-      const nodeColor =
-        input.nodeColor === "paper"
-          ? undefined
-          : (input.nodeColor as GraphColor);
-      const edgeColor =
-        input.edgeColor === "paper"
-          ? undefined
-          : (input.edgeColor as GraphColor);
-      const model: GraphModel = {
-        ...graph,
-        nodes: graph.nodes.map((node) =>
-          nodeIds.has(node.id)
-            ? stripUndefinedProperties({ ...node, color: nodeColor })
-            : node,
-        ),
-        edges: graph.edges.map((edge) =>
-          edgeIds.has(edge.id)
-            ? stripUndefinedProperties({ ...edge, color: edgeColor })
-            : edge,
-        ),
-      };
-      const result = store.set(executeCommandAtom, {
-        type: "replace-model",
-        label: "Edit filtered graph elements",
-        model,
-      });
-      if (result.status === "rejected")
-        return fail(result.reason, result.message);
-      return {
-        ok: true,
-        status: result.status,
-        revision: revision(),
-        nodeCount: nodeIds.size,
-        edgeCount: edgeIds.size,
-        nonNumericWeights,
-      };
-    },
-  };
 }

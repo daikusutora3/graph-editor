@@ -213,7 +213,7 @@ function readOutsideLabel(option: TikzOption) {
   return text ? { text, range: { start, end: start + text.length } } : null;
 }
 
-export type EdgeLook = {
+type EdgeLook = {
   drawn: boolean;
   color: GraphColor | undefined;
   colorOptions: TikzOption[];

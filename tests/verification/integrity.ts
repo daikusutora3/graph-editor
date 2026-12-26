@@ -27,10 +27,10 @@ import {
 } from "../../features/graph-editor/shell/state/history-atoms";
 import { selectionAtom } from "../../features/graph-editor/shell/state/editor-atoms";
 import { resolveNodeOverlaps } from "../../features/graph-editor/layouts/resolve-node-overlaps";
-import { importGraphInput } from "../../features/graph-editor/io/import-graph";
+import { evaluateGraphInput } from "../../features/graph-editor/io/import-graph";
 import { exportGraph } from "../../features/graph-editor/io/export-graph";
 import {
-  minimumCurveDistanceToNode,
+  createCurveNodeDistance,
   singleBowCurve,
 } from "../../features/graph-editor/core/layout/edge-route-geometry";
 import {
@@ -190,18 +190,18 @@ expect(
   "10 and 11 are renumbered to configured index base",
 );
 expect(
-  importGraphInput("0", { format: "adjacency-matrix" }).model.nodes.length ===
-    1,
+  evaluateGraphInput("0", { format: "adjacency-matrix" }).result.model.nodes
+    .length === 1,
   "1x1 matrix accepted",
 );
 expect(
-  importGraphInput("0 2\n2 0", { format: "adjacency-matrix" }).model.edges
-    .length === 1,
+  evaluateGraphInput("0 2\n2 0", { format: "adjacency-matrix" }).result.model
+    .edges.length === 1,
   "weighted 2x2 accepted",
 );
 expect(
-  importGraphInput(serializeGraphModel(graph), { format: "adjacency-matrix" })
-    .warnings.length > 0,
+  evaluateGraphInput(serializeGraphModel(graph), { format: "adjacency-matrix" })
+    .result.warnings.length > 0,
   "explicit text format never switches to JSON",
 );
 let blocked = false;
@@ -224,12 +224,11 @@ const longEdge = {
   edges: [{ id: "e", source: "s", target: "t" }],
 };
 expect(
-  minimumCurveDistanceToNode(
+  createCurveNodeDistance(
     longEdge.nodes[0]!,
     longEdge.nodes[1]!,
     singleBowCurve(0),
-    longEdge.nodes[2]!,
-  ) === 0,
+  )(longEdge.nodes[2]!) === 0,
   "long straight segment collision cannot hide between samples",
 );
 const many = {
@@ -316,9 +315,9 @@ expect(
   "JSON limit plus one rejects",
 );
 expect(
-  importGraphInput(serializeGraphModel(createEmptyGraphModel()), {
+  evaluateGraphInput(serializeGraphModel(createEmptyGraphModel()), {
     format: "json",
-  }).status === "empty",
+  }).result.status === "empty",
   "valid empty JSON is a successful empty import",
 );
 

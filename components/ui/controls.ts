@@ -8,16 +8,14 @@ export { Select, TextInput } from "./Field";
 export { OptionToggle } from "./OptionToggle";
 export { Segment } from "./Segment";
 export { Slider } from "./Slider";
-export { Hairline, Kbd, Notice, SectionLabel } from "./Text";
+export { Hairline, Kbd, Notice } from "./Text";
 export {
   fieldLabel,
   fieldFocusWithin,
   fieldSurface,
   focusRing,
   pressFeedback,
-  rowControl,
   splitEnd,
   splitGroup,
   splitStart,
 } from "./control-styles";
-export { menuStyle, surface, textStyle } from "./surfaces";

@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -34,7 +35,7 @@ const originalTask = baselineRoot
 
 for (const edgeCount of [64, 400, 5000]) {
   const graph = fixture(edgeCount);
-  const routes = complete(createEdgeRoutingTask(graph, { mode: "quality" }));
+  const routes = runTask(createEdgeRoutingTask(graph, { mode: "quality" }));
   for (const near of [false, true]) {
     const movedGraph = near
       ? {
@@ -52,13 +53,13 @@ for (const edgeCount of [64, 400, 5000]) {
         ).map((node) => node.id),
       );
       const run = () =>
-        complete(interactiveRerouteEdgeIdsTask(movedGraph, routes, moved));
+        runTask(interactiveRerouteEdgeIdsTask(movedGraph, routes, moved));
       const javascript = measure(() => withRustKernelSuppressed(run));
       const rust = measure(run);
       const original = originalTask
         ? measure(() =>
             withRustKernelSuppressed(() =>
-              complete(originalTask(movedGraph, routes, moved)),
+              runTask(originalTask(movedGraph, routes, moved)),
             ),
           )
         : null;
@@ -112,12 +113,6 @@ function measure(run: () => Set<string> | null) {
     medianMs: times.toSorted((a, b) => a - b)[3]!,
     ids: JSON.stringify(result ? [...result] : null),
   };
-}
-
-function complete<T>(task: Generator<void, T>): T {
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
 }
 
 function fixture(edgeCount: number): GraphModel {

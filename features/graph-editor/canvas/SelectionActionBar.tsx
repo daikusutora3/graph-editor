@@ -407,7 +407,7 @@ function swatchBorder(color: GraphColor) {
     : swatchStroke(color);
 }
 
-export function swatchFill(color: GraphColor) {
+function swatchFill(color: GraphColor) {
   switch (color) {
     case "white":
       return "var(--canvas-node-white)";
@@ -428,7 +428,7 @@ export function swatchFill(color: GraphColor) {
   }
 }
 
-export function swatchStroke(color: GraphColor) {
+function swatchStroke(color: GraphColor) {
   switch (color) {
     case "white":
       return "var(--canvas-node-black)";

@@ -1,6 +1,6 @@
 import type { GraphColor } from "./model";
 
-const GRAPH_COLORS: GraphColor[] = [
+export const GRAPH_COLORS: readonly GraphColor[] = [
   "paper",
   "white",
   "black",
@@ -53,5 +53,5 @@ function nextSelectableColor(
 }
 
 function isGraphColor(value: string): value is GraphColor {
-  return (GRAPH_COLORS as string[]).includes(value);
+  return (GRAPH_COLORS as readonly string[]).includes(value);
 }

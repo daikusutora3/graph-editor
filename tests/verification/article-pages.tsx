@@ -27,9 +27,9 @@ import {
   articleCopy,
   articleIndexPath,
   articlePath,
-  articleSlugs,
   getArticles,
 } from "../../lib/article-content";
+import { articleSlugs } from "../../lib/article-examples";
 import {
   appGuidePaths,
   appLocalePaths,

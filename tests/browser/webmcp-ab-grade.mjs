@@ -37,16 +37,10 @@ const tools = events.find((event) => event.event === "list")?.tools;
 const successful = calls.filter((call) => call.result?.ok === true);
 // Selection changes are not graph edits or undoable graph history entries.
 const selectionWrites = successful.filter(
-  (call) =>
-    ["select_graph_elements_by_filter", "select_graph_elements"].includes(
-      call.name,
-    ) && call.result.status === "selected",
+  (call) => call.result.status === "selected",
 );
 const graphWrites = successful.filter(
-  (call) =>
-    !["select_graph_elements_by_filter", "select_graph_elements"].includes(
-      call.name,
-    ) && call.result.status === "applied",
+  (call) => call.result.status === "applied",
 );
 const bytes = calls.map(
   (call) =>

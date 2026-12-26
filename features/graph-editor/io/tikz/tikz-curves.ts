@@ -34,7 +34,7 @@ export type TikzTangents = {
   relative: boolean;
 };
 
-export const DEFAULT_TIKZ_TANGENTS: TikzTangents = {
+const DEFAULT_TIKZ_TANGENTS: TikzTangents = {
   out: 0,
   in: 0,
   outLooseness: 1,
@@ -48,7 +48,7 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180;
 const degrees = (angle: number) => (angle * 180) / Math.PI;
 
 /** Folds an angle into (-180, 180]. */
-export function signedAngle(angle: number) {
+function signedAngle(angle: number) {
   const folded = ((angle % 360) + 360) % 360;
   return folded > 180 ? folded - 360 : folded;
 }
@@ -149,7 +149,7 @@ function bendError(curve: Cubic, control: Point) {
   return error;
 }
 
-export type FittedBend = {
+type FittedBend = {
   /** Distance of the control point to the left of the chord. */
   height: number;
   weight: number;
@@ -380,7 +380,7 @@ export function loopFromAngles(out: number, into: number): CanvasLoop {
 }
 
 /** The angles at which a loop leaves its node and comes back. */
-export function loopAngles(loop: CanvasLoop, frame: TikzFrame): string[] {
+function loopAngles(loop: CanvasLoop, frame: TikzFrame): string[] {
   const direction = 90 - loop.directionDeg;
   const angle = (paper: number) =>
     formatNumber(positiveAngle(angleInFrame(frame, paper)), 1);

@@ -33,10 +33,10 @@ const MAX_SPAN_UNITS = 200;
 const MAX_NAME_LENGTH = 24;
 const LOOP_DISTANCE_MM = 10;
 
-export const TIKZ_PREAMBLE =
+const TIKZ_PREAMBLE =
   "\\usepackage{tikz}\n\\usetikzlibrary{arrows.meta,shapes.misc}";
 
-export const TIKZ_STYLES = {
+const TIKZ_STYLES = {
   "ge vertex":
     "rounded rectangle,draw=ge-ink,fill=white,minimum size=0.6cm,line width=0.6pt,inner sep=2pt,outer sep=0.3pt,font=\\small",
   "ge edge": "draw=ge-ink,line width=0.6pt",
@@ -154,10 +154,7 @@ export function formatPosition(point: TikzPoint, decimals: number) {
   return `(${formatNumber(point.x, decimals)},${formatNumber(point.y, decimals)})`;
 }
 
-export function loopDistanceMm(
-  route: EdgeRoutingMeta | undefined,
-  view: TikzView,
-) {
+function loopDistanceMm(route: EdgeRoutingMeta | undefined, view: TikzView) {
   return (
     LOOP_DISTANCE_MM *
     (normalizeLoopStepSize(route?.loopStepSizePx) / 40) *
@@ -178,7 +175,7 @@ export function edgeShapeOptions(
 }
 
 /** Puts the lower left corner of the drawing at the origin. */
-export function createTikzView(model: GraphModel, routes: EdgeRoutes) {
+function createTikzView(model: GraphModel, routes: EdgeRoutes) {
   const xs = model.nodes.map((node) => node.x);
   const ys = model.nodes.map((node) => node.y);
   let [minX, maxX, minY, maxY] = [xs, ys].flatMap((values) =>
@@ -215,7 +212,7 @@ export function createTikzView(model: GraphModel, routes: EdgeRoutes) {
   };
 }
 
-export type WrittenTikz = {
+type WrittenTikz = {
   text: string;
   view: TikzView;
   nodeIds: NodeId[];

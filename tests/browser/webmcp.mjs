@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { waitForWebMcpTools } from "./webmcp-tools.mjs";
 
 // An isolated headless browser and the authorized local editor preview only.
 const browser = await chromium.launch({
@@ -12,36 +13,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("http://127.0.0.1:3323/en");
   await page.waitForFunction(() => !!document.modelContext);
-  async function waitForTools() {
-    for (let attempt = 0; attempt < 100; attempt++) {
-      // Registration is asynchronous; polling must be sequential.
-      // oxlint-disable-next-line no-await-in-loop
-      const current = await page.webmcp.tools();
-      if (current.length === 16) return current;
-      // oxlint-disable-next-line no-await-in-loop
-      await page.waitForTimeout(100);
-    }
-    throw new Error("WebMCP tools did not register");
-  }
-  const tools = await waitForTools();
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), [
-    "add_edge",
-    "add_graph_elements",
-    "add_node",
-    "apply_layout",
-    "arrange_graph_nodes",
-    "delete_graph_elements",
-    "edit_history",
-    "find_graph_elements",
-    "get_graph",
-    "get_graph_summary",
-    "get_incident_edges",
-    "replace_graph",
-    "reverse_edges",
-    "select_graph_elements",
-    "update_graph_elements",
-    "update_graph_settings",
-  ]);
+  await waitForWebMcpTools(page);
   const call = (name, input) => page.webmcp.callTool(name, input);
   const before = await call("get_graph", {});
   assert.equal(before.ok, true);
@@ -155,7 +127,7 @@ try {
   }, graphAfterLayout);
   await page.reload();
   await page.waitForFunction(() => !!document.modelContext);
-  await waitForTools();
+  await waitForWebMcpTools(page);
   const reloaded = await call("get_graph", {});
   assert.deepEqual(JSON.parse(reloaded.graph), graphAfterLayout);
   const weighted = await call("replace_graph", {

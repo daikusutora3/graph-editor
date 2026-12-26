@@ -13,10 +13,7 @@ import {
   getAppGuideUrl,
   type AppLocale,
 } from "../../lib/site-metadata";
-import {
-  evaluateGraphInput,
-  importGraphInput,
-} from "../../features/graph-editor/io/import-graph";
+import { evaluateGraphInput } from "../../features/graph-editor/io/import-graph";
 import type { ImportFormat } from "../../features/graph-editor/io/import-utils";
 
 const locales: readonly AppLocale[] = ["ja", "en", "zh-Hans"];
@@ -290,7 +287,7 @@ for (const locale of locales) {
       format,
       `${locale}: the importer recognizes the ${name} sample`,
     );
-    const result = importGraphInput(input, { format, indexBase: 1 });
+    const result = evaluateGraphInput(input, { format, indexBase: 1 }).result;
     assert.notEqual(
       result.status,
       "failure",

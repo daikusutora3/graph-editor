@@ -5,7 +5,7 @@ import {
   parseHeaderRules,
   resolveHeaders,
 } from "../../scripts/build-headers";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { createElement, Fragment } from "react";
@@ -93,6 +93,31 @@ for (const path of [
   "out/favicon.ico",
 ]) {
   expectFile(path);
+}
+
+// Include serialized component props so the alternate diagram and TeX
+// download behind the spacing control count even before the first click.
+const readingAssets = new Set<string>();
+for (const route of [...Object.values(appGuidePaths), ...articleRoutes]) {
+  const html = readText(`out${route}.html`);
+  for (const [path] of html.matchAll(
+    /\/(?:articles|guide)\/[\w./-]+\.(?:png|jpe?g|webp|svg|tex)\b/g,
+  )) {
+    readingAssets.add(path);
+  }
+}
+for (const path of readingAssets) expectFile(`out${path}`);
+for (const name of readdirSync("public", {
+  recursive: true,
+  encoding: "utf8",
+})) {
+  const file = name.replaceAll("\\", "/");
+  if (!/^(?:articles|guide)\/.*\.(?:png|jpe?g|webp|svg|tex)$/.test(file))
+    continue;
+  expect(
+    readingAssets.has(`/${file}`),
+    `public/${file} is unused. Reference it from a guide or article, or remove it.`,
+  );
 }
 
 const exportedKernelPath = `out${RUST_KERNEL_URL}`;

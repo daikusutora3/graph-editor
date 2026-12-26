@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 import { readFileSync } from "node:fs";
 
 import { RUST_KERNEL_URL } from "../../features/graph-editor/compute/kernel-asset";
@@ -8,7 +9,7 @@ import {
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 import { createManualLayoutCommand } from "../../features/graph-editor/layouts/manual-layouts";
-import { ensureNodeClearance } from "../../features/graph-editor/layouts/layout-geometry";
+import { createNodeClearanceTask } from "../../features/graph-editor/layouts/layout-geometry";
 import { resolveNodeOverlaps } from "../../features/graph-editor/layouts/resolve-node-overlaps";
 
 const iterations = 7;
@@ -34,7 +35,7 @@ dense.nodes = dense.nodes.map((node) => ({ ...node, x: 0, y: 0, label: "" }));
 const operations = [
   {
     name: "clearance 1000 long labels",
-    run: () => ensureNodeClearance(widePositions, wide.nodes),
+    run: () => runTask(createNodeClearanceTask(widePositions, wide.nodes)),
   },
   {
     name: "overlap 1000 one collision",

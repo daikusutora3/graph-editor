@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 import { readFileSync } from "node:fs";
 
 import { RUST_KERNEL_URL } from "../../features/graph-editor/compute/kernel-asset";
@@ -12,12 +13,12 @@ import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 import {
   createForceLayoutTask,
   layoutForce,
-  layoutForceComponent,
+  createForceComponentTask,
 } from "../../features/graph-editor/layouts/layout-algorithms";
 import { connectedComponents } from "../../features/graph-editor/core/graph/graph-analysis";
 import { disconnectedForceFixture } from "../fixtures/disconnected-force";
 import {
-  ensureNodeClearance,
+  createNodeClearanceTask,
   LAYOUT_NODE_CLEARANCE,
   packPositionGroups,
 } from "../../features/graph-editor/layouts/layout-geometry";
@@ -88,7 +89,7 @@ const clearanceFixtures = graphs.map(([name, graph]) => ({
   ),
 }));
 const originalClearance = clearanceFixtures.map(({ nodes, positions }) =>
-  ensureNodeClearance(positions, nodes),
+  runTask(createNodeClearanceTask(positions, nodes)),
 );
 
 await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
@@ -126,7 +127,7 @@ const referenceGroups = connectedComponents(manyComponents).map((component) => {
   const edges = manyComponents.edges
     .filter((edge) => members.has(edge.source) && members.has(edge.target))
     .map((edge) => [edge.source, edge.target] as const);
-  return layoutForceComponent(component, edges);
+  return runTask(createForceComponentTask(component, edges));
 });
 expect(
   JSON.stringify(manyPositions) ===
@@ -199,7 +200,7 @@ for (const { name, graph, input, result } of originals) {
   }
 }
 for (const [index, { name, nodes, positions }] of clearanceFixtures.entries()) {
-  const accelerated = ensureNodeClearance(positions, nodes);
+  const accelerated = runTask(createNodeClearanceTask(positions, nodes));
   const original = originalClearance[index]!;
   expect(
     Object.keys(accelerated).join() === Object.keys(original).join(),

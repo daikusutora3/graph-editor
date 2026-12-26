@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 import { createConfiguredSampleGraph } from "./sample-graph-helper";
 import { edgeBendFromRenderedPointer } from "../../features/graph-editor/canvas/GraphCanvasHitboxOverlays";
 import { createStore } from "jotai/vanilla";
@@ -15,18 +16,17 @@ import type {
 import { estimateNodeWidth } from "../../features/graph-editor/core/graph/node-size";
 import {
   edgeCurveMidpoint,
-  minimumCurveDistanceToNode,
+  createCurveNodeDistance,
   reverseEdgeCurve,
 } from "../../features/graph-editor/core/layout/edge-route-geometry";
 import {
-  chooseLoopDirection,
   createLoopDirectionTask,
   loopDirectionCandidates,
   loopSamplePoints,
   loopLabelPoint,
   normalizeLoopStepSize,
   normalizeDegrees,
-  scoreLoopDirection,
+  scoreLoopDirectionTask,
 } from "../../features/graph-editor/core/layout/edge-routing-loops";
 import {
   edgeLabelSize,
@@ -654,12 +654,11 @@ expect(
   const route = computeEdgeRouting(penetratingNode).get("ab")!;
   expect(
     route.bowPx !== 0 &&
-      minimumCurveDistanceToNode(
+      createCurveNodeDistance(
         penetratingNode.nodes[0]!,
         penetratingNode.nodes[1]!,
         route,
-        penetratingNode.nodes[2]!,
-      ) >= 30,
+      )(penetratingNode.nodes[2]!) >= 30,
     "true vertex penetration should bend with visible clearance",
   );
   const reversedRoute = computeEdgeRouting({
@@ -1388,11 +1387,8 @@ function verifyLoopRoutingWork() {
             score += overlap * overlap;
           }
 
-          const candidateScore = scoreLoopDirection(
-            candidate,
-            source,
-            nodes,
-            options,
+          const candidateScore = runTask(
+            scoreLoopDirectionTask(candidate, source, nodes, options),
           );
           expect(
             Math.abs(candidateScore - score) <=
@@ -1409,7 +1405,8 @@ function verifyLoopRoutingWork() {
         { direction: options.loopDirectionDeg, score: Infinity },
       );
       expect(
-        chooseLoopDirection(source, nodes, options) === exhaustive.direction,
+        runTask(createLoopDirectionTask(source, nodes, options)) ===
+          exhaustive.direction,
         "pruned loop routing should match exhaustive scoring for dense, boundary, translated, and pill-label obstacles",
       );
       const task = createLoopDirectionTask(source, nodes, options);
@@ -1439,7 +1436,7 @@ function verifyLoopRoutingWork() {
     y: 10000,
   }));
   expect(
-    chooseLoopDirection(source, distantNodes, options) ===
+    runTask(createLoopDirectionTask(source, distantNodes, options)) ===
       options.loopDirectionDeg,
     "remote obstacles should preserve the default loop direction",
   );
@@ -1448,10 +1445,12 @@ function verifyLoopRoutingWork() {
     "each remote loop obstacle should be inspected once rather than once per sample and direction",
   );
   expect(
-    chooseLoopDirection(source, distantNodes, {
-      ...options,
-      loopDirectionDeg: -44.5,
-    }) === -44,
+    runTask(
+      createLoopDirectionTask(source, distantNodes, {
+        ...options,
+        loopDirectionDeg: -44.5,
+      }),
+    ) === -44,
     "unobstructed quality loops should retain rounded fractional direction candidates",
   );
 }

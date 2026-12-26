@@ -11,7 +11,6 @@ import {
 import { formatImportWarning } from "../../features/graph-editor/i18n/import-warning-messages";
 import {
   evaluateGraphInput,
-  importGraphInput,
   MULTIPLE_FORMATS_AMBIGUITY_WARNING,
   WEIGHTED_PARENT_LIST_AMBIGUITY_WARNING,
 } from "../../features/graph-editor/io/import-graph";
@@ -228,7 +227,7 @@ expect(
 );
 
 for (const example of guideExamples) {
-  const result = importGraphInput(example.input);
+  const result = evaluateGraphInput(example.input).result;
   const labels = new Map(
     result.model.nodes.map((node) => [node.id, node.label]),
   );
@@ -357,7 +356,7 @@ for (const format of [
       routing: index === 0 ? { bowPx: 64, bowT: 0.3 } : undefined,
     })),
   };
-  const imported = importGraphInput(exportGraph(richModel, "json"));
+  const imported = evaluateGraphInput(exportGraph(richModel, "json")).result;
 
   expect(
     imported.formatKind === "json" && imported.warnings.length === 0,
@@ -532,8 +531,9 @@ for (const weight of ["tag#1", "a//b", "#foo", "https://x", "//"]) {
   }
   expect(
     graphExportProblem(model, "json") === null &&
-      JSON.stringify(importGraphInput(exportGraph(model, "json")).model) ===
-        JSON.stringify(model),
+      JSON.stringify(
+        evaluateGraphInput(exportGraph(model, "json")).result.model,
+      ) === JSON.stringify(model),
     `JSON should preserve comment markers in weights: ${weight}`,
   );
   expect(
@@ -607,11 +607,11 @@ expect(
   "blank, free-text, and hidden node labels should export by stable node order",
 );
 
-const weightedAdjacencyList = importGraphInput("0: 1(5)\n1: 2(-3)\n2:", {
+const weightedAdjacencyList = evaluateGraphInput("0: 1(5)\n1: 2(-3)\n2:", {
   directed: true,
   weighted: true,
   indexBase: 0,
-});
+}).result;
 
 expect(
   weightedAdjacencyList.model.edges.map((edge) => edge.weight).join(",") ===
@@ -619,9 +619,9 @@ expect(
   "weighted adjacency-list import should preserve target(weight) values",
 );
 
-const arrowAdjacencyList = importGraphInput("0 -> 1\n1 -> 2", {
+const arrowAdjacencyList = evaluateGraphInput("0 -> 1\n1 -> 2", {
   indexBase: 0,
-});
+}).result;
 
 expect(
   arrowAdjacencyList.format === "Adjacency list" &&
@@ -631,10 +631,10 @@ expect(
   "arrow adjacency-list syntax should imply directed import",
 );
 
-const repeatedAdjacencySources = importGraphInput(
+const repeatedAdjacencySources = evaluateGraphInput(
   "\n: 1(abc)\n0: 1(2) 0(3)\n1: 0(4)\n0:\n",
   { format: "adjacency-list", indexBase: 1 },
-);
+).result;
 expect(
   repeatedAdjacencySources.status === "partial" &&
     repeatedAdjacencySources.model.settings.indexBase === 1 &&
@@ -651,11 +651,11 @@ expect(
   "repeated adjacency sources should preserve encounter order, inferred weights, fallback index base, undirected deduplication and warning line numbers",
 );
 
-const ambiguousStructuredEdgeList = importGraphInput("2 1\n0 1", {
+const ambiguousStructuredEdgeList = evaluateGraphInput("2 1\n0 1", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   ambiguousStructuredEdgeList.format === "Contest edge list" &&
@@ -664,11 +664,11 @@ expect(
   "N M shaped input should keep structured edge-list precedence",
 );
 
-const twoByTwoMatrix = importGraphInput("0 1\n1 0", {
+const twoByTwoMatrix = evaluateGraphInput("0 1\n1 0", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   twoByTwoMatrix.format === "Adjacency matrix" &&
@@ -678,10 +678,10 @@ expect(
   "2x2 symmetric binary matrix should import as adjacency matrix",
 );
 
-const forcedTwoByTwoMatrix = importGraphInput("0 1\n1 0", {
+const forcedTwoByTwoMatrix = evaluateGraphInput("0 1\n1 0", {
   format: "adjacency-matrix",
   indexBase: 0,
-});
+}).result;
 
 expect(
   forcedTwoByTwoMatrix.format === "Adjacency matrix" &&
@@ -691,11 +691,11 @@ expect(
   "forced adjacency-matrix import should accept a 2x2 matrix",
 );
 
-const adjacencyMatrixWithLoop = importGraphInput("1 1 1\n1 0 1\n1 1 0", {
+const adjacencyMatrixWithLoop = evaluateGraphInput("1 1 1\n1 0 1\n1 1 0", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   adjacencyMatrixWithLoop.format === "Adjacency matrix" &&
@@ -708,10 +708,10 @@ expect(
   "binary symmetric adjacency matrices with self-loops should not be misread as edge pairs",
 );
 
-const directedMatrix = importGraphInput("0 1 0\n0 0 1\n0 0 0", {
+const directedMatrix = evaluateGraphInput("0 1 0\n0 0 1\n0 0 0", {
   format: "adjacency-matrix",
   indexBase: 0,
-});
+}).result;
 
 expect(
   directedMatrix.format === "Adjacency matrix" &&
@@ -721,11 +721,11 @@ expect(
   "non-symmetric adjacency matrices should infer directed import",
 );
 
-const oneIndexedLooseEdgeList = importGraphInput("1 2\n2 3\n3 1", {
+const oneIndexedLooseEdgeList = evaluateGraphInput("1 2\n2 3\n3 1", {
   directed: false,
   weighted: false,
   indexBase: 1,
-});
+}).result;
 
 expect(
   oneIndexedLooseEdgeList.format === "Edge list" &&
@@ -735,11 +735,11 @@ expect(
   "1-indexed headerless edge-list should import as loose edge-list",
 );
 
-const weightedLooseEdgeList = importGraphInput("0 1 5\n1 2 6\n2 3 7", {
+const weightedLooseEdgeList = evaluateGraphInput("0 1 5\n1 2 6\n2 3 7", {
   directed: false,
   weighted: true,
   indexBase: 0,
-});
+}).result;
 
 expect(
   weightedLooseEdgeList.format === "Edge list" &&
@@ -762,10 +762,10 @@ expect(
   "import warning display should localize known warnings and preserve English",
 );
 
-const forcedSingleEdgePair = importGraphInput("1 2", {
+const forcedSingleEdgePair = evaluateGraphInput("1 2", {
   format: "edge-pairs",
   indexBase: 1,
-});
+}).result;
 
 expect(
   forcedSingleEdgePair.format === "Edge list" &&
@@ -775,11 +775,11 @@ expect(
   "forced edge-pairs import should accept a single edge",
 );
 
-const oneIndexedStructuredEdgeList = importGraphInput("5 3\n1 5\n2 5\n3 5", {
+const oneIndexedStructuredEdgeList = evaluateGraphInput("5 3\n1 5\n2 5\n3 5", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   oneIndexedStructuredEdgeList.warnings.length === 0 &&
@@ -791,10 +791,10 @@ expect(
   "0-indexed settings should still accept 1-indexed structured edge-list input",
 );
 
-const forcedContestEdgeList = importGraphInput("2 1\n1 2", {
+const forcedContestEdgeList = evaluateGraphInput("2 1\n1 2", {
   format: "contest-edge-list",
   indexBase: 1,
-});
+}).result;
 
 expect(
   forcedContestEdgeList.format === "Contest edge list" &&
@@ -803,9 +803,9 @@ expect(
   "forced contest edge-list import should keep N M interpretation",
 );
 
-const treeEdgeList = importGraphInput("7\n0 1\n0 2\n1 3\n1 4\n2 5\n2 6", {
+const treeEdgeList = evaluateGraphInput("7\n0 1\n0 2\n1 3\n1 4\n2 5\n2 6", {
   indexBase: 0,
-});
+}).result;
 
 expect(
   treeEdgeList.formatKind === "tree-edge-list" &&
@@ -815,9 +815,9 @@ expect(
   "N followed by N-1 edge rows should import as a tree edge list",
 );
 
-const parentList = importGraphInput("7\n1 1 3 2 4 4", {
+const parentList = evaluateGraphInput("7\n1 1 3 2 4 4", {
   indexBase: 1,
-});
+}).result;
 
 expect(
   parentList.formatKind === "parent-list" &&
@@ -829,9 +829,9 @@ expect(
   "N followed by N-1 parents should import as a directed rooted tree",
 );
 
-const inferredOneIndexedParentList = importGraphInput("7\n1 1 3 2 4 4", {
+const inferredOneIndexedParentList = evaluateGraphInput("7\n1 1 3 2 4 4", {
   indexBase: 0,
-});
+}).result;
 
 expect(
   inferredOneIndexedParentList.formatKind === "parent-list" &&
@@ -845,10 +845,10 @@ expect(
   "parent-list import should infer 1-indexed parents even when current settings are 0-indexed",
 );
 
-const weightedParentList = importGraphInput("5\n1 3\n1 5\n2 2\n2 4", {
+const weightedParentList = evaluateGraphInput("5\n1 3\n1 5\n2 2\n2 4", {
   format: "weighted-parent-list",
   indexBase: 1,
-});
+}).result;
 
 expect(
   weightedParentList.formatKind === "weighted-parent-list" &&
@@ -861,9 +861,9 @@ expect(
   "forced weighted parent-list import should create a directed weighted rooted tree",
 );
 
-const singleNodeWeightedParentList = importGraphInput("1", {
+const singleNodeWeightedParentList = evaluateGraphInput("1", {
   format: "weighted-parent-list",
-});
+}).result;
 
 expect(
   singleNodeWeightedParentList.formatKind === "weighted-parent-list" &&
@@ -876,9 +876,12 @@ expect(
   "weighted parent-list import should support a one-node rooted tree",
 );
 
-const ambiguousWeightedParentList = importGraphInput("5\n1 3\n1 5\n2 2\n2 4", {
-  indexBase: 1,
-});
+const ambiguousWeightedParentList = evaluateGraphInput(
+  "5\n1 3\n1 5\n2 2\n2 4",
+  {
+    indexBase: 1,
+  },
+).result;
 
 expect(
   ambiguousWeightedParentList.formatKind === "weighted-parent-list" &&
@@ -958,10 +961,10 @@ for (const input of ["1 2\n2 3\n3 4", "2 3\n1 2\n5 6\n7 8", "4 4\n1 9\n9 8"]) {
   );
 }
 
-const invalidCyclicTree = importGraphInput("4\n1 2\n2 1\n3 4", {
+const invalidCyclicTree = evaluateGraphInput("4\n1 2\n2 1\n3 4", {
   format: "tree-edge-list",
   indexBase: 1,
-});
+}).result;
 
 expect(
   invalidCyclicTree.formatKind === undefined &&
@@ -969,9 +972,9 @@ expect(
   "tree edge-list import should reject cycles and disconnected components",
 );
 
-const extraAdjacencySeparator = importGraphInput("a: b: c\nb: a", {
+const extraAdjacencySeparator = evaluateGraphInput("a: b: c\nb: a", {
   format: "adjacency-list",
-});
+}).result;
 
 expect(
   extraAdjacencySeparator.formatKind === undefined &&
@@ -984,10 +987,10 @@ for (const invalidTreeInput of [
   "4\n1 2\n1 2\n3 4",
   "4\n1 2\n2 3\n3 1",
 ]) {
-  const invalidTree = importGraphInput(invalidTreeInput, {
+  const invalidTree = evaluateGraphInput(invalidTreeInput, {
     format: "tree-edge-list",
     indexBase: 1,
-  });
+  }).result;
   expect(
     invalidTree.formatKind === undefined &&
       invalidTree.model.edges.length === 0,
@@ -1056,10 +1059,10 @@ expect(
   "generic format ambiguity warning should be localized",
 );
 
-const zeroIndexedWeightedParentList = importGraphInput("4\n0 5\n0 6\n2 7", {
+const zeroIndexedWeightedParentList = evaluateGraphInput("4\n0 5\n0 6\n2 7", {
   format: "weighted-parent-list",
   indexBase: 0,
-});
+}).result;
 
 expect(
   zeroIndexedWeightedParentList.formatKind === "weighted-parent-list" &&
@@ -1070,10 +1073,10 @@ expect(
   "weighted parent-list import should support 0-indexed parent labels",
 );
 
-const invalidWeightedParentSelfLoop = importGraphInput("3\n2 1\n1 2", {
+const invalidWeightedParentSelfLoop = evaluateGraphInput("3\n2 1\n1 2", {
   format: "weighted-parent-list",
   indexBase: 1,
-});
+}).result;
 
 expect(
   invalidWeightedParentSelfLoop.formatKind === undefined &&
@@ -1082,10 +1085,10 @@ expect(
   "weighted parent-list import should reject self-loops",
 );
 
-const invalidWeightedParentCycle = importGraphInput("4\n1 1\n3 2\n2 3", {
+const invalidWeightedParentCycle = evaluateGraphInput("4\n1 1\n3 2\n2 3", {
   format: "weighted-parent-list",
   indexBase: 1,
-});
+}).result;
 
 expect(
   invalidWeightedParentCycle.formatKind === undefined &&
@@ -1094,10 +1097,10 @@ expect(
   "weighted parent-list import should reject cycles disconnected from the root",
 );
 
-const invalidParentListSelfLoop = importGraphInput("3\n2 1", {
+const invalidParentListSelfLoop = evaluateGraphInput("3\n2 1", {
   format: "parent-list",
   indexBase: 1,
-});
+}).result;
 
 expect(
   invalidParentListSelfLoop.formatKind === undefined &&
@@ -1106,11 +1109,11 @@ expect(
   "parent-list import should reject self-loops",
 );
 
-const partialStructuredEdgeList = importGraphInput("3 2\n1 2", {
+const partialStructuredEdgeList = evaluateGraphInput("3 2\n1 2", {
   directed: false,
   weighted: false,
   indexBase: 1,
-});
+}).result;
 
 expect(
   partialStructuredEdgeList.format === "Contest edge list" &&
@@ -1119,11 +1122,14 @@ expect(
   "plausible incomplete N M edge-list should keep structured interpretation with warnings",
 );
 
-const partialWeightedStructuredEdgeList = importGraphInput("3 2\n1 2 5\n2 3", {
-  directed: false,
-  weighted: false,
-  indexBase: 1,
-});
+const partialWeightedStructuredEdgeList = evaluateGraphInput(
+  "3 2\n1 2 5\n2 3",
+  {
+    directed: false,
+    weighted: false,
+    indexBase: 1,
+  },
+).result;
 
 expect(
   partialWeightedStructuredEdgeList.format === "Contest edge list" &&
@@ -1133,23 +1139,23 @@ expect(
   "partially malformed weighted structured edge-list should keep weighted interpretation",
 );
 
-const importedWithRoutingOff = importGraphInput("1 2\n2 3", {
+const importedWithRoutingOff = evaluateGraphInput("1 2\n2 3", {
   directed: false,
   weighted: false,
   indexBase: 1,
   autoEdgeRouting: false,
-});
+}).result;
 
 expect(
   importedWithRoutingOff.model.settings.autoEdgeRouting === false,
   "paste import should preserve autoEdgeRouting setting",
 );
 
-const nonNumericLooseWeight = importGraphInput("0 1 x", {
+const nonNumericLooseWeight = evaluateGraphInput("0 1 x", {
   format: "edge-pairs",
   weighted: true,
   indexBase: 0,
-});
+}).result;
 
 expect(
   nonNumericLooseWeight.model.edges[0]?.weight === "x" &&
@@ -1157,11 +1163,11 @@ expect(
   "weighted edge-pairs import should preserve text weights",
 );
 
-const nonNumericAdjacencyWeight = importGraphInput("0: 1(x)", {
+const nonNumericAdjacencyWeight = evaluateGraphInput("0: 1(x)", {
   format: "adjacency-list",
   weighted: true,
   indexBase: 0,
-});
+}).result;
 
 expect(
   nonNumericAdjacencyWeight.model.edges[0]?.weight === "x" &&
@@ -1293,21 +1299,21 @@ for (const [format, input] of [
   ["contest-edge-list", "3 2\n1 2 INF\n2 3 ∞"],
   ["weighted-parent-list", "3\n1 INF\n2 ∞"],
 ] as const) {
-  const imported = importGraphInput(input, { format, weighted: true });
+  const imported = evaluateGraphInput(input, { format, weighted: true }).result;
   expect(
     imported.model.edges.map((edge) => edge.weight).join(",") === "INF,∞" &&
       imported.warnings.length === 0,
     `${format} should preserve arbitrary weight tokens`,
   );
   for (const exportFormat of ["edge-list", "adjacency-list", "json"] as const) {
-    const restored = importGraphInput(
+    const restored = evaluateGraphInput(
       exportGraph(imported.model, exportFormat),
       {
         weighted: true,
         format:
           exportFormat === "edge-list" ? "contest-edge-list" : exportFormat,
       },
-    );
+    ).result;
     expect(
       restored.model.edges.map((edge) => edge.weight).join(",") === "INF,∞",
       `${format} text weights should survive ${exportFormat} round trips`,
@@ -1315,11 +1321,11 @@ for (const [format, input] of [
   }
 }
 
-const looseFallback = importGraphInput("0 1\n1 2", {
+const looseFallback = evaluateGraphInput("0 1\n1 2", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   looseFallback.format === "Edge list",
@@ -1335,9 +1341,9 @@ const completeBipartiteInput = [
     ),
   ).flat(),
 ].join("\n");
-const completeBipartiteImport = importGraphInput(completeBipartiteInput, {
+const completeBipartiteImport = evaluateGraphInput(completeBipartiteInput, {
   indexBase: 1,
-});
+}).result;
 
 expect(
   completeBipartiteImport.formatKind === "contest-edge-list" &&
@@ -1346,9 +1352,9 @@ expect(
   "large structured edge-list should not be misclassified as an oversized adjacency matrix",
 );
 
-const oversizedStructuredEdgeList = importGraphInput(
+const oversizedStructuredEdgeList = evaluateGraphInput(
   `${MAX_IMPORT_NODES + 1} 0`,
-);
+).result;
 
 expect(
   oversizedStructuredEdgeList.model.nodes.length === 0 &&
@@ -1356,12 +1362,12 @@ expect(
   "structured edge-list import should reject oversized node counts before allocation",
 );
 
-const oversizedLooseEdgeList = importGraphInput(
+const oversizedLooseEdgeList = evaluateGraphInput(
   Array.from(
     { length: MAX_IMPORT_EDGES + 1 },
     (_, index) => `${index} ${index + 1}`,
   ).join("\n"),
-);
+).result;
 
 expect(
   oversizedLooseEdgeList.model.edges.length === 0 &&
@@ -1369,9 +1375,9 @@ expect(
   "loose edge-list import should reject oversized edge counts before building the graph",
 );
 
-const oversizedRawInput = importGraphInput(
+const oversizedRawInput = evaluateGraphInput(
   "0 1\n".repeat(Math.ceil(MAX_IMPORT_INPUT_CHARS / 4) + 1),
-);
+).result;
 
 expect(
   oversizedRawInput.model.nodes.length === 0 &&
@@ -1400,11 +1406,11 @@ for (let bits = 0; bits < 512; bits += 1) {
       ),
     );
     for (const weighted of [false, true]) {
-      const result = importGraphInput(input, {
+      const result = evaluateGraphInput(input, {
         format: "adjacency-matrix",
         directed: forceDirected,
         weighted,
-      });
+      }).result;
       expect(
         result.warnings.length === 0 &&
           result.model.nodes.length === 3 &&
@@ -1442,10 +1448,10 @@ const nearLimitMatrix = Array.from({ length: 700 }, (_, source) =>
 ).join("\n");
 for (const directed of [false, true]) {
   const automatic = evaluateGraphInput(nearLimitMatrix, { directed });
-  const explicit = importGraphInput(nearLimitMatrix, {
+  const explicit = evaluateGraphInput(nearLimitMatrix, {
     format: "adjacency-matrix",
     directed,
-  });
+  }).result;
   expect(
     automatic.result.status === "success" &&
       automatic.result.model.nodes.length === 700 &&
@@ -1475,7 +1481,7 @@ function expectMatrixExportError(model: GraphModel, problem: string) {
 
 function assertRoundTrip(model: GraphModel, format: GraphExportFormat) {
   const text = exportGraph(model, format);
-  const imported = importGraphInput(text, model.settings);
+  const imported = evaluateGraphInput(text, model.settings).result;
   const context = `${format} ${model.settings.weighted ? "weighted" : "plain"} ${
     model.settings.directed ? "directed" : "undirected"
   }`;

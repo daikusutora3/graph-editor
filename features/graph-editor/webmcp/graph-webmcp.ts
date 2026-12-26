@@ -18,7 +18,8 @@ import { createAddNodeTool } from "./add-node-tool";
 import { createAddElementsTool } from "./add-elements-tool";
 import { createBatchEditTool } from "./batch-edit-tool";
 import { createBatchDeleteTool } from "./batch-delete-tool";
-import { createEditTools } from "./edit-tools";
+import { createAddEdgeTool } from "./add-edge-tool";
+import { fail, hasOnly, isRecord } from "./tool-primitives";
 import { createHistoryTool } from "./history-tool";
 import { createFindElementsTool } from "./find-elements-tool";
 import { createIncidentEdgesTool } from "./incident-edges-tool";
@@ -55,18 +56,6 @@ const importFormats = [
   "adjacency-matrix",
 ] as const;
 type ExplicitImportFormat = (typeof importFormats)[number];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function hasOnlyKeys(value: Record<string, unknown>, keys: readonly string[]) {
-  return Object.keys(value).every((key) => keys.includes(key));
-}
-
-function failure(code: string, message: string) {
-  return { ok: false, code, message };
-}
 
 const OUTPUT_LIMIT = 16_000;
 const SELECTION_ID_LIMIT = 1_000;
@@ -139,12 +128,7 @@ export function registerGraphWebMcp(
       execute: async (input) => {
         if (
           !isRecord(input) ||
-          !hasOnlyKeys(input, [
-            "section",
-            "offset",
-            "limit",
-            "expectedRevision",
-          ]) ||
+          !hasOnly(input, ["section", "offset", "limit", "expectedRevision"]) ||
           (input.expectedRevision !== undefined &&
             typeof input.expectedRevision !== "string") ||
           (input.section !== undefined &&
@@ -157,7 +141,7 @@ export function registerGraphWebMcp(
               (input.limit as number) < 1 ||
               (input.limit as number) > 10))
         ) {
-          return failure(
+          return fail(
             "invalid-input",
             "Choose summary, nodes, or edges, an offset of at least 0, and a limit from 1 to 10.",
           );
@@ -166,7 +150,7 @@ export function registerGraphWebMcp(
           input.expectedRevision !== undefined &&
           input.expectedRevision !== revision()
         ) {
-          return failure(
+          return fail(
             "stale-revision",
             "The graph changed. Read the first page again before continuing.",
           );
@@ -225,7 +209,7 @@ export function registerGraphWebMcp(
             items.pop();
             if (items.length === 0)
               return {
-                ...failure(
+                ...fail(
                   "output-too-large",
                   "One element exceeds the response limit. Use an explicit full export if its complete contents are needed.",
                 ),
@@ -261,14 +245,14 @@ export function registerGraphWebMcp(
       execute: async (input) => {
         if (
           !isRecord(input) ||
-          !hasOnlyKeys(input, ["format", "allowLargeOutput"]) ||
+          !hasOnly(input, ["format", "allowLargeOutput"]) ||
           (input.allowLargeOutput !== undefined &&
             typeof input.allowLargeOutput !== "boolean") ||
           (input.format !== undefined &&
             (typeof input.format !== "string" ||
               !exportFormats.includes(input.format as GraphExportFormat)))
         ) {
-          return failure("invalid-input", "Choose a supported export format.");
+          return fail("invalid-input", "Choose a supported export format.");
         }
         try {
           const format = (input.format ?? "json") as GraphExportFormat;
@@ -294,7 +278,7 @@ export function registerGraphWebMcp(
           const outputChars = JSON.stringify(output).length;
           if (outputChars > OUTPUT_LIMIT && input.allowLargeOutput !== true)
             return {
-              ...failure(
+              ...fail(
                 "output-too-large",
                 "The complete export exceeds the response limit. Use get_graph_summary or find_graph_elements to inspect only what you need; set allowLargeOutput to true only when the full export is needed.",
               ),
@@ -303,7 +287,7 @@ export function registerGraphWebMcp(
             };
           return output;
         } catch {
-          return failure(
+          return fail(
             "export-failed",
             "The graph cannot be exported in this format without losing information or exceeding the export limit. Try JSON.",
           );
@@ -356,7 +340,7 @@ export function registerGraphWebMcp(
       execute: async (input, options) => {
         if (
           !isRecord(input) ||
-          !hasOnlyKeys(input, [
+          !hasOnly(input, [
             "input",
             "format",
             "expectedRevision",
@@ -380,7 +364,7 @@ export function registerGraphWebMcp(
               input.weighted !== undefined ||
               input.indexBase !== undefined))
         ) {
-          return failure(
+          return fail(
             "invalid-input",
             "Provide input, an explicit supported format, and the current revision. Text-format settings cannot be used with JSON.",
           );
@@ -391,13 +375,10 @@ export function registerGraphWebMcp(
             ? GRAPH_MAX_JSON_CHARS
             : GRAPH_MAX_INPUT_CHARS)
         ) {
-          return failure(
-            "input-limit",
-            "The input exceeds the graph size limit.",
-          );
+          return fail("input-limit", "The input exceeds the graph size limit.");
         }
         if (input.expectedRevision !== revision()) {
-          return failure(
+          return fail(
             "stale-revision",
             "The graph has changed. Read it again before replacing it.",
           );
@@ -418,7 +399,7 @@ export function registerGraphWebMcp(
               : { indexBase: input.indexBase as 0 | 1 }),
           }).result;
         } catch {
-          return failure(
+          return fail(
             "import-failed",
             "The input could not be imported. The graph was not changed.",
           );
@@ -428,7 +409,7 @@ export function registerGraphWebMcp(
           !(result.status === "empty" && input.format === "json")
         ) {
           return {
-            ...failure(
+            ...fail(
               "import-failed",
               "The input could not be imported completely. The graph was not changed.",
             ),
@@ -436,14 +417,14 @@ export function registerGraphWebMcp(
           };
         }
         if (options?.signal.aborted)
-          return failure(
+          return fail(
             "cancelled",
             "The operation was cancelled before the graph changed.",
           );
         try {
           const outcome = store.set(replaceGraphModelAtom, result.model);
           if (outcome.status === "rejected")
-            return failure(outcome.reason, outcome.message);
+            return fail(outcome.reason, outcome.message);
           let fitRequested = false;
           if (outcome.status === "applied") {
             try {
@@ -462,7 +443,7 @@ export function registerGraphWebMcp(
             fitRequested,
           };
         } catch {
-          return failure(
+          return fail(
             "operation-failed",
             "The operation failed. Read the current graph before retrying.",
           );
@@ -475,7 +456,7 @@ export function registerGraphWebMcp(
   tools.push(
     createAddNodeTool(toolContext),
     createAddElementsTool(toolContext),
-    ...createEditTools(toolContext).filter((tool) => tool.name === "add_edge"),
+    createAddEdgeTool(toolContext),
     createLayoutTool(toolContext),
     createSettingsTool(toolContext),
     createHistoryTool(toolContext),
@@ -501,7 +482,7 @@ export function registerGraphWebMcp(
           ? AbortSignal.any([controller.signal, options.signal])
           : controller.signal;
         if (signal.aborted)
-          return failure("cancelled", "The operation was cancelled.");
+          return fail("cancelled", "The operation was cancelled.");
         const result = await tool.execute(input, { signal });
         if (tracksGraphStorage && isRecord(result) && result.ok === true) {
           const storage = {
@@ -529,7 +510,7 @@ export function registerGraphWebMcp(
           isRecord(result) &&
           JSON.stringify(result).length > OUTPUT_LIMIT
         )
-          return failure(
+          return fail(
             "operation-failed",
             "The operation failed and the error details exceeded the response limit. Inspect the graph and input before retrying.",
           );

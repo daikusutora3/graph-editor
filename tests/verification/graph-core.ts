@@ -22,11 +22,11 @@ import {
   resolveRoutingMode,
 } from "../../features/graph-editor/core/layout/edge-routing";
 import {
-  minimumCurveDistanceToNode,
+  createCurveNodeDistance,
   reverseEdgeCurve,
   sampleEdgeCurve,
 } from "../../features/graph-editor/core/layout/edge-route-geometry";
-import { importGraphInput } from "../../features/graph-editor/io/import-graph";
+import { evaluateGraphInput } from "../../features/graph-editor/io/import-graph";
 import type {
   GraphEdge,
   GraphModel,
@@ -35,22 +35,22 @@ import { createVerification } from "./harness";
 
 const { expect, finish } = createVerification("Graph core");
 
-const validEdgeList = importGraphInput("0 1\n1 2", {
+const validEdgeList = evaluateGraphInput("0 1\n1 2", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   validEdgeList.model.nodes.length > 0 || validEdgeList.model.edges.length > 0,
   "valid edge list should produce graph content",
 );
 
-const structuredEdgeList = importGraphInput("3 2\n0 1\n1 2", {
+const structuredEdgeList = evaluateGraphInput("3 2\n0 1\n1 2", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   structuredEdgeList.formatKind === "contest-edge-list",
@@ -62,33 +62,33 @@ expect(
   "structured edge-list input should honor declared node and edge counts",
 );
 
-const adjacencyMatrix = importGraphInput("0 1 0\n1 0 1\n0 1 0", {
+const adjacencyMatrix = evaluateGraphInput("0 1 0\n1 0 1\n0 1 0", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   adjacencyMatrix.formatKind === "adjacency-matrix",
   "square numeric input should prefer adjacency-matrix parsing before edge-list parsing",
 );
 
-const adjacencyList = importGraphInput("0: 1 2\n1: 2", {
+const adjacencyList = evaluateGraphInput("0: 1 2\n1: 2", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   adjacencyList.formatKind === "adjacency-list",
   "colon-separated input should prefer adjacency-list parsing before edge-list parsing",
 );
 
-const looseEdgeList = importGraphInput("0 1\n1 2\n2 3", {
+const looseEdgeList = evaluateGraphInput("0 1\n1 2\n2 3", {
   directed: false,
   weighted: false,
   indexBase: 0,
-});
+}).result;
 
 expect(
   looseEdgeList.formatKind === "edge-pairs",
@@ -456,10 +456,10 @@ for (const edgeCount of [12, 13, 14, 40]) {
   );
 }
 
-const weightedParallelEdges = importGraphInput("2 2\n0 1 10\n0 1 20", {
+const weightedParallelEdges = evaluateGraphInput("2 2\n0 1 10\n0 1 20", {
   indexBase: 0,
   weighted: true,
-}).model;
+}).result.model;
 const weightedParallelBows = weightedParallelEdges.edges.map(
   (edge) => computeEdgeRouting(weightedParallelEdges).get(edge.id)?.bowPx ?? 0,
 );
@@ -518,10 +518,10 @@ expect(
   "self-loop routing should choose another loop direction when the default side is occupied",
 );
 
-const weightedCrossingLabelGraph = importGraphInput(
+const weightedCrossingLabelGraph = evaluateGraphInput(
   "4 6\n0 1 1\n0 2 100\n0 3 1\n1 2 1\n1 3 1\n2 3 1",
   { indexBase: 0, weighted: true },
-).model;
+).result.model;
 
 expect(
   (computeEdgeRouting(weightedCrossingLabelGraph).get("e1")?.bowPx ?? 0) !== 0,
@@ -560,12 +560,11 @@ expect(
       .slice(2)
       .every(
         (node) =>
-          minimumCurveDistanceToNode(
+          createCurveNodeDistance(
             adaptiveCurveGraph.nodes[0]!,
             adaptiveCurveGraph.nodes[1]!,
             adaptiveCurve,
-            node,
-          ) >= 39,
+          )(node) >= 39,
       ),
   "adaptive routes should preserve node clearance without one oversized global bow",
 );

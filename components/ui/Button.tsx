@@ -3,8 +3,6 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { TooltipSide } from "./tooltip-position";
 
-export type { TooltipSide } from "./tooltip-position";
-
 import { controlIcon, focusRing, pressFeedback } from "./control-styles";
 
 /**
@@ -110,7 +108,7 @@ function disabledClass(variant: ButtonVariant) {
 }
 
 /** Class list for something that should look exactly like a Button (e.g. a link). */
-export type ButtonLayout = "inline" | "compact" | "stacked";
+type ButtonLayout = "inline" | "compact" | "stacked";
 
 const layoutClass: Record<Exclude<ButtonLayout, "inline">, string> = {
   /** Grid tiles that may wrap their label (ChoiceButton). */
@@ -188,7 +186,7 @@ export function Button({
   );
 }
 
-export type IconButtonProps = Omit<
+type IconButtonProps = Omit<
   ButtonProps,
   "expanded" | "size" | "wrap" | "layout" | "variant"
 > & {

@@ -47,12 +47,7 @@
 読み取る書き方や書き換え方を変えたら、次のテストを実行します。
 
 ```bash
-bun run tests/verification/import-tikz.ts
-bun run tests/verification/tikz-parse.ts
-bun run tests/verification/tikz-update.ts
-bun run tests/verification/tikz-merge.ts
-bun run tests/verification/tikz-random.ts
-bun run tests/verification/tikz-session.ts
+bun run test @tikz io
 ```
 
 `tikz-parse` の座標は、LuaLaTeX で組んだときの位置を写したものです。`tikz-random` は図とコードを交互に変え、どの順番でも両方が一致し、書き手の行が残ることを確かめます。`tikz-hook` は、コードを開いたまま別のコードを読み込む場合など、画面の状態とのつながりを確かめます。

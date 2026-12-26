@@ -11,8 +11,8 @@ import {
   hasOnly,
   isEdgeSelector,
   isRecord,
-} from "./batch-edit-tool";
-import { edgeFilterSchema, resolveFilterTargets } from "./filter-edit-tool";
+} from "./tool-primitives";
+import { edgeFilterSchema, resolveFilterTargets } from "./element-filters";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createReverseEdgesTool({

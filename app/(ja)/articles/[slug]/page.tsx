@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticlePage } from "@/app/articles/ArticlePage";
-import { articleSlugs, getArticle } from "@/lib/article-content";
+import { getArticle } from "@/lib/article-content";
+import { articleSlugs } from "@/lib/article-examples";
 import { createArticlePageMetadata } from "@/lib/site-metadata";
 
 export const dynamicParams = false;

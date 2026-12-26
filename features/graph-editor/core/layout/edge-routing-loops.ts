@@ -79,17 +79,6 @@ function prepareLoopGroup(
   };
 }
 
-export function chooseLoopDirection(
-  source: GraphNode,
-  nodes: GraphNode[],
-  options: ResolvedEdgeRoutingOptions,
-) {
-  const task = createLoopDirectionTask(source, nodes, options);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
-}
-
 export function* createLoopDirectionTask(
   source: GraphNode,
   nodes: GraphNode[],
@@ -168,18 +157,7 @@ export function loopDirectionCandidates(options: ResolvedEdgeRoutingOptions) {
     Math.round(options.loopDirectionDeg + index * 15),
   );
 }
-export function scoreLoopDirection(
-  directionDeg: number,
-  source: GraphNode,
-  nodes: GraphNode[],
-  options: ResolvedEdgeRoutingOptions,
-) {
-  const task = scoreLoopDirectionTask(directionDeg, source, nodes, options);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
-}
-function* scoreLoopDirectionTask(
+export function* scoreLoopDirectionTask(
   directionDeg: number,
   source: GraphNode,
   nodes: GraphNode[],

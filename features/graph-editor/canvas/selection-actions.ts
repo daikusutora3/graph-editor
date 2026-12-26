@@ -29,7 +29,7 @@ export function selectionForTarget(
 export type SelectionActionId =
   "edit" | "reverse" | "bend-left" | "bend-right" | "reset-curve" | "delete";
 
-export type SelectionActionDefinition = {
+type SelectionActionDefinition = {
   id: SelectionActionId;
   icon: LucideIcon;
   label: string;

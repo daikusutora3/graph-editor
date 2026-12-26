@@ -23,7 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { menuStyle } from "@/components/ui/surfaces";
 
-export type GraphContextMenuProps = {
+type GraphContextMenuProps = {
   target: GraphContextMenuTarget;
   graph: GraphModel;
   panelState?: "open" | "closing";

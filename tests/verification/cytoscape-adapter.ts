@@ -1,3 +1,4 @@
+import { syncCytoscapeEdgeRoutingData } from "../fixtures/cytoscape-routing";
 import { readFileSync } from "node:fs";
 import {
   NODE_FONT_PX,
@@ -11,7 +12,6 @@ import {
   computeCytoscapeEdgeRoutingMeta,
   createCytoscapeRoutingTask,
   graphModelToCytoscapeElements,
-  syncCytoscapeEdgeRoutingData,
   type GraphCanvasPalette,
   type CytoscapeElementOptions,
 } from "../../features/graph-editor/adapters/cytoscape/cytoscape-adapter";

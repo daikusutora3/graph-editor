@@ -82,9 +82,9 @@ export type ImportResult = {
   format?: string;
 };
 
-export type ImportDiagnosticSeverity = "info" | "warning" | "error";
+type ImportDiagnosticSeverity = "info" | "warning" | "error";
 
-export type ImportDiagnostic = {
+type ImportDiagnostic = {
   code:
     | "ambiguous-format"
     | "empty-input"
@@ -97,7 +97,7 @@ export type ImportDiagnostic = {
 
 export type ImportMatchStrength = "exact" | "strong" | "fallback";
 
-export type ImportDetectionEvidence =
+type ImportDetectionEvidence =
   | "adjacency-syntax"
   | "square-numeric-matrix"
   | "structured-header"

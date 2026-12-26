@@ -3,7 +3,7 @@ import type { EdgeId, GraphModel } from "../graph/model";
 
 import type { EdgeRoutingMeta } from "./edge-routing";
 
-export type EdgeRoutingContinuitySnapshot = {
+type EdgeRoutingContinuitySnapshot = {
   topologyByEdgeId: ReadonlyMap<EdgeId, string>;
   automaticMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
 };

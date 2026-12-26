@@ -21,7 +21,7 @@ export type SampleGraphGroupKey =
   | "algebraic"
   | "small";
 
-export type SampleGraphGroup = {
+type SampleGraphGroup = {
   key: SampleGraphGroupKey;
   samples: SampleGraphItem[];
 };

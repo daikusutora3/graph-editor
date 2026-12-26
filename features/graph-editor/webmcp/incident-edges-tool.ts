@@ -6,7 +6,7 @@ import {
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
-} from "./batch-edit-tool";
+} from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 const MAX_RESULT_CHARS = 12_000;

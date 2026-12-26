@@ -13,7 +13,7 @@ import {
   MIN_PADDING_PX,
 } from "./graph-io-types";
 
-export type ScreenshotPreviewInput = {
+type ScreenshotPreviewInput = {
   background: PngExportBackground;
   canvasHeightPx?: number;
   canvasWidthPx?: number;

@@ -1,0 +1,18 @@
+[
+  "add_edge",
+  "add_graph_elements",
+  "add_node",
+  "apply_layout",
+  "arrange_graph_nodes",
+  "delete_graph_elements",
+  "edit_history",
+  "find_graph_elements",
+  "get_graph",
+  "get_graph_summary",
+  "get_incident_edges",
+  "replace_graph",
+  "reverse_edges",
+  "select_graph_elements",
+  "update_graph_elements",
+  "update_graph_settings"
+]

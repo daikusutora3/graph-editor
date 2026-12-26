@@ -143,7 +143,7 @@ or `node scripts/toolchain.mjs run test --list` to find a focused check.
 
 See the [documentation index](docs/README.md) for the
 [development guide](docs/development.md), validation commands, browser audits,
-and historical design records. Run `node scripts/toolchain.mjs run check:all`
+and UI design guidelines. Run `node scripts/toolchain.mjs run check:all`
 before preparing a public build.
 
 ## License

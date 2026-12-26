@@ -18,7 +18,7 @@ import type { EdgeRoutingMeta } from "../core/layout/edge-routing";
  * Shows a whole graph, or only makes room for what was added out of view, or
  * only moves a changed graph out from under the open panel until that closes.
  */
-export type CanvasFitScope = "all" | "added" | "uncovered";
+type CanvasFitScope = "all" | "added" | "uncovered";
 export type CanvasFitRequest = {
   id: number;
   graph: GraphModel;
@@ -26,7 +26,7 @@ export type CanvasFitRequest = {
 };
 
 /** A graph on the canvas together with the finished routes of its edges. */
-export type RoutedGraph = {
+type RoutedGraph = {
   graph: GraphModel;
   routes: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
 };

@@ -11,8 +11,8 @@ import {
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
-} from "./batch-edit-tool";
-import { nodeFilterSchema, resolveFilterTargets } from "./filter-edit-tool";
+} from "./tool-primitives";
+import { nodeFilterSchema, resolveFilterTargets } from "./element-filters";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createRelativeLayoutTool({

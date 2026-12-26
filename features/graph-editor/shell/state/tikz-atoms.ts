@@ -47,7 +47,7 @@ export type TikzSession = {
 };
 
 /** Typed text that is not in the graph yet. */
-export type TikzDraft = {
+type TikzDraft = {
   text: string;
   /** Why it cannot be read; null as long as nobody has tried. */
   problems: readonly TikzProblem[] | null;
@@ -303,7 +303,7 @@ export const applyTikzDraftAtom = atom(
 );
 
 /** Fixes the edges that the canvas would draw differently from the text. */
-export async function pinTikzShapes(
+async function pinTikzShapes(
   model: GraphModel,
   shapes: ReadonlyMap<EdgeId, EdgeShape>,
   routeGraph: (graph: GraphModel) => Promise<EdgeRoutes | null>,

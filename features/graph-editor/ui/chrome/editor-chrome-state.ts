@@ -21,7 +21,7 @@ import {
 import type { EditorMode } from "../../shell/state/editor-state";
 import { usePresence } from "../hooks/use-panel-presence";
 
-export type EditorModeOption = {
+type EditorModeOption = {
   mode: EditorMode;
   keyHint: string;
   icon: LucideIcon;

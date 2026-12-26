@@ -2,14 +2,14 @@ import type { GraphModel, NodeId } from "../core/graph/model";
 import { isEdgeCandidateBlocked } from "./graph-canvas-edge-draft";
 import type { EdgeDraft } from "../shell/state/editor-state";
 
-export type EdgeCreationInput = {
+type EdgeCreationInput = {
   model: GraphModel;
   draft: EdgeDraft;
   targetNodeId: NodeId;
   continueFromTarget?: boolean;
 };
 
-export type EdgeCreationResult =
+type EdgeCreationResult =
   | {
       kind: "create-edge";
       source: NodeId;

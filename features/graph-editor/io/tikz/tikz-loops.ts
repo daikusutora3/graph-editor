@@ -8,7 +8,7 @@ import { evaluateTikzNumber, formatNumber } from "./tikz-values";
 
 export const MAX_LOOP_ITEMS = 5_000;
 
-export type ForeachLoop = {
+type ForeachLoop = {
   variables: string[];
   counter: { name: string; first: number } | null;
   /** `\x as \y using expression` */
@@ -185,7 +185,7 @@ export function expandForeach(
   });
 }
 
-export type Conditional = {
+type Conditional = {
   /** Null for a test that only TeX can do. */
   isMet: boolean | null;
   met: SourceRange;

@@ -76,7 +76,7 @@ node scripts/toolchain.mjs run dev
 或运行 `node scripts/toolchain.mjs run test --list` 选择要运行的测试。
 
 请参阅[文档索引](docs/README.md)和[开发指南](docs/development.md)，
-了解代码结构、按改动选择的验证命令、浏览器检查和历史设计记录。
+了解代码结构、按改动选择的验证命令、浏览器检查和界面设计规范。
 准备公开构建前请运行 `node scripts/toolchain.mjs run check:all`。
 
 ## 许可证

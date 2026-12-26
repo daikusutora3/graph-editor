@@ -8,22 +8,17 @@ import { guideCopy, guideExampleCopy } from "./guide-content";
 import { guideExamples } from "./guide-examples";
 import { appLocalePaths, type AppLocale } from "./site-metadata";
 
-export { articleSlugs, type ArticleSlug } from "./article-examples";
-export type ArticleGuideAnchor =
-  "guide-import" | "guide-layouts" | "guide-export";
+type ArticleGuideAnchor = "guide-import" | "guide-layouts" | "guide-export";
 
-/** A labelled block of input or code that readers can copy. */
-export type ArticleSample = CodeSample;
-
-export type ArticleSection = {
+type ArticleSection = {
   id: string;
   title: string;
   paragraphs: readonly string[];
-  samples?: readonly ArticleSample[];
+  samples?: readonly CodeSample[];
   points?: readonly string[];
 };
 
-export type ArticleExample = ArticleExampleSeed & {
+type ArticleExample = ArticleExampleSeed & {
   result: string;
 };
 
@@ -572,7 +567,7 @@ function articlesForLocale(locale: AppLocale): readonly ArticleContent[] {
   });
 }
 
-export const articlesByLocale: Record<AppLocale, readonly ArticleContent[]> = {
+const articlesByLocale: Record<AppLocale, readonly ArticleContent[]> = {
   ja: articlesForLocale("ja"),
   en: articlesForLocale("en"),
   "zh-Hans": articlesForLocale("zh-Hans"),

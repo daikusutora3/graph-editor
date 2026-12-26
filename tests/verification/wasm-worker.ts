@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 /* eslint-disable unicorn/require-post-message-target-origin -- Web Worker messages do not accept targetOrigin. */
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -422,14 +423,14 @@ async function verifyRealWorker(failFirst: boolean | "abi") {
         { id: "fg", source: "f", target: "g" },
       ],
     };
-    const baseline = complete(
+    const baseline = runTask(
       createEdgeRoutingTask(dragGraph, { mode: "simple" }),
     );
     const interaction = {
       previousNodes: [{ ...dragGraph.nodes[2]!, y: 0 }],
       movedNodeIds: new Set(["c"]),
     };
-    const reroute = complete(
+    const reroute = runTask(
       interactiveRerouteEdgeIdsTask(
         {
           ...dragGraph,
@@ -439,7 +440,7 @@ async function verifyRealWorker(failFirst: boolean | "abi") {
         interaction.movedNodeIds,
       ),
     );
-    const currentOnly = complete(
+    const currentOnly = runTask(
       interactiveRerouteEdgeIdsTask(
         dragGraph,
         baseline,
@@ -462,7 +463,7 @@ async function verifyRealWorker(failFirst: boolean | "abi") {
       },
     } satisfies ComputeRequest);
     const dragged = await responseFor(5);
-    const expectedDrag = complete(
+    const expectedDrag = runTask(
       createEdgeRoutingTask(dragGraph, {
         mode: "quality",
         previousMeta: baseline,
@@ -1583,10 +1584,4 @@ async function bounded<T>(
   } finally {
     clearTimeout(timer);
   }
-}
-
-function complete<T>(task: Generator<void, T>): T {
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
 }

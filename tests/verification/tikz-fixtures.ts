@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 import { computeEdgeRouting } from "../../features/graph-editor/core/layout/edge-routing";
@@ -65,12 +66,6 @@ export const SCOPES = String.raw`\begin{tikzpicture}[->]
   \draw (q) |- (s);
 \end{tikzpicture}
 `;
-
-export function runTask<T>(task: Generator<void, T>) {
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
-}
 
 export const routeGraph = (graph: GraphModel): EdgeRoutes =>
   computeEdgeRouting(graph, {

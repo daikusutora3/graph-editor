@@ -7,6 +7,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "verification-runner.ts",
     "architecture.mjs",
     "documentation.mjs",
+    "ui-review-report.mjs",
     ["privacy-check.ts", "privacy"],
     "privacy-git.ts",
   ],

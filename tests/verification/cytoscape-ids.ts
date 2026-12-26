@@ -1,3 +1,4 @@
+import { syncCytoscapeEdgeRoutingData } from "../fixtures/cytoscape-routing";
 import assert from "node:assert/strict";
 import { createStore } from "jotai/vanilla";
 
@@ -10,7 +11,6 @@ import {
 import {
   applyCytoscapeRoutingMeta,
   graphModelToCytoscapeElements,
-  syncCytoscapeEdgeRoutingData,
 } from "../../features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { syncCytoscapeElements } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
 import { refreshCytoscapeGeometry } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";

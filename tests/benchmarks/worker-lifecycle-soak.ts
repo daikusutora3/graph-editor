@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 /* eslint-disable no-await-in-loop -- Each cycle owns its requests and cleanup before the next low-duty interval. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -465,7 +466,7 @@ function routingFixture(variant: number): RoutingFixture {
     })),
   };
   return withRustKernelSuppressed(() => {
-    const previous = complete(createEdgeRoutingTask(base, { mode: "quality" }));
+    const previous = runTask(createEdgeRoutingTask(base, { mode: "quality" }));
     const movedIndex = variant % 2 ? 0 : 23;
     const previousNodes = [{ ...base.nodes[movedIndex]! }];
     const model = {
@@ -476,14 +477,14 @@ function routingFixture(variant: number): RoutingFixture {
     };
     const moved = new Set([model.nodes[movedIndex]!.id]);
     const interaction = { movedNodeIds: moved, previousNodes };
-    const rerouteEdgeIds = complete(
+    const rerouteEdgeIds = runTask(
       interactiveRerouteEdgeIdsTask(
         { ...model, nodes: restoreRoutingInteractionNodes(model, interaction) },
         previous,
         moved,
       ),
     );
-    const expected = complete(
+    const expected = runTask(
       createEdgeRoutingTask(model, {
         mode: "quality",
         previousMeta: previous,
@@ -515,12 +516,6 @@ function forceFixture(): GraphModel {
       target: `f${index + 1}`,
     })),
   };
-}
-
-function complete<T>(task: Generator<void, T>) {
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
 }
 
 function signature(value: unknown) {

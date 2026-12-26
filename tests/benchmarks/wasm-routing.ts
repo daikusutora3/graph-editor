@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 /* oxlint-disable no-await-in-loop -- Measure one global backend at a time. */
 import { readFileSync } from "node:fs";
 
@@ -18,7 +19,7 @@ import {
   type EdgeCurveGeometry,
 } from "../../features/graph-editor/core/layout/edge-route-geometry";
 import { createEdgeRoutingTask } from "../../features/graph-editor/core/layout/edge-routing";
-import { scoreLoopDirection } from "../../features/graph-editor/core/layout/edge-routing-loops";
+import { scoreLoopDirectionTask } from "../../features/graph-editor/core/layout/edge-routing-loops";
 import {
   scoreCurveLabelOverlap,
   scoreCurveNodeAndShape,
@@ -71,7 +72,7 @@ const scenarios = [
     name: "loop direction, 300 dense obstacles",
     repeats: 60,
     run: (index: number) =>
-      scoreLoopDirection(index * 15 - 45, source, nearby, opts),
+      runTask(scoreLoopDirectionTask(index * 15 - 45, source, nearby, opts)),
   },
   {
     name: "complete quality routing, 40 nodes / 55 edges",
@@ -156,7 +157,7 @@ for (const count of [300, 1000]) {
     name: `loop direction, ${count} nearby annulus obstacles`,
     repeats: 60,
     run: (index) =>
-      scoreLoopDirection(index * 15 - 45, source, loopNodes, opts),
+      runTask(scoreLoopDirectionTask(index * 15 - 45, source, loopNodes, opts)),
   });
 }
 const results = new Map<

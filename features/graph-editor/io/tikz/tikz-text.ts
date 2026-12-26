@@ -94,7 +94,7 @@ export function normalizeLabel(label: string) {
   return label.replace(/[\s\u0000-\u001f\u007f]+/g, " ").trim();
 }
 
-export type DecodedLabel = {
+type DecodedLabel = {
   text: string;
   /** A character that TeX does not accept outside math, such as `_`. */
   invalid?: string;

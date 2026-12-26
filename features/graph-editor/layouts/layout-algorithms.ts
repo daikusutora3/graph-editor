@@ -99,16 +99,6 @@ export function* createForceLayoutTask(
 
   return yield* createForceComponentTask(nodeIds, validEdges);
 }
-export function layoutForceComponent(
-  nodeIds: NodeId[],
-  edges: ReadonlyArray<readonly [NodeId, NodeId]>,
-) {
-  const task = createForceComponentTask(nodeIds, edges);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
-}
-
 export function* createForceComponentTask(
   nodeIds: NodeId[],
   edges: ReadonlyArray<readonly [NodeId, NodeId]>,

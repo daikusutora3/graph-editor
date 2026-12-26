@@ -2,7 +2,6 @@ import {
   measureNodeWidth,
   withMeasuredNodeGeometry,
 } from "../browser/node-geometry";
-import { refreshCytoscapeGeometry } from "./graph-canvas-geometry-refresh";
 import { toGraphPosition } from "./cytoscape-coordinates";
 import {
   decodeCytoscapeId,
@@ -151,27 +150,6 @@ export function computeCytoscapeEdgeRoutingMeta(
     withMeasuredNodeGeometry(model),
     edgeRoutingOptions,
   );
-}
-
-export function syncCytoscapeEdgeRoutingData(
-  cy: Core,
-  model: GraphModel,
-  edgeRoutingOptions?: EdgeRoutingOptions,
-  interaction?: {
-    movedNodeIds: ReadonlySet<NodeId>;
-    previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
-  },
-) {
-  const task = createCytoscapeRoutingTask(
-    cy,
-    model,
-    edgeRoutingOptions,
-    interaction,
-  );
-  let step = task.next();
-  while (!step.done) step = task.next();
-  refreshCytoscapeGeometry(applyCytoscapeRoutingMeta(cy, step.value));
-  return step.value;
 }
 
 export function* createCytoscapeRoutingTask(

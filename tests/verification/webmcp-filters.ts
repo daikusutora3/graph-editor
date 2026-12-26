@@ -7,7 +7,7 @@ import {
   syncExternalGraphAtom,
 } from "../../features/graph-editor/shell/state/graph-atoms";
 import { undoAtom } from "../../features/graph-editor/shell/state/history-atoms";
-import { createFilterEditTool } from "../../features/graph-editor/webmcp/filter-edit-tool";
+import { createBatchEditTool } from "../../features/graph-editor/webmcp/batch-edit-tool";
 import { createFindElementsTool } from "../../features/graph-editor/webmcp/find-elements-tool";
 
 const fixture: GraphModel = {
@@ -35,7 +35,7 @@ const fixture: GraphModel = {
 const store = createStore();
 let revision = 0;
 store.sub(graphAtom, () => revision++);
-const tool = createFilterEditTool({
+const tool = createBatchEditTool({
   store,
   revision: () => String(revision),
   selectionRevision: () => "0",
@@ -92,7 +92,7 @@ const undo = (initial: GraphModel) => {
   assert.deepEqual(store.get(graphAtom), initial);
 }
 
-// Shared colors filter without materializing IDs, retaining untouched properties.
+// Filtered color changes preserve unrelated properties.
 {
   const initial = before();
   const result = await call({

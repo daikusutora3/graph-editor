@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 /* oxlint-disable no-await-in-loop -- Each comparison depends on the global kernel state from the previous step. */
 import { readFileSync } from "node:fs";
 
@@ -23,7 +24,7 @@ import type { EdgeCurveGeometry } from "../../features/graph-editor/core/layout/
 import { createEdgeRoutingTask } from "../../features/graph-editor/core/layout/edge-routing";
 import {
   createLoopDirectionTask,
-  scoreLoopDirection,
+  scoreLoopDirectionTask,
 } from "../../features/graph-editor/core/layout/edge-routing-loops";
 import {
   scoreCurveLabelOverlap,
@@ -240,7 +241,7 @@ function completeRoutes(graph: GraphModel) {
 const referenceRoutes = routeModels.map(completeRoutes);
 function loopScore(nodes: GraphNode[]) {
   const opts = options();
-  const score = scoreLoopDirection(23, source, nodes, opts);
+  const score = runTask(scoreLoopDirectionTask(23, source, nodes, opts));
   const units = opts.work.units;
   opts.work.units = 0;
   const task = createLoopDirectionTask(source, nodes, opts);

@@ -18,7 +18,6 @@ export type QuadraticCurveSegment = {
   end: EdgeCurvePoint;
 };
 
-export { MAX_BOW_PX } from "../graph/edge-routing-overrides";
 const MIN_BOW_WEIGHT = 0.05;
 const MAX_BOW_WEIGHT = 0.95;
 
@@ -266,15 +265,6 @@ export function edgeCurveSvgPath(
         )} ${round(segment.end.y)}`,
     ),
   ].join("");
-}
-
-export function minimumCurveDistanceToNode(
-  source: GraphNode,
-  target: GraphNode,
-  curve: EdgeCurveGeometry,
-  node: GraphNode,
-) {
-  return createCurveNodeDistance(source, target, curve)(node);
 }
 
 export function createCurveNodeDistance(

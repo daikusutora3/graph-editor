@@ -200,11 +200,8 @@ const isReadOnly = (name) =>
 const writes = calls.filter(
   (event) =>
     !isReadOnly(event.name) &&
-    !["select_graph_elements_by_filter", "select_graph_elements"].includes(
-      event.name,
-    ) &&
     event.result?.ok === true &&
-    event.result?.status !== "noop",
+    !["noop", "selected", "unchanged"].includes(event.result.status),
 );
 const expectedWrites =
   ambiguous || scenario === "incident" ? 0 : scenario === "undo_batch" ? 2 : 1;

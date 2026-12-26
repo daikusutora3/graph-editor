@@ -38,7 +38,7 @@ import {
   isRecord,
   nodeSelectorSchema,
   type NodeSelector,
-} from "./batch-edit-tool";
+} from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 type Position = { x: number; y: number };

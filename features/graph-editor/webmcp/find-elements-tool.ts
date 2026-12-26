@@ -10,13 +10,13 @@ import {
   isRecord,
   nodeSelectorSchema,
   type NodeSelector,
-} from "./batch-edit-tool";
+} from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 import {
   nodeFilterSchema,
   edgeFilterSchema,
   resolveFilterTargets,
-} from "./filter-edit-tool";
+} from "./element-filters";
 
 // The limit covers the complete JSON result, including revision and metadata.
 const MAX_RESULT_CHARS = 12_000;

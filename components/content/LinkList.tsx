@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { reading } from "./reading";
 import { tieSpaces } from "./tie-spaces";
 
-export type LinkListItem = {
+type LinkListItem = {
   href: string;
   title: string;
   description?: string;

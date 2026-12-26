@@ -1,11 +1,11 @@
 import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
-import { fail, hasOnly, isRecord } from "./batch-edit-tool";
+import { fail, hasOnly, isRecord } from "./tool-primitives";
 import {
   edgeFilterSchema,
   nodeFilterSchema,
   resolveFilterTargets,
-} from "./filter-edit-tool";
+} from "./element-filters";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createFilterSelectionTool({

@@ -15,7 +15,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { manualLayoutDisabledReasonCode, type LayoutKind } from "../../layouts";
 import { LayoutGlyph } from "./LayoutGlyph";
 
-export const layoutPanelOrder: readonly LayoutKind[] = [
+const layoutPanelOrder: readonly LayoutKind[] = [
   "force",
   "bfs",
   "spread",

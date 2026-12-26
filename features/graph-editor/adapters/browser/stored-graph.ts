@@ -11,7 +11,7 @@ import {
 
 export { GRAPH_STORAGE_KEY } from "./graph-storage-context";
 export const STORAGE_STATE_EVENT = "graph-editor:storage-state";
-export type SaveStatus =
+type SaveStatus =
   "saved" | "pending" | "failed" | "conflict" | "unavailable" | "invalid";
 export type StorageSnapshot = { status: SaveStatus; raw: string | null };
 let snapshot: StorageSnapshot = { status: "saved", raw: null };

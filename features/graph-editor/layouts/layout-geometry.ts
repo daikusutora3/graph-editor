@@ -232,16 +232,6 @@ function scalePositions(
   ) as Record<NodeId, { x: number; y: number }>;
 }
 
-export function ensureNodeClearance(
-  positions: Record<NodeId, { x: number; y: number }>,
-  nodes: readonly Pick<GraphNode, "id" | "label">[],
-) {
-  const task = createNodeClearanceTask(positions, nodes);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
-}
-
 export function* createNodeClearanceTask(
   positions: Record<NodeId, { x: number; y: number }>,
   nodes: readonly Pick<GraphNode, "id" | "label">[],

@@ -3,13 +3,13 @@ import type { Metadata, Viewport } from "next";
 export const SITE_URL = "https://graph-editor.daikusutora3.workers.dev";
 
 export const APP_NAME = "Graph Editor";
-export const AUTHOR_NAME = "daikusutora";
+const AUTHOR_NAME = "daikusutora";
 export const REPOSITORY_URL = "https://github.com/daikusutora3/graph-editor";
 
 export const APP_ICON = "/brand/graph-editor-logo-512.png";
 export const APP_ICON_192 = "/brand/graph-editor-logo-192.png";
-export const APP_ICON_48 = "/brand/graph-editor-logo-48.png";
-export const FAVICON = "/favicon.ico";
+const APP_ICON_48 = "/brand/graph-editor-logo-48.png";
+const FAVICON = "/favicon.ico";
 export const APPLE_TOUCH_ICON = "/brand/graph-editor-logo-180.png";
 
 export const appLocaleMetadata = {
@@ -95,17 +95,17 @@ export const appLocaleMetadata = {
   },
 } as const;
 
-export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const;
+const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 
 export type AppLocale = keyof typeof appLocaleMetadata;
 
-export const DEFAULT_APP_LOCALE: AppLocale = "ja";
+const DEFAULT_APP_LOCALE: AppLocale = "ja";
 
 export const appRouteLocaleParams = ["en", "zh-hans"] as const;
 
 export type AppRouteLocaleParam = (typeof appRouteLocaleParams)[number];
 
-export const appRouteParamLocales: Record<AppRouteLocaleParam, AppLocale> = {
+const appRouteParamLocales: Record<AppRouteLocaleParam, AppLocale> = {
   en: "en",
   "zh-hans": "zh-Hans",
 };
@@ -158,8 +158,8 @@ const appOpenGraphLocales: Record<AppLocale, string> = {
   "zh-Hans": "zh_CN",
 };
 
-export const APP_PUBLIC_TITLE = appLocaleMetadata.ja.title;
-export const APP_PUBLIC_DESCRIPTION = appLocaleMetadata.ja.description;
+const APP_PUBLIC_TITLE = appLocaleMetadata.ja.title;
+const APP_PUBLIC_DESCRIPTION = appLocaleMetadata.ja.description;
 export const APP_TITLE = APP_PUBLIC_TITLE;
 export const APP_DESCRIPTION = APP_PUBLIC_DESCRIPTION;
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createStore } from "jotai/vanilla";
+import webMcpToolNames from "../fixtures/webmcp-tools.json";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import { updateNodeCommand } from "../../features/graph-editor/core/graph/graph-intents";
@@ -33,24 +34,7 @@ const store = createStore();
 let fits = 0;
 const dispose = registerGraphWebMcp(context, store, () => fits++);
 await Promise.resolve();
-assert.deepEqual([...registered.keys()].sort(), [
-  "add_edge",
-  "add_graph_elements",
-  "add_node",
-  "apply_layout",
-  "arrange_graph_nodes",
-  "delete_graph_elements",
-  "edit_history",
-  "find_graph_elements",
-  "get_graph",
-  "get_graph_summary",
-  "get_incident_edges",
-  "replace_graph",
-  "reverse_edges",
-  "select_graph_elements",
-  "update_graph_elements",
-  "update_graph_settings",
-]);
+assert.deepEqual([...registered.keys()].sort(), webMcpToolNames);
 const get = registered.get("get_graph")!;
 const replace = registered.get("replace_graph")!;
 const summary = registered.get("get_graph_summary")!;

@@ -1,3 +1,4 @@
+import { runTask } from "../fixtures/run-task";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 import { createEdgeRoutingCacheKey } from "../../features/graph-editor/core/layout/edge-routing";
@@ -7,10 +8,7 @@ import {
   layoutKinds,
   manualLayoutDisabledReasonCode,
 } from "../../features/graph-editor/layouts";
-import {
-  createNodeClearanceTask,
-  ensureNodeClearance,
-} from "../../features/graph-editor/layouts/layout-geometry";
+import { createNodeClearanceTask } from "../../features/graph-editor/layouts/layout-geometry";
 import { createVerification } from "./harness";
 
 const { expect, fail, finish } = createVerification("Layout");
@@ -299,8 +297,9 @@ const expectedClearance = {
   d: { x: 404, y: 0 },
 };
 expect(
-  JSON.stringify(ensureNodeClearance(clearancePositions, clearanceNodes)) ===
-    JSON.stringify(expectedClearance),
+  JSON.stringify(
+    runTask(createNodeClearanceTask(clearancePositions, clearanceNodes)),
+  ) === JSON.stringify(expectedClearance),
   "wide-label clearance retains exact boundary and accumulated-scale results",
 );
 const clearanceTask = createNodeClearanceTask(
@@ -324,12 +323,14 @@ const separatedPills = Object.fromEntries(
   ]),
 );
 expect(
-  ensureNodeClearance(
-    separatedPills,
-    Object.keys(separatedPills).map((id) => ({
-      id,
-      label: "長".repeat(256),
-    })),
+  runTask(
+    createNodeClearanceTask(
+      separatedPills,
+      Object.keys(separatedPills).map((id) => ({
+        id,
+        label: "長".repeat(256),
+      })),
+    ),
   ) === separatedPills,
   "already separated maximum-length pills retain the original positions",
 );

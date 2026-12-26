@@ -12,12 +12,12 @@ import {
   isRecord,
   edgeSelectorSchema,
   nodeSelectorSchema,
-} from "./batch-edit-tool";
+} from "./tool-primitives";
 import {
   nodeFilterSchema,
   edgeFilterSchema,
   resolveFilterTargets,
-} from "./filter-edit-tool";
+} from "./element-filters";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createBatchDeleteTool({

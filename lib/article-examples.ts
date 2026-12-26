@@ -10,7 +10,7 @@ import { guideExamples } from "./guide-examples";
 export const articleSlugs = ["edge-list", "tikz-export"] as const;
 
 export type ArticleSlug = (typeof articleSlugs)[number];
-export type GuideExampleId = (typeof guideExamples)[number]["id"];
+type GuideExampleId = (typeof guideExamples)[number]["id"];
 
 export type ArticleExample = {
   id: ArticleSlug;

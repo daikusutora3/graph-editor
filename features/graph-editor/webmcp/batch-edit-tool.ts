@@ -37,24 +37,12 @@ import {
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
-} from "./batch-edit-primitives";
+} from "./tool-primitives";
 import {
   edgeFilterSchema,
   nodeFilterSchema,
   resolveFilterTargets,
-} from "./filter-edit-tool";
-export {
-  createResolver,
-  edgeSelectorSchema,
-  fail,
-  hasOnly,
-  isEdgeSelector,
-  isNodeSelector,
-  isRecord,
-  nodeSelectorSchema,
-} from "./batch-edit-primitives";
-export type { NodeSelector } from "./batch-edit-primitives";
-
+} from "./element-filters";
 function isNodeColor(value: unknown): value is GraphColor {
   return (
     typeof value === "string" &&

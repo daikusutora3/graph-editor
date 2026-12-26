@@ -40,9 +40,21 @@ WebMCP はツールを公開する仕組みであり、それ自体が AI エー
 
 Chrome は Chrome 149 から Origin Trial も提供していますが、このアプリでは本番用の Origin Trial 登録やトークンの設定は行っていません。したがって、コードの対応だけで通常の Chrome で自動的に利用できるとは限りません。
 
-開発時の自動確認には、`127.0.0.1:3323` でアプリを起動した状態で `bun tests/browser/webmcp.mjs` を実行します。Playwright の隔離 Chromium でネイティブ WebMCP を有効にし、登録、操作、画面への反映、Undo／Redo を確認します。通常の `bun run check` には、ブラウザーを起動しないツールの検証も含まれます。
+## 動作確認
 
-自然言語から Codex がツールを選ぶ探索的評価と再実行方法は [WebMCP の操作評価](verification/webmcp-agent-evaluation.md) に記録しています。
+`bun run test @webmcp` で、実際に登録するツール、入力検証、原子性、Undo、保存状態を確認します。
+ブラウザーの操作には[リポジトリの方針](../AGENTS.md)が適用されます。以下はメンテナーが手動で行う Playwright の確認です。
+
+1. `PORT=3323 bun run serve:out` で[静的ビルド](development.md#static-build-and-headers)を配信します。
+2. `bun tests/browser/webmcp.mjs` で登録と画面反映を確認します。
+3. 自然言語からのツール選択を評価するときは、`node tests/browser/webmcp-eval-bridge.mjs basic` で隔離した合成グラフを開きます。標準入力に `list`、`call`、`close` を `action` に持つ JSON を1行ずつ渡します。終了後、開始時に表示された `tracePath` の記録を対応する課題で採点します。
+
+```sh
+node tests/browser/webmcp-eval-grade.mjs nodes_red path/to/trace.jsonl
+node tests/browser/webmcp-ab-grade.mjs blue_move path/to/case-g-trace.jsonl
+```
+
+`nodes_red` は `basic`、`blue_move` は `case-g` のデータを使います。評価対象には課題とツール情報だけを渡し、最終回答が操作結果と一致するかも確認します。記録はリポジトリの外に保存します。
 
 ## 実装とプライバシー
 

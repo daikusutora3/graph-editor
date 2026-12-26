@@ -1,7 +1,7 @@
 import { Transpiler } from "bun";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { posix } from "node:path";
+import { posix, relative, resolve } from "node:path";
 import { createVerification } from "./harness";
 
 const { fail, finish } = createVerification("Architecture");
@@ -41,12 +41,43 @@ function checkImport(file, specifier) {
 
 const ts = new Transpiler({ loader: "ts" });
 const tsx = new Transpiler({ loader: "tsx" });
-function violations(file, source) {
-  const scanner = file.endsWith("x") ? tsx : ts;
-  return scanner.scanImports(source).flatMap(({ path }) => {
+function violations(file, imports) {
+  return imports.flatMap(({ path }) => {
     const fix = checkImport(file, path);
     return fix ? [`${file} imports ${path}. ${fix}`] : [];
   });
+}
+
+// Next.js discovers these files without an explicit import. Test files are
+// deliberately excluded so a test alone cannot keep a retired tool alive.
+const appEntry =
+  /^app\/(?:.*\/)?(?:page|layout|loading|template|default|route|error|global-error|not-found|global-not-found|forbidden|unauthorized|manifest|robots|sitemap|icon|apple-icon|opengraph-image|twitter-image)\.[jt]sx?$/;
+function scan(file, source) {
+  const scanner = file.endsWith("x") ? tsx : ts;
+  const { imports, exports } = scanner.scan(source);
+  // A module worker is created with a URL rather than an import expression.
+  for (const [, path] of source.matchAll(
+    /new\s+URL\(\s*["'](\.\.?\/[^"']+\.worker\.[jt]s)["']\s*,\s*import\.meta\.url/g,
+  ))
+    imports.push({ path });
+  return { imports, runtime: exports.length > 0 || imports.length > 0 };
+}
+
+function unreachable(modules) {
+  const reached = new Set(
+    [...modules.keys()].filter((file) => appEntry.test(file)),
+  );
+  for (const file of reached) {
+    for (const { path } of modules.get(file)?.imports ?? []) {
+      if (!path.startsWith(".") && !path.startsWith("@/")) continue;
+      const specifier = path.startsWith("@/") ? resolve(path.slice(2)) : path;
+      const target = Bun.resolveSync(specifier, resolve(posix.dirname(file)));
+      reached.add(relative(".", target).replaceAll("\\", "/"));
+    }
+  }
+  return [...modules.keys()].filter(
+    (file) => modules.get(file).runtime && !reached.has(file),
+  );
 }
 
 // Exercise the actual scanner, including syntax that a line-based check misses.
@@ -55,12 +86,18 @@ const button = "components/ui/Button.tsx";
 assert.deepEqual(
   violations(
     model,
-    'import type { Core } from "cytoscape"; import "../../compute/numeric";',
+    scan(
+      model,
+      'import type { Core } from "cytoscape"; import "../../compute/numeric";',
+    ).imports,
   ),
   [],
 );
 assert.deepEqual(
-  violations(button, 'import "@/lib/utils"; import "react";'),
+  violations(
+    button,
+    scan(button, 'import "@/lib/utils"; import "react";').imports,
+  ),
   [],
 );
 for (const [file, source] of [
@@ -70,17 +107,47 @@ for (const [file, source] of [
   [button, 'import "../../features/graph-editor/i18n/locale";'],
   [button, 'import "@/lib/../app/page";'],
 ]) {
-  assert.equal(violations(file, source).length, 1, source);
+  assert.equal(violations(file, scan(file, source).imports).length, 1, source);
 }
 
-let checked = 0;
-for (const root of [...graphRoots, controls]) {
+const entry = "app/[locale]/page.tsx";
+const worker = "features/graph-editor/compute/graph-compute.worker.ts";
+assert.deepEqual(
+  unreachable(
+    new Map([
+      [entry, scan(entry, 'import("@/components/ui/Button");')],
+      [button, scan(button, "export const x = 1;")],
+      [model, scan(model, "export type Model = string;")],
+      ["lib/unused.ts", scan("lib/unused.ts", "export const unused = 1;")],
+    ]),
+  ),
+  ["lib/unused.ts"],
+);
+assert.deepEqual(
+  scan(
+    worker,
+    'new Worker(new URL("./graph-compute.worker.ts", import.meta.url))',
+  ).imports,
+  [{ path: "./graph-compute.worker.ts" }],
+);
+
+const modules = new Map();
+for (const root of ["app", "components", "features", "lib"]) {
   for (const name of readdirSync(root, { recursive: true })) {
     if (!/\.[cm]?[jt]sx?$/.test(name)) continue;
-    const file = posix.join(root, name);
-    for (const message of violations(file, readFileSync(file, "utf8")))
-      fail(message);
-    checked++;
+    const file = posix.join(root, name.replaceAll("\\", "/"));
+    const info = scan(file, readFileSync(file, "utf8"));
+    modules.set(file, info);
+    if (
+      file.startsWith(`${controls}/`) ||
+      graphRoots.some((dir) => file.startsWith(`${dir}/`))
+    ) {
+      for (const message of violations(file, info.imports)) fail(message);
+    }
   }
 }
-finish(`Architecture verification passed (${checked} modules)`);
+for (const file of unreachable(modules))
+  fail(
+    `${file} is unreachable from the app. Remove it, move test helpers to tests, or check its entry point.`,
+  );
+finish(`Architecture verification passed (${modules.size} modules)`);

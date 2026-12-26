@@ -24,7 +24,7 @@ export type InlineEditTarget =
       error?: InlineEditErrorCode;
     };
 
-export type InlineEditCommitResult =
+type InlineEditCommitResult =
   | { kind: "close"; command?: GraphIntent }
   | { kind: "error"; edit: InlineEditTarget };
 

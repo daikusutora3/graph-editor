@@ -3,12 +3,12 @@ import { appendFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { waitForWebMcpTools } from "./webmcp-tools.mjs";
 
 // Isolated, local-only bridge for interactive Codex evaluations. Each run
 // starts a fresh browser context and initializes a synthetic graph through
 // WebMCP itself. The agent gets only tool metadata and its requested fixture.
 const fixtureName = process.argv[2] ?? "basic";
-const expectedToolCount = 16;
 if (
   ![
     "basic",
@@ -59,46 +59,7 @@ try {
     });
   }
   await page.goto("http://127.0.0.1:3323/en");
-  let available = [];
-  for (let attempt = 0; attempt < 100; attempt++) {
-    // Registration is asynchronous; polling must be sequential.
-    // oxlint-disable-next-line no-await-in-loop
-    available = await page.webmcp.tools();
-    if (
-      available.length >= expectedToolCount &&
-      [
-        "get_graph",
-        "get_graph_summary",
-        "replace_graph",
-        "update_graph_elements",
-        "get_incident_edges",
-        "reverse_edges",
-        "add_graph_elements",
-        "select_graph_elements",
-        "arrange_graph_nodes",
-      ].every((name) => available.some((tool) => tool.name === name))
-    )
-      break;
-    // oxlint-disable-next-line no-await-in-loop
-    await page.waitForTimeout(100);
-  }
-  if (
-    available.length < expectedToolCount ||
-    ![
-      "get_graph",
-      "get_graph_summary",
-      "replace_graph",
-      "update_graph_elements",
-      "get_incident_edges",
-      "reverse_edges",
-      "add_graph_elements",
-      "select_graph_elements",
-      "arrange_graph_nodes",
-    ].every((name) => available.some((tool) => tool.name === name))
-  )
-    throw new Error(
-      `Expected ${expectedToolCount} WebMCP tools, got ${available.length}.`,
-    );
+  await waitForWebMcpTools(page);
 
   const before = await page.webmcp.callTool("get_graph", {});
   const graph = JSON.parse(before.graph);

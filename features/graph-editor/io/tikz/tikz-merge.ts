@@ -33,7 +33,7 @@ import type { TikzEdge, TikzNode, TikzPicture } from "./tikz-picture";
 import { applyEdits } from "./tikz-source";
 import { normalizeLabel } from "./tikz-text";
 
-export type TikzMerge = {
+type TikzMerge = {
   model: GraphModel;
   document: TikzDocument;
   /** How the text draws each edge, seen from its source in the graph. */

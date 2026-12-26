@@ -15,7 +15,7 @@ const UNIT_CM: Record<string, number> = {
 };
 
 /** A number, in centimetres when it was written with a unit. */
-export type TikzValue = { value: number; hasUnit: boolean };
+type TikzValue = { value: number; hasUnit: boolean };
 
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 const toDegrees = (radians: number) => (radians * 180) / Math.PI;

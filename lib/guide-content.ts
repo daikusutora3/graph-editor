@@ -24,19 +24,13 @@ type GuideSubsection = {
   shortcuts?: true;
 };
 
-export type GuideCopy = {
+type GuideCopy = {
   title: string;
-  guideLink: string;
   description: string;
   heading: string;
-  openApp: string;
   breadcrumbHome: string;
-  languages: string;
-  languageName: string;
   skipToContent: string;
   backToTop: string;
-  footerTitle: string;
-  footerDescription: string;
   githubLink: string;
   sections: GuideSection[];
   faqTitle: string;
@@ -66,18 +60,12 @@ function formatRows(locale: AppLocale): CodeSample[] {
 export const guideCopy: Record<AppLocale, GuideCopy> = {
   ja: {
     title: "辺リスト・隣接行列からグラフを描画する方法 | Graph Editor",
-    guideLink: "使い方ガイド",
     description:
       "Graph Editor の使い方。辺リストと隣接行列の入力例、手描き、自動配置、PNG と JSON の保存、キーボード操作、トラブルの対処を説明します。",
     heading: "使い方ガイド",
-    openApp: "エディタに戻る",
     breadcrumbHome: "Graph Editor",
-    languages: "ガイドの言語",
-    languageName: "日本語",
     skipToContent: "ガイド本文へ移動",
     backToTop: "ページの先頭へ",
-    footerTitle: "エディタで試す",
-    footerDescription: "入力例かサンプルを読み込めば、すぐに試せます。",
     githubLink: "GitHub でソースコードを見る",
     sections: [
       {
@@ -406,18 +394,12 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
   },
   en: {
     title: "Draw graphs from edge lists and adjacency matrices | Graph Editor",
-    guideLink: "User guide",
     description:
       "Learn Graph Editor with edge-list and matrix examples, manual editing, automatic layouts, PNG and JSON exports, keyboard shortcuts, and troubleshooting.",
     heading: "User guide",
-    openApp: "Back to editor",
     breadcrumbHome: "Graph Editor",
-    languages: "Guide language",
-    languageName: "English",
     skipToContent: "Skip to guide content",
     backToTop: "Back to top",
-    footerTitle: "Try it in the editor",
-    footerDescription: "Load an example or a sample to try it right away.",
     githubLink: "View source on GitHub",
     sections: [
       {
@@ -745,18 +727,12 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
   },
   "zh-Hans": {
     title: "用边列表和邻接矩阵绘制图形 | Graph Editor",
-    guideLink: "使用指南",
     description:
       "Graph Editor 使用方法：边列表和矩阵输入示例、手动编辑、自动布局、PNG 与 JSON 保存、键盘操作及常见问题处理。",
     heading: "使用指南",
-    openApp: "返回编辑器",
     breadcrumbHome: "Graph Editor",
-    languages: "指南语言",
-    languageName: "简体中文",
     skipToContent: "跳转到指南正文",
     backToTop: "返回顶部",
-    footerTitle: "在编辑器中试一试",
-    footerDescription: "加载输入示例或预设示例，马上就能试用。",
     githubLink: "在 GitHub 查看源代码",
     sections: [
       {

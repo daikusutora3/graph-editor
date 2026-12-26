@@ -9,6 +9,7 @@ import type { GraphModel } from "../core/graph/model";
 import { nodeGeometryHeight, nodeGeometryWidth } from "../core/graph/node-size";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
+import { fail, isRecord } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 type Position = { x: number; y: number };
@@ -18,13 +19,6 @@ type MeasuredNode = Position & {
   label: string;
 };
 const GAP = 16;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function fail(code: string, message: string) {
-  return { ok: false, code, message };
-}
 
 function defaultLabel(graph: GraphModel) {
   const used = new Set(graph.nodes.map((node) => node.label));

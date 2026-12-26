@@ -1,8 +1,6 @@
+import { syncCytoscapeEdgeRoutingData } from "../fixtures/cytoscape-routing";
 import assert from "node:assert/strict";
-import {
-  graphModelToCytoscapeElements,
-  syncCytoscapeEdgeRoutingData,
-} from "../../features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+import { graphModelToCytoscapeElements } from "../../features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import {
   readCytoscapeCoordinateOrigin,
   toCytoscapePosition,

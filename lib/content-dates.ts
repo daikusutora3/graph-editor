@@ -19,7 +19,8 @@ const GUIDE_CONTENT_PATHS = [
   "features/graph-editor/io/import-examples.ts",
   "features/graph-editor/i18n/messages.ts",
   "app/guide",
-  "public/guide",
+  "components/content/ContentExample.tsx",
+  "components/content/ExampleDiagram.tsx",
 ];
 
 function lastCommitDate(paths: string[]): Date {

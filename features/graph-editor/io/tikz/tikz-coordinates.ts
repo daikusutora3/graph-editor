@@ -190,7 +190,7 @@ const ANGLES: Record<string, number> = {
   "south east": 315,
 };
 
-export function readAngle(source: string) {
+function readAngle(source: string) {
   return Object.hasOwn(ANGLES, source)
     ? ANGLES[source]!
     : evaluateTikzNumber(source);
