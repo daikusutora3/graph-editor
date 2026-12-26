@@ -629,7 +629,6 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
             onAddNode={addNodeInView}
           />
         ) : null}
-        {}
         <div role="status" aria-live="polite" className="sr-only">
           {selectionSummary}
         </div>
@@ -696,13 +695,11 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
           className="pointer-events-none absolute inset-0 z-20 will-change-transform"
         >
           {mode === "edge" ? (
-            <>
-              <EdgeDraftLine
-                segment={viewState.draftSegment}
-                hasError={viewState.edgeCandidateBlocked}
-                showTargetMarker={!edgePointer.hoverNodeId}
-              />
-            </>
+            <EdgeDraftLine
+              segment={viewState.draftSegment}
+              hasError={viewState.edgeCandidateBlocked}
+              showTargetMarker={!edgePointer.hoverNodeId}
+            />
           ) : null}
           <EditFeedbackNodes
             feedbackId={editFeedback?.id ?? null}

@@ -37,7 +37,6 @@ export function LocaleRootLayout({
   return (
     <html lang={locale} data-locale={locale} suppressHydrationWarning>
       <head>
-        {}
         <script
           id="app-init"
           dangerouslySetInnerHTML={{ __html: themeInitScript }}
