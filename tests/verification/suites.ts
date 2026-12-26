@@ -1,4 +1,4 @@
-// Register each standalone suite once. A tuple preserves an existing short name.
+// Each key is a directory and an @group selector. A tuple preserves an existing short name.
 const groups: Record<string, (string | [file: string, name: string])[]> = {
   // Surface a blocked loopback port before starting expensive suites.
   preview: ["static-preview-server.ts"],
@@ -150,20 +150,12 @@ export const suites = Object.entries(groups).flatMap(([group, files]) =>
       typeof entry === "string"
         ? [entry, entry.replace(/\.[^.]+$/, "")]
         : entry;
-    return { group, name, path: `tests/verification/${file}` };
+    return { group, name, path: `tests/verification/${group}/${file}` };
   }),
 );
 
 // These modules are imported by suites or run separately after the static build.
-const supportFiles = [
-  "harness.ts",
-  "release.ts",
-  "run-all.ts",
-  "sample-expectations.ts",
-  "sample-graph-helper.ts",
-  "suites.ts",
-  "tikz-fixtures.ts",
-];
+const supportFiles = ["assertions.ts", "release.ts", "run-all.ts", "suites.ts"];
 
 export function checkInventory(files: string[], registered = suites) {
   const names = new Set<string>();
@@ -179,7 +171,7 @@ export function checkInventory(files: string[], registered = suites) {
   }
   for (const file of files) {
     if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
-    if (!paths.delete(`tests/verification/${file}`)) {
+    if (!paths.delete(`tests/verification/${file.replaceAll("\\", "/")}`)) {
       throw new Error(
         `Unregistered file: ${file}. Add it to a group or supportFiles in tests/verification/suites.ts.`,
       );

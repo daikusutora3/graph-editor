@@ -98,7 +98,7 @@ groups in one command.
 | Static preview server and redirects      | [preview handler](../scripts/audit/static-preview-server.ts), [redirect rules](../public/_redirects)                                                                | `bun run test @preview`                           |
 | Tooling, test runner, docs and privacy   | [scripts](../scripts/), [verification suites](../tests/verification/suites.ts), [hooks](../.githooks/README.md)                                                     | `bun run test @harness`                           |
 
-The [architecture check](../tests/verification/architecture.mjs) inspects direct
+The [architecture check](../tests/verification/harness/architecture.mjs) inspects direct
 runtime imports. Local imports in `core`, `compute`, `layouts`, `io` and `samples`
 stay within those directories. Pass measured dimensions and other UI data in
 from adapters or workflows. Keep `components/ui` independent of `features` and
@@ -130,9 +130,13 @@ bun run test @tikz io --json
 suites that ran. On the first
 failure the runner preserves the failing exit code and gives the rerun command
 and number of unrun suites. A focused pass covers only the selected suites.
-Register new files in [suites.ts](../tests/verification/suites.ts). The runner
-rejects missing, duplicate or unregistered entries. Helpers and the post-build
-release check are listed separately from standalone tests.
+Put each suite under `tests/verification/<group>/` and register its filename
+under that group in [suites.ts](../tests/verification/suites.ts). For example,
+`@routing` runs the suites in [routing](../tests/verification/routing/).
+The runner rejects missing, duplicate or unregistered entries. Put shared
+inputs and test helpers in [fixtures](../tests/fixtures/). Keep the runner
+and post-build [release check](../tests/verification/release.ts) at the top
+level of [verification](../tests/verification/).
 
 `@preview` needs a temporary listening port on `127.0.0.1`. If a sandbox
 blocks that port, rerun in an environment that permits loopback connections.

@@ -2,7 +2,7 @@
 
 画面の見た目は、`app/globals.css` のトークンと `components/ui` のレシピで決めます。機能のコードは、それを組み合わせるだけにします。新しい見た目が必要になったら、まずここにレシピを足してから使います。個別の部品の使い方は [UIコンポーネント](ui-components.md) を参照してください。
 
-`tests/verification/design-system.ts` が、`app`・`components/content`・`features/graph-editor/{ui,canvas,shell}` を対象に、下のルールを守っているかを検査します。
+`tests/verification/ui/design-system.ts` が、`app`・`components/content`・`features/graph-editor/{ui,canvas,shell}` を対象に、下のルールを守っているかを検査します。
 
 ## 作る前に
 
@@ -32,7 +32,7 @@
 - 青は2段階だけ使う。主操作は濃い青の塗り、選んでいるものは薄い青の塗りと青い文字にする。エディタ、ガイド、記事で同じにする。枠線を重ねて選択を示さない。
 - 灰色は、わずかに青い1つの系統にそろえる。明るいテーマも暗いテーマも同じ考え方にする。
 - 枠は3段階だけ使う。面の中の区切りは `--hair`、カードや表示面は `--line`、入力欄・選択欄・スイッチだけ `--control-border` にする。ボタンには枠を付けず、塗りで区別する（文字で操作だと分かるため）。
-- `--control-border` を淡くしたいときは、`tests/verification/design-contrast.ts` の3:1を満たす範囲で `globals.css` の値を変える。部品ごとに薄い色へ置き換えない。
+- `--control-border` を淡くしたいときは、`tests/verification/ui/design-contrast.ts` の3:1を満たす範囲で `globals.css` の値を変える。部品ごとに薄い色へ置き換えない。
 
 ## 面（`surface`）
 
@@ -184,4 +184,4 @@
 
 ## 例外
 
-例外は `tests/verification/design-system.ts` の `allowed` に、理由のコメントと一緒に追加します。現在の例外は、`reading.ts` 自身と、`<button>` や `<a>` を直接書く4か所（頂点と辺の当たり判定、色見本、開始カード、Tabキーで現れるガイドへのリンク）です。
+例外は `tests/verification/ui/design-system.ts` の `allowed` に、理由のコメントと一緒に追加します。現在の例外は、`reading.ts` 自身と、`<button>` や `<a>` を直接書く4か所（頂点と辺の当たり判定、色見本、開始カード、Tabキーで現れるガイドへのリンク）です。

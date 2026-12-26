@@ -43,7 +43,7 @@ import {
   articlePath,
   getArticles,
 } from "../../lib/article-content";
-import { createVerification } from "./harness";
+import { createVerification } from "./assertions";
 
 const root = process.cwd();
 const { expect, finish } = createVerification("Release");

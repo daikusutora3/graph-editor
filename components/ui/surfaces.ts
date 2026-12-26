@@ -4,7 +4,7 @@
  * Pick a recipe by *where the element lives*, not by how it should look. Feature
  * code must not hand-roll border + background + radius combinations; if none of
  * these fit, add a recipe here (and to docs/design-system.md) instead.
- * `tests/verification/design-system.ts` enforces this for feature and app code.
+ * `tests/verification/ui/design-system.ts` enforces this for feature and app code.
  */
 
 export const surface = {
