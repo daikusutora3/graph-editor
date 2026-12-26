@@ -10,7 +10,7 @@ const scenario = process.argv
   .find((argument) => argument.startsWith("--scenario="))
   ?.slice(11);
 if (!scenario) {
-  for (const value of ["reject", "success"]) {
+  for (const value of ["paste", "reject", "success"]) {
     const result = spawnSync(
       "bun",
       ["run", import.meta.filename, `--scenario=${value}`],
@@ -19,21 +19,22 @@ if (!scenario) {
     if (result.status !== 0) process.exit(result.status ?? 1);
   }
   console.log(
-    "Sample gallery loading passed (real chrome effects, controlled import failure and healthy lazy render)",
+    "Sample gallery loading passed (paste isolation, controlled import failure and healthy lazy render)",
   );
   process.exit(0);
 }
-assert(["reject", "success"].includes(scenario));
+assert(["paste", "reject", "success"].includes(scenario));
 
 const originalUseState = React.useState;
 const originalLazy = React.lazy;
 const effects = [];
 let lazyImports = 0;
-let prefetchImports = 0;
 mock.module("react", () => ({
   ...React,
   useState: (initial) =>
-    originalUseState(initial === "paste" ? "sample" : initial),
+    originalUseState(
+      initial === "paste" && scenario !== "paste" ? "sample" : initial,
+    ),
   useEffect: (effect) => effects.push(effect),
   lazy: (load) =>
     originalLazy(() => {
@@ -50,6 +51,17 @@ const feature = (path) =>
   new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
 const controlledError = new Error("Controlled sample module load failure");
 let rejectLoad;
+let galleryLoads = 0;
+if (scenario === "paste") {
+  plugin({
+    name: "detect-eager-gallery-import",
+    setup(build) {
+      build.onLoad({ filter: /SampleGalleryPane\.tsx$/ }, () => {
+        galleryLoads++;
+      });
+    },
+  });
+}
 if (scenario === "reject") {
   const gate = new Promise((_, reject) => {
     rejectLoad = reject;
@@ -93,19 +105,6 @@ Object.assign(globalThis, {
   navigator: { platform: "test", userAgent: "test", maxTouchPoints: 0 },
 });
 
-const panelPath = feature("ui/panels/StarterPanel.tsx");
-const panelExports = await import(panelPath);
-
-const originalPrefetch = panelExports.loadSampleGalleryPane;
-if (originalPrefetch) {
-  mock.module(panelPath, () => ({
-    ...panelExports,
-    loadSampleGalleryPane: (...args) => {
-      prefetchImports++;
-      return originalPrefetch(...args);
-    },
-  }));
-}
 const { Provider } = await import("jotai");
 const { I18nProvider } = await import(feature("i18n/I18nProvider.tsx"));
 const { messagesByLocale } = await import(feature("i18n/messages.ts"));
@@ -152,23 +151,20 @@ try {
   console.log(
     JSON.stringify({
       scenario,
-      importInvocations: lazyImports + prefetchImports,
       lazyImports,
-      prefetchImports,
       renderErrors: renderErrors.length,
       unhandled: unhandled.length,
     }),
   );
-  assert.equal(lazyImports, 1, "The sample body initiates one lazy import");
   assert.equal(
-    prefetchImports,
-    0,
-    "Mount effects must not start a duplicate sample import",
+    lazyImports,
+    scenario === "paste" ? 0 : 1,
+    "only the sample body requests the lazy gallery",
   );
   assert.equal(
     unhandled.length,
     0,
-    "Sample loading must not create an unhandled prefetch rejection",
+    "Sample loading must not create an unhandled import rejection",
   );
   if (scenario === "reject") {
     assert(
@@ -181,6 +177,17 @@ try {
       "The rejected module reaches React's render error path",
     );
     assert.equal(renderErrors[0], controlledError);
+  } else if (scenario === "paste") {
+    assert.equal(
+      galleryLoads,
+      0,
+      "paste avoids the gallery chunk, including eager imports",
+    );
+    assert.equal(renderErrors.length, 0);
+    assert(
+      html.includes("<textarea") && !html.includes("data-sample-kind"),
+      "paste opens without sample cards",
+    );
   } else {
     assert.equal(renderErrors.length, 0);
     assert(

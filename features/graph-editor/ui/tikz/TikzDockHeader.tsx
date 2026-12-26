@@ -18,7 +18,7 @@ import {
 } from "../../shell/state/history-atoms";
 import { tikzTextAtom } from "../../shell/state/tikz-atoms";
 import { PanelHeader } from "../chrome/PanelHeader";
-import { StackedHistoryButtons } from "../chrome/StackedButtons";
+import { StackedHistoryButtons } from "../chrome/ToolbarButtons";
 import { useTimedState } from "../hooks/use-timed-state";
 
 export function TikzDockHeader({

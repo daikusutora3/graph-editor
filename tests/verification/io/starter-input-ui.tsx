@@ -17,7 +17,7 @@ import type { ImportOptions } from "@/features/graph-editor/io/import-utils";
 import {
   StarterPasteBody,
   StarterPasteFooter,
-} from "@/features/graph-editor/ui/panels/StarterPanel";
+} from "@/features/graph-editor/ui/panels/StarterPastePanel";
 import { focusAfterContentSwitch } from "@/features/graph-editor/ui/primitives/focus-after-content-switch";
 import type { useGraphStarterState } from "@/features/graph-editor/workflows/starter/graph-starter-state";
 import { IDLE_FILE_READ_STATE } from "@/features/graph-editor/workflows/starter/starter-file-read";

@@ -23,7 +23,7 @@ mock.module(feature("i18n/I18nProvider.tsx"), () => ({
   useI18n: () => ({ locale, messages: messagesByLocale[locale] }),
 }));
 const { StarterSampleBody } = await import(
-  feature("ui/panels/StarterPanel.tsx")
+  feature("ui/panels/StarterSamplePanel.tsx")
 );
 let applied = 0;
 const onSampleApplied = () => applied++;

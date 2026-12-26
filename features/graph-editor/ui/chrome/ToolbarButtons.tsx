@@ -1,12 +1,28 @@
 "use client";
 
 import { Redo2, Undo2, type LucideIcon } from "lucide-react";
-
-import { Button, type ButtonProps } from "@/components/ui/controls";
-
+import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { EditorPanel } from "../../shell/state/editor-layout";
+import { Button, type ButtonProps } from "@/components/ui/controls";
 import { withShortcut } from "../hooks/shortcut-platform";
+
+export const TOP_BAR_HEIGHT = "min-h-bar py-1";
+
+export const toolbarSurface =
+  "ge-panel pointer-events-auto flex items-center rounded-bar";
+
+export function Divider({ tall = false }: { tall?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "shrink-0 bg-[var(--line)]",
+        tall ? "mx-0.5 h-6 w-px" : "mx-1 h-6 w-px",
+      )}
+    />
+  );
+}
 
 /** A button in a stacked bar. `above` marks the bar at the bottom of phones. */
 export function StackedButton({

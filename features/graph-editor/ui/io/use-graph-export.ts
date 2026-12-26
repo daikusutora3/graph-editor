@@ -1,13 +1,20 @@
 "use client";
 
-import { atom, useAtomValue } from "jotai";
-import { useEffect, useMemo, useState } from "react";
-import type { GraphModel } from "../../core/graph/model";
+import { useAtomValue, atom } from "jotai";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  copyTextToClipboard,
+  downloadBlob,
+  formatTimestamp,
+} from "../../adapters/browser/file-actions";
+import {
+  type GraphExportFormat,
+  getGraphExportFormat,
   createGraphExportTask,
   exportGraph,
-  type GraphExportFormat,
 } from "../../io/export-graph";
+import type { CopyState } from "./graph-io-types";
+import type { GraphModel } from "../../core/graph/model";
 import {
   tikzHasTextAtom,
   tikzSessionAtom,
@@ -19,7 +26,7 @@ const emptyResult = { text: "", blocked: false, pending: false };
 const noTextAtom = atom(false);
 const noSessionAtom = atom<TikzSession | null>(null);
 
-export function useGraphExport(
+function useGraphExportResult(
   graph: GraphModel | null,
   format: GraphExportFormat,
   enabled: boolean,
@@ -88,4 +95,70 @@ export function useGraphExport(
     };
   }, [completed, format, graph, hasText, isTikz]);
   return result;
+}
+
+export function useGraphExport(
+  graph: GraphModel | null,
+  exportVisible: boolean,
+) {
+  const [exportFormat, setExportFormat] =
+    useState<GraphExportFormat>("edge-list");
+  const [copyFeedback, setCopyFeedback] = useState<{
+    text: string;
+    format: GraphExportFormat;
+    value: CopyState;
+  } | null>(null);
+  const copyAttemptRef = useRef(0);
+  const exportResult = useGraphExportResult(graph, exportFormat, exportVisible);
+  const exportText = exportResult.text;
+  const copyState: CopyState =
+    copyFeedback?.text === exportText && copyFeedback.format === exportFormat
+      ? copyFeedback.value
+      : "idle";
+  useEffect(() => {
+    copyAttemptRef.current += 1;
+    setCopyFeedback(null);
+  }, [exportFormat, exportVisible, graph]);
+
+  useEffect(
+    () => () => {
+      copyAttemptRef.current += 1;
+    },
+    [],
+  );
+
+  const copyExport = useCallback(async () => {
+    if (!exportText) return;
+    const attempt = ++copyAttemptRef.current;
+    setCopyFeedback(null);
+    const copied = await copyTextToClipboard(exportText);
+    if (attempt !== copyAttemptRef.current) return;
+    setCopyFeedback({
+      text: exportText,
+      format: exportFormat,
+      value: copied ? "copied" : "blocked",
+    });
+  }, [exportFormat, exportText]);
+
+  const saveExportTxt = useCallback(() => {
+    if (!exportText) return;
+    const { extension, mimeType } = getGraphExportFormat(exportFormat);
+
+    downloadBlob(
+      new Blob([exportText], { type: mimeType }),
+      `graph-editor-${formatTimestamp(new Date())}.${extension}`,
+    );
+  }, [exportFormat, exportText]);
+
+  return {
+    exportFormat,
+    setExportFormat,
+    exportText,
+    copyState,
+    copyExport,
+    saveExportTxt,
+    pending: exportResult.pending,
+    blocked: exportResult.blocked,
+    extension: getGraphExportFormat(exportFormat).extension,
+  };
 }

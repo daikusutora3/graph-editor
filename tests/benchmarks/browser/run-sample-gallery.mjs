@@ -24,19 +24,26 @@ try {
       {
         name: "gallery-render-counter",
         setup(builder) {
-          builder.onLoad({ filter: /SampleGalleryPane\.tsx$/ }, (args) => {
-            const source = savedSource ?? readFileSync(args.path, "utf8");
-            const anchor = "  const { locale, messages } = useI18n();";
-            if (!source.includes(anchor))
-              throw new Error("Card instrumentation anchor missing");
-            return {
-              loader: "tsx",
-              contents: source.replace(
-                anchor,
-                `${anchor}\n  (globalThis as { recordGalleryCardRender: (kind: string) => void }).recordGalleryCardRender(sample.kind);`,
-              ),
-            };
-          });
+          builder.onLoad(
+            { filter: /Sample(GalleryPane|Card)\.tsx$/ },
+            ({ path }) => {
+              const gallery = path.endsWith("SampleGalleryPane.tsx");
+              const source = gallery ? savedSource : readFileSync(path, "utf8");
+              if (source === null) return;
+              const anchor = "  const { locale, messages } = useI18n();";
+              if (!source.includes(anchor)) {
+                if (gallery) return { loader: "tsx", contents: source };
+                throw new Error("Card instrumentation anchor missing");
+              }
+              return {
+                loader: "tsx",
+                contents: source.replace(
+                  anchor,
+                  `${anchor}\n  (globalThis as { recordGalleryCardRender: (kind: string) => void }).recordGalleryCardRender(sample.kind);`,
+                ),
+              };
+            },
+          );
         },
       },
     ],
