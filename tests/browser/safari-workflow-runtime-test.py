@@ -69,6 +69,12 @@ class FakeDriver:
 
 
 class WorkflowRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        # Exercise local behavior consistently, even when this suite runs on Actions.
+        environment = patch.dict(os.environ, {"GITHUB_ACTIONS": "false", "RUNNER_ENVIRONMENT": ""})
+        environment.start()
+        self.addCleanup(environment.stop)
+
     def fixture(self, *, authorized=False, arguments=None, effects=None,
                 close_error=None, fingerprint_change=False,
                 start_error=None, force_kill=False, promo=False):
@@ -585,6 +591,21 @@ class WorkflowRuntimeTests(unittest.TestCase):
         session.window_state.assert_not_called()
         session.focus_window.assert_not_called()
 
+    @patch.object(workflow, "NATIVE_ACTIVATION_AUTHORIZED", True)
+    def test_focus_recovery_does_not_inject_pointer_actions(self):
+        session = REAL_SESSION.__new__(REAL_SESSION)
+        session.pointer_buttons = set()
+        session.command = Mock(side_effect=["owned", None, {}, None, None])
+        session.window_state = Mock(side_effect=[
+            {"focused": False, "visibility": "hidden"},
+            {"focused": True, "visibility": "visible"},
+        ])
+        with patch.object(workflow.subprocess, "run") as activate:
+            session.focus_window()
+        self.assertEqual(activate.call_count, 2)
+        self.assertEqual([call.args[1] for call in session.command.call_args_list],
+                         ["/window", "/window", "/window/rect", "/window/rect", "/window"])
+
     def test_default_wait_does_not_restore_or_minimize_hidden_window(self):
         session = self.pointer_session()
         session.js = Mock(side_effect=[False, False, True])
@@ -723,6 +744,16 @@ class WorkflowRuntimeTests(unittest.TestCase):
                 self.assertEqual(urlopen.call_count, 1)
 
     @patch.dict(os.environ, HOSTED)
+    def test_disposable_host_leaves_initial_launch_to_webdriver(self):
+        fixture = self.fixture(authorized=True)
+        workflow.main()
+        fixture["restart"].assert_not_called()
+        self.assertEqual(len(fixture["sessions"]), 1)
+        self.assertEqual(fixture["sessions"][0].navigations, ["/"])
+        self.assertEqual(self.read(fixture, "results.json")["status"], "passed")
+        self.assertEqual(self.read(fixture, "cleanup.json")["method"], "webdriver")
+
+    @patch.dict(os.environ, HOSTED)
     def test_hosted_session_timeout_replaces_driver_before_first_case(self):
         fixture = self.fixture(authorized=True)
         fake_session = workflow.Session
@@ -737,6 +768,10 @@ class WorkflowRuntimeTests(unittest.TestCase):
         ) as request:
             workflow.main()
         request.assert_called_once()
+        self.assertEqual(json.loads(request.call_args.args[0].data), {
+            "capabilities": {"alwaysMatch": {"browserName": "safari"}},
+        })
+        fixture["restart"].assert_called_once_with(True)
         self.assertEqual(len(fixture["drivers"]), 2)
         self.assertEqual(fixture["drivers"][0].signals, ["terminate"])
         summary = self.read(fixture, "results.json")

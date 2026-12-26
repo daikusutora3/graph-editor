@@ -73,10 +73,13 @@ class DriverTimeoutError(RuntimeError):
     pass
 
 
+def _github_hosted():
+    return (os.environ.get("GITHUB_ACTIONS") == "true"
+            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted")
+
+
 def _hosted_session_timeout(method, path, status, body):
-    if not (NATIVE_ACTIVATION_AUTHORIZED
-            and os.environ.get("GITHUB_ACTIONS") == "true"
-            and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+    if not (NATIVE_ACTIVATION_AUTHORIZED and _github_hosted()
             and (method, path, status) == ("POST", "/session", 500)):
         return False
     try:
@@ -127,7 +130,7 @@ class Session:
         self.transport_error = None
         self.pointer_buttons = set()
         capabilities = {"browserName": "safari"}
-        if NATIVE_ACTIVATION_AUTHORIZED:
+        if NATIVE_ACTIVATION_AUTHORIZED and not _github_hosted():
             capabilities["safari:diagnose"] = True
         result = self.request("POST", "/session", {"capabilities": {"alwaysMatch": capabilities}})
         self.id = result["sessionId"]
@@ -142,16 +145,14 @@ class Session:
     def focus_window(self):
         if self.pointer_buttons or not NATIVE_ACTIVATION_AUTHORIZED:
             return
-        if NATIVE_ACTIVATION_AUTHORIZED:
-            subprocess.run(["/usr/bin/open", "-a", "Safari"], check=True, timeout=10)
+        subprocess.run(["/usr/bin/open", "-a", "Safari"], check=True, timeout=10)
         handle = self.command("GET", "/window")
         self.command("POST", "/window", {"handle": handle})
         rect = self.command("GET", "/window/rect")
         self.command("POST", "/window/rect", {**rect, "x": 0, "y": 0})
         state = self.window_state()
-        if NATIVE_ACTIVATION_AUTHORIZED:
-            FOCUS_RECOVERIES.append({"method": "activate-authorized-safari-before-window-restore", "after": state})
-        if NATIVE_ACTIVATION_AUTHORIZED and (not state["focused"] or state["visibility"] != "visible"):
+        FOCUS_RECOVERIES.append({"method": "activate-authorized-safari-before-window-restore", "after": state})
+        if not state["focused"] or state["visibility"] != "visible":
             subprocess.run(["/usr/bin/open", "-a", "Safari"], check=True, timeout=10)
             self.command("POST", "/window", {"handle": handle})
             deadline = time.monotonic() + 3
@@ -162,10 +163,6 @@ class Session:
                 time.sleep(0.1)
             FOCUS_RECOVERIES.append({"method": "activate-authorized-safari", "before": state, "after": current})
             assert current["focused"] and current["visibility"] == "visible", "Safari did not focus its owned local test window"
-            state = current
-        if state["visibility"] != "visible" or not state["focused"]:
-            self.command("POST", "/actions", {"actions": [{"type": "pointer", "id": "window-focus", "parameters": {"pointerType": "mouse"}, "actions": [
-                {"type": "pointerMove", "origin": "viewport", "x": 0, "y": 0, "duration": 0}]}]})
 
     def window_state(self):
         return self.js("return {visibility:document.visibilityState,focused:document.hasFocus(),url:location.href};")
@@ -2821,7 +2818,9 @@ def main():
     save()
     try:
         (OUTPUT / "driver.log").write_text("")
-        if NATIVE_ACTIVATION_AUTHORIZED:
+        # A disposable runner starts clean. Let SafariDriver launch Safari in
+        # automation mode before any native activation or window restoration.
+        if NATIVE_ACTIVATION_AUTHORIZED and not _github_hosted():
             restart_browser("initial-fresh-browser")
         if summary is None:
             start_session()
