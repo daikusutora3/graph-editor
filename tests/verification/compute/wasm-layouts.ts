@@ -14,7 +14,7 @@ import {
   createForceLayoutTask,
   layoutForce,
   createForceComponentTask,
-} from "@/features/graph-editor/layouts/layout-algorithms";
+} from "@/features/graph-editor/layouts/layout-force";
 import { connectedComponents } from "@/features/graph-editor/core/graph/graph-analysis";
 import { disconnectedForceFixture } from "@/tests/fixtures/disconnected-force";
 import {

@@ -9,7 +9,7 @@ import {
   withRustKernelDiagnostics,
   type RustKernelCalls,
 } from "@/features/graph-editor/compute/rust-kernel";
-import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-algorithms";
+import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-force";
 import { disconnectedForceFixture } from "../../fixtures/disconnected-force";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";

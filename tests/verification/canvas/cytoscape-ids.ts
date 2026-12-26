@@ -40,7 +40,7 @@ import {
   redoAtom,
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
-import { layoutGrid } from "@/features/graph-editor/layouts/layout-algorithms";
+import { layoutGrid } from "@/features/graph-editor/layouts/layout-basic";
 import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
 
 verifyCodec();

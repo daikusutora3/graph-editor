@@ -32,10 +32,8 @@ import {
   edgeLabelSize,
   type ResolvedEdgeRoutingOptions,
 } from "@/features/graph-editor/core/layout/edge-routing-shared";
-import {
-  layoutLine,
-  layoutTree,
-} from "@/features/graph-editor/layouts/layout-algorithms";
+import { layoutLine } from "@/features/graph-editor/layouts/layout-basic";
+import { layoutTree } from "@/features/graph-editor/layouts/layout-traversal";
 import { createSampleGraph } from "@/features/graph-editor/samples/sample-graphs";
 import {
   emptyEdgeRoutingContinuitySnapshot,

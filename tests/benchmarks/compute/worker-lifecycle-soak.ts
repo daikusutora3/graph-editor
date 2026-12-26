@@ -48,7 +48,13 @@ const referenceHashes = new Map<string, string>();
 const startedAt = performance.now();
 const startedAtIso = new Date().toISOString();
 const repositoryPath = fileURLToPath(new URL("../../../", import.meta.url));
-const routingDirectory = "../../../features/graph-editor/core/layout/";
+function moduleSources(folder: string) {
+  return readdirSync(new URL(folder, import.meta.url))
+    .filter((name) => name.endsWith(".ts"))
+    .sort()
+    .map((name) => folder + name);
+}
+
 const sourceFiles = [
   "../../../features/graph-editor/compute/worker-client.ts",
   "../../../features/graph-editor/compute/graph-compute.worker.ts",
@@ -56,12 +62,8 @@ const sourceFiles = [
   "../../../features/graph-editor/compute/routing-result.ts",
   "../../../features/graph-editor/compute/routing-interaction.ts",
   "../../../features/graph-editor/compute/rust-kernel.ts",
-  ...readdirSync(new URL(routingDirectory, import.meta.url))
-    .filter((name) => name.endsWith(".ts"))
-    .sort()
-    .map((name) => routingDirectory + name),
-  "../../../features/graph-editor/layouts/resolve-node-overlaps.ts",
-  "../../../features/graph-editor/layouts/layout-algorithms.ts",
+  ...moduleSources("../../../features/graph-editor/core/layout/"),
+  ...moduleSources("../../../features/graph-editor/layouts/"),
   "../../fixtures/real-compute-workers.ts",
   "./worker-lifecycle-soak.ts",
   `../../../public${RUST_KERNEL_URL}`,

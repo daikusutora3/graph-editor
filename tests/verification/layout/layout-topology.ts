@@ -8,12 +8,12 @@ import {
   stronglyConnectedComponents,
 } from "@/features/graph-editor/core/graph/graph-analysis";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { layoutBfs } from "@/features/graph-editor/layouts/layout-traversal";
 import {
-  layoutBfs,
   layoutDag,
   layoutScc,
   sortLayerByBarycenter,
-} from "@/features/graph-editor/layouts/layout-algorithms";
+} from "@/features/graph-editor/layouts/layout-layered";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Layout topology");

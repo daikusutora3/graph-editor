@@ -6,9 +6,29 @@ import { pathToFileURL } from "node:url";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import * as currentAnalysis from "@/features/graph-editor/core/graph/graph-analysis";
-import * as currentLayouts from "@/features/graph-editor/layouts/layout-algorithms";
+import {
+  layoutBfs,
+  layoutRadial,
+  layoutTree,
+} from "@/features/graph-editor/layouts/layout-traversal";
+import {
+  layoutBipartite,
+  layoutDag,
+  layoutScc,
+} from "@/features/graph-editor/layouts/layout-layered";
+import { layoutForce } from "@/features/graph-editor/layouts/layout-force";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";
+
+const currentLayouts = {
+  layoutBfs,
+  layoutBipartite,
+  layoutDag,
+  layoutForce,
+  layoutRadial,
+  layoutScc,
+  layoutTree,
+};
 
 const referenceDir = argument("--reference-dir");
 const analysis: typeof currentAnalysis = referenceDir

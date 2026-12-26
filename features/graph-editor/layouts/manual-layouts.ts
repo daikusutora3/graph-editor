@@ -1,18 +1,16 @@
 import {
   createForceLayoutTask,
   FORCE_LAYOUT_NODE_LIMIT,
-  layoutBfs,
-  layoutBipartite,
-  layoutConcentric,
-  layoutDag,
   layoutForce,
+} from "./layout-force";
+import { layoutBfs, layoutRadial, layoutTree } from "./layout-traversal";
+import { layoutBipartite, layoutDag, layoutScc } from "./layout-layered";
+import {
+  layoutConcentric,
   layoutGrid,
   layoutLine,
-  layoutRadial,
-  layoutScc,
   layoutSpread,
-  layoutTree,
-} from "./layout-algorithms";
+} from "./layout-basic";
 import { createMoveNodesCommand } from "../core/graph/graph-intents";
 import { estimateNodeWidth, NODE_SIZE_PX } from "../core/graph/node-size";
 import type { GraphModel, NodeId } from "../core/graph/model";
