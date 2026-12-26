@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
 
 import {
   cancelScheduledStoredGraphWrite,
@@ -20,48 +19,7 @@ import {
   syncExternalGraphAtom,
 } from "@/features/graph-editor/shell/state/graph-atoms";
 import { undoAtom } from "@/features/graph-editor/shell/state/history-atoms";
-import {
-  registerGraphWebMcp,
-  type GraphModelContext,
-} from "@/features/graph-editor/webmcp/graph-webmcp";
-
-type Tool = Parameters<GraphModelContext["registerTool"]>[0];
-type Result = {
-  ok: boolean;
-  code?: string;
-  revision?: string;
-  [key: string]: unknown;
-};
-
-async function setup(graph: GraphModel) {
-  const tools = new Map<string, Tool>();
-  const context: GraphModelContext = {
-    async registerTool(tool, { signal }) {
-      tools.set(tool.name, tool);
-      signal.addEventListener("abort", () => tools.delete(tool.name), {
-        once: true,
-      });
-    },
-  };
-  const store = createStore();
-  const dispose = registerGraphWebMcp(context, store, () => {});
-  await Promise.resolve();
-  store.set(syncExternalGraphAtom, structuredClone(graph));
-  const call = async (name: string, input: unknown, signal?: AbortSignal) => {
-    const tool = tools.get(name);
-    assert(tool, `Expected WebMCP tool ${name}`);
-    return (await tool.execute(
-      input,
-      signal ? { signal } : undefined,
-    )) as Result;
-  };
-  const summary = async () =>
-    (await call("get_graph_summary", {})) as Result & {
-      revision: string;
-      selection: { revision: string };
-    };
-  return { store, dispose, call, summary };
-}
+import { createWebMcpSession } from "@/tests/fixtures/webmcp-session";
 
 const fixture: GraphModel = {
   ...createEmptyGraphModel({
@@ -84,7 +42,7 @@ const fixture: GraphModel = {
 
 // One-node and multi-node moves use graph coordinates and preserve all other data.
 {
-  const { store, dispose, call, summary } = await setup(fixture);
+  const { store, dispose, call, summary } = await createWebMcpSession(fixture);
   const initial = structuredClone(store.get(graphAtom));
   const before = await summary();
   const moved = await call("update_graph_elements", {
@@ -198,7 +156,7 @@ const fixture: GraphModel = {
 
 // Reversal is validated as one operation; opposite edges may be swapped together.
 {
-  const { store, dispose, call, summary } = await setup(fixture);
+  const { store, dispose, call, summary } = await createWebMcpSession(fixture);
   const initial = structuredClone(store.get(graphAtom));
   const before = await summary();
   const collision = await call("reverse_edges", {
@@ -317,7 +275,7 @@ const fixture: GraphModel = {
 
 // WebMCP layout cancellation preserves the user's mode; the UI path stays unchanged.
 {
-  const { store, dispose, call, summary } = await setup(fixture);
+  const { store, dispose, call, summary } = await createWebMcpSession(fixture);
   const initial = structuredClone(store.get(graphAtom));
   store.set(editorModeAtom, "node");
   const controller = new AbortController();
@@ -396,7 +354,7 @@ const fixture: GraphModel = {
       ...createEmptyGraphModel(),
       nodes: [{ id: hugeId, label: "Huge", order: 0, x: 0, y: 0 }],
     };
-    const { store, dispose, call, summary } = await setup(graph);
+    const { store, dispose, call, summary } = await createWebMcpSession(graph);
     assert.equal(getStorageSnapshot().status, "unavailable");
     const moved = await call("update_graph_elements", {
       nodes: [{ node: { label: "Huge" }, position: { x: 10, y: 20 } }],

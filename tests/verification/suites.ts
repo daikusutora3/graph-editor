@@ -193,7 +193,13 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
   ],
   webmcp: [
     "webmcp-registration.ts",
-    "webmcp.ts",
+    ...suiteSet(
+      "webmcp",
+      "webmcp-graph.ts",
+      "webmcp-editing.ts",
+      "webmcp-settings.ts",
+      "webmcp-history.ts",
+    ),
     "webmcp-batch.ts",
     "webmcp-large.ts",
     "webmcp-incident.ts",

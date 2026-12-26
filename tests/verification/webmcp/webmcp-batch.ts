@@ -1,29 +1,14 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
-import {
-  graphAtom,
-  syncExternalGraphAtom,
-} from "@/features/graph-editor/shell/state/graph-atoms";
+import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import {
   historyAtom,
   redoAtom,
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
-import {
-  registerGraphWebMcp,
-  type GraphModelContext,
-} from "@/features/graph-editor/webmcp/graph-webmcp";
-
-type Tool = Parameters<GraphModelContext["registerTool"]>[0];
-type Response = {
-  ok: boolean;
-  code?: string;
-  revision?: string;
-  [key: string]: unknown;
-};
+import { createWebMcpSession } from "@/tests/fixtures/webmcp-session";
 
 const fixture: GraphModel = {
   ...createEmptyGraphModel({ weighted: true, directed: false }),
@@ -41,44 +26,9 @@ const fixture: GraphModel = {
   ],
 };
 
-async function setup(initial: GraphModel = fixture) {
-  const registered = new Map<string, Tool>();
-  const context: GraphModelContext = {
-    async registerTool(tool, { signal }) {
-      registered.set(tool.name, tool);
-      signal.addEventListener("abort", () => registered.delete(tool.name), {
-        once: true,
-      });
-    },
-  };
-  const store = createStore();
-  const dispose = registerGraphWebMcp(context, store, () => {});
-  await Promise.resolve();
-  store.set(syncExternalGraphAtom, structuredClone(initial));
-  const call = async (
-    name: string,
-    args: unknown,
-    signal?: AbortSignal,
-  ): Promise<Response> => {
-    const tool = registered.get(name);
-    assert(tool, `Expected registered WebMCP tool ${name}`);
-    return (await tool.execute(
-      args,
-      signal ? { signal } : undefined,
-    )) as Response;
-  };
-  const revision = async () => {
-    const result = await call("get_graph_summary", {});
-    assert.equal(result.ok, true);
-    assert.equal(typeof result.revision, "string");
-    return result.revision as string;
-  };
-  return { call, dispose, revision, store };
-}
-
 // Editing nodes and edges together must preserve untouched data and be one Undo.
 {
-  const { call, dispose, revision, store } = await setup();
+  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
   const before = structuredClone(store.get(graphAtom));
   const result = await call("update_graph_elements", {
     nodes: [{ node: { label: "A" } }, { node: { id: "b" } }],
@@ -117,7 +67,7 @@ async function setup(initial: GraphModel = fixture) {
 
 // Invalid selections or patches must not partially apply or change history.
 {
-  const { call, dispose, revision, store } = await setup();
+  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
   const before = structuredClone(store.get(graphAtom));
   const expectedRevision = await revision();
   const cases = [
@@ -199,7 +149,7 @@ async function setup(initial: GraphModel = fixture) {
 
 // Explicitly coloring every node and edge is still a single transaction.
 {
-  const { call, dispose, revision, store } = await setup();
+  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
   const before = structuredClone(store.get(graphAtom));
   const result = await call("update_graph_elements", {
     allNodes: true,
@@ -229,7 +179,7 @@ async function setup(initial: GraphModel = fixture) {
 
 // An empty graph must not silently succeed for an explicit all-elements edit.
 {
-  const { call, dispose, revision, store } = await setup(
+  const { call, dispose, revision, store } = await createWebMcpSession(
     createEmptyGraphModel(),
   );
   const before = structuredClone(store.get(graphAtom));
@@ -252,7 +202,8 @@ async function setup(initial: GraphModel = fixture) {
       node.id === "b" ? { ...node, label: "A" } : node,
     ),
   };
-  const { call, dispose, revision, store } = await setup(duplicate);
+  const { call, dispose, revision, store } =
+    await createWebMcpSession(duplicate);
   const before = structuredClone(store.get(graphAtom));
   const result = await call("update_graph_elements", {
     nodes: [
@@ -270,7 +221,7 @@ async function setup(initial: GraphModel = fixture) {
 // Deleting nodes also removes incident edges. Explicitly named incident edges
 // are counted only once; other edges, positions, settings and labels survive.
 {
-  const { call, dispose, revision, store } = await setup();
+  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
   const before = structuredClone(store.get(graphAtom));
   const result = await call("delete_graph_elements", {
     nodes: [{ label: "A" }],
@@ -294,7 +245,7 @@ async function setup(initial: GraphModel = fixture) {
 
 // Failed deletion and oversized inputs must leave every element unchanged.
 {
-  const { call, dispose, revision, store } = await setup();
+  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
   const before = structuredClone(store.get(graphAtom));
   const expectedRevision = await revision();
   const cases = [
@@ -346,7 +297,7 @@ async function setup(initial: GraphModel = fixture) {
 
 // Undirected edges can be named by endpoints in reverse order.
 {
-  const { call, dispose, revision, store } = await setup();
+  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
   const before = structuredClone(store.get(graphAtom));
   const result = await call("delete_graph_elements", {
     edges: [{ source: { label: "B" }, target: { label: "A" } }],
@@ -375,7 +326,7 @@ async function setup(initial: GraphModel = fixture) {
       target: "b",
     })),
   };
-  const { call, dispose, revision, store } = await setup(large);
+  const { call, dispose, revision, store } = await createWebMcpSession(large);
   const expectedRevision = await revision();
   const ambiguous = await call("delete_graph_elements", {
     edges: [{ source: { label: "A" }, target: { label: "B" } }],

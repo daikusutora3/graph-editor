@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
@@ -8,12 +7,8 @@ import {
   syncExternalGraphAtom,
 } from "@/features/graph-editor/shell/state/graph-atoms";
 import { historyAtom } from "@/features/graph-editor/shell/state/history-atoms";
-import {
-  registerGraphWebMcp,
-  type GraphModelContext,
-} from "@/features/graph-editor/webmcp/graph-webmcp";
+import { createWebMcpSession } from "@/tests/fixtures/webmcp-session";
 
-type Tool = Parameters<GraphModelContext["registerTool"]>[0];
 type Item = {
   id: string;
   source: string;
@@ -36,18 +31,7 @@ type Result = {
   items?: Item[];
 };
 
-const registered = new Map<string, Tool>();
-const context: GraphModelContext = {
-  async registerTool(tool, { signal }) {
-    registered.set(tool.name, tool);
-    signal.addEventListener("abort", () => registered.delete(tool.name), {
-      once: true,
-    });
-  },
-};
-const store = createStore();
-const dispose = registerGraphWebMcp(context, store, () => {});
-await Promise.resolve();
+const { tools: registered, store, dispose } = await createWebMcpSession();
 const incident = registered.get("get_incident_edges");
 assert(incident, "incident-edge search must be registered");
 assert.equal(incident.annotations.readOnlyHint, true);

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
@@ -10,46 +9,9 @@ import {
 } from "@/features/graph-editor/shell/state/graph-atoms";
 import { undoAtom } from "@/features/graph-editor/shell/state/history-atoms";
 import {
-  registerGraphWebMcp,
-  type GraphModelContext,
-} from "@/features/graph-editor/webmcp/graph-webmcp";
-
-type Tool = Parameters<GraphModelContext["registerTool"]>[0];
-type Result = {
-  ok: boolean;
-  code?: string;
-  revision?: string;
-  [key: string]: unknown;
-};
-
-async function setup(graph: GraphModel) {
-  const tools = new Map<string, Tool>();
-  const context: GraphModelContext = {
-    async registerTool(tool, { signal }) {
-      tools.set(tool.name, tool);
-      signal.addEventListener("abort", () => tools.delete(tool.name), {
-        once: true,
-      });
-    },
-  };
-  const store = createStore();
-  const dispose = registerGraphWebMcp(context, store, () => {});
-  await Promise.resolve();
-  store.set(syncExternalGraphAtom, structuredClone(graph));
-  const call = async (
-    name: string,
-    input: unknown,
-    signal?: AbortSignal,
-  ): Promise<Result> => {
-    const tool = tools.get(name);
-    assert(tool, `Expected registered WebMCP tool ${name}`);
-    return (await tool.execute(
-      input,
-      signal ? { signal } : undefined,
-    )) as Result;
-  };
-  return { call, dispose, store, tools };
-}
+  createWebMcpSession,
+  type ToolResult,
+} from "@/tests/fixtures/webmcp-session";
 
 const graph: GraphModel = {
   ...createEmptyGraphModel({ weighted: true, indexBase: 1 }),
@@ -71,7 +33,7 @@ const graph: GraphModel = {
 };
 
 {
-  const { call, dispose, store } = await setup(graph);
+  const { call, dispose, store } = await createWebMcpSession(graph);
   const before = structuredClone(store.get(graphAtom));
   const summary = await call("get_graph_summary", {});
   assert.equal(summary.ok, true);
@@ -210,7 +172,7 @@ const graph: GraphModel = {
     ],
     edges: [{ id: "huge-edge", source: hugeId, target: "last" }],
   };
-  const { call, dispose, store } = await setup(graphWithHugeId);
+  const { call, dispose, store } = await createWebMcpSession(graphWithHugeId);
   store.set(selectionAtom, { nodeIds: ["small", hugeId], edgeIds: [] });
   const summary = await call("get_graph_summary", {});
   assert.equal(summary.ok, true);
@@ -258,7 +220,7 @@ const graph: GraphModel = {
 // The selection is a separate mutable state: a graph revision cannot detect
 // selection changes, including A → B → A. Each operation must use both tokens.
 {
-  const { call, dispose, store } = await setup(graph);
+  const { call, dispose, store } = await createWebMcpSession(graph);
   const readTokens = async () => {
     const summary = await call("get_graph_summary", {});
     assert.equal(summary.ok, true);
@@ -424,7 +386,7 @@ const graph: GraphModel = {
 // "Selected elements" can include nodes, edges, or both. A request for both
 // kinds must work when exactly one kind is selected, with a single Undo.
 {
-  const { call, dispose, store } = await setup(graph);
+  const { call, dispose, store } = await createWebMcpSession(graph);
   const before = structuredClone(store.get(graphAtom));
   const tokens = async () => {
     const summary = await call("get_graph_summary", {});
@@ -568,7 +530,7 @@ const graph: GraphModel = {
 
 // A selected target can be combined with explicit targets of the other kind.
 {
-  const { call, dispose, store } = await setup(graph);
+  const { call, dispose, store } = await createWebMcpSession(graph);
   const before = structuredClone(store.get(graphAtom));
   store.set(selectionAtom, { nodeIds: ["n1"], edgeIds: [] });
   let summary = await call("get_graph_summary", {});
@@ -621,7 +583,7 @@ const graph: GraphModel = {
 // Selected-ID previews are bounded, but the selected operation applies to
 // the complete selection rather than silently dropping entries after 10.
 {
-  const { call, dispose, store } = await setup(graph);
+  const { call, dispose, store } = await createWebMcpSession(graph);
   const before = structuredClone(store.get(graphAtom));
   store.set(selectionAtom, {
     nodeIds: before.nodes.map((node) => node.id),
@@ -683,7 +645,7 @@ const graph: GraphModel = {
 
 // Selection revisions from a disposed editor session cannot authorize a new one.
 {
-  const first = await setup(graph);
+  const first = await createWebMcpSession(graph);
   first.store.set(selectionAtom, { nodeIds: ["n1"], edgeIds: [] });
   const old = await first.call("get_graph_summary", {});
   const oldSelection = old.selection as { revision: string };
@@ -695,10 +657,10 @@ const graph: GraphModel = {
     nodeColor: "red",
     expectedRevision: old.revision,
     expectedSelectionRevision: oldSelection.revision,
-  })) as Result;
+  })) as ToolResult;
   assert.equal(afterDispose.code, "cancelled");
   assert.deepEqual(first.store.get(graphAtom), graph);
-  const next = await setup(graph);
+  const next = await createWebMcpSession(graph);
   next.store.set(selectionAtom, { nodeIds: ["n1"], edgeIds: [] });
   const current = await next.call("get_graph_summary", {});
   const currentSelection = current.selection as { revision: string };
