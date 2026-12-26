@@ -114,7 +114,7 @@ TikZ code, the export contains your text. Use JSON for backups.
 
 ## Quick Start
 
-Select Node **26.15.0** and install Bun **1.4.5** using the
+Select Node **26.15.1** and install Bun **1.5.0** using the
 [development setup](docs/development.md#local-setup). The launcher also supports
 a checkout-local Bun at `.local-bin/bun`.
 

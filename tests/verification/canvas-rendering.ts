@@ -1101,13 +1101,20 @@ function verifyCachedRouteBounds() {
     const original = { ...edge.boundingBox() };
     edge.data("controlPointDistances", [-160]);
 
-    edge.boundingBox();
+    const immediate = { ...edge.boundingBox() };
     renderer.flushRenderedStyleQueue();
     const bent = edge.midpoint();
-    const stale = edge.boundingBox();
+    const cached = edge.boundingBox();
     expect(
-      stale.y1 === original.y1 && bent.y < stale.y1,
-      "the regression fixture must reproduce a current curve outside its cached box",
+      bent.y < original.y1,
+      "the bent route must extend beyond the original straight edge bounds",
+    );
+    expect(
+      immediate.y1 <= bent.y &&
+        immediate.y2 >= bent.y &&
+        cached.y1 <= bent.y &&
+        cached.y2 >= bent.y,
+      "route bounds must contain the new midpoint before and after the renderer flush",
     );
     expect(
       refreshCytoscapeGeometry(cy.collection(edge)) === 1,

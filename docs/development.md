@@ -20,21 +20,21 @@
 
 ## Local setup
 
-Run commands from the repository root. Node is pinned to **26.15.0** in
-[`.node-version`](../.node-version); Bun is pinned to **1.4.5** by
+Run commands from the repository root. Node is pinned to **26.15.1** in
+[`.node-version`](../.node-version); Bun is pinned to **1.5.0** by
 `packageManager` in [`package.json`](../package.json). Use your Node version
 manager to select the pinned Node. The Node type definitions target the same
 26.x runtime family.
 
 Install the exact Bun version from the
-[official release](https://github.com/oven-sh/bun/releases/tag/bun-v1.4.5). Either
+[official release](https://github.com/oven-sh/bun/releases/tag/bun-v1.5.0). Either
 use it on `PATH`, or place the executable at `.local-bin/bun` for this checkout.
 The latter is ignored by Git and does not change the global Bun installation.
 For macOS on Apple Silicon, a repository-local installation is:
 
 ```bash
 bun_download_dir="$(mktemp -d)"
-curl -fL https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-darwin-aarch64.zip -o "$bun_download_dir/bun.zip"
+curl -fL https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-darwin-aarch64.zip -o "$bun_download_dir/bun.zip"
 unzip -q "$bun_download_dir/bun.zip" -d "$bun_download_dir"
 mkdir -p .local-bin
 cp "$bun_download_dir/bun-darwin-aarch64/bun" .local-bin/bun
