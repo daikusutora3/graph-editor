@@ -25,6 +25,7 @@
     "bun": "1.4.5"
   },
   "scripts": {
+    "doctor": "node scripts/toolchain.mjs --doctor",
     "toolchain:check": "node scripts/toolchain.mjs --check",
     "preinstall": "node scripts/toolchain.mjs --check",
     "predev": "node scripts/toolchain.mjs --check",

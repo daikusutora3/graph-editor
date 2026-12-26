@@ -1,5 +1,23 @@
 # Development
 
+## Start a change
+
+1. Check `git status --short` and read the [repository policy](../AGENTS.md).
+   For Next.js, look up the relevant guide in `node_modules/next/dist/docs/`
+   before editing code.
+2. Run `node scripts/toolchain.mjs --doctor` or `bun run doctor` if Bun is
+   already available. The diagnostic checks the selected Node and
+   Bun, Python, direct dependency versions, bundled Next.js docs and Git hooks.
+   It can report several problems in one pass, even before installation.
+   It changes no settings and does not install anything. See [local setup](#local-setup)
+   for a fresh clone and [privacy setup](../.githooks/README.md) before committing.
+3. Pick a check from the [map](#code-boundaries). For a bug, capture the failing
+   case, fix it and rerun the same check. Include the relevant boundary case,
+   such as invalid input leaving the graph and undo history intact.
+4. [Widen verification](#choose-checks-for-the-change) as needed. Report
+   what changed, the commands that passed, and any remaining uncertainty.
+   If work stops mid-task, leave the failing case and its rerun command.
+
 ## Local setup
 
 Run commands from the repository root. Node is pinned to **26.15.0** in
@@ -32,8 +50,9 @@ node scripts/toolchain.mjs run dev
 
 The launcher prefers `.local-bin/bun`, requires the exact Node and Bun versions,
 and puts that Bun on the child process's `PATH`, so nested `bun` commands retain
-the same version. It fails before starting Bun when a selected runtime differs
-from the pin. It does not download runtimes automatically.
+the same version. It checks both pins before running the requested command.
+`--doctor` can probe versions even when a pin differs. It does not download
+runtimes or check Rust, browser availability or commit identity.
 
 For the `bun` commands below, select the local installation in the current
 terminal first, or use `node scripts/toolchain.mjs` in place of `bun`:
@@ -57,42 +76,69 @@ even when Bun is absent from the shell's `PATH`.
 
 ## Code boundaries
 
-Shared controls and content components live in `components/ui/`. See
-[UI components](ui-components.md) for panel layouts, interaction contracts,
-and the shared design rules. [TikZ view](tikz-view.md) explains how the drawing and
-its TikZ code are kept in step.
+Use `node scripts/toolchain.mjs run` in place of `bun run` if Bun is local to
+the checkout. Editor paths below start in [features/graph-editor](../features/graph-editor/).
+These checks are starting points. A change that crosses boundaries can combine
+groups in one command.
 
-| Location                                        | Responsibility                                         |
-| ----------------------------------------------- | ------------------------------------------------------ |
-| `app/`                                          | Next.js routes and app entry points                    |
-| `components/ui/`                                | Shared controls, panel rows, and content components    |
-| `features/graph-editor/core/`                   | Graph model, reducers, validation, and layouts         |
-| `features/graph-editor/adapters/`               | Browser persistence and Cytoscape integration          |
-| `features/graph-editor/canvas/`                 | Rendering and interactive canvas behavior              |
-| `features/graph-editor/shell/` and `workflows/` | Editor state and coordinated editing operations        |
-| `features/graph-editor/io/`                     | Import, export, clipboard, and file actions            |
-| `features/graph-editor/io/tikz/`                | TikZ reading and writing for editing as code           |
-| `features/graph-editor/samples/`                | Sample graph catalog                                   |
-| `features/graph-editor/ui/` and `i18n/`         | Editor chrome, panels, and localized messages          |
-| `tests/verification/`                           | Model, IO, layout, state, and release checks           |
-| `tests/browser/` and `tests/benchmarks/`        | Browser regressions and local performance measurements |
-| `public/brand/`                                 | Icons and logo assets                                  |
+| Change                                   | Start here                                                                                                                                                                       | Focused check                                     |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Graph model, validation and transactions | [core/graph](../features/graph-editor/core/graph/)                                                                                                                               | `bun run test @core`                              |
+| Undo, autosave and conflicts             | [shell/state](../features/graph-editor/shell/state/), [browser adapter](../features/graph-editor/adapters/browser/), [consistency contracts](verification/editor-consistency.md) | `bun run test @state`                             |
+| Text import, export and starter          | [io](../features/graph-editor/io/), [starter workflow](../features/graph-editor/workflows/starter/)                                                                              | `bun run test @io`                                |
+| Editing as TikZ                          | [io/tikz](../features/graph-editor/io/tikz/), [session](../features/graph-editor/workflows/tikz/), [round trips](tikz-view.md)                                                   | `bun run test @tikz io`                           |
+| Layouts and overlaps                     | [layouts](../features/graph-editor/layouts/)                                                                                                                                     | `bun run test @layout wasm-layouts wasm-overlaps` |
+| Routing, bends and collision geometry    | [core/layout](../features/graph-editor/core/layout/), [routing hook](../features/graph-editor/canvas/use-edge-routing-meta.ts)                                                   | `bun run test @routing @compute`                  |
+| Workers, Wasm and JS fallbacks           | [compute](../features/graph-editor/compute/), [Rust kernels](../rust/graph-kernels/), [rebuild steps](verification/rust-compute.md)                                              | `bun run test @compute`                           |
+| Canvas, gestures and rendering           | [canvas](../features/graph-editor/canvas/), [Cytoscape adapter](../features/graph-editor/adapters/cytoscape/)                                                                    | `bun run test @canvas`                            |
+| Controls, panels and focus               | [components/ui](../components/ui/), [editor UI](../features/graph-editor/ui/), [control contracts](ui-components.md)                                                             | `bun run test @ui`                                |
+| Sample catalog and gallery               | [samples](../features/graph-editor/samples/)                                                                                                                                     | `bun run test @samples`                           |
+| WebMCP tools                             | [webmcp](../features/graph-editor/webmcp/), [tool contracts](webmcp.md)                                                                                                          | `bun run test @webmcp`                            |
+| Locales, guide and articles              | [app](../app/), [lib](../lib/), [components/content](../components/content/), [i18n](../features/graph-editor/i18n/)                                                             | `bun run test @content`                           |
+| Static preview server and redirects      | [preview handler](../scripts/audit/static-preview-server.ts), [redirect rules](../public/_redirects)                                                                             | `bun run test @preview`                           |
+| Tooling, test runner, docs and privacy   | [scripts](../scripts/), [verification suites](../tests/verification/suites.ts), [hooks](../.githooks/README.md)                                                                  | `bun run test @harness`                           |
 
-Paths under `features/graph-editor/` in the table share that prefix. The app uses
-Jotai and Cytoscape and is statically exported; server-side performance guidance
-only applies where that execution path actually exists.
+The [architecture check](../tests/verification/architecture.mjs) inspects direct
+runtime imports. Local imports in `core`, `compute`, `layouts`, `io` and `samples`
+stay within those directories. Pass measured dimensions and other UI data in
+from adapters or workflows. Keep `components/ui` independent of `features` and
+`app` by passing props. Oxlint limits Cytoscape value imports in product code
+to its adapter. Type-only references do not introduce runtime dependencies.
 
 ## Choose checks for the change
 
-[`package.json`](../package.json) defines the commands;
-[`run-all.ts`](../tests/verification/run-all.ts) lists the verification suites.
+[`package.json`](../package.json) defines the commands. The
+[runner](../tests/verification/run-all.ts) accepts exact suite names and
+`@group` selectors. It runs the union once in registry order, each suite in its
+own Bun process. Unknown selectors stop the run before any suite starts.
+
+```bash
+bun run test --help
+bun run test --list @tikz
+bun run test tikz-parse tikz-update
+bun run test @tikz io --json
+```
+
+`--list` shows names, groups and file paths without executing tests.
+`--json` sends one report to stdout and test output to stderr. Compare
+`selected` with `total` to see the requested scope. `results` lists only the
+suites that ran. On the first
+failure the runner preserves the failing exit code and gives the rerun command
+and number of unrun suites. A focused pass covers only the selected suites.
+Register new files in [suites.ts](../tests/verification/suites.ts). The runner
+rejects missing, duplicate or unregistered entries. Helpers and the post-build
+release check are listed separately from standalone tests.
+
+`@preview` needs a temporary listening port on `127.0.0.1`. If a sandbox
+blocks that port, rerun in an environment that permits loopback connections.
+The remaining groups can also be run individually while diagnosing the failure.
 
 | Change or purpose                           | Check                                                                                                                              |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Documentation only                          | Format the edited Markdown and check changed links, paths, and command names                                                       |
-| A focused behavior change                   | Run the relevant file with `bun run tests/verification/<suite>.ts`                                                                 |
+| Documentation only                          | `bun run test documentation` and format the edited Markdown. Check external links separately.                                      |
+| A focused behavior change                   | Choose the closest suite or group in the [map](#code-boundaries) and exercise the affected behavior.                               |
 | Type, lint, or formatting checks separately | `bun run typecheck`, `bun run typecheck:strict`, `bun run lint`, `bun run format:check`                                            |
-| All model/IO/state verification suites      | `bun run test`                                                                                                                     |
+| All standalone verification suites          | `bun run test`                                                                                                                     |
 | Native Rust kernels                         | `bun run test:rust` — offline, locked Cargo tests                                                                                  |
 | Integrated code validation                  | `bun run check` — both type checks, lint, formatting, repository policy, and verification suites                                   |
 | Public-build preparation                    | `bun run check:all` — integrated checks, native Rust tests, static build, and release assertions                                   |
@@ -100,6 +146,12 @@ only applies where that execution path actually exists.
 | Canvas recovery, fit, history, or bends     | Use the browser regression command below and the [consistency contracts](verification/editor-consistency.md)                       |
 
 The browser regressions and audits run separately from `check` and `check:all`.
+Agents should follow the [repository browser policy](../AGENTS.md) and
+[audit instructions](../scripts/audit/README.md). For a local in-app review
+after a build, use `PORT=3323 node scripts/toolchain.mjs run serve:out` and the
+approved `localGraphTab` paths. Safari runs on the GitHub-hosted Mac by default.
+The Playwright commands below are for human maintainers.
+
 Oxlint's React Compiler rules for refs, effect state updates, and dependency
 minimization are explicitly disabled to retain the lint coverage used before the
 dependency update. Adopting them requires a separate migration of the canvas ref

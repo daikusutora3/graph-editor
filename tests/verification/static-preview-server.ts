@@ -19,7 +19,7 @@ import { createVerification } from "./harness";
 import { articleSlugs } from "../../lib/article-examples";
 import { appArticlePaths } from "../../lib/site-metadata";
 
-const { expect, finish } = createVerification("Static preview server");
+const { expect, fail, finish } = createVerification("Static preview server");
 const fixture = mkdtempSync(join(tmpdir(), "graph-editor-static-preview-"));
 const out = join(fixture, "out");
 mkdirSync(out);
@@ -78,8 +78,9 @@ symlinkSync(join(fixture, "private.txt"), join(out, "outside.txt"));
 symlinkSync(fixture, join(out, "outside-directory"));
 symlinkSync(join(out, "en.html"), join(out, "inside.html"));
 
-const server = startStaticPreviewServer(out, 0);
+let server: ReturnType<typeof startStaticPreviewServer> | undefined;
 try {
+  server = startStaticPreviewServer(out, 0);
   await once(server, "listening");
   const address = server.address();
   if (!address || typeof address === "string")
@@ -297,13 +298,23 @@ try {
     healthy.status === 200,
     "Rejected requests must leave the server usable.",
   );
+} catch (error) {
+  const cause = error as NodeJS.ErrnoException;
+  if (cause.syscall !== "listen") throw error;
+  fail(
+    `Cannot listen on 127.0.0.1 (${cause.code}). This check needs permission to bind an ephemeral loopback port. Check sandbox restrictions and rerun.`,
+  );
 } finally {
-  if (server.listening) {
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
+  const active = server;
+  try {
+    if (active?.listening) {
+      await new Promise<void>((resolve, reject) =>
+        active.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
   }
-  rmSync(fixture, { recursive: true, force: true });
 }
 
 finish();

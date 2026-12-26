@@ -5,7 +5,8 @@ Use the page that matches the task; there is no required reading sequence.
 | Task                                                           | Reference                                                                          |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Use the app, import a graph, or export a diagram               | [English](../README.md), [日本語](../README.ja.md), [简体中文](../README.zh-CN.md) |
-| Set up development, locate code, or choose checks              | [Development](development.md)                                                      |
+| Diagnose your checkout or start a change                       | [Development](development.md#start-a-change)                                       |
+| Find the responsible code and run a focused check              | [Code and test map](development.md#code-boundaries)                                |
 | Investigate and test WebMCP integration                        | [WebMCP](webmcp.md)                                                                |
 | Choose tokens, surfaces, sizes, and design-system checks       | [Design system](design-system.md)                                                  |
 | Build consistent controls and panels                           | [UI components](ui-components.md)                                                  |
@@ -29,6 +30,18 @@ Keep product instructions in the localized READMEs, shared engineering commands
 in the development guide, and specialized checks beside their scripts. Record
 completed investigations in the archive with the limits of their evidence.
 Update the relevant page when its commands or behavior change.
+`bun run test documentation` checks local Markdown links and command examples
+in the current guides without accessing the network.
+
+The [code and test map](development.md#code-boundaries) keeps the next check
+close to the code it covers. This follows OpenAI's
+[harness engineering experience](https://openai.com/index/harness-engineering/)
+with focused entry points and automated dependency checks.
+[Anthropic's work on long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
+motivates the setup diagnostic and reproducible handoffs. Keep instructions
+specific to this project. [Gloaguen et al.](https://arxiv.org/abs/2602.11988)
+found that adding repository context can increase cost without consistently
+improving task success.
 
 Local agent skills live in `.agents/skills/`, which is currently Git-ignored.
 The installed `vercel-react-best-practices` skill covers React/Next.js performance

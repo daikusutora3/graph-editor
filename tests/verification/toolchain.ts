@@ -45,9 +45,13 @@ try {
     join(root, "scripts/toolchain.mjs"),
     join(fixture, "scripts/toolchain.mjs"),
   );
+  copyFileSync(
+    join(root, "scripts/doctor.mjs"),
+    join(fixture, "scripts/doctor.mjs"),
+  );
   writeFileSync(
     join(fixture, "package.json"),
-    '{"packageManager":"bun@1.4.2"}',
+    '{"packageManager":"bun@1.4.2","dependencies":{"next":"1.0.0"}}',
   );
   writeFileSync(join(fixture, ".node-version"), node.slice(1));
   const localBun = join(fixture, ".local-bin/bun");
@@ -140,6 +144,33 @@ try {
     );
   }
 
+  const missing = run(["--doctor"]);
+  expect(
+    missing.status === 1 &&
+      missing.stdout.includes("install --frozen-lockfile"),
+    "A fresh checkout should get installation guidance without an install.",
+  );
+  const docs = join(fixture, "node_modules/next/dist/docs");
+  mkdirSync(docs, { recursive: true });
+  writeFileSync(join(docs, "llms.txt"), "");
+  const installed = join(fixture, "node_modules/next/package.json");
+  writeFileSync(installed, '{"version":"1.0.0"}');
+  const setup = spawnSync(
+    gitBinary,
+    ["config", "--local", "core.hooksPath", ".githooks"],
+    {
+      cwd: fixture,
+    },
+  );
+  if (setup.status !== 0) throw new Error("Failed to configure fixture hooks");
+  const ready = run(["--doctor"]);
+  expect(
+    ready.status === 0 &&
+      ready.stdout.includes("1.4.2 (.local-bin/bun)") &&
+      !ready.stdout.includes(fixture),
+    "Doctor should use the launcher's Bun, report readiness and omit private paths.",
+  );
+  writeFileSync(installed, '{"version":"0.9.0"}');
   fixtureBun(localBun, "1.3.14");
   const wrongLocal = run(["run", "sample"]);
   expect(
@@ -147,6 +178,14 @@ try {
     "An outdated local installation should fail rather than fall back silently.",
   );
   writeFileSync(join(fixture, ".node-version"), "0.0.0");
+  const mismatches = run(["--doctor"]);
+  expect(
+    mismatches.status === 1 &&
+      mismatches.stdout.includes("Node 0.0.0") &&
+      mismatches.stdout.includes("Bun 1.3.14") &&
+      mismatches.stdout.includes("stale: next"),
+    "Doctor should explain all mismatches in one run, including on the wrong Node.",
+  );
   const wrongNode = run(["run", "sample"]);
   expect(
     wrongNode.status === 1 &&

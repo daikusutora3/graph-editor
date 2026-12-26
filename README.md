@@ -137,6 +137,10 @@ Open the local URL printed by Next.js, usually `http://localhost:3000`.
 
 ## Development documentation
 
+Run `node scripts/toolchain.mjs --doctor` to diagnose setup without installing
+anything. Use the [change and test map](docs/development.md#code-boundaries)
+or `node scripts/toolchain.mjs run test --list` to find a focused check.
+
 See the [documentation index](docs/README.md) for the
 [development guide](docs/development.md), validation commands, browser audits,
 and historical design records. Run `node scripts/toolchain.mjs run check:all`

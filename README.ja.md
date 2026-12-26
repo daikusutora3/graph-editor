@@ -91,6 +91,10 @@ Next.js が表示するローカルURLを開きます。通常は `http://localh
 
 ## 開発ドキュメント
 
+`node scripts/toolchain.mjs --doctor` で、設定を変更せずに開発環境を診断できます。
+[変更箇所とテストの対応表](docs/development.md#code-boundaries)か
+`node scripts/toolchain.mjs run test --list` で、実行するテストを選べます。
+
 [ドキュメント一覧](docs/README.md)から、[開発ガイド](docs/development.md)、
 変更内容に応じた検証手順、ブラウザ監査、過去の設計記録を参照できます。
 公開ビルドの準備には `node scripts/toolchain.mjs run check:all` を実行してください。

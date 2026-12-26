@@ -3,15 +3,14 @@
 Use these checks when UI geometry, themes, or static-export headers change.
 They are separate from `bun run check` and `bun run check:all`.
 
-For agent tasks, rendered UI verification can use the in-app
-browser at the approved `http://127.0.0.1:3323` or `:3324` preview, on `/`,
-`/en` or `/zh-hans`, through the `localGraphTab` binding, or installed Safari
-through the fixed runner below. Keep the policy hook enabled and follow
-`AGENTS.md` for the exact allowed paths and operations. Do not launch Playwright
-or other browser automation through an interface outside those exceptions.
-The CLI commands below document the maintained audit tools; changes to their
-source or a passing `bun run check` do not establish that those browser suites
-were executed. Record actual in-app screenshots and interactions separately.
+For agent tasks, keep the policy hook enabled and use the
+[repository policy](../../AGENTS.md) for the exact paths and operations.
+Use the in-app `localGraphTab` binding with the approved preview on
+`http://127.0.0.1:3323` or `:3324`. For Safari, use the
+[hosted workflow](../../.github/workflows/safari.yml) by default. Diagnose
+hosted failures there. The Playwright commands below are for human maintainers.
+Report browser results separately from `bun run check` and retain the evidence
+from the current run.
 
 ## Safari regression on a separate Mac
 
@@ -36,8 +35,10 @@ local Safari version or a first-time human participant.
 
 ## Installed Safari regression
 
-Start the approved preview at `http://127.0.0.1:3323`, then run from the
-repository root without URL, scenario, or command overrides:
+On the user's Mac, agents may run this only when the user explicitly requests
+local Safari and authorizes possible focus interference for that run.
+Start the approved preview at `http://127.0.0.1:3323` and run the following
+command from the repository root without URL, scenario, or command overrides.
 
 ```bash
 python3 tests/browser/safari-workflow.py

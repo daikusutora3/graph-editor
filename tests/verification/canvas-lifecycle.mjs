@@ -324,8 +324,18 @@ const png = () => new Blob(["original"], { type: "image/png" });
 {
   const { hook } = screenshotFixture();
   imageMode = "error";
-  exports[0].resolve(png());
-  await hook.flush();
+  const warn = console.warn;
+  const warnings = [];
+  try {
+    console.warn = (message, error) => warnings.push([message, error?.message]);
+    exports[0].resolve(png());
+    await hook.flush();
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(warnings, [
+    ["Screenshot preview failed", "Could not read PNG dimensions"],
+  ]);
   assert.equal(hook.value.preview.state, "failed");
   assert.equal(urls.size, 0, "failed decode releases its temporary URL");
   hook.unmount();

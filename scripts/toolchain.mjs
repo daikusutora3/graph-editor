@@ -24,19 +24,31 @@ if (!expectedBun || !/^\d+\.\d+\.\d+$/.test(expectedNode)) {
   );
 }
 
-if (process.versions.node !== expectedNode) {
-  fail(`Node ${expectedNode} is required; found ${process.versions.node}.`);
-}
-
 const args = process.argv.slice(2);
 const checkOnly = args.length === 1 && args[0] === "--check";
 const localBun = resolve(root, ".local-bin/bun");
+const preferredBun = existsSync(localBun) ? localBun : "bun";
 
-const bun = checkOnly
-  ? process.env.npm_execpath || "bun"
-  : existsSync(localBun)
-    ? localBun
-    : "bun";
+if (args.length === 1 && args[0] === "--doctor") {
+  const { diagnose } = await import("./doctor.mjs");
+  process.exit(
+    diagnose({
+      root,
+      manifest,
+      expectedNode,
+      expectedBun,
+      bun: preferredBun,
+    }),
+  );
+}
+
+if (process.versions.node !== expectedNode) {
+  fail(
+    `Node ${expectedNode} is required; found ${process.versions.node}. Run node scripts/toolchain.mjs --doctor for setup help.`,
+  );
+}
+
+const bun = checkOnly ? process.env.npm_execpath || "bun" : preferredBun;
 const version = spawnSync(bun, ["--version"], { encoding: "utf8" });
 if (version.error || version.status !== 0) {
   fail(

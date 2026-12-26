@@ -71,6 +71,10 @@ node scripts/toolchain.mjs run dev
 
 ## 开发文档
 
+运行 `node scripts/toolchain.mjs --doctor` 可检查开发环境，不会更改设置。
+请参阅[代码与测试对照表](docs/development.md#code-boundaries)，
+或运行 `node scripts/toolchain.mjs run test --list` 选择要运行的测试。
+
 请参阅[文档索引](docs/README.md)和[开发指南](docs/development.md)，
 了解代码结构、按改动选择的验证命令、浏览器检查和历史设计记录。
 准备公开构建前请运行 `node scripts/toolchain.mjs run check:all`。

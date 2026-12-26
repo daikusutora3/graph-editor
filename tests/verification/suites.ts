@@ -1,0 +1,210 @@
+// Register each standalone suite once. A tuple preserves an existing short name.
+const groups: Record<string, (string | [file: string, name: string])[]> = {
+  // Surface a blocked loopback port before starting expensive suites.
+  preview: ["static-preview-server.ts"],
+  harness: [
+    "toolchain.ts",
+    "verification-runner.ts",
+    "architecture.mjs",
+    "documentation.mjs",
+    ["privacy-check.ts", "privacy"],
+    "privacy-git.ts",
+  ],
+  core: [
+    ["graph-core.ts", "core"],
+    "integrity.ts",
+    "graph-serialization.ts",
+    "node-id-contracts.ts",
+    "geometry-contracts.ts",
+  ],
+  state: [
+    ["editor-state.ts", "editor"],
+    "selection-pruning.ts",
+    "selection-color-actions.ts",
+    "history-clipboard.ts",
+    "chrome-subscriptions.ts",
+    "storage.ts",
+    "storage-notifications.ts",
+    "autosave.ts",
+    "example-sessions.ts",
+  ],
+  compute: [
+    "wasm-runtime.ts",
+    "wasm-worker.ts",
+    "worker-lanes.ts",
+    "worker-cancellation.ts",
+    "wasm-layouts.ts",
+    "wasm-overlaps.ts",
+    "wasm-routing.ts",
+    "wasm-routing-collisions.ts",
+    "wasm-interactive-routing.ts",
+    "wasm-projected-obstacles.ts",
+    "wasm-import.ts",
+  ],
+  layout: [
+    "layouts.ts",
+    "layout-topology.ts",
+    "overlaps.ts",
+    "overlap-boundary.ts",
+  ],
+  routing: [
+    "edge-routing.ts",
+    "routing-node-height.ts",
+    "loop-preparation.ts",
+    "routing-hook-lifecycle.mjs",
+    "routing-collision-reuse.mjs",
+    "routing-parallel-spacing.mjs",
+  ],
+  canvas: [
+    ["cytoscape-adapter.ts", "cytoscape"],
+    "cytoscape-ids.ts",
+    ["canvas-logic.ts", "canvas"],
+    "canvas-coordinates.ts",
+    "canvas-rendering.ts",
+    "canvas-lifecycle.mjs",
+    "canvas-resize.mjs",
+    "canvas-view.ts",
+    "canvas-hit-areas.ts",
+    "canvas-gestures.ts",
+    "range-selection-preview.ts",
+    "node-creation.tsx",
+    "edge-native-activation.mjs",
+  ],
+  ui: [
+    "shortcut-targets.ts",
+    "focus-navigation.ts",
+    "design-contrast.ts",
+    "design-system.ts",
+    "ui-control-contracts.tsx",
+    "ui-control-accessibility.tsx",
+    "mobile-toolbar-menu.tsx",
+    "chrome-bounds.mjs",
+    "clear-confirmation.mjs",
+    "panel-dismissal.mjs",
+    "tooltip-position.ts",
+    "tooltip-layer.mjs",
+    "hint-idle.mjs",
+    "integrity-feedback.tsx",
+  ],
+  io: [
+    ["io-contracts.ts", "io"],
+    "import-text-contracts.ts",
+    "import-source-reuse.mjs",
+    "starter-import-guard.mjs",
+    "starter-file-read.ts",
+    "starter-input-ui.tsx",
+    "png-dimension-input.mjs",
+    "screenshot.ts",
+    "image-export.ts",
+  ],
+  tikz: [
+    "tikz.ts",
+    "tikz-parse.ts",
+    "tikz-update.ts",
+    "tikz-merge.ts",
+    "tikz-random.ts",
+    "tikz-lines.ts",
+    "tikz-session.ts",
+    "tikz-hook.mjs",
+    "tikz-entry-ui.tsx",
+    "import-tikz.ts",
+  ],
+  samples: [
+    "samples.ts",
+    "sample-gallery-load.mjs",
+    "sample-gallery-boundary.mjs",
+    "sample-gallery-controls.mjs",
+    "sample-preview.ts",
+    "sample-parameters.ts",
+    "algorithmic-samples.ts",
+  ],
+  webmcp: [
+    "webmcp.ts",
+    "webmcp-batch.ts",
+    "webmcp-large.ts",
+    "webmcp-incident.ts",
+    "webmcp-add-elements.ts",
+    "webmcp-workflows.ts",
+    "webmcp-filters.ts",
+    "webmcp-filter-batch.ts",
+    "webmcp-filter-delete.ts",
+    "webmcp-filter-arrange-reverse.ts",
+    "webmcp-filter-selection.ts",
+    "webmcp-relative-layout.ts",
+  ],
+  content: [
+    ["guide-content.ts", "guide"],
+    "content-header-resize.mjs",
+    "reading-position.mjs",
+    "article-content.ts",
+    "article-pages.tsx",
+    ["i18n-literals.ts", "i18n"],
+    "locale-preferences.mjs",
+  ],
+};
+
+export const suites = Object.entries(groups).flatMap(([group, files]) =>
+  files.map((entry) => {
+    const [file, name] =
+      typeof entry === "string"
+        ? [entry, entry.replace(/\.[^.]+$/, "")]
+        : entry;
+    return { group, name, path: `tests/verification/${file}` };
+  }),
+);
+
+// These modules are imported by suites or run separately after the static build.
+const supportFiles = [
+  "harness.ts",
+  "release.ts",
+  "run-all.ts",
+  "sample-expectations.ts",
+  "sample-graph-helper.ts",
+  "suites.ts",
+  "tikz-fixtures.ts",
+];
+
+export function checkInventory(files: string[], registered = suites) {
+  const names = new Set<string>();
+  const paths = new Set(
+    supportFiles.map((file) => `tests/verification/${file}`),
+  );
+  for (const { name, path } of registered) {
+    if (names.has(name)) throw new Error(`Duplicate suite name: ${name}`);
+    if (paths.has(path))
+      throw new Error(`Duplicate verification file: ${path}`);
+    names.add(name);
+    paths.add(path);
+  }
+  for (const file of files) {
+    if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
+    if (!paths.delete(`tests/verification/${file}`)) {
+      throw new Error(
+        `Unregistered file: ${file}. Add it to a group or supportFiles in tests/verification/suites.ts.`,
+      );
+    }
+  }
+  if (paths.size)
+    throw new Error(
+      `Missing files: ${[...paths].join(", ")}. Check tests/verification/suites.ts.`,
+    );
+}
+
+export function selectSuites(args: string[]) {
+  const selectors = args.filter((arg) => arg !== "--list" && arg !== "--json");
+  if (!selectors.length) return suites;
+  const requested = new Set(selectors);
+  const matches = suites.filter(
+    ({ group, name }) => requested.has(`@${group}`) || requested.has(name),
+  );
+  for (const { group, name } of matches) {
+    requested.delete(`@${group}`);
+    requested.delete(name);
+  }
+  if (requested.size) {
+    throw new Error(
+      `Unknown suite or group: ${[...requested].join(", ")}. Run bun run test --list for valid selectors.`,
+    );
+  }
+  return matches;
+}
