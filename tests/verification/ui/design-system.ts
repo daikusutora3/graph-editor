@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { compile } from "tailwindcss";
+import { globalStyles } from "@/tests/fixtures/global-styles";
 
 import { createVerification } from "../assertions";
 
@@ -54,7 +55,7 @@ const rules: Rule[] = [
     id: "palette-color",
     pattern:
       /\b(?:bg|text|border|fill|stroke)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b|\[#[0-9a-fA-F]{3,8}\]/,
-    fix: "use a semantic token from app/globals.css (var(--…))",
+    fix: "use a semantic token from app/styles/base.css (var(--…))",
   },
   {
     id: "control-border",
@@ -120,16 +121,16 @@ const allowed: Record<string, string[]> = {
 };
 
 const cssSources = [
-  join(root, "app/globals.css"),
+  globalStyles,
   ...["app", "components", "features"].flatMap((directory) =>
-    files(join(root, directory), /\.css$/),
+    files(join(root, directory), /\.module\.css$/).map((path) =>
+      readFileSync(path, "utf8"),
+    ),
   ),
 ];
 const definedTokens = new Set(
-  cssSources.flatMap((path) =>
-    [...readFileSync(path, "utf8").matchAll(/(--[a-z0-9-]+)\s*:/g)].map(
-      (match) => match[1]!,
-    ),
+  cssSources.flatMap((css) =>
+    [...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((match) => match[1]!),
   ),
 );
 
@@ -166,7 +167,7 @@ for (const directory of scanned) {
         if (/^--(?:ge|tw)-/.test(token) || token.endsWith("-")) continue;
         expect(
           definedTokens.has(token),
-          `${file}:${index + 1} [unknown-token] ${token} is not defined in app/globals.css`,
+          `${file}:${index + 1} [unknown-token] ${token} is not defined in the loaded stylesheets`,
         );
       }
     });
@@ -175,9 +176,9 @@ for (const directory of scanned) {
 
 // Tablets and phones on their side are wider than the phone layout, so finger
 // sizes have to follow the pointer as well as the layout.
-const globals = readFileSync(join(root, "app/globals.css"), "utf8");
 const touchVariant =
-  /^@custom-variant touch(?: \{[\s\S]*?^\}|.*;)$/m.exec(globals)?.[0] ?? "";
+  /^@custom-variant touch(?: \{[\s\S]*?^\}|.*;)$/m.exec(globalStyles)?.[0] ??
+  "";
 const touch = (await compile(`${touchVariant}\n@tailwind utilities;`)).build([
   "touch:hidden",
 ]);

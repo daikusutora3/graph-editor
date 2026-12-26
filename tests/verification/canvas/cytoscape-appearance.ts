@@ -1,5 +1,5 @@
 import cytoscape from "cytoscape";
-import { readFileSync } from "node:fs";
+import { globalStyles } from "@/tests/fixtures/global-styles";
 import {
   NODE_FONT_PX,
   NODE_SIZE_PX,
@@ -240,19 +240,17 @@ function verifySelectionAndArrowStyles() {
 }
 
 {
-  const css = readFileSync(
-    new URL("../../../app/globals.css", import.meta.url),
-    "utf8",
-  );
   const cssPx = (name: string) => {
-    const match = css.match(new RegExp(`${name}:\\s*([0-9.]+)(rem|px)`));
+    const match = globalStyles.match(
+      new RegExp(`${name}:\\s*([0-9.]+)(rem|px)`),
+    );
     if (!match) return null;
     return parseFloat(match[1]) * (match[2] === "rem" ? 16 : 1);
   };
   expect(
     cssPx("--canvas-node-size") === NODE_SIZE_PX &&
       cssPx("--canvas-node-font") === NODE_FONT_PX,
-    "globals.css --canvas-node-size/--canvas-node-font must match core/graph/node-size",
+    "CSS --canvas-node-size/--canvas-node-font must match core/graph/node-size",
   );
 }
 

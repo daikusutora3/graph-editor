@@ -1,0 +1,132 @@
+@keyframes ge-scroll-more {
+  from {
+    background-size: 100% 24px;
+  }
+}
+
+@keyframes ge-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ge-pop-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes ge-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ge-sheet-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes ge-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ge-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ge-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ge-edit-feedback-node {
+  0% {
+    opacity: 0.75;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(var(--ge-grow-x), var(--ge-grow-y));
+  }
+}
+
+@keyframes ge-skeleton-breathe {
+  0%,
+  100% {
+    opacity: 0.74;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ge-edit-feedback-node {
+    display: none;
+  }
+
+  .ge-pop,
+  .ge-popover,
+  .ge-sheet,
+  .ge-scrim,
+  .ge-context-menu,
+  .ge-fade-in,
+  .ge-skeleton {
+    animation: none;
+  }
+
+  /* Closing panels stay mounted for a moment, so hide them at once. */
+  .ge-popover[data-panel-state="closing"],
+  .ge-sheet[data-panel-state="closing"],
+  .ge-scrim[data-panel-state="closing"],
+  .ge-context-menu[data-panel-state="closing"] {
+    opacity: 0;
+    animation: none;
+  }
+}

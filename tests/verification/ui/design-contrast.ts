@@ -1,10 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-
-const css = readFileSync(
-  new URL("../../../app/globals.css", import.meta.url),
-  "utf8",
-);
+import { globalStyles as css } from "@/tests/fixtures/global-styles";
 
 // Browser snapshots can sample a frame in the middle of the color transition.
 assert.match(

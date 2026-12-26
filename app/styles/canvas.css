@@ -1,0 +1,124 @@
+.ge-select-node-hitbox,
+.ge-select-edge-hitbox {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+
+.ge-select-node-hitbox {
+  z-index: 20;
+  border-radius: calc(infinity * 1px);
+  cursor: grab;
+}
+
+.ge-select-node-hitbox:active {
+  cursor: grabbing;
+}
+
+.ge-select-edge-hitbox {
+  --edge-label-area: 1.5rem;
+
+  z-index: 19;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+
+  @variant touch {
+    --edge-label-area: 2.75rem;
+  }
+}
+
+.ge-select-node-hitbox:focus-visible,
+.ge-select-edge-hitbox:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ge-edit-feedback-node {
+  transform: translate(-50%, -50%);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  animation: ge-edit-feedback-node 900ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.ge-inline-edit-form {
+  --ge-inline-edit-zoom: 1;
+  font-family: var(--canvas-font);
+  font-weight: 600;
+}
+
+.ge-inline-edit-form-node {
+  font-size: calc(var(--canvas-node-font) * var(--ge-inline-edit-zoom));
+}
+
+.ge-inline-edit-form-edge {
+  font-size: calc(var(--canvas-edge-font) * var(--ge-inline-edit-zoom));
+}
+
+.ge-inline-edit-input {
+  appearance: none;
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0 !important;
+  outline: none !important;
+  text-align: center;
+  caret-color: var(--accent);
+  color: var(--canvas-node-text);
+  font-family: var(--canvas-font);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.ge-inline-edit-input::selection {
+  background: var(--accent-ring);
+}
+
+/* The canvas node itself draws the draft text and resizes to it; this field
+   only supplies the caret and selection on top, so it has no visible face. */
+.ge-inline-edit-input-node,
+.ge-inline-edit-input-node.ge-inline-edit-input-error {
+  height: calc(var(--canvas-node-size) * var(--ge-inline-edit-zoom));
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow: none !important;
+  padding-inline: var(--ge-inline-edit-padding);
+  color: transparent;
+  font-size: calc(var(--canvas-node-font) * var(--ge-inline-edit-zoom));
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ge-inline-edit-input-edge {
+  height: calc(
+    (var(--canvas-edge-font) + var(--canvas-label-padding) * 2) *
+      var(--ge-inline-edit-zoom)
+  );
+  border-radius: calc(4px * var(--ge-inline-edit-zoom));
+  background: var(--canvas-label-bg);
+  padding-inline: var(--ge-inline-edit-padding);
+  font-size: calc(var(--canvas-edge-font) * var(--ge-inline-edit-zoom));
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ge-inline-edit-input-error {
+  color: var(--danger);
+  box-shadow: 0 0 0 2px var(--danger) !important;
+}
+
+.ge-inline-edit-input-node.ge-inline-edit-input-error {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 45%, transparent) !important;
+}
+
+.ge-inline-edit-error {
+  border: 1px solid var(--danger);
+  border-radius: 0.375rem;
+  background: var(--panel-solid);
+  padding: 0.25rem 0.375rem;
+  color: var(--danger);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}

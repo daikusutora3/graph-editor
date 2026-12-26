@@ -1,0 +1,260 @@
+.ge-brand-light {
+  display: none;
+}
+
+.ge-brand-dark {
+  display: block;
+}
+
+:root[data-theme="light"] .ge-brand-light {
+  display: block;
+}
+
+:root[data-theme="light"] .ge-brand-dark {
+  display: none;
+}
+
+.ge-panel {
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+}
+
+.ge-popover {
+  transform-origin: top center;
+  animation: ge-pop 160ms ease-out both;
+}
+
+.ge-context-menu,
+.ge-pop {
+  animation: ge-pop 160ms ease-out both;
+}
+
+.ge-popover[data-panel-state="closing"],
+.ge-context-menu[data-panel-state="closing"] {
+  pointer-events: none;
+  animation: ge-pop-out 160ms ease-out both;
+}
+
+.ge-sheet {
+  animation: ge-sheet 200ms ease-out both;
+}
+
+@media (max-height: 500px) {
+  .ge-modal-panel {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .ge-modal-panel[data-editor-panel="starter"] {
+    height: calc(100dvh - 24px);
+  }
+
+  [data-layout="mobile"] .ge-selection-summary {
+    display: none;
+  }
+}
+
+.ge-sheet[data-panel-state="closing"] {
+  pointer-events: none;
+  animation: ge-sheet-out 200ms ease-out both;
+}
+
+.ge-scrim {
+  animation: ge-fade 200ms ease-out both;
+}
+
+.ge-scrim[data-panel-state="closing"] {
+  pointer-events: none;
+  animation: ge-fade-out 200ms ease-out both;
+}
+
+.ge-fade-in {
+  animation: ge-fade-up 220ms ease-out both;
+}
+
+.ge-checker {
+  background: repeating-conic-gradient(#e5e7eb 0 25%, #ffffff 0 50%) 0 0 / 16px
+    16px;
+}
+
+.ge-scrollbar {
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* With a mouse the thumb waits for the pointer. A touch screen has no hover, so
+   the system shows its own thumb there while the content moves. */
+@media (hover: hover) {
+  .ge-scrollbar {
+    scrollbar-color: transparent transparent;
+  }
+
+  .ge-scrollbar:hover {
+    scrollbar-color: color-mix(in srgb, var(--faint) 45%, transparent)
+      transparent;
+  }
+}
+
+.ge-scrollbar::-webkit-scrollbar {
+  width: 0.25rem;
+  height: 0.25rem;
+}
+
+.ge-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ge-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: transparent;
+}
+
+.ge-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--faint) 45%, transparent);
+}
+
+/* Lines of code run past the edge, so their field scrolls sideways. What is
+   around the field scrolls it up and down. */
+.ge-code-field {
+  overscroll-behavior: contain auto;
+  touch-action: pan-x pan-y;
+}
+
+/* The lower edge of a panel darkens while more content follows, so a panel that
+   is cut in the gap between two groups does not look complete. Without scroll
+   timelines the edge stays plain. */
+@supports (animation-timeline: scroll()) {
+  .ge-scroll-more {
+    background-image: linear-gradient(transparent, var(--fill-2));
+    background-position: bottom;
+    background-size: 100% 0;
+    background-repeat: no-repeat;
+    animation-name: ge-scroll-more;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - 24px) 100%;
+  }
+}
+
+.ge-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--fill);
+  animation: ge-skeleton-breathe 1800ms ease-in-out infinite;
+}
+
+.ge-tooltip {
+  position: fixed;
+  z-index: 120;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--inverse);
+  color: var(--inverse-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  text-wrap: pretty;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.ge-focus:focus-visible,
+.ge-focus[role="region"]:focus,
+[data-node-creation-feedback][tabindex="0"]:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+  border-color: var(--focus);
+}
+
+.ge-focus[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.ge-focus-inset:focus-visible,
+.ge-focus-inset[role="region"]:focus,
+[data-node-creation-feedback][tabindex="0"]:focus {
+  outline-offset: -2px;
+}
+
+/* The code fills its panel, so the edge of the panel is the edge of the field. */
+.ge-code-panel:has(.ge-code-field[aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+
+.ge-code-panel:has(.ge-code-field:focus) {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+  border-color: var(--focus);
+}
+
+.ge-slider {
+  --ge-thumb: 16px;
+  --ge-track: 32px;
+
+  @variant touch {
+    --ge-thumb: 24px;
+    --ge-track: 44px;
+  }
+}
+
+.ge-range {
+  position: relative;
+  width: 100%;
+  height: var(--ge-track);
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.ge-range::-webkit-slider-runnable-track {
+  height: var(--ge-track);
+  background: transparent;
+}
+
+.ge-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  position: relative;
+  z-index: 1;
+  width: var(--ge-thumb);
+  height: var(--ge-thumb);
+  margin-top: calc((var(--ge-track) - var(--ge-thumb)) / 2);
+  border: 2px solid var(--control-accent);
+  border-radius: 999px;
+  background: var(--panel-solid);
+  box-sizing: border-box;
+}
+
+.ge-range::-moz-range-track {
+  height: var(--ge-track);
+  background: transparent;
+}
+
+.ge-range::-moz-range-thumb {
+  width: var(--ge-thumb);
+  height: var(--ge-thumb);
+  border: 2px solid var(--control-accent);
+  border-radius: 999px;
+  background: var(--panel-solid);
+  box-sizing: border-box;
+}
+
+.ge-range:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.ge-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

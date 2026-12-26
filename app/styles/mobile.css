@@ -1,0 +1,23 @@
+@media (max-width: 767px) and (pointer: coarse) and (hover: none) {
+  [data-editor-panel] input,
+  [data-editor-panel] textarea,
+  [data-editor-panel] select {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  [data-keyboard-open="true"] .ge-paste-grid {
+    grid-template-rows: minmax(120px, 1fr);
+  }
+
+  [data-keyboard-open="true"] .ge-paste-preview {
+    display: none;
+  }
+
+  /* The keyboard leaves room for the text and what is wrong with it. */
+  [data-keyboard-open="true"] [data-view="tikz"] [data-editor-chrome-top],
+  [data-keyboard-open="true"] [data-tikz-status="ok"] {
+    display: none;
+  }
+}
