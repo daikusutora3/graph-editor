@@ -16,7 +16,10 @@ Restart the preview after rebuilding to reload the CSP hashes.
 
 Use the [Safari workflow](../../.github/workflows/safari.yml) on the disposable
 GitHub-hosted Mac. Changes to the workflow or `tests/browser/` trigger it on
-push. It also supports manual dispatch. Diagnose failures on the runner.
+push. The default job uses Intel. If the job cannot acquire a runner, use
+**Run workflow** on the same ref and select Apple silicon. Both hosts run
+the same checks. See `environment.json` for the commit, architecture, OS and
+SafariDriver version. Diagnose failures on the runner.
 Do not launch or control local Safari without the specific request and
 focus-interference authorization described in [AGENTS.md](../../AGENTS.md).
 

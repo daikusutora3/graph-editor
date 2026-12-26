@@ -6,6 +6,11 @@ on:
       - .github/workflows/safari.yml
       - tests/browser/**
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: Use macOS 26 on Apple silicon instead of macOS 15 on Intel
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,7 +22,7 @@ concurrency:
 jobs:
   safari:
     name: Safari 78 cases
-    runs-on: macos-26
+    runs-on: ${{ inputs.apple_silicon && 'macos-26' || 'macos-15-intel' }}
     timeout-minutes: 120
     env:
       NEXT_TELEMETRY_DISABLED: "1"
@@ -47,6 +52,7 @@ jobs:
           python3 - <<'PY'
           import json
           import os
+          import platform
           import subprocess
           from pathlib import Path
           assert os.environ.get("GITHUB_ACTIONS") == "true"
@@ -57,10 +63,11 @@ jobs:
               "executionEnvironment": "github-hosted",
               "commit": os.environ["GITHUB_SHA"],
               "workflowRun": os.environ["GITHUB_RUN_ID"],
+              "architecture": platform.machine(),
               "macOS": subprocess.check_output(["sw_vers"], text=True),
               "driver": subprocess.check_output(["/usr/bin/safaridriver", "--version"], text=True),
           }
-          print(environment["macOS"].strip(), environment["driver"].strip(), sep="\n")
+          print(environment["architecture"], environment["macOS"].strip(), environment["driver"].strip(), sep="\n")
           (output / "environment.json").write_text(json.dumps(environment, indent=2))
           (output / "exclusive-foreground-request.json").write_text(json.dumps({
               "action": "exclusive-foreground-safari-for-78-case-review",
