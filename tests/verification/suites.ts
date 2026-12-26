@@ -30,7 +30,13 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "geometry-contracts.ts",
   ],
   state: [
-    ["editor-state.ts", "editor"],
+    ...suiteSet(
+      "editor",
+      "editor-layout-actions.ts",
+      "editor-shortcuts.ts",
+      "editor-commands.ts",
+      "editor-shortcut-actions.ts",
+    ),
     "selection-pruning.ts",
     "selection-color-actions.ts",
     "history-clipboard.ts",
@@ -161,7 +167,12 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "import-tikz.ts",
   ],
   samples: [
-    "samples.ts",
+    ...suiteSet(
+      "samples",
+      "sample-catalog.ts",
+      "sample-embeddings.ts",
+      "sample-sizing.ts",
+    ),
     "sample-gallery-load.mjs",
     "sample-gallery-boundary.mjs",
     "sample-gallery-controls.mjs",

@@ -1,7 +1,7 @@
 import { createStore } from "jotai/vanilla";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { createEditorGraph } from "@/tests/fixtures/editor-graph";
 import {
   GRAPH_MAX_JSON_CHARS,
   GRAPH_MAX_EDGES,
@@ -30,7 +30,7 @@ function verifyGraphStorageBootstrap() {
   for (const scenario of [
     {
       name: "valid stored graph",
-      rawValue: JSON.stringify(graphFixture()),
+      rawValue: JSON.stringify(createEditorGraph()),
       expectedNodeCount: 2,
     },
     { name: "missing storage", rawValue: null, expectedNodeCount: 0 },
@@ -42,7 +42,7 @@ function verifyGraphStorageBootstrap() {
     },
     {
       name: "storage read failure",
-      rawValue: JSON.stringify(graphFixture()),
+      rawValue: JSON.stringify(createEditorGraph()),
       expectedNodeCount: 0,
       throwOnGet: true,
     },
@@ -74,7 +74,7 @@ function verifyGraphStorageBootstrap() {
 }
 
 function verifyStoredGraphSettingsCompatibility() {
-  const legacyGraph = graphFixture();
+  const legacyGraph = createEditorGraph();
   const legacySettings = { ...legacyGraph.settings } as Record<string, unknown>;
   delete legacySettings.snapToGrid;
   delete legacySettings.showNodeLabels;
@@ -92,7 +92,7 @@ function verifyStoredGraphSettingsCompatibility() {
     "storage parser should show node labels for legacy graphs",
   );
 
-  const flexibleGraph = graphFixture();
+  const flexibleGraph = createEditorGraph();
   flexibleGraph.nodes[0] = { ...flexibleGraph.nodes[0], label: "" };
   flexibleGraph.nodes[1] = { ...flexibleGraph.nodes[1], label: "始点 α 🧭" };
   flexibleGraph.settings.showNodeLabels = false;
@@ -108,7 +108,7 @@ function verifyStoredGraphSettingsCompatibility() {
 
 function verifyStoredGraphSizeLimit() {
   expect(
-    serializeStoredGraphForWrite(graphFixture()) !== null,
+    serializeStoredGraphForWrite(createEditorGraph()) !== null,
     "storage serializer should keep normal graphs",
   );
 
@@ -155,7 +155,7 @@ function verifyStoredGraphSizeLimit() {
   );
 
   const tooManyEdges = {
-    ...graphFixture(),
+    ...createEditorGraph(),
     edges: Array.from({ length: GRAPH_MAX_EDGES + 1 }, (_, index) => ({
       id: `e${index}`,
       source: "a",
@@ -250,15 +250,4 @@ function withStorageEnvironment(
       value: previousDocument,
     });
   }
-}
-
-function graphFixture(): GraphModel {
-  return {
-    ...createEmptyGraphModel({ directed: true }),
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 120, y: 0 },
-    ],
-    edges: [{ id: "ab", source: "a", target: "b" }],
-  };
 }
