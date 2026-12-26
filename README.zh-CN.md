@@ -1,84 +1,135 @@
-# Graph Editor
+<h1 align="center">
+  <img src="./public/brand/graph-editor-logo.webp" alt="" width="36" height="36" />
+  Graph Editor
+</h1>
 
 <p align="center">
-  <img src="./public/brand/graph-editor-logo.webp" alt="Graph Editor logo" width="112" height="112" />
+  <strong>粘贴竞赛题的边列表，生成可以直接编辑的图。</strong><br />
+  在浏览器里拖动顶点，导出 PNG 插入幻灯片，或导出 TikZ 用于论文排版。
 </p>
-
-<p align="center">在浏览器中创建、编辑、排布并导出图论图形。</p>
 
 <p align="center">
-  <a href="./README.md">English</a> ·
-  <a href="./README.ja.md">日本語</a> ·
-  <a href="./README.zh-CN.md">简体中文</a>
+  <strong><a href="https://graph-editor.daikusutora3.workers.dev/zh-hans">打开编辑器</a></strong> ·
+  <a href="https://graph-editor.daikusutora3.workers.dev/zh-hans?example=tikz-export">编辑下方的树</a> ·
+  <a href="https://graph-editor.daikusutora3.workers.dev/zh-hans/guide">使用指南</a>
 </p>
 
-Graph Editor 是一个 local-first 的浏览器应用，用来把图论想法快速变成清晰、可编辑的图形。你可以粘贴题面中的边列表，从内置样例开始，调整布局，然后导出为文本数据或 PNG 图片。
+[![在编辑器中打开这棵带权树。蓝色高亮的最后一行 3 4 7 表示顶点 3 和 4 之间的边权为 7。](docs/weighted-tree.svg)](https://graph-editor.daikusutora3.workers.dev/zh-hans?example=tikz-export)
 
-公开地址: <https://graph-editor.daikusutora3.workers.dev>
+<p align="center">
+  <a href="./README.md">English</a> · <a href="./README.ja.md">日本語</a> · <strong>简体中文</strong>
+</p>
 
-使用指南: <https://graph-editor.daikusutora3.workers.dev/zh-hans/guide>
+## 试着给这棵树换个根
 
-## 亮点
+点击上图即可编辑示例，不会覆盖你原来的图。在电脑上，试着分别从画布和 TikZ 代码修改这棵树。
 
-- **快速输入**: 支持粘贴边列表、邻接表、邻接矩阵和 TikZ 代码，并会自动识别常见格式。
-- **也能用 TikZ 代码编辑**: 在“导出”中点击“编辑 TikZ”，即可打开当前图的代码。在图中移动顶点时，代码里的坐标会随之改变；修改代码后，图也会同步更新。注释和排版保持不变。
-- **面向图论场景**: 支持有向/无向、带权/无权、0-index/1-index、自环和多重边。
-- **79 个内置样例**: 包括基础图族、0–1 BFS、负环、匹配、桥与割点、函数图等。21 种图支持参数调整，可通过随机种子复现树、DAG 和连通图。支持算法名称搜索、类别筛选和直接复制竞赛用边列表。
-- **布局工具**: 支持自动布局、BFS、树、DAG、二分图、SCC、放射、圆形、网格、直线、同心圆和拉开重叠点布局。
-- **导出选项**: 可以复制或保存边列表、邻接表、邻接矩阵、JSON、TikZ（TeX），以及带背景和留白设置的 PNG 图片。
-- **多语言界面**: 应用支持日语、英语和简体中文。
+1. 只选中顶点 **3**，选择 **布局 → 树**。顶点 3 会移到最上方，1 和 4 排在它的下一层。
+2. 按 **T** 打开 TikZ，拖动顶点 **4**，观察对应的 `\node` 命令中的坐标变化。
+3. 在代码中把边权从 `{7}` 改成 `{9}`，图中的数字也会随之更新。
 
-顶点标签和边权各最多允许 256 个 Unicode 码点。超出限制时，文本导入会
-显示字段和行号，并拒绝整个输入，不会截断内容。JSON 顶点坐标必须有限且
-在 ±1,000,000,000 范围内；越界输入不会修改当前图。
+如果想从文本开始，在“加载”中粘贴下面四行。第一行是顶点数和边数，之后每行依次是两个端点的编号和边权。
+确认预览显示 **N=4、M=3** 后，点击“应用到图”。
+
+```text
+4 3
+1 2 5
+1 3 2
+3 4 7
+```
+
+[竞赛题的输入应该粘贴哪几行？](https://graph-editor.daikusutora3.workers.dev/zh-hans/articles/edge-list) ·
+[把这棵树放入 LaTeX 文档](https://graph-editor.daikusutora3.workers.dev/zh-hans/articles/tikz-export)
+
+## 探索图的结构
+
+Graph Editor 是一款免费的图论绘图工具。图数据在浏览器内处理，不会上传到服务器。
+
+- **构造测试用例** — 从 79 个样例中搜索 0–1 BFS、负环、匹配、桥与割点等，直接复制边列表。21 种图支持调整参数，还可以用随机种子复现随机树、DAG 和连通图。
+- **展示图的结构** — 用 BFS 按到起点的距离分层，或把二分图的两个顶点集分列左右。共有 12 种布局，包括树、DAG、强连通分量（SCC）和圆形布局。
+- **突出一条路径** — 为顶点和边着色，拖动重叠的边来调整弯曲程度。可以切换有向图和无向图、设置是否带权、从 0 或 1 开始编号，也支持自环和多重边。
+
+## 输入与导出格式
+
+“加载”会自动识别常见格式。如果输入有多种解释，可以手动选择格式并查看预览。
+
+| 目的             | 导出格式                     | 保存的内容                                   |
+| ---------------- | ---------------------------- | -------------------------------------------- |
+| 稍后继续编辑     | **JSON**                     | 完整的图，包括位置、颜色、边的弯曲程度和设置 |
+| 插入幻灯片或题解 | **PNG**                      | 整张图或当前视野，可调整背景、尺寸和留白     |
+| 在 LaTeX 中排版  | **TikZ** (`.tex`)            | 位置、可见标签、颜色、箭头、边权和弯曲的边   |
+| 作为程序输入     | **边列表、邻接表或邻接矩阵** | 连接关系和边权                               |
+
+<details>
+<summary>全部 9 种输入格式及导入限制</summary>
+
+示例中的 `/` 表示换行。
+
+| 格式                  | 示例或文件                                             |
+| --------------------- | ------------------------------------------------------ |
+| 带 `N M` 首行的边列表 | `4 3` / `1 2 5` / `1 3 2` / `3 4 7`                    |
+| 无首行计数的边列表    | `1 2` / `2 3`                                          |
+| 树的边列表            | `4` / `1 2` / `1 3` / `3 4`                            |
+| 父节点数组            | `4` / `1 1 3`                                          |
+| 带权父节点数组        | `4` / `1 5` / `1 2` / `3 7`                            |
+| 邻接表                | `1: 2 3` / `3: 4`                                      |
+| 邻接矩阵              | `0 1 1` / `1 0 1` / `1 1 0`                            |
+| Graph Editor JSON     | 通过“导出”保存的 `.json` 文件                          |
+| TikZ                  | `tikzpicture` 或 [TeX 文件](public/articles/graph.tex) |
+
+每张图最多包含 1,000 个顶点和 5,000 条边。每个顶点标签和每条边的权重最多包含 256 个 Unicode 码点。
+文本导入时若超出此限制，编辑器会指出字段和行号，并拒绝整段输入，不会截断内容。
+JSON 顶点坐标必须是 ±1,000,000,000 以内的有限数值。坐标越界时，当前图保持不变。
+
+</details>
 
 ## 用 TikZ 编辑
 
-选择“导出 → TikZ (TeX) → 编辑 TikZ”（快捷键 `T`），即可用 TikZ 代码编辑图。在电脑和平板上，
-代码与图并排显示；在手机上，代码占满整个屏幕。两边表示同一张图，并共用撤销记录。
+选择“导出 → TikZ (TeX) → 编辑 TikZ”或按 `T`，即可并排查看图和代码。手机上会全屏显示代码。两个视图共用撤销记录。
 
-- 在图中编辑时，只会修改代码中需要改动的部分。自己写的样式、宏、注释和换行都会保留，所选顶点和边对应的行会高亮显示。
-- 修改代码后稍作停顿，内容就会反映到图中。语句尚未写完时，图保持不变，并会提示需要修改的行号。
-- 也可以编辑已有的图：把代码粘贴到代码栏中，或通过“加载”打开 `.tex`、`.tikz` 文件。支持 `\foreach`、`\newcommand`、scope、样式、相对位置（`right=of a`）和 `edge` 等写法。
-- `\fill`、`grid` 以及用 `child` 编写的树等无法显示在图中的内容，会保留在代码里，并在代码下方显示数量。虚线和线宽也会保留在代码里，但图中所有线的样子都相同。
+- 选中顶点或边时，对应的代码行会高亮显示。拖动顶点只会更新必要的代码，保留注释、换行和宏。
+- 停止输入片刻后，图就会更新。如果语句还没写完，编辑器会保留上一次的图并标出需要修改的行。
 
-图与代码保持同步的方式见 [TikZ 编辑](docs/tikz-view.md)（日语）。
+<details>
+<summary>打开已有的 TikZ 文件或将图插入 LaTeX 文档</summary>
 
-保存的 `.tex` 文件可以用 `\input{graph.tex}` 放入 TeX 文档。请在导言区加入
-`\usepackage{tikz}` 和 `\usetikzlibrary{arrows.meta,shapes.misc}`。
+粘贴代码或通过“加载”打开 `.tex` 或 `.tikz` 文件。编辑器支持 `\foreach`、`\newcommand`、scope、样式、相对位置（`right=of a`）和 `edge` 等写法。
+画布无法显示的命令（如 `\fill`、`grid` 和用 `child` 绘制的树）会保留在代码中，代码下方会显示数量。
+虚线和线宽也会保留在代码中，画布上的线条则使用统一的样式。[图与代码的同步原理](docs/tikz-view.md)（日语）
 
-## 快速开始
+通过“导出 → TikZ (TeX)”保存 `graph.tex`。在导言区加入以下两行，在正文需要插图的位置写入 `\input{graph.tex}`。
 
-请按照[开发环境设置](docs/development.md#local-setup)准备 Node **26.15.1**
-和 Bun **1.5.0**。启动器也支持此项目目录专用的 `.local-bin/bun`。
+```tex
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.misc}
+```
+
+中文等 Unicode 标签需要支持相应字符的引擎和字体。`$x_1$` 这样的标签在画布中按原文显示，在 TeX 中排成数学公式。其他 TeX 特殊字符会被转义。
+自动生成的图使用适合打印的配色和 TeX 字体，坐标跨度最大为 12 cm。文字宽度和边的自动走线可能与画布略有不同。
+
+如果编辑过代码，导出时会保留修改后的文本。如需恢复隐藏的标签和编号起点等设置，请另存一份 **JSON**。
+
+</details>
+
+## 本地开发
+
+按照[环境设置指南](docs/development.md#local-setup)准备 Node **26.15.1** 和 Bun **1.5.0**。
+启动器也支持当前项目下的 `.local-bin/bun`。
 
 ```bash
 node scripts/toolchain.mjs install --frozen-lockfile
 node scripts/toolchain.mjs run dev
 ```
 
-打开 Next.js 输出的本地地址，通常是 `http://localhost:3000`。
+打开 Next.js 输出的地址，通常是 `http://localhost:3000`。
 
-## 技术栈
+- 运行 `node scripts/toolchain.mjs --doctor` 检查环境，运行 `node scripts/toolchain.mjs run test --list` 查看测试列表。
+- 准备公开构建前请运行 `node scripts/toolchain.mjs run check:all`。
 
-- Next.js 16
-- React 19
-- TypeScript
-- Cytoscape.js
-- Jotai
-- Tailwind CSS
-- Bun
+[开发指南](docs/development.md) · [代码与测试对照表](docs/development.md#code-boundaries) · [文档索引](docs/README.md) · [llms.txt](public/llms.txt)
 
-## 开发文档
-
-运行 `node scripts/toolchain.mjs --doctor` 可检查开发环境，不会更改设置。
-请参阅[代码与测试对照表](docs/development.md#code-boundaries)，
-或运行 `node scripts/toolchain.mjs run test --list` 选择要运行的测试。
-
-请参阅[文档索引](docs/README.md)和[开发指南](docs/development.md)，
-了解代码结构、按改动选择的验证命令、浏览器检查和界面设计规范。
-准备公开构建前请运行 `node scripts/toolchain.mjs run check:all`。
+Next.js 16 · React 19 · TypeScript · Cytoscape.js · Jotai · Tailwind CSS · Bun
 
 ## 许可证
 
-MIT License。
+[MIT](LICENSE)

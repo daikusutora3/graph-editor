@@ -1,151 +1,152 @@
-# Graph Editor
+<h1 align="center">
+  <img src="./public/brand/graph-editor-logo.webp" alt="" width="36" height="36" />
+  Graph Editor
+</h1>
 
 <p align="center">
-  <img src="./public/brand/graph-editor-logo.webp" alt="Graph Editor logo" width="112" height="112" />
+  <strong>Paste an edge list. Get a graph you can edit.</strong><br />
+  Drag vertices in your browser, then export a PNG for slides or TikZ for a paper.
 </p>
 
 <p align="center">
-  Create, edit, arrange, and export graph theory diagrams directly in the browser.
+  <strong><a href="https://graph-editor.daikusutora3.workers.dev/en">Open editor</a></strong> ·
+  <a href="https://graph-editor.daikusutora3.workers.dev/en?example=tikz-export">Edit the tree below</a> ·
+  <a href="https://graph-editor.daikusutora3.workers.dev/en/guide">User guide</a>
 </p>
+
+[![Open the weighted tree in Graph Editor. The highlighted row 3 4 7 connects vertices 3 and 4 with weight 7.](docs/weighted-tree.svg)](https://graph-editor.daikusutora3.workers.dev/en?example=tikz-export)
 
 <p align="center">
-  <a href="./README.md">English</a> ·
-  <a href="./README.ja.md">日本語</a> ·
-  <a href="./README.zh-CN.md">简体中文</a>
+  <strong>English</strong> · <a href="./README.ja.md">日本語</a> · <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
-Graph Editor is a local-first browser app for turning graph ideas into clean,
-editable diagrams. Paste an edge list from a problem statement, start from a
-curated sample, adjust the layout, and export the graph as text data or a PNG.
+## Try a different root
 
-Public app: <https://graph-editor.daikusutora3.workers.dev>
+Click the diagram above to experiment without overwriting your own graph.
+On a computer, try editing the tree from both the canvas and the TikZ code.
 
-User guide: <https://graph-editor.daikusutora3.workers.dev/en/guide>
+1. Select only vertex **3** and choose **Layout → Tree**. Vertex 3 moves to the top, with 1 and 4 directly below it.
+2. Press **T** to open TikZ. Drag vertex **4** and watch the coordinates in its `\node` command change.
+3. In the code, change the edge weight from `{7}` to `{9}`. The drawing updates too.
 
-## Highlights
+To start from text, paste these four lines into **Load**. The first line gives
+the vertex and edge counts. Each remaining line gives two endpoints and a weight.
+Check for **N=4, M=3** in the preview, then choose **Apply to graph**.
 
-- **Fast graph input**: paste edge lists, adjacency lists, adjacency
-  matrices, or TikZ code. The importer auto-detects common formats.
-- **Draw or write TikZ**: choose **Edit TikZ** in the export panel to see the
-  code of your drawing. Drag a node and its coordinates change in the code; edit
-  the code and the drawing follows. Your comments and formatting stay.
-- **Built for graph theory**: switch between directed/undirected and
-  weighted/unweighted modes, change the index base, allow self-loops, and keep
-  multi-edges readable.
-- **79 ready-made samples**: explore graph families and algorithm examples,
-  including 0–1 BFS, negative cycles, matching, bridges, and functional graphs.
-  Adjust 21 families, generate reproducible random trees/DAGs/connected graphs,
-  search by algorithm or category, and copy contest input directly from a sample.
-- **Layout tools**: apply force-directed, BFS, tree, DAG, bipartite, SCC,
-  radial, circular, grid, line, concentric, and spread layouts.
-- **Export options**: copy or save edge lists, adjacency lists, adjacency
-  matrices, TikZ (TeX), PNG images with background and padding controls, and lossless
-  JSON that keeps positions, colors, and edge bends.
-- **User guide**: documents the formats, layouts, shortcuts, and FAQ in
-  [Japanese](https://graph-editor.daikusutora3.workers.dev/guide),
-  [English](https://graph-editor.daikusutora3.workers.dev/en/guide), and
-  [Simplified Chinese](https://graph-editor.daikusutora3.workers.dev/zh-hans/guide).
-- **AI summary**: `/llms.txt` summarises the app for AI assistants.
-- **Multilingual UI**: Japanese, English, and Simplified Chinese are supported
-  in the app.
+```text
+4 3
+1 2 5
+1 3 2
+3 4 7
+```
 
-## Input and Output Formats
+[Which lines of a contest input should I paste?](https://graph-editor.daikusutora3.workers.dev/en/articles/edge-list) ·
+[Put this tree in a LaTeX document](https://graph-editor.daikusutora3.workers.dev/en/articles/tikz-export)
 
-The paste box auto-detects these text formats (or pick one explicitly):
+## Explore a graph
 
-| Format                                | Example                                            |
-| ------------------------------------- | -------------------------------------------------- |
-| Edge list with `N M` header           | `4 4` / `1 2` / `2 3` / `2 4` / `3 4`              |
-| Edge pairs (no header)                | `1 2` / `2 3`                                      |
-| Tree edge list (`N` then `N-1` edges) | `4` / `1 2` / `1 3` / `3 4`                        |
-| Parent array                          | `4` / `1 1 3`                                      |
-| Weighted parent array                 | `4` / `1 5` / `1 3` / `3 2`                        |
-| Adjacency list                        | `1: 2 3` / `2: 4`                                  |
-| Adjacency matrix                      | `0 1 1` / `1 0 1` / `1 1 0`                        |
-| Graph Editor JSON                     | `{ "version": 1, "nodes": [...], "edges": [...] }` |
-| TikZ picture or whole TeX document    | `\node (a) at (0,0) {1};` / `\draw (a) -- (b);`    |
+Graph Editor is a free tool for drawing graph theory diagrams. Your graph data
+stays in your browser.
 
-Export offers the edge list, adjacency list, adjacency matrix, JSON and TikZ. Only
-JSON is lossless: it keeps node positions, colors and manual edge bends, and
-importing it restores the graph exactly. TikZ can be opened again as well. It keeps
-positions, labels, colors and bends, but not hidden labels or settings such as the
-index base. The edge list and adjacency formats carry structure and weights only.
+- **Build a test case.** Search 79 samples for 0–1 BFS, negative cycles, matching, or bridges and copy the edge list. Customize 21 graph families or use a seed to reproduce random trees, DAGs, and connected graphs.
+- **Show the structure.** Group vertices by distance with BFS or split a bipartite graph into two columns. Choose from 12 layouts, including tree, DAG, strongly connected components (SCC), and circle.
+- **Highlight a path.** Color vertices and edges, then drag overlapping edges apart to bend them. Toggle directed edges and weights, or switch between zero- and one-based numbering. Self-loops and parallel edges are supported.
 
-Node labels and edge weights accept at most 256 Unicode code points. Text
-imports report the field and line when this limit is exceeded, and reject the
-whole input without truncating it. JSON node coordinates must be finite and
-within ±1,000,000,000; out-of-range data is rejected without changing the graph.
+## Input and output formats
 
-### Editing as TikZ
+**Load** detects common formats. If the input has more than one interpretation,
+choose a format and check the preview.
 
-Choose **Export → TikZ (TeX) → Edit TikZ** (shortcut `T`) to see the graph as code.
-On computers and tablets the code sits beside the drawing; on phones it takes the
-whole screen. Both sides describe the same graph and share one undo history.
+| Goal                           | Export as                                          | What you get                                                                  |
+| ------------------------------ | -------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Resume editing later           | **JSON**                                           | The full graph, including positions, colors, edge bends, and settings         |
+| Illustrate a slide or tutorial | **PNG**                                            | The full graph or the viewport, with adjustable background, size, and padding |
+| Typeset a figure               | **TikZ** (`.tex`)                                  | Editable positions, visible labels, colors, arrows, weights, and bends        |
+| Feed a program                 | **Edge list, adjacency list, or adjacency matrix** | Connections and weights                                                       |
 
-- Drawing changes only the statements it has to. Your own styles, macros,
-  comments and line breaks stay, and the lines of selected elements are
-  highlighted.
-- Typing changes the drawing after a short pause. While a statement is
-  incomplete, the drawing keeps its last state and a message names the line.
-- Existing pictures work too: paste one into the code, or load a `.tex` or
-  `.tikz` file. `\foreach`, `\newcommand`, scopes, styles, relative positions
-  (`right=of a`) and `edge` paths are understood.
-- Commands that the canvas cannot show, such as `\fill`, grids or trees written
-  with `child`, stay in the code and are counted below it. Dashes and line widths
-  stay in the code too, but the canvas draws every line alike.
+<details>
+<summary>All nine input formats and import limits</summary>
 
-See [TikZ view](docs/tikz-view.md) for how the two sides are kept in step.
+Each `/` below stands for a line break.
 
-### Using TikZ in LaTeX
+| Format                      | Example or file                                          |
+| --------------------------- | -------------------------------------------------------- |
+| Edge list with `N M` header | `4 3` / `1 2 5` / `1 3 2` / `3 4 7`                      |
+| Edge pairs without a header | `1 2` / `2 3`                                            |
+| Tree edge list              | `4` / `1 2` / `1 3` / `3 4`                              |
+| Parent array                | `4` / `1 1 3`                                            |
+| Weighted parent array       | `4` / `1 5` / `1 2` / `3 7`                              |
+| Adjacency list              | `1: 2 3` / `3: 4`                                        |
+| Adjacency matrix            | `0 1 1` / `1 0 1` / `1 1 0`                              |
+| Graph Editor JSON           | A `.json` file saved with Export                         |
+| TikZ                        | A `tikzpicture` or [TeX file](public/articles/graph.tex) |
 
-Choose **Export → TikZ (TeX)**, then copy the picture or save `graph.tex`.
-Add `\usepackage{tikz}` and `\usetikzlibrary{arrows.meta,shapes.misc}` to
-your preamble, then place `\input{graph.tex}` inside your document.
-Japanese labels need LuaLaTeX with `\usepackage{luatexja}`; other Unicode
-characters require suitable fonts and an engine that supports them. A label
-such as `$x_1$` is typeset as math; the canvas shows it as typed. All other
-special characters are escaped.
+A graph can have up to 1,000 vertices and 5,000 edges. Each vertex label and
+edge weight can contain up to 256 Unicode code points. For longer fields, text
+imports report the field and line and reject the whole input without truncation.
+JSON coordinates must be finite and within ±1,000,000,000. Invalid coordinates
+leave the current graph unchanged.
 
-TikZ exports positions, visible labels, colors, arrows, weights, parallel
-edges, loops and bends as editable drawing commands. It uses a print palette
-and TeX fonts; font metrics and automatic routes may differ from the canvas.
-Large layouts are fitted to a 12 cm coordinate span. If you have edited the
-TikZ code, the export contains your text. Use JSON for backups.
+</details>
 
-## Quick Start
+## Editing as TikZ
 
-Select Node **26.15.1** and install Bun **1.5.0** using the
-[development setup](docs/development.md#local-setup). The launcher also supports
-a checkout-local Bun at `.local-bin/bun`.
+Choose **Export → TikZ (TeX) → Edit TikZ** or press `T` to work with the drawing
+and code side by side. On phones the code fills the screen. Both views share
+one undo history.
+
+- Select a vertex or edge to highlight its lines. Moving a vertex updates only the necessary code, preserving comments, line breaks, and macros.
+- Pause typing to update the drawing. If a statement is incomplete, the last valid drawing stays visible and the editor points to the line to fix.
+
+<details>
+<summary>Open an existing picture or use TikZ in LaTeX</summary>
+
+Paste code or open a `.tex` or `.tikz` file with **Load**. The editor understands
+`\foreach`, `\newcommand`, scopes, styles, relative positions (`right=of a`), and
+`edge` paths. Commands the canvas cannot display, such as `\fill`, grids, and
+`child` trees, stay in the code and are counted below it. Dashes and line widths
+also stay in the code but look uniform on the canvas.
+[How the two views stay in sync](docs/tikz-view.md) (Japanese)
+
+Save `graph.tex` from **Export → TikZ (TeX)**. Add these lines to your preamble
+and place `\input{graph.tex}` where the figure belongs.
+
+```tex
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.misc}
+```
+
+For Japanese labels, use LuaLaTeX with `\usepackage{luatexja}`. Other Unicode
+text needs a compatible engine and fonts. A label like `$x_1$` appears as typed
+on the canvas and as math in TeX. Other special characters are escaped.
+Generated figures use a print palette, TeX fonts, and a coordinate span of up to
+12 cm. Text widths and automatic edge routes may differ from the canvas.
+
+If you edited the code, the export contains your text. Save **JSON** as well
+to restore hidden labels and settings such as the index base.
+
+</details>
+
+## Local development
+
+Follow the [setup guide](docs/development.md#local-setup) to select Node
+**26.15.1** and Bun **1.5.0**. The launcher also accepts a checkout-local
+`.local-bin/bun`.
 
 ```bash
 node scripts/toolchain.mjs install --frozen-lockfile
 node scripts/toolchain.mjs run dev
 ```
 
-Open the local URL printed by Next.js, usually `http://localhost:3000`.
+Open the URL printed by Next.js, usually `http://localhost:3000`.
 
-## Tech Stack
+- Diagnose setup with `node scripts/toolchain.mjs --doctor` and list tests with `node scripts/toolchain.mjs run test --list`.
+- Run `node scripts/toolchain.mjs run check:all` before preparing a public build.
 
-- Next.js 16
-- React 19
-- TypeScript
-- Cytoscape.js
-- Jotai
-- Tailwind CSS
-- Bun
+[Development guide](docs/development.md) · [Code and test map](docs/development.md#code-boundaries) · [Documentation index](docs/README.md) · [llms.txt](public/llms.txt)
 
-## Development documentation
-
-Run `node scripts/toolchain.mjs --doctor` to diagnose setup without installing
-anything. Use the [change and test map](docs/development.md#code-boundaries)
-or `node scripts/toolchain.mjs run test --list` to find a focused check.
-
-See the [documentation index](docs/README.md) for the
-[development guide](docs/development.md), validation commands, browser audits,
-and UI design guidelines. Run `node scripts/toolchain.mjs run check:all`
-before preparing a public build.
+Next.js 16 · React 19 · TypeScript · Cytoscape.js · Jotai · Tailwind CSS · Bun
 
 ## License
 
-MIT License.
+[MIT](LICENSE)
