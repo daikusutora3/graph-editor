@@ -1,12 +1,12 @@
 import Image from "next/image";
-import { reading } from "@/components/content/reading";
-import { tieSpaces } from "@/components/content/tie-spaces";
+import { reading } from "../shared/reading";
+import { tieSpaces } from "../shared/tie-spaces";
 import { cn } from "@/lib/utils";
 import {
   articleScreenshotCaptions,
   articleScreenshotInterfaceNotes,
-} from "@/lib/article-screenshot-content";
-import type { ArticleSlug } from "@/lib/article-examples";
+} from "./article-screenshot-content";
+import type { ArticleSlug } from "@/features/graph-editor/samples/article-examples";
 import type { AppLocale } from "@/lib/site-metadata";
 
 export const articleScreenshotSections: Record<ArticleSlug, string> = {

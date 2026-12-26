@@ -8,11 +8,8 @@ const { fail, finish } = createVerification("Architecture");
 const graphRoots = ["core", "compute", "layouts", "io", "samples"].map(
   (directory) => `features/graph-editor/${directory}`,
 );
-const controls = "components/ui";
 const graphFix =
   "Keep graph computation independent of the UI. Pass data in from a workflow or adapter.";
-const controlFix =
-  "Keep shared controls independent of the app. Pass labels, state and callbacks as props.";
 
 function checkImport(file, specifier) {
   const target = specifier.startsWith("@/")
@@ -20,9 +17,24 @@ function checkImport(file, specifier) {
     : specifier.startsWith(".")
       ? posix.join(posix.dirname(file), specifier)
       : null;
-  if (file.startsWith(`${controls}/`)) {
-    if (target && /^(?:features|app)(?:\/|$)/.test(target)) return controlFix;
-  } else if (target) {
+  if (target) {
+    if (!file.startsWith("app/") && target.startsWith("app/"))
+      return "Keep route code in app. Move reusable logic to the feature that owns it.";
+    if (/^(components|lib)\//.test(file) && target.startsWith("features/"))
+      return "Keep shared code independent of features. Pass labels, state and callbacks as props.";
+    if (
+      file.startsWith("features/graph-editor/") &&
+      target.startsWith("features/content/")
+    )
+      return "The editor can load sample data directly from graph-editor/samples.";
+    if (
+      file.startsWith("features/content/shared/") &&
+      /^features\/content\/(guide|articles)\//.test(target)
+    )
+      return "Share labels and components in content/shared. Pass page data as props.";
+  }
+  if (!graphRoots.some((root) => file.startsWith(`${root}/`))) return null;
+  if (target) {
     if (
       !graphRoots.some(
         (root) => target === root || target.startsWith(`${root}/`),
@@ -104,8 +116,18 @@ for (const [file, source] of [
   [model, 'export * from "../../shell/state/editor-atoms";'],
   [model, 'import("@/features/graph-editor/canvas/GraphCanvas");'],
   [model, 'import "react/jsx-runtime";'],
-  [button, 'import "../../features/graph-editor/i18n/locale";'],
+  [button, 'import "../../features/graph-editor/i18n/messages";'],
   [button, 'import "@/lib/../app/page";'],
+  ["lib/locale.ts", 'import "@/features/content/guide/guide-content";'],
+  [
+    "features/graph-editor/shell/GraphEditor.tsx",
+    'import("../../content/articles/ArticlePage");',
+  ],
+  [
+    "features/content/shared/ContentFooter.tsx",
+    'export * from "../guide/guide-content";',
+  ],
+  ["features/content/guide/GuidePage.tsx", 'import "@/app/sitemap";'],
 ]) {
   assert.equal(violations(file, scan(file, source).imports).length, 1, source);
 }
@@ -138,12 +160,7 @@ for (const root of ["app", "components", "features", "lib"]) {
     const file = posix.join(root, name.replaceAll("\\", "/"));
     const info = scan(file, readFileSync(file, "utf8"));
     modules.set(file, info);
-    if (
-      file.startsWith(`${controls}/`) ||
-      graphRoots.some((dir) => file.startsWith(`${dir}/`))
-    ) {
-      for (const message of violations(file, info.imports)) fail(message);
-    }
+    for (const message of violations(file, info.imports)) fail(message);
   }
 }
 for (const file of unreachable(modules))

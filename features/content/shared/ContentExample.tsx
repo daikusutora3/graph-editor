@@ -2,6 +2,7 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
 import { ArticleDiagram, type Example } from "./ExampleDiagram";
 import type { ReactNode } from "react";
+import type { ExampleLabels } from "./reading-copy";
 import { reading } from "./reading";
 import { surface } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
@@ -25,13 +26,7 @@ export function ContentExample({
 }: {
   input: string;
   title: string;
-  labels: {
-    input: string;
-    result: string;
-    copy: string;
-    copySuccess: string;
-    copyFailure: string;
-  };
+  labels: ExampleLabels;
   children?: ReactNode;
   diagram?: Example;
   matrix?: boolean;
@@ -58,15 +53,7 @@ export function ContentExample({
           )}
         >
           <p className={reading.label}>{labels.input}</p>
-          <ContentCopyButton
-            text={input}
-            title={title}
-            labels={{
-              copy: labels.copy,
-              copySuccess: labels.copySuccess,
-              copyFailure: labels.copyFailure,
-            }}
-          />
+          <ContentCopyButton text={input} title={title} labels={labels} />
         </div>
         <pre className={cn("-mx-2 px-2", reading.exampleCode)} translate="no">
           <code

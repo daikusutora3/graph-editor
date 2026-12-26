@@ -1,30 +1,19 @@
 import { notFound } from "next/navigation";
 
-import { GuidePage } from "@/app/guide/GuidePage";
-import { guideCopy } from "@/lib/guide-content";
+import { GuidePage } from "@/features/content/guide/GuidePage";
+import { guideCopy } from "@/features/content/guide/guide-content";
 import {
-  appRouteLocaleParams,
   createGuidePageMetadata,
   getAppLocaleFromParam,
-  type AppRouteLocaleParam,
 } from "@/lib/site-metadata";
-
-export function generateStaticParams() {
-  return appRouteLocaleParams.map((locale) => ({ locale }));
-}
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
-
-  if (!isAppRouteLocaleParam(locale)) {
-    return {};
-  }
-
-  const appLocale = getAppLocaleFromParam(locale);
+  const appLocale = getAppLocaleFromParam((await params).locale);
+  if (!appLocale) return {};
 
   return createGuidePageMetadata(appLocale, guideCopy[appLocale]);
 }
@@ -34,15 +23,7 @@ export default async function LocalizedGuide({
 }: {
   params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
-
-  if (!isAppRouteLocaleParam(locale)) {
-    notFound();
-  }
-
-  return <GuidePage locale={getAppLocaleFromParam(locale)} />;
-}
-
-function isAppRouteLocaleParam(value: string): value is AppRouteLocaleParam {
-  return appRouteLocaleParams.includes(value as AppRouteLocaleParam);
+  const appLocale = getAppLocaleFromParam((await params).locale);
+  if (!appLocale) notFound();
+  return <GuidePage locale={appLocale} />;
 }

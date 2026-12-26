@@ -3,7 +3,7 @@ import {
   manualLayoutDisabledReasonCode,
   type LayoutDisabledReason,
   type LayoutKind,
-} from "../layouts";
+} from "../layouts/manual-layouts";
 import { applyManualLayoutAtom } from "../shell/state/editor-actions";
 import { graphAtom } from "../shell/state/graph-atoms";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";

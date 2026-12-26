@@ -1,17 +1,16 @@
-import {
-  ContentSection,
-  InlineText,
-} from "@/components/content/ContentSection";
-import { reading } from "@/components/content/reading";
+import { ContentSection, InlineText } from "../shared/ContentSection";
+import { readingCopy } from "../shared/reading-copy";
+import { reading } from "../shared/reading";
 import { cn } from "@/lib/utils";
-import { ContentExample } from "@/components/content/ContentExample";
-import { guideVisualCopy } from "@/lib/guide-visual-content";
-import { guideExamples } from "@/lib/guide-examples";
-import { guideExampleCopy } from "@/lib/guide-content";
+import { ContentExample } from "../shared/ContentExample";
+import { guideVisualCopy } from "./guide-visual-content";
+import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
+import { guideExampleCopy } from "./guide-content";
 import type { AppLocale } from "@/lib/site-metadata";
 
 export function GuideExamples({ locale }: { locale: AppLocale }) {
   const copy = guideExampleCopy[locale];
+  const { example: labels, rowHint } = readingCopy[locale];
   return (
     <ContentSection
       id="guide-examples"
@@ -35,9 +34,13 @@ export function GuideExamples({ locale }: { locale: AppLocale }) {
               <ContentExample
                 input={example.input}
                 title={text.title}
-                labels={copy}
-                hint={copy.rowHint}
-                diagram={{ ...example, result: text.result }}
+                labels={labels}
+                hint={rowHint}
+                diagram={{
+                  nodes: example.nodes,
+                  edges: example.edges,
+                  result: text.result,
+                }}
                 matrix={example.id === "adjacency-matrix"}
               />
             </div>

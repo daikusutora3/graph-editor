@@ -12,7 +12,10 @@ import { cn } from "@/lib/utils";
 
 import type { GraphModel } from "../../core/graph/model";
 import { useI18n } from "../../i18n/I18nProvider";
-import { manualLayoutDisabledReasonCode, type LayoutKind } from "../../layouts";
+import {
+  manualLayoutDisabledReasonCode,
+  type LayoutKind,
+} from "../../layouts/manual-layouts";
 import { LayoutGlyph } from "./LayoutGlyph";
 
 const layoutPanelOrder: readonly LayoutKind[] = [

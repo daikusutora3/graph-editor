@@ -10,12 +10,16 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { appArticlePaths, appGuidePaths } from "@/lib/site-metadata";
+import {
+  AUTHOR_NAME,
+  appArticlePaths,
+  appGuidePaths,
+} from "@/lib/site-metadata";
 import { contentNavigationCopy } from "@/lib/content-navigation";
 import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
-import { GitHubLogo, XLogo } from "../brand/social-logos";
+import { GitHubLogo, XLogo } from "@/components/brand/social-logos";
 import { ActionRow, LinkButton, buttonClass } from "@/components/ui/controls";
 import { menuStyle } from "@/components/ui/surfaces";
 
@@ -82,7 +86,7 @@ export function EmptyStateFooter({ mobile }: { mobile: boolean }) {
           <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
             <span>{messages.app.authorPrefix}</span>
             <span translate="no" className="font-semibold text-[var(--text-2)]">
-              daikusutora3
+              {AUTHOR_NAME}
             </span>
           </span>
           <ChevronDown

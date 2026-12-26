@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { tieSpaces } from "@/components/content/tie-spaces";
+import { tieSpaces } from "@/features/content/shared/tie-spaces";
 import {
   articleCopy,
   articleIndexPath,
@@ -8,17 +8,20 @@ import {
   getArticle,
   getArticles,
   getArticlesForGuideSection,
-} from "@/lib/article-content";
+} from "@/features/content/articles/article-content";
 import {
   articleSlugs,
   createArticleExampleGraph,
   getArticleExample,
-} from "@/lib/article-examples";
+} from "@/features/graph-editor/samples/article-examples";
 import { exportGraph } from "@/features/graph-editor/io/export-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
-import { guideCopy, guideExampleCopy } from "@/lib/guide-content";
-import { guideExamples } from "@/lib/guide-examples";
+import {
+  guideCopy,
+  guideExampleCopy,
+} from "@/features/content/guide/guide-content";
+import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import { type AppLocale } from "@/lib/site-metadata";
 import { createVerification } from "../assertions";
 

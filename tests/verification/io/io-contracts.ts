@@ -1,4 +1,4 @@
-import { guideExamples } from "@/lib/guide-examples";
+import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import { defaultGraphSettings } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {

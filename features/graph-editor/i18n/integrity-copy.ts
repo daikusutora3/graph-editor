@@ -1,4 +1,4 @@
-import type { Locale } from "./locale";
+import type { Locale } from "@/lib/locale";
 import { GRAPH_MAX_ABS_COORDINATE } from "../core/graph/graph-coordinates";
 
 type IntegrityMessages = {
@@ -22,9 +22,6 @@ type IntegrityMessages = {
   exportBlocked: string;
   textNote: string;
   unresolved: (count: number) => string;
-  partial: (count: number) => string;
-  pendingRoutes: (count: number) => string;
-  unresolvedRoutes: (count: number) => string;
   loading: string;
   renderFailed: string;
 };
@@ -59,10 +56,6 @@ export const integrityCopy = {
       "この形式では辺・重みを保持できないか、入力上限を超えます。JSON形式を選んでください。",
     textNote: "テキスト形式には位置・色・手動の曲がりは含まれません。",
     unresolved: (count: number) => `重なりが${count}組残っています。`,
-    partial: (count: number) => `警告を確認して有効な${count}辺を取り込む`,
-    pendingRoutes: (count: number) => `経路を計算中：残り${count}辺`,
-    unresolvedRoutes: (count: number) =>
-      `${count}辺は探索範囲内で頂点を回避できませんでした`,
     loading: "グラフを準備しています",
     renderFailed:
       "グラフを表示できませんでした。JSONで退避するか再試行してください。",
@@ -93,11 +86,6 @@ export const integrityCopy = {
       "This format cannot preserve the edges or weights, or exceeds the input limit. Choose JSON.",
     textNote: "Text formats do not include positions, colors, or manual bends.",
     unresolved: (count: number) => `${count} overlapping pairs remain.`,
-    partial: (count: number) =>
-      `Accept warnings and import ${count} valid edges`,
-    pendingRoutes: (count: number) => `Routing ${count} remaining edges`,
-    unresolvedRoutes: (count: number) =>
-      `${count} edges could not avoid nodes within the search limits`,
     loading: "Preparing graph",
     renderFailed: "The graph could not be displayed. Save JSON or retry.",
   },
@@ -124,10 +112,6 @@ export const integrityCopy = {
       "此格式无法保留边或权重，或超出了输入上限。请选择 JSON 格式。",
     textNote: "文本格式不包含位置、颜色或手动弯曲。",
     unresolved: (count: number) => `仍有 ${count} 对顶点重叠。`,
-    partial: (count: number) => `确认警告并导入 ${count} 条有效边`,
-    pendingRoutes: (count: number) => `正在计算路径：剩余 ${count} 条边`,
-    unresolvedRoutes: (count: number) =>
-      `${count} 条边无法在搜索范围内避开顶点`,
     loading: "正在准备图",
     renderFailed: "无法显示图。请保存为 JSON 以备份，或重试。",
   },

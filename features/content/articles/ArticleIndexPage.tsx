@@ -1,12 +1,12 @@
-import { LinkList } from "@/components/content/LinkList";
+import { LinkList } from "../shared/LinkList";
 import { ArticleThumbnail } from "./ArticleThumbnail";
-import { ContentFooter } from "@/components/content/ContentFooter";
+import { ContentFooter } from "../shared/ContentFooter";
 import {
   ReadingPage,
   ReadingContainer,
   ReadingIntro,
-} from "@/components/content/ReadingLayout";
-import { articleCopy, articlePath, getArticles } from "@/lib/article-content";
+} from "../shared/ReadingLayout";
+import { articleCopy, articlePath, getArticles } from "./article-content";
 import { getAppPathUrl, type AppLocale } from "@/lib/site-metadata";
 
 export function ArticleIndexPage({ locale }: { locale: AppLocale }) {

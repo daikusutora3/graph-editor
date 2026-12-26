@@ -1,31 +1,29 @@
 import { GuideExamples } from "./GuideExamples";
-import { ContentFooter } from "@/components/content/ContentFooter";
+import { ContentFooter } from "../shared/ContentFooter";
 import {
   ReadingPage,
   ReadingContainer,
   ReadingIntro,
   ReadingBody,
-} from "@/components/content/ReadingLayout";
+} from "../shared/ReadingLayout";
 import { GuideSectionContent } from "./GuideSectionContent";
-import { RelatedLinks } from "@/components/content/RelatedLinks";
-import { Accordion } from "@/components/content/Accordion";
-import {
-  ContentSection,
-  InlineText,
-} from "@/components/content/ContentSection";
+import { RelatedLinks } from "../shared/RelatedLinks";
+import { Accordion } from "../shared/Accordion";
+import { ContentSection, InlineText } from "../shared/ContentSection";
 import {
   articleCopy,
   articlePath,
   getArticlesForGuideSection,
-} from "@/lib/article-content";
+} from "../articles/article-content";
 import {
   GUIDE_LAST_MODIFIED,
   GUIDE_PUBLISHED_DATE,
   toIsoDate,
-} from "@/lib/content-dates";
-import { guideCopy, guideExampleCopy } from "@/lib/guide-content";
-import { guideExamples } from "@/lib/guide-examples";
+} from "../content-dates";
+import { guideCopy, guideExampleCopy } from "./guide-content";
+import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import {
+  APP_NAME,
   appAuthorStructuredData,
   appLocaleMetadata,
   getAppGuideUrl,
@@ -98,7 +96,7 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
         {
           "@type": "ListItem",
           position: 1,
-          name: copy.breadcrumbHome,
+          name: APP_NAME,
           item: getAppLocaleUrl(locale),
         },
         {

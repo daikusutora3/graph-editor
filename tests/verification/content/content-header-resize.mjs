@@ -71,7 +71,7 @@ mock.module("react", () => ({
   },
 }));
 const { ContentStickyHeader } =
-  await import("@/components/content/ContentStickyHeader.tsx");
+  await import("@/features/content/shared/ContentStickyHeader.tsx");
 ContentStickyHeader({ children: null });
 const cleanup = effect();
 assert.equal(observed, header);

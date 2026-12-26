@@ -5,7 +5,7 @@ import {
   DEFAULT_THEME,
   SUPPORTED_THEME_MODES,
   THEME_STORAGE_KEY,
-} from "@/features/graph-editor/ui/theme/theme-constants";
+} from "@/lib/theme";
 
 const themeInitScript = `
 (() => {

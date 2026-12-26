@@ -7,7 +7,7 @@ import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-
 import { contentNavigationCopy } from "@/lib/content-navigation";
 import { appArticlePaths, appGuidePaths } from "@/lib/site-metadata";
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
-import { SUPPORTED_LOCALES } from "@/features/graph-editor/i18n/locale";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import {
   DesktopTopRow,

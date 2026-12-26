@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ArticlePage } from "@/app/articles/ArticlePage";
-import { getArticle } from "@/lib/article-content";
-import { articleSlugs } from "@/lib/article-examples";
+import { ArticlePage } from "@/features/content/articles/ArticlePage";
+import { getArticle } from "@/features/content/articles/article-content";
+import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
 import {
-  appRouteLocaleParams,
   createArticlePageMetadata,
   getAppLocaleFromParam,
-  type AppRouteLocaleParam,
 } from "@/lib/site-metadata";
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return appRouteLocaleParams.flatMap((locale) =>
-    articleSlugs.map((slug) => ({ locale, slug })),
-  );
+  return articleSlugs.map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({
@@ -24,8 +20,8 @@ export async function generateMetadata({
   params: Promise<{ locale: string; slug: string }>;
 }): Promise<Metadata> {
   const { locale, slug } = await params;
-  if (!isAppRouteLocaleParam(locale)) return {};
   const appLocale = getAppLocaleFromParam(locale);
+  if (!appLocale) return {};
   const article = getArticle(appLocale, slug);
   return article ? createArticlePageMetadata(appLocale, article) : {};
 }
@@ -36,13 +32,9 @@ export default async function LocalizedArticle({
   params: Promise<{ locale: string; slug: string }>;
 }) {
   const { locale, slug } = await params;
-  if (!isAppRouteLocaleParam(locale)) notFound();
   const appLocale = getAppLocaleFromParam(locale);
+  if (!appLocale) notFound();
   const article = getArticle(appLocale, slug);
   if (!article) notFound();
   return <ArticlePage locale={appLocale} article={article} />;
-}
-
-function isAppRouteLocaleParam(value: string): value is AppRouteLocaleParam {
-  return appRouteLocaleParams.includes(value as AppRouteLocaleParam);
 }

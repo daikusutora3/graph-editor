@@ -2,9 +2,9 @@ import {
   createEmptyGraphModel,
   createEdge,
   createNode,
-} from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
-import type { ImportFormat } from "@/features/graph-editor/io/import-utils";
+} from "../core/graph/graph-factory";
+import type { GraphModel } from "../core/graph/model";
+import type { ImportFormat } from "../io/import-utils";
 import { guideExamples } from "./guide-examples";
 
 export const articleSlugs = ["edge-list", "tikz-export"] as const;

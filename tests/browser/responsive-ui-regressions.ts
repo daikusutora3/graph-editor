@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, devices, type Page } from "playwright";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
-import type { Locale } from "../../features/graph-editor/i18n/locale";
+import type { Locale } from "@/lib/locale";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3310";
 const locales = (process.env.LOCALES ?? "ja,en,zh-Hans").split(",") as Locale[];

@@ -7,7 +7,7 @@ import type { GraphModel, GraphSettings } from "../../core/graph/model";
 
 import { useI18n } from "../../i18n/I18nProvider";
 import { clearConfirmationCopy } from "../../i18n/clear-confirmation-copy";
-import type { Locale } from "../../i18n/locale";
+import type { Locale } from "@/lib/locale";
 import {
   ActionRow,
   Button,

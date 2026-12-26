@@ -3,7 +3,7 @@ import {
   serializeGraphModel,
 } from "../../core/graph/graph-json";
 import type { GraphModel } from "../../core/graph/model";
-import { createArticleExampleGraph } from "@/lib/article-examples";
+import { createArticleExampleGraph } from "@/features/graph-editor/samples/article-examples";
 import {
   getGraphStorageContext,
   type GraphStorageContext,

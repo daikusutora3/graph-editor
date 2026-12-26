@@ -10,7 +10,7 @@ import {
   createNode,
 } from "@/features/graph-editor/core/graph/graph-factory";
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
-import { SUPPORTED_LOCALES } from "@/features/graph-editor/i18n/locale";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { LayoutsPanel } from "@/features/graph-editor/ui/panels/LayoutsPanel";
 

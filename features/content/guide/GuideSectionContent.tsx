@@ -1,20 +1,15 @@
-import {
-  ContentSection,
-  InlineText,
-} from "@/components/content/ContentSection";
+import { ContentSection, InlineText } from "../shared/ContentSection";
 import { GuideShortcuts } from "./GuideShortcuts";
-import type { GuideSection } from "@/lib/guide-content";
+import type { GuideSection } from "./guide-content";
 import type { AppLocale } from "@/lib/site-metadata";
 import {
   DrawingExample,
   DrawingIcon,
   TreeRootComparison,
 } from "./GuideOperationVisual";
-import { Accordion } from "@/components/content/Accordion";
-import { CodeSamples } from "@/components/content/CodeSamples";
-import { reading } from "@/components/content/reading";
-import { articleCopy } from "@/lib/article-content";
-import { guideExampleCopy } from "@/lib/guide-content";
+import { Accordion } from "../shared/Accordion";
+import { CodeSamples } from "../shared/CodeSamples";
+import { reading } from "../shared/reading";
 import { cn } from "@/lib/utils";
 
 export function GuideSectionContent({
@@ -92,15 +87,7 @@ export function GuideSectionContent({
                   id: sample.title,
                   title: sample.title,
                   content: (
-                    <CodeSamples
-                      hideTitle
-                      labels={{
-                        copy: articleCopy[locale].copySample,
-                        copySuccess: guideExampleCopy[locale].copySuccess,
-                        copyFailure: guideExampleCopy[locale].copyFailure,
-                      }}
-                      samples={[sample]}
-                    />
+                    <CodeSamples hideTitle locale={locale} samples={[sample]} />
                   ),
                 }))}
               />

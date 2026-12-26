@@ -1,4 +1,7 @@
-import { isArticleSlug, type ArticleSlug } from "@/lib/article-examples";
+import {
+  isArticleSlug,
+  type ArticleSlug,
+} from "@/features/graph-editor/samples/article-examples";
 
 export const GRAPH_STORAGE_KEY = "graph-editor-graph";
 export const EXAMPLE_GRAPH_STORAGE_PREFIX = "graph-editor-example:";

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
 import { focusRing, pressFeedback } from "@/components/ui/controls";
-import { BrandLogo } from "../brand/BrandLogo";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import {
   EmptyStateIllustration,
   type StartMethod,

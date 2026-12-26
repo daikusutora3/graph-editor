@@ -134,6 +134,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "webmcp-relative-layout.ts",
   ],
   content: [
+    "localized-routes.ts",
     ["guide-content.ts", "guide"],
     "content-header-resize.mjs",
     "reading-position.mjs",

@@ -1,4 +1,7 @@
-import type { LayoutDisabledReason, LayoutKind } from "../layouts";
+import type {
+  LayoutDisabledReason,
+  LayoutKind,
+} from "../layouts/manual-layouts";
 import type { InlineEditErrorCode } from "../core/graph/edit-values";
 import type { GraphExportFormat } from "../io/export-graph";
 import type { ImportFormatKind } from "../io/import-types";
@@ -6,7 +9,7 @@ import type { SampleGraphKind } from "../samples/sample-graphs";
 import type { SampleParameterLabelKey } from "../samples/sample-parameters";
 import type { SampleGraphGroupKey } from "../samples/registry";
 import type { EditorMode } from "../shell/state/editor-state";
-import type { Locale } from "./locale";
+import type { Locale } from "@/lib/locale";
 import { appLocaleMetadata } from "@/lib/site-metadata";
 
 type Messages = {

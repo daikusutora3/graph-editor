@@ -2,11 +2,11 @@ import {
   getArticleExample,
   type ArticleExample as ArticleExampleSeed,
   type ArticleSlug,
-} from "./article-examples";
-import type { CodeSample } from "@/components/content/CodeSamples";
-import { guideCopy, guideExampleCopy } from "./guide-content";
-import { guideExamples } from "./guide-examples";
-import { appLocalePaths, type AppLocale } from "./site-metadata";
+} from "@/features/graph-editor/samples/article-examples";
+import type { CodeSample } from "../shared/CodeSamples";
+import { guideCopy, guideExampleCopy } from "../guide/guide-content";
+import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
+import { appLocalePaths, type AppLocale } from "@/lib/site-metadata";
 
 type ArticleGuideAnchor = "guide-import" | "guide-layouts" | "guide-export";
 
@@ -37,21 +37,13 @@ export type ArticleContent = {
   relatedSlugs: readonly ArticleSlug[];
 };
 
-export type ArticleCopy = {
+type ArticleCopy = {
   title: string;
   description: string;
   heading: string;
   indexIntro: string;
   articlesLink: string;
   skipToContent: string;
-  input: string;
-  result: string;
-  copy: string;
-  rowHint: string;
-  copySuccess: string;
-  copyFailure: string;
-  /** Visible label of the copy button on code and format samples. */
-  copySample: string;
   exampleTitle: string;
   operationGuideLabel: string;
   screenshotLabel: string;
@@ -75,13 +67,6 @@ export const articleCopy: Record<AppLocale, ArticleCopy> = {
     indexIntro: "競プロの入力から図を描く例と、図を LaTeX に載せる例です。",
     articlesLink: "記事",
     skipToContent: "記事本文へ移動",
-    input: guideExampleCopy.ja.input,
-    result: guideExampleCopy.ja.result,
-    copy: guideExampleCopy.ja.copy,
-    rowHint: guideExampleCopy.ja.rowHint,
-    copySuccess: guideExampleCopy.ja.copySuccess,
-    copyFailure: guideExampleCopy.ja.copyFailure,
-    copySample: "コピー",
     exampleTitle: "入力例と図",
     operationGuideLabel: "操作方法",
     screenshotLabel: "操作画面を見る",
@@ -104,13 +89,6 @@ export const articleCopy: Record<AppLocale, ArticleCopy> = {
       "From contest input to a graph, and from a graph to a typeset LaTeX figure.",
     articlesLink: "Articles",
     skipToContent: "Skip to article content",
-    input: guideExampleCopy.en.input,
-    result: guideExampleCopy.en.result,
-    copy: guideExampleCopy.en.copy,
-    rowHint: guideExampleCopy.en.rowHint,
-    copySuccess: guideExampleCopy.en.copySuccess,
-    copyFailure: guideExampleCopy.en.copyFailure,
-    copySample: "Copy",
     exampleTitle: "Input and diagram",
     operationGuideLabel: "Editor steps",
     screenshotLabel: "Show the editor controls",
@@ -132,13 +110,6 @@ export const articleCopy: Record<AppLocale, ArticleCopy> = {
     indexIntro: "从竞赛题输入画出图，再把图放进 LaTeX 文档。",
     articlesLink: "文章",
     skipToContent: "跳转到文章正文",
-    input: guideExampleCopy["zh-Hans"].input,
-    result: guideExampleCopy["zh-Hans"].result,
-    copy: guideExampleCopy["zh-Hans"].copy,
-    rowHint: guideExampleCopy["zh-Hans"].rowHint,
-    copySuccess: guideExampleCopy["zh-Hans"].copySuccess,
-    copyFailure: guideExampleCopy["zh-Hans"].copyFailure,
-    copySample: "复制",
     exampleTitle: "输入示例与图",
     operationGuideLabel: "操作方法",
     screenshotLabel: "查看操作界面",

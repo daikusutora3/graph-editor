@@ -1,4 +1,4 @@
-import type { LayoutKind } from "../../layouts";
+import type { LayoutKind } from "../../layouts/manual-layouts";
 
 type Point = readonly [x: number, y: number];
 type Glyph = {

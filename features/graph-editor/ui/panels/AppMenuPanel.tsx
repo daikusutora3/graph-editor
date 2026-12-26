@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from "react";
 
 import {
+  REPOSITORY_URL,
   appArticlePaths,
   appGuidePaths,
   getAppLocaleUrl,
@@ -17,12 +18,11 @@ import {
 import { contentNavigationCopy } from "@/lib/content-navigation";
 
 import { useI18n } from "../../i18n/I18nProvider";
-import { GitHubLogo, XLogo } from "../brand/social-logos";
+import { GitHubLogo, XLogo } from "@/components/brand/social-logos";
 import { ActionRow, Hairline, Kbd } from "@/components/ui/controls";
 import { menuFocusKeyDown } from "../primitives/focus-navigation";
 
-const APP_REPOSITORY_URL = "https://github.com/daikusutora3/graph-editor";
-const APP_ISSUES_URL = `${APP_REPOSITORY_URL}/issues/new`;
+const APP_ISSUES_URL = `${REPOSITORY_URL}/issues/new`;
 
 export function AppMenuPanel({
   onOpenShortcuts,
@@ -68,7 +68,7 @@ export function AppMenuPanel({
         </ActionRow>
       ) : null}
       <Hairline className="my-1" />
-      <MenuLink href={APP_REPOSITORY_URL} label={messages.appMenu.github}>
+      <MenuLink href={REPOSITORY_URL} label={messages.appMenu.github}>
         <GitHubLogo className="size-4" aria-hidden="true" />
       </MenuLink>
       <MenuLink href={APP_ISSUES_URL} label={messages.appMenu.reportIssue}>

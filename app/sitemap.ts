@@ -4,8 +4,8 @@ import {
   ARTICLES_LAST_MODIFIED,
   GUIDE_LAST_MODIFIED,
   HOME_LAST_MODIFIED,
-} from "@/lib/content-dates";
-import { articleSlugs } from "@/lib/article-examples";
+} from "@/features/content/content-dates";
+import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
 import {
   appGuideLanguageAlternates,
   appLanguageAlternates,

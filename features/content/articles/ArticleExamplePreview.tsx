@@ -1,16 +1,20 @@
 import Image from "next/image";
-import { ContentExample } from "@/components/content/ContentExample";
-import { reading } from "@/components/content/reading";
+import { ContentExample } from "../shared/ContentExample";
+import type { AppLocale } from "@/lib/site-metadata";
+import { readingCopy } from "../shared/reading-copy";
+import { reading } from "../shared/reading";
 import {
   articleSamples,
   type ArticleContent,
-  type ArticleCopy,
-} from "@/lib/article-content";
+  articleCopy,
+} from "./article-content";
 
 import { ExampleComparison } from "./ExampleComparison";
 
-export function articleVariants(article: ArticleContent, copy: ArticleCopy) {
+export function articleVariants(article: ArticleContent, locale: AppLocale) {
   const { example } = article;
+  const copy = articleCopy[locale];
+  const { example: labels, rowHint } = readingCopy[locale];
 
   function edgeList(input: string, extraLoop?: string) {
     return {
@@ -20,10 +24,14 @@ export function articleVariants(article: ArticleContent, copy: ArticleCopy) {
         <ContentExample
           input={input}
           title={article.title}
-          labels={copy}
-          diagram={example}
+          labels={labels}
+          diagram={{
+            nodes: example.nodes,
+            edges: example.edges,
+            result: example.result,
+          }}
           extraLoop={extraLoop}
-          hint={copy.rowHint}
+          hint={rowHint}
         />
       ),
     };
@@ -38,7 +46,7 @@ export function articleVariants(article: ArticleContent, copy: ArticleCopy) {
         <ContentExample
           input={example.input}
           title={article.title}
-          labels={{ ...copy, result: copy.pdfLabel }}
+          labels={{ ...labels, result: copy.pdfLabel }}
         >
           <div className="flex w-full flex-col items-center">
             <div className="flex h-56 w-full items-center justify-center">
@@ -80,10 +88,10 @@ export function articleVariants(article: ArticleContent, copy: ArticleCopy) {
 
 export function ArticleExamplePreview({
   article,
-  copy,
+  locale,
 }: {
   article: ArticleContent;
-  copy: ArticleCopy;
+  locale: AppLocale;
 }) {
-  return <ExampleComparison {...articleVariants(article, copy)} />;
+  return <ExampleComparison {...articleVariants(article, locale)} />;
 }

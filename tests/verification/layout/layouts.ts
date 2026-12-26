@@ -7,7 +7,7 @@ import {
   createManualLayoutTask,
   layoutKinds,
   manualLayoutDisabledReasonCode,
-} from "@/features/graph-editor/layouts";
+} from "@/features/graph-editor/layouts/manual-layouts";
 import { createNodeClearanceTask } from "@/features/graph-editor/layouts/layout-geometry";
 import { createVerification } from "../assertions";
 

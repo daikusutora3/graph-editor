@@ -1,3 +1,5 @@
+import type { AppLocale } from "@/lib/site-metadata";
+import { readingCopy } from "./reading-copy";
 import { cn } from "@/lib/utils";
 import { ContentCopyButton } from "./ContentCopyButton";
 import { reading } from "./reading";
@@ -9,14 +11,19 @@ export type CodeSample = { title: string; code: string; note?: string };
 export function CodeSamples({
   samples,
   hideTitle = false,
-  labels,
+  locale,
   className,
 }: {
   hideTitle?: boolean;
   samples: readonly CodeSample[];
-  labels: { copy: string; copySuccess: string; copyFailure: string };
+  locale: AppLocale;
   className?: string;
 }) {
+  const {
+    copySample,
+    example: { copySuccess, copyFailure },
+  } = readingCopy[locale];
+  const labels = { copy: copySample, copySuccess, copyFailure };
   return (
     <div className={cn("space-y-5", className)}>
       {samples.map((sample) => (

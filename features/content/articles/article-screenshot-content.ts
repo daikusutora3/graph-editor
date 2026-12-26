@@ -1,5 +1,5 @@
-import type { ArticleSlug } from "./article-examples";
-import type { AppLocale } from "./site-metadata";
+import type { ArticleSlug } from "@/features/graph-editor/samples/article-examples";
+import type { AppLocale } from "@/lib/site-metadata";
 
 export const articleScreenshotCaptions: Record<
   AppLocale,

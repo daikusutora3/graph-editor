@@ -2,7 +2,7 @@
 
 画面の見た目は、`app/globals.css` のトークンと `components/ui` のレシピで決めます。機能のコードは、それを組み合わせるだけにします。新しい見た目が必要になったら、まずここにレシピを足してから使います。個別の部品の使い方は [UIコンポーネント](ui-components.md) を参照してください。
 
-`tests/verification/ui/design-system.ts` が、`app`・`components/content`・`features/graph-editor/{ui,canvas,shell}` を対象に、下のルールを守っているかを検査します。
+`tests/verification/ui/design-system.ts` が、`app`・`features/content`・`features/graph-editor/{ui,canvas,shell}` を対象に、下のルールを守っているかを検査します。
 
 ## 作る前に
 
@@ -139,7 +139,7 @@
 
 ガイドと記事は本文を主役にします。題名・本文・入力例・コード・図は、同じ1列（`--reading-column`、44rem）に左右の端をそろえます。広い画面では目次をその左に置き、記事の一覧はヘッダーと同じ幅に並べます。節の区切りは余白で示します。手順の説明には操作の前後が分かる図を使います。画面上の位置を伝えるときは、同じ例をエディタで開いてPC幅とスマートフォン幅の両方で撮影します。
 
-部品は `components/content`、見た目のレシピは `components/content/reading.ts` の `reading` にまとめています。ページのコード（`app/guide`・`app/articles`）は、これを組み合わせるだけにします。
+部品は `features/content/shared`、見た目のレシピは `features/content/shared/reading.ts` の `reading` にまとめています。ページのコード（`features/content/guide`・`features/content/articles`）は、これを組み合わせるだけにします。
 
 | レシピ                                     | 用途                                                                                                                                   |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |

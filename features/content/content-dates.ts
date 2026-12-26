@@ -12,15 +12,17 @@ const HOME_CONTENT_PATHS = [
   "features/graph-editor/i18n",
 ];
 
+const SHARED_CONTENT_PATHS = [
+  "features/content/shared",
+  "features/graph-editor/samples/guide-examples.ts",
+  "lib/content-navigation.ts",
+];
+
 const GUIDE_CONTENT_PATHS = [
-  "lib/guide-content.ts",
-  "lib/guide-examples.ts",
-  "lib/guide-visual-content.ts",
+  ...SHARED_CONTENT_PATHS,
+  "features/content/guide",
   "features/graph-editor/io/import-examples.ts",
   "features/graph-editor/i18n/messages.ts",
-  "app/guide",
-  "components/content/ContentExample.tsx",
-  "components/content/ExampleDiagram.tsx",
 ];
 
 function lastCommitDate(paths: string[]): Date {
@@ -41,12 +43,11 @@ function lastCommitDate(paths: string[]): Date {
 export const HOME_LAST_MODIFIED = lastCommitDate(HOME_CONTENT_PATHS);
 export const GUIDE_LAST_MODIFIED = lastCommitDate(GUIDE_CONTENT_PATHS);
 export const ARTICLES_LAST_MODIFIED = lastCommitDate([
-  "lib/article-content.ts",
-  "lib/article-examples.ts",
-  "lib/article-screenshot-content.ts",
+  ...SHARED_CONTENT_PATHS,
+  "features/content/articles",
+  "features/content/guide/guide-content.ts",
+  "features/graph-editor/samples/article-examples.ts",
   "public/articles",
-  "app/articles",
-  "components/content",
 ]);
 
 export function toIsoDate(date: Date) {

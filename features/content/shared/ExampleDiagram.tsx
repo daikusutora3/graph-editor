@@ -1,9 +1,8 @@
-import type { ArticleContent } from "@/lib/article-content";
+import type { ArticleExample } from "@/features/graph-editor/samples/article-examples";
 
-export type Example = Pick<
-  ArticleContent["example"],
-  "nodes" | "edges" | "result"
->;
+export type Example = Pick<ArticleExample, "nodes" | "edges"> & {
+  result: string;
+};
 
 export function ArticleDiagram({
   example,

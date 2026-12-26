@@ -20,7 +20,7 @@ const root = fileURLToPath(new URL("../../..", import.meta.url));
 
 const scanned = [
   "app",
-  "components/content",
+  "features/content",
   "features/graph-editor/ui",
   "features/graph-editor/canvas",
   "features/graph-editor/shell",
@@ -81,21 +81,21 @@ const rules: Rule[] = [
   },
   {
     id: "raw-button",
-    // Editor UI composes the shared controls; reading pages use components/content.
-    scope: /^features\//,
+    // Editor UI composes the shared controls; reading pages use features/content/shared.
+    scope: /^features\/graph-editor\//,
     pattern: /<(?:button|a)(?:\s|>|$)/,
     fix: "use Button, IconButton, LinkButton, ActionRow, Segment, or OptionToggle",
   },
   {
     id: "reading-recipe",
     // Guide and article pages are plain documents built from shared recipes.
-    scope: /^(?:app\/(?:guide|articles)|components\/content)\//,
+    scope: /^features\/content\//,
     pattern: (line) =>
       !line.includes("reading.") &&
       /\b(?:divide-y|list-disc|list-decimal|leading-\[|text-\[clamp|text-\[var\(--accent)/.test(
         line,
       ),
-    fix: "use the reading recipes (reading.body / list / steps / rows / link) from components/content/reading.ts",
+    fix: "use the reading recipes (reading.body / list / steps / rows / link) from features/content/shared/reading.ts",
   },
   {
     id: "elevation-shadow",
@@ -107,7 +107,7 @@ const rules: Rule[] = [
 // Exceptions must say why. Keep this list short.
 const allowed: Record<string, string[]> = {
   // The reading recipes themselves.
-  "components/content/reading.ts": ["reading-recipe"],
+  "features/content/shared/reading.ts": ["reading-recipe"],
   // Invisible hit targets that sit on top of canvas nodes and edges.
   "features/graph-editor/canvas/GraphCanvasHitboxOverlays.tsx": ["raw-button"],
   // Color swatches are drawn as the color itself, not as a button face.

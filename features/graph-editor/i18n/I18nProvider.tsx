@@ -19,7 +19,7 @@ import {
   SUPPORTED_LOCALES,
   toLocale,
   type Locale,
-} from "./locale";
+} from "@/lib/locale";
 import { messagesByLocale, type Messages } from "./messages";
 
 type I18nContextValue = {

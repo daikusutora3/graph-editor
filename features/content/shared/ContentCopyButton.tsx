@@ -2,6 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { CopyLabels } from "./reading-copy";
 import { reading } from "./reading";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +13,7 @@ export function ContentCopyButton({
 }: {
   text: string;
   title: string;
-  labels: { copy: string; copySuccess: string; copyFailure: string };
+  labels: CopyLabels;
 }) {
   const [status, setStatus] = useState<"idle" | "busy" | "copied" | "error">(
     "idle",

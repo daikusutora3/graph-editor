@@ -1,21 +1,18 @@
 import Link from "next/link";
-import { CodeSamples } from "@/components/content/CodeSamples";
-import { Accordion } from "@/components/content/Accordion";
-import { ContentFooter } from "@/components/content/ContentFooter";
-import {
-  ContentSection,
-  InlineText,
-} from "@/components/content/ContentSection";
-import { LinkList } from "@/components/content/LinkList";
+import { CodeSamples } from "../shared/CodeSamples";
+import { Accordion } from "../shared/Accordion";
+import { ContentFooter } from "../shared/ContentFooter";
+import { ContentSection, InlineText } from "../shared/ContentSection";
+import { LinkList } from "../shared/LinkList";
 import {
   ReadingPage,
   ReadingContainer,
   ReadingIntro,
   ReadingBody,
-} from "@/components/content/ReadingLayout";
-import { RelatedLinks } from "@/components/content/RelatedLinks";
-import { TextLink } from "@/components/content/TextLink";
-import { reading } from "@/components/content/reading";
+} from "../shared/ReadingLayout";
+import { RelatedLinks } from "../shared/RelatedLinks";
+import { TextLink } from "../shared/TextLink";
+import { reading } from "../shared/reading";
 import { focusRing } from "@/components/ui/control-styles";
 import { ArticleExamplePreview } from "./ArticleExamplePreview";
 import { ArticleThumbnail } from "./ArticleThumbnail";
@@ -29,7 +26,7 @@ import {
   articlePath,
   getArticle,
   type ArticleContent,
-} from "@/lib/article-content";
+} from "./article-content";
 import {
   APP_NAME,
   appAuthorStructuredData,
@@ -46,7 +43,7 @@ import {
   ARTICLES_PUBLISHED_DATE,
   ARTICLES_LAST_MODIFIED,
   toIsoDate,
-} from "@/lib/content-dates";
+} from "../content-dates";
 
 export function ArticlePage({
   locale,
@@ -157,7 +154,7 @@ export function ArticlePage({
         >
           <div className="space-y-12 sm:space-y-16">
             <ContentSection id="article-example" title={copy.exampleTitle}>
-              <ArticleExamplePreview article={article} copy={copy} />
+              <ArticleExamplePreview article={article} locale={locale} />
             </ContentSection>
             {article.sections.map((section) => (
               <ContentSection
@@ -172,14 +169,7 @@ export function ArticlePage({
                     </p>
                   ))}
                   {section.samples?.length ? (
-                    <CodeSamples
-                      samples={section.samples}
-                      labels={{
-                        copy: copy.copySample,
-                        copySuccess: copy.copySuccess,
-                        copyFailure: copy.copyFailure,
-                      }}
-                    />
+                    <CodeSamples samples={section.samples} locale={locale} />
                   ) : null}
                   {section.points?.length ? (
                     <ul className={reading.list}>

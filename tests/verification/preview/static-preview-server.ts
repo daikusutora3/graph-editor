@@ -16,7 +16,7 @@ import {
   startStaticPreviewServer,
 } from "@/scripts/audit/static-preview-server";
 import { createVerification } from "../assertions";
-import { articleSlugs } from "@/lib/article-examples";
+import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
 import { appArticlePaths } from "@/lib/site-metadata";
 
 const { expect, fail, finish } = createVerification("Static preview server");

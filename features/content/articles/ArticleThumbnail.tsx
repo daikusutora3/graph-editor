@@ -1,8 +1,5 @@
-import {
-  ArticleGraphDrawing,
-  ExtraLoop,
-} from "@/components/content/ExampleDiagram";
-import { articleSamples, type ArticleContent } from "@/lib/article-content";
+import { ArticleGraphDrawing, ExtraLoop } from "../shared/ExampleDiagram";
+import { articleSamples, type ArticleContent } from "./article-content";
 
 /** What the article starts from on the left, and what comes out on the right. */
 export function ArticleThumbnail({ article }: { article: ArticleContent }) {

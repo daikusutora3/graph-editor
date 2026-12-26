@@ -1,6 +1,6 @@
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
 import { formatImportWarning } from "@/features/graph-editor/i18n/import-warning-messages";
-import { SUPPORTED_LOCALES } from "@/features/graph-editor/i18n/locale";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { exportGraph } from "@/features/graph-editor/io/export-graph";
 import { analyzeGraphInput } from "@/features/graph-editor/io/import-analysis";
 import { IMPORT_FORMAT_EXAMPLES } from "@/features/graph-editor/io/import-examples";

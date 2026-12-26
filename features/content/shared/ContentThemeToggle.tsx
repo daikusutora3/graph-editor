@@ -1,7 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { useThemeMode } from "@/features/graph-editor/ui/theme/theme";
+import { useThemeMode } from "@/components/ui/use-theme-mode";
 import { reading } from "./reading";
 import { cn } from "@/lib/utils";
 

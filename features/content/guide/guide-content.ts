@@ -2,8 +2,8 @@ import type { EditorMode } from "@/features/graph-editor/shell/state/editor-stat
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { getImportExample } from "@/features/graph-editor/io/import-examples";
 import type { ImportFormatKind } from "@/features/graph-editor/io/import-types";
-import type { CodeSample } from "@/components/content/CodeSamples";
-import type { AppLocale } from "./site-metadata";
+import type { CodeSample } from "../shared/CodeSamples";
+import type { AppLocale } from "@/lib/site-metadata";
 
 export type GuideSection = {
   id: string;
@@ -28,10 +28,7 @@ type GuideCopy = {
   title: string;
   description: string;
   heading: string;
-  breadcrumbHome: string;
   skipToContent: string;
-  backToTop: string;
-  githubLink: string;
   sections: GuideSection[];
   faqTitle: string;
   faq: { question: string; answer: string }[];
@@ -63,10 +60,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
     description:
       "Graph Editor の使い方。辺リストと隣接行列の入力例、手描き、自動配置、PNG と JSON の保存、キーボード操作、トラブルの対処を説明します。",
     heading: "使い方ガイド",
-    breadcrumbHome: "Graph Editor",
     skipToContent: "ガイド本文へ移動",
-    backToTop: "ページの先頭へ",
-    githubLink: "GitHub でソースコードを見る",
     sections: [
       {
         id: "import",
@@ -397,10 +391,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
     description:
       "Learn Graph Editor with edge-list and matrix examples, manual editing, automatic layouts, PNG and JSON exports, keyboard shortcuts, and troubleshooting.",
     heading: "User guide",
-    breadcrumbHome: "Graph Editor",
     skipToContent: "Skip to guide content",
-    backToTop: "Back to top",
-    githubLink: "View source on GitHub",
     sections: [
       {
         id: "import",
@@ -730,10 +721,7 @@ export const guideCopy: Record<AppLocale, GuideCopy> = {
     description:
       "Graph Editor 使用方法：边列表和矩阵输入示例、手动编辑、自动布局、PNG 与 JSON 保存、键盘操作及常见问题处理。",
     heading: "使用指南",
-    breadcrumbHome: "Graph Editor",
     skipToContent: "跳转到指南正文",
-    backToTop: "返回顶部",
-    githubLink: "在 GitHub 查看源代码",
     sections: [
       {
         id: "import",
@@ -1057,12 +1045,6 @@ export const guideExampleCopy: Record<
   {
     heading: string;
     navTitle: string;
-    copy: string;
-    rowHint: string;
-    copySuccess: string;
-    copyFailure: string;
-    input: string;
-    result: string;
     examples: readonly {
       navTitle: string;
       title: string;
@@ -1074,12 +1056,6 @@ export const guideExampleCopy: Record<
   ja: {
     heading: "テキストからグラフを描く",
     navTitle: "入力例と図",
-    copy: "入力例をコピー",
-    rowHint: "行を選ぶと、対応する辺が太くなります。",
-    copySuccess: "コピーしました",
-    copyFailure: "コピーできません。入力例を選択してコピーしてください。",
-    input: "入力例",
-    result: "描画結果",
     examples: [
       {
         navTitle: "辺リスト",
@@ -1109,12 +1085,6 @@ export const guideExampleCopy: Record<
   en: {
     heading: "Example inputs",
     navTitle: "Inputs and diagrams",
-    copy: "Copy input",
-    rowHint: "Select a row to highlight its edges.",
-    copySuccess: "Input copied",
-    copyFailure: "Could not copy. Select the input and copy it manually.",
-    input: "Input",
-    result: "Result",
     examples: [
       {
         navTitle: "Edge list",
@@ -1144,12 +1114,6 @@ export const guideExampleCopy: Record<
   "zh-Hans": {
     heading: "输入示例",
     navTitle: "输入示例与图形",
-    copy: "复制输入",
-    rowHint: "选择一行可突出显示对应的边。",
-    copySuccess: "已复制输入",
-    copyFailure: "无法复制。请选中输入内容后手动复制。",
-    input: "输入",
-    result: "绘图结果",
     examples: [
       {
         navTitle: "边列表",

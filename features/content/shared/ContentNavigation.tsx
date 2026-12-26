@@ -1,6 +1,7 @@
 import { ArrowLeft, BookOpen, Newspaper } from "lucide-react";
 import Link from "next/link";
-import { BrandLogo } from "@/features/graph-editor/ui/brand/BrandLogo";
+import { localeLabels, SUPPORTED_LOCALES } from "@/lib/locale";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { buttonClass } from "@/components/ui/Button";
 import { focusRing } from "@/components/ui/control-styles";
 import { contentNavigationCopy } from "@/lib/content-navigation";
@@ -18,8 +19,6 @@ import { ContentThemeToggle } from "./ContentThemeToggle";
 import { reading } from "./reading";
 
 type ReadingSection = "articles" | "guide";
-const languages = ["ja", "en", "zh-Hans"] as const;
-const languageNames = { ja: "日本語", en: "English", "zh-Hans": "简体中文" };
 
 export function ContentHeader({
   locale,
@@ -86,9 +85,9 @@ export function ContentHeader({
                 preserveGuideSection={section === "guide"}
                 label={copy.languages}
                 current={locale}
-                options={languages.map((language) => ({
+                options={SUPPORTED_LOCALES.map((language) => ({
                   locale: language,
-                  name: languageNames[language],
+                  name: localeLabels[language],
                   href:
                     section === "guide"
                       ? appGuidePaths[language]

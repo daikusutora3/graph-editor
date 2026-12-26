@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "./locale";
 
 export const SITE_URL = "https://graph-editor.daikusutora3.workers.dev";
 
 export const APP_NAME = "Graph Editor";
-const AUTHOR_NAME = "daikusutora";
+export const AUTHOR_NAME = "daikusutora3";
 export const REPOSITORY_URL = "https://github.com/daikusutora3/graph-editor";
 
 export const APP_ICON = "/brand/graph-editor-logo-512.png";
@@ -18,8 +19,6 @@ export const appLocaleMetadata = {
     description:
       "辺リストや隣接行列を貼るだけでグラフを描画。自動配置、辺の曲げ、色分け、PNG・JSON・TikZ（TeX）書き出しに対応した無料のグラフ理論エディタです。",
     headline: "グラフ理論の図を、ブラウザで",
-    tagline:
-      "辺リストを貼る、サンプルから始める、直接描く。競技プログラミングや講義資料のためのグラフエディタです。",
     features: [
       "辺リスト・隣接リスト・隣接行列・親配列を自動判定して読み込み",
       "木・DAG・二部グラフ・円形・格子など 12 種類の自動配置",
@@ -45,8 +44,6 @@ export const appLocaleMetadata = {
     description:
       "Paste an edge list or adjacency matrix and get a graph instantly. Free browser-based graph theory editor with automatic layouts, edge bending, colors, and PNG/JSON/TikZ (TeX) export.",
     headline: "Graph theory diagrams, in the browser",
-    tagline:
-      "Paste an edge list, start from a sample, or draw directly. Built for competitive programming and lecture material.",
     features: [
       "Auto-detects edge lists, adjacency lists, adjacency matrices, and parent arrays",
       "12 automatic layouts: tree, DAG, bipartite, circle, grid, and more",
@@ -72,7 +69,6 @@ export const appLocaleMetadata = {
     description:
       "粘贴边列表或邻接矩阵即可生成图。免费的浏览器图论编辑器，支持自动布局、边弯曲、着色以及 PNG/JSON/TikZ（TeX）导出。",
     headline: "在浏览器中绘制图论图形",
-    tagline: "粘贴边列表、从示例开始，或直接绘制。适合算法竞赛和课程资料。",
     features: [
       "自动识别边列表、邻接表、邻接矩阵和父数组",
       "树、DAG、二分图、圆形、网格等 12 种自动布局",
@@ -93,28 +89,30 @@ export const appLocaleMetadata = {
       "Graph Editor",
     ],
   },
-} as const;
+} as const satisfies Record<Locale, unknown>;
 
 const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 
 export type AppLocale = keyof typeof appLocaleMetadata;
-
-const DEFAULT_APP_LOCALE: AppLocale = "ja";
-
-export const appRouteLocaleParams = ["en", "zh-hans"] as const;
-
-export type AppRouteLocaleParam = (typeof appRouteLocaleParams)[number];
-
-const appRouteParamLocales: Record<AppRouteLocaleParam, AppLocale> = {
-  en: "en",
-  "zh-hans": "zh-Hans",
-};
 
 export const appLocalePaths: Record<AppLocale, string> = {
   ja: "/",
   en: "/en",
   "zh-Hans": "/zh-hans",
 };
+
+const prefixedLocales = SUPPORTED_LOCALES.filter(
+  (locale) => locale !== DEFAULT_LOCALE,
+);
+export const appRouteLocaleParams = prefixedLocales.map((locale) =>
+  appLocalePaths[locale].slice(1),
+);
+
+export function getAppLocaleFromParam(param: string) {
+  return prefixedLocales.find(
+    (locale) => appLocalePaths[locale] === `/${param}`,
+  );
+}
 
 export const appGuidePaths: Record<AppLocale, string> = {
   ja: "/guide",
@@ -134,22 +132,18 @@ export function getAppArticleLanguageAlternates(slug?: string) {
     ja: `${appArticlePaths.ja}${suffix}`,
     en: `${appArticlePaths.en}${suffix}`,
     "zh-Hans": `${appArticlePaths["zh-Hans"]}${suffix}`,
-    "x-default": `${appArticlePaths[DEFAULT_APP_LOCALE]}${suffix}`,
+    "x-default": `${appArticlePaths[DEFAULT_LOCALE]}${suffix}`,
   };
 }
 
 export const appGuideLanguageAlternates: Record<string, string> = {
-  ja: appGuidePaths.ja,
-  en: appGuidePaths.en,
-  "zh-Hans": appGuidePaths["zh-Hans"],
-  "x-default": appGuidePaths[DEFAULT_APP_LOCALE],
+  ...appGuidePaths,
+  "x-default": appGuidePaths[DEFAULT_LOCALE],
 };
 
 export const appLanguageAlternates: Record<string, string> = {
-  ja: appLocalePaths.ja,
-  en: appLocalePaths.en,
-  "zh-Hans": appLocalePaths["zh-Hans"],
-  "x-default": appLocalePaths[DEFAULT_APP_LOCALE],
+  ...appLocalePaths,
+  "x-default": appLocalePaths[DEFAULT_LOCALE],
 };
 
 const appOpenGraphLocales: Record<AppLocale, string> = {
@@ -158,10 +152,8 @@ const appOpenGraphLocales: Record<AppLocale, string> = {
   "zh-Hans": "zh_CN",
 };
 
-const APP_PUBLIC_TITLE = appLocaleMetadata.ja.title;
-const APP_PUBLIC_DESCRIPTION = appLocaleMetadata.ja.description;
-export const APP_TITLE = APP_PUBLIC_TITLE;
-export const APP_DESCRIPTION = APP_PUBLIC_DESCRIPTION;
+export const APP_TITLE = appLocaleMetadata[DEFAULT_LOCALE].title;
+export const APP_DESCRIPTION = appLocaleMetadata[DEFAULT_LOCALE].description;
 
 export const appViewport: Viewport = {
   themeColor: [
@@ -224,12 +216,6 @@ export function getAppPathUrl(path: string) {
   return path === "/" ? SITE_URL : new URL(path, SITE_URL).toString();
 }
 
-export function getAppLocaleFromParam(param: string): AppLocale {
-  return (
-    appRouteParamLocales[param as AppRouteLocaleParam] ?? DEFAULT_APP_LOCALE
-  );
-}
-
 export const appAuthorStructuredData = {
   "@type": "Person",
   name: AUTHOR_NAME,
@@ -245,7 +231,7 @@ export function createAppStructuredData(locale: AppLocale) {
     "@type": "WebApplication",
     "@id": `${getAppLocaleUrl(locale)}#app`,
     name: APP_NAME,
-    alternateName: "Graph Editor by daikusutora",
+    alternateName: `${APP_NAME} by ${AUTHOR_NAME}`,
     applicationCategory: "DesignApplication",
     applicationSubCategory: "Graph theory diagram editor",
     operatingSystem: "Any",

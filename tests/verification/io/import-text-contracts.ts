@@ -5,7 +5,7 @@ import { GRAPH_MAX_TEXT_CODE_POINTS } from "@/features/graph-editor/core/graph/g
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
 import { replaceModelCommand } from "@/features/graph-editor/core/graph/graph-intents";
 import { formatImportWarning } from "@/features/graph-editor/i18n/import-warning-messages";
-import { SUPPORTED_LOCALES } from "@/features/graph-editor/i18n/locale";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { tryImportAdjacencyList } from "@/features/graph-editor/io/import-adjacency";
 import { importStructuredEdgeList } from "@/features/graph-editor/io/import-edge-list";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";

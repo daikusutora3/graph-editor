@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
+import { readingCopy } from "@/features/content/shared/reading-copy";
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
-import { GuidePage } from "@/app/guide/GuidePage";
-import { guideCopy, guideExampleCopy } from "@/lib/guide-content";
-import { guideVisualCopy } from "@/lib/guide-visual-content";
-import { guideExamples } from "@/lib/guide-examples";
+import { GuidePage } from "@/features/content/guide/GuidePage";
+import {
+  guideCopy,
+  guideExampleCopy,
+} from "@/features/content/guide/guide-content";
+import { guideVisualCopy } from "@/features/content/guide/guide-visual-content";
+import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import {
   appGuidePaths,
   appLocalePaths,
@@ -125,7 +129,7 @@ for (const locale of locales) {
     (tag) =>
       /^<button\b/.test(tag) &&
       attribute(tag, "aria-label")?.startsWith(
-        escaped(`${exampleCopy.copy}: `),
+        escaped(`${readingCopy[locale].example.copy}: `),
       ),
   );
   assert.equal(
@@ -139,7 +143,7 @@ for (const locale of locales) {
       copyButtons.some(
         (tag) =>
           attribute(tag, "aria-label") ===
-          escaped(`${exampleCopy.copy}: ${translated.title}`),
+          escaped(`${readingCopy[locale].example.copy}: ${translated.title}`),
       ),
       `${locale}: the ${example.id} copy action identifies its own example`,
     );

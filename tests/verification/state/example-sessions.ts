@@ -3,8 +3,8 @@ import {
   articleSlugs,
   createArticleExampleGraph,
   getArticleExample,
-} from "@/lib/article-examples";
-import { guideExamples } from "@/lib/guide-examples";
+} from "@/features/graph-editor/samples/article-examples";
+import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import {
   getGraphStorageContext,
   GRAPH_STORAGE_KEY,

@@ -23,7 +23,7 @@ import { useEditorLayoutObserver } from "../ui/chrome/editor-chrome-state";
 import { EditorChrome } from "../ui/chrome/EditorChrome";
 import { I18nProvider, useI18n } from "../i18n/I18nProvider";
 import { APP_NAME, appGuidePaths } from "@/lib/site-metadata";
-import type { Locale } from "../i18n/locale";
+import type { Locale } from "@/lib/locale";
 import { useGraphWebMcp } from "../webmcp/use-graph-webmcp";
 import { surface } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";

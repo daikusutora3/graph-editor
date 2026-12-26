@@ -12,7 +12,7 @@ import {
   createManualLayoutCommand,
   layoutKinds,
   manualLayoutDisabledReasonCode,
-} from "@/features/graph-editor/layouts";
+} from "@/features/graph-editor/layouts/manual-layouts";
 import {
   graphAtom,
   syncExternalGraphAtom,

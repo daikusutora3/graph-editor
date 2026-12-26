@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { Provider, createStore } from "jotai";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
-import { SUPPORTED_LOCALES } from "@/features/graph-editor/i18n/locale";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { integrityCopy } from "@/features/graph-editor/i18n/integrity-copy";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { GraphCanvasProvider } from "@/features/graph-editor/canvas/GraphCanvasProvider";

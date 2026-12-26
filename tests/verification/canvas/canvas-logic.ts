@@ -9,7 +9,7 @@ import {
   resolveSelectionActions,
   selectionForTarget,
 } from "@/features/graph-editor/canvas/selection-actions";
-import { detectBrowserLocale } from "@/features/graph-editor/i18n/locale";
+import { detectBrowserLocale } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { createVerification } from "../assertions";
 

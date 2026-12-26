@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readingCopy } from "@/features/content/shared/reading-copy";
 import { readFileSync } from "node:fs";
 import { Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,24 +13,22 @@ import JapaneseArticles, {
 } from "@/app/(ja)/articles/page";
 import LocalizedArticle, {
   generateMetadata as localizedArticleMetadata,
-  generateStaticParams as localizedArticleParams,
 } from "@/app/[locale]/articles/[slug]/page";
 import LocalizedArticles, {
   generateMetadata as localizedIndexMetadata,
-  generateStaticParams as localizedIndexParams,
 } from "@/app/[locale]/articles/page";
-import { articleVariants } from "@/app/articles/ArticleExamplePreview";
-import { ArticleIndexPage } from "@/app/articles/ArticleIndexPage";
-import { ArticlePage } from "@/app/articles/ArticlePage";
-import { GuidePage } from "@/app/guide/GuidePage";
+import { articleVariants } from "@/features/content/articles/ArticleExamplePreview";
+import { ArticleIndexPage } from "@/features/content/articles/ArticleIndexPage";
+import { ArticlePage } from "@/features/content/articles/ArticlePage";
+import { GuidePage } from "@/features/content/guide/GuidePage";
 import sitemap from "@/app/sitemap";
 import {
   articleCopy,
   articleIndexPath,
   articlePath,
   getArticles,
-} from "@/lib/article-content";
-import { articleSlugs } from "@/lib/article-examples";
+} from "@/features/content/articles/article-content";
+import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
 import {
   appGuidePaths,
   appLocalePaths,
@@ -129,17 +128,6 @@ assert.deepEqual(
   "Japanese article static routes cover every published slug",
 );
 assert.deepEqual(
-  localizedArticleParams(),
-  appRouteLocaleParams.flatMap((locale) =>
-    articleSlugs.map((slug) => ({ locale, slug })),
-  ),
-  "Localized article static routes cover both route locales and every slug",
-);
-assert.deepEqual(
-  localizedIndexParams(),
-  appRouteLocaleParams.map((locale) => ({ locale })),
-);
-assert.deepEqual(
   japaneseIndexMetadata,
   createArticleIndexMetadata("ja", articleCopy.ja),
 );
@@ -234,7 +222,7 @@ for (const locale of locales) {
       (tag) =>
         /^<button\b/.test(tag) &&
         attribute(tag, "aria-label") ===
-          escaped(`${copy.copy}: ${article.title}`),
+          escaped(`${readingCopy[locale].example.copy}: ${article.title}`),
     );
     assert(copyButton, `${context}: the copy action names the correct example`);
     assert(/min-h-11/.test(attribute(copyButton, "class") ?? ""));
@@ -259,7 +247,7 @@ for (const locale of locales) {
         ),
       ),
     );
-    const variants = articleVariants(article, copy);
+    const variants = articleVariants(article, locale);
     const alternate = renderToStaticMarkup(variants.alternate.content);
     if (article.slug === "tikz-export") {
       assert(view.markup.includes('src="/articles/weighted-tree.png"'));
@@ -365,6 +353,7 @@ await Promise.all(
 await Promise.all(
   appRouteLocaleParams.map(async (routeLocale) => {
     const locale = getAppLocaleFromParam(routeLocale);
+    assert(locale);
     const props = { params: Promise.resolve({ locale: routeLocale }) };
     const [metadata, page] = await Promise.all([
       localizedIndexMetadata(props),

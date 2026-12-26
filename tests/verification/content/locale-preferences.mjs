@@ -6,7 +6,7 @@ import {
   LOCALE_STORAGE_KEY,
   detectBrowserLocale,
   toLocale,
-} from "@/features/graph-editor/i18n/locale";
+} from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 
 for (const [input, expected] of [

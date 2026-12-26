@@ -33,7 +33,7 @@ import {
   makeScreenshotInputKey,
   resolvePngCanvasLayout,
 } from "./graph-io-screenshot-state";
-import type { ThemeMode } from "../theme/theme";
+import type { ThemeMode } from "@/lib/theme";
 import { useDebouncedValue } from "../hooks/use-debounced-value";
 import { useScreenshotAction } from "./graph-io-screenshot-action";
 

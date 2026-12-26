@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { observeReadingPosition } from "@/components/content/reading-position";
+import { observeReadingPosition } from "@/features/content/shared/reading-position";
 
 const article = {};
 const listeners = new Map();

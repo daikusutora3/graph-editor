@@ -18,7 +18,7 @@ import {
   type GraphExportFormat,
   getGraphExportFormat,
 } from "../../io/export-graph";
-import type { LayoutKind } from "../../layouts";
+import type { LayoutKind } from "../../layouts/manual-layouts";
 import {
   applyManualLayoutAtom,
   layoutPendingAtom,
@@ -73,7 +73,7 @@ import {
   StarterPasteFooter,
   StarterSampleBody,
 } from "../panels/StarterPanel";
-import { useThemeMode } from "../theme/theme";
+import { useThemeMode } from "@/components/ui/use-theme-mode";
 import { TikzDock } from "../tikz/TikzDock";
 import { UnfinishedTikzButton } from "../tikz/UnfinishedTikzButton";
 

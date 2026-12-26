@@ -19,7 +19,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import type { Messages } from "../../i18n/messages";
 import type { EditorPanel } from "../../shell/state/editor-layout";
 import type { EditorMode } from "../../shell/state/editor-state";
-import { BrandLogo } from "../brand/BrandLogo";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import {
   Button,
   IconButton,
@@ -27,7 +27,7 @@ import {
   splitGroup,
   splitStart,
 } from "@/components/ui/controls";
-import type { ThemeMode } from "../theme/theme";
+import type { ThemeMode } from "@/lib/theme";
 import { editorModes } from "./editor-chrome-state";
 import { RangeSelectionMenu } from "./RangeSelectionMenu";
 import { useShortcutPlatform, withShortcut } from "../hooks/shortcut-platform";

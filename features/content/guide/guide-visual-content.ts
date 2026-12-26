@@ -1,4 +1,4 @@
-import type { AppLocale } from "./site-metadata";
+import type { AppLocale } from "@/lib/site-metadata";
 
 export const guideVisualCopy: Record<
   AppLocale,

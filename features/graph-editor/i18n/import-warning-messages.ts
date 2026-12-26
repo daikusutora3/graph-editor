@@ -1,6 +1,6 @@
 import type { ImportWarning } from "../io/import-types";
 import { describeImportWarning } from "../io/import-warning-text";
-import type { Locale } from "./locale";
+import type { Locale } from "@/lib/locale";
 import { messagesByLocale } from "./messages";
 import { tikzCopy } from "./tikz-copy";
 

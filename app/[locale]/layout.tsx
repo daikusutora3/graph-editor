@@ -1,7 +1,9 @@
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import {
   appRootMetadata,
+  appRouteLocaleParams,
   appViewport,
   getAppLocaleFromParam,
 } from "@/lib/site-metadata";
@@ -13,6 +15,10 @@ export const dynamicParams = false;
 export const metadata = appRootMetadata;
 export const viewport = appViewport;
 
+export function generateStaticParams() {
+  return appRouteLocaleParams.map((locale) => ({ locale }));
+}
+
 export default async function LocalizedRootLayout({
   children,
   params,
@@ -20,11 +26,7 @@ export default async function LocalizedRootLayout({
   children: ReactNode;
   params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
-
-  return (
-    <LocaleRootLayout locale={getAppLocaleFromParam(locale)}>
-      {children}
-    </LocaleRootLayout>
-  );
+  const locale = getAppLocaleFromParam((await params).locale);
+  if (!locale) notFound();
+  return <LocaleRootLayout locale={locale}>{children}</LocaleRootLayout>;
 }

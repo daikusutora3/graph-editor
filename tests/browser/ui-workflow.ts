@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, firefox, webkit, type Page } from "playwright";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
-import type { Locale } from "../../features/graph-editor/i18n/locale";
+import type { Locale } from "@/lib/locale";
 
 const engine = process.env.BROWSER ?? "chromium";
 const browserType = { chromium, firefox, webkit }[engine];

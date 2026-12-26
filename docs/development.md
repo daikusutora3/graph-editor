@@ -76,10 +76,19 @@ even when Bun is absent from the shell's `PATH`.
 
 ## Code boundaries
 
-Use `node scripts/toolchain.mjs run` in place of `bun run` if Bun is local to
-the checkout. Editor paths below start in [features/graph-editor](../features/graph-editor/).
-These checks are starting points. A change that crosses boundaries can combine
-groups in one command.
+[app](../app/) owns Next.js routes, layouts, global CSS and metadata entry points.
+The localized layout generates the language prefixes once. Detail pages add the
+article slugs. Keep page implementations and copy in [content](../features/content/),
+editor behavior in [graph-editor](../features/graph-editor/), and the example
+graphs used by both in [samples](../features/graph-editor/samples/).
+
+[Components](../components/) contains site-wide controls and brand marks.
+[lib](../lib/) holds locale, theme, metadata and other shared utilities. These
+directories have no runtime imports from features. Code in
+[content/shared](../features/content/shared/) receives page data through props.
+
+Combine the groups below for changes across directories. Use
+`node scripts/toolchain.mjs run` in place of `bun run` for a checkout-local Bun.
 
 | Change                                   | Start here                                                                                                                                                          | Focused check                                     |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -94,16 +103,17 @@ groups in one command.
 | Controls, panels and focus               | [components/ui](../components/ui/), [editor UI](../features/graph-editor/ui/), [control contracts](ui-components.md)                                                | `bun run test @ui`                                |
 | Sample catalog and gallery               | [samples](../features/graph-editor/samples/)                                                                                                                        | `bun run test @samples`                           |
 | WebMCP tools                             | [webmcp](../features/graph-editor/webmcp/), [tool contracts](webmcp.md)                                                                                             | `bun run test @webmcp`                            |
-| Locales, guide and articles              | [app](../app/), [lib](../lib/), [components/content](../components/content/), [i18n](../features/graph-editor/i18n/)                                                | `bun run test @content`                           |
+| Routes, locale preferences and metadata  | [app](../app/), [lib](../lib/), [editor copy](../features/graph-editor/i18n/)                                                                                       | `bun run test @content`                           |
+| Guide, articles and reading controls     | [guide](../features/content/guide/), [articles](../features/content/articles/), [shared](../features/content/shared/)                                               | `bun run test @content design-system`             |
 | Static preview server and redirects      | [preview handler](../scripts/audit/static-preview-server.ts), [redirect rules](../public/_redirects)                                                                | `bun run test @preview`                           |
 | Tooling, test runner, docs and privacy   | [scripts](../scripts/), [verification suites](../tests/verification/suites.ts), [hooks](../.githooks/README.md)                                                     | `bun run test @harness`                           |
 
 The [architecture check](../tests/verification/harness/architecture.mjs) inspects direct
 runtime imports. Local imports in `core`, `compute`, `layouts`, `io` and `samples`
 stay within those directories. Pass measured dimensions and other UI data in
-from adapters or workflows. Keep `components/ui` independent of `features` and
-`app` by passing props. Oxlint limits Cytoscape value imports in product code
-to its adapter. Type-only references do not introduce runtime dependencies.
+from adapters or workflows. Keep route imports out of features and
+page implementations out of the editor. Oxlint limits Cytoscape value
+imports in product code to its adapter. Type-only references do not introduce runtime dependencies.
 
 The same check follows runtime imports from Next.js entry points in `app`,
 including dynamic imports and module worker URLs. If it reports an unreachable
@@ -215,9 +225,8 @@ The build transforms the [`public/_headers`](../public/_headers) template into
 If a page's CSP would exceed the line limit, the build first combines adjacent
 Next.js Flight data pushes in the exported HTML and hashes the resulting scripts.
 The generated header checks enforce the 2,000-character line limit and avoid
-overlapping CSP rules. Release checks also match images and TeX downloads
-in `public/articles/` and `public/guide/` to the exported pages, including
-assets for alternate diagrams. See [browser audits](../scripts/audit/README.md) to exercise
+overlapping CSP rules. Release checks match the images and TeX downloads used by the guide and
+articles to the exported pages, including assets for alternate diagrams. See [browser audits](../scripts/audit/README.md) to exercise
 those headers locally. `check:all` validates the build; it does not publish it.
 
 `node scripts/toolchain.mjs run serve:out` binds only to `127.0.0.1`, normally on

@@ -2,8 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { Segment } from "@/components/ui/Segment";
-import { reading } from "@/components/content/reading";
-import { tieSpaces } from "@/components/content/tie-spaces";
+import { reading } from "../shared/reading";
+import { tieSpaces } from "../shared/tie-spaces";
 import { cn } from "@/lib/utils";
 
 type Variant = { label: string; content: ReactNode; description: string };

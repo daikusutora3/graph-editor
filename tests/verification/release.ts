@@ -14,6 +14,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { RUST_KERNEL_URL } from "../../features/graph-editor/compute/kernel-asset";
 
 import {
+  AUTHOR_NAME,
   APP_DESCRIPTION,
   APP_NAME,
   APP_TITLE,
@@ -36,13 +37,13 @@ import {
   ARTICLES_LAST_MODIFIED,
   ARTICLES_PUBLISHED_DATE,
   toIsoDate,
-} from "../../lib/content-dates";
+} from "../../features/content/content-dates";
 import {
   articleCopy,
   articleIndexPath,
   articlePath,
   getArticles,
-} from "../../lib/article-content";
+} from "../../features/content/articles/article-content";
 import { createVerification } from "./assertions";
 
 const root = process.cwd();
@@ -233,6 +234,12 @@ for (const locale of Object.keys(localeHtmlPaths) as AppLocale[]) {
   const metadata = appLocaleMetadata[locale];
   const canonicalUrl = getAppLocaleUrl(locale);
   const structuredData = createAppStructuredData(locale);
+
+  expect(
+    html.includes(`name="author" content="${AUTHOR_NAME}"`) &&
+      structuredData.author.name === AUTHOR_NAME,
+    `${localeHtmlPaths[locale]} uses the public author in metadata and structured data`,
+  );
 
   expect(
     html.includes(`<title>${metadata.title}</title>`),

@@ -7,12 +7,10 @@ import {
   THEME_STORAGE_KEY,
   toThemeMode,
   type ThemeMode,
-} from "./theme-constants";
-
-export type { ThemeMode } from "./theme-constants";
+} from "@/lib/theme";
 
 export function useThemeMode() {
-  const [theme, setTheme] = useState<ThemeMode>("light");
+  const [theme, setTheme] = useState<ThemeMode>(DEFAULT_THEME);
 
   useEffect(() => {
     const initialTheme = readPreferredTheme();
