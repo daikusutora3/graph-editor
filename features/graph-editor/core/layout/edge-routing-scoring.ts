@@ -14,9 +14,10 @@ import {
   EDGE_PAIR_SCORING_WORK_LIMIT,
   representativeBow,
   type EdgeRoutingMeta,
-} from "./edge-routing";
-import { edgeHasVisibleLabel, edgeLabelSize } from "./edge-routing-shared";
-import type { ResolvedEdgeRoutingOptions } from "./edge-routing-shared";
+  edgeHasVisibleLabel,
+  edgeLabelSize,
+  type ResolvedEdgeRoutingOptions,
+} from "./edge-routing-shared";
 
 import type { GraphEdge, GraphNode, EdgeId, NodeId } from "../graph/model";
 import {

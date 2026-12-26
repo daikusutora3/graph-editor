@@ -2,7 +2,7 @@ import { runTask } from "../../fixtures/run-task";
 /* eslint-disable no-await-in-loop -- Each cycle owns its requests and cleanup before the next low-duty interval. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,6 +48,7 @@ const referenceHashes = new Map<string, string>();
 const startedAt = performance.now();
 const startedAtIso = new Date().toISOString();
 const repositoryPath = fileURLToPath(new URL("../../../", import.meta.url));
+const routingDirectory = "../../../features/graph-editor/core/layout/";
 const sourceFiles = [
   "../../../features/graph-editor/compute/worker-client.ts",
   "../../../features/graph-editor/compute/graph-compute.worker.ts",
@@ -55,8 +56,10 @@ const sourceFiles = [
   "../../../features/graph-editor/compute/routing-result.ts",
   "../../../features/graph-editor/compute/routing-interaction.ts",
   "../../../features/graph-editor/compute/rust-kernel.ts",
-  "../../../features/graph-editor/core/layout/edge-routing.ts",
-  "../../../features/graph-editor/core/layout/edge-routing-scoring.ts",
+  ...readdirSync(new URL(routingDirectory, import.meta.url))
+    .filter((name) => name.endsWith(".ts"))
+    .sort()
+    .map((name) => routingDirectory + name),
   "../../../features/graph-editor/layouts/resolve-node-overlaps.ts",
   "../../../features/graph-editor/layouts/layout-algorithms.ts",
   "../../fixtures/real-compute-workers.ts",

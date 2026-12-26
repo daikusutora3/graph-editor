@@ -75,18 +75,42 @@ function scan(file, source) {
   return { imports, runtime: exports.length > 0 || imports.length > 0 };
 }
 
+function* dependencies(modules, file, staticOnly = false) {
+  for (const { kind, path } of modules.get(file)?.imports ?? []) {
+    if (staticOnly && kind !== "import-statement") continue;
+    if (!path.startsWith(".") && !path.startsWith("@/")) continue;
+    const specifier = path.startsWith("@/") ? resolve(path.slice(2)) : path;
+    const target = Bun.resolveSync(specifier, resolve(posix.dirname(file)));
+    yield relative(".", target).replaceAll("\\", "/");
+  }
+}
+
+function staticCycles(modules) {
+  const seen = new Set();
+  const stack = [];
+  const cycles = [];
+  function visit(file) {
+    const index = stack.indexOf(file);
+    if (index >= 0) {
+      cycles.push([...stack.slice(index), file]);
+      return;
+    }
+    if (seen.has(file)) return;
+    seen.add(file);
+    stack.push(file);
+    for (const target of dependencies(modules, file, true)) visit(target);
+    stack.pop();
+  }
+  for (const file of modules.keys()) visit(file);
+  return cycles;
+}
+
 function unreachable(modules) {
   const reached = new Set(
     [...modules.keys()].filter((file) => appEntry.test(file)),
   );
-  for (const file of reached) {
-    for (const { path } of modules.get(file)?.imports ?? []) {
-      if (!path.startsWith(".") && !path.startsWith("@/")) continue;
-      const specifier = path.startsWith("@/") ? resolve(path.slice(2)) : path;
-      const target = Bun.resolveSync(specifier, resolve(posix.dirname(file)));
-      reached.add(relative(".", target).replaceAll("\\", "/"));
-    }
-  }
+  for (const file of reached)
+    for (const target of dependencies(modules, file)) reached.add(target);
   return [...modules.keys()].filter(
     (file) => modules.get(file).runtime && !reached.has(file),
   );
@@ -134,6 +158,13 @@ for (const [file, source] of [
 
 const entry = "app/[locale]/page.tsx";
 const worker = "features/graph-editor/compute/graph-compute.worker.ts";
+const cycle = new Map([
+  [entry, scan(entry, 'export * from "@/components/ui/Button";')],
+  [button, scan(button, 'import "@/app/[locale]/page";')],
+]);
+assert.deepEqual(staticCycles(cycle), [[entry, button, entry]]);
+cycle.set(button, scan(button, 'import("@/app/[locale]/page");'));
+assert.deepEqual(staticCycles(cycle), []);
 assert.deepEqual(
   unreachable(
     new Map([
@@ -163,6 +194,10 @@ for (const root of ["app", "components", "features", "lib"]) {
     for (const message of violations(file, info.imports)) fail(message);
   }
 }
+for (const path of staticCycles(modules))
+  fail(
+    `Circular import: ${path.join(" -> ")}. Extract shared logic or use a type-only import.`,
+  );
 for (const file of unreachable(modules))
   fail(
     `${file} is unreachable from the app. Remove it, move test helpers to tests, or check its entry point.`,

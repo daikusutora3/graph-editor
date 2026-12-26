@@ -1,8 +1,31 @@
-import type { EdgeCurveGeometry, EdgeCurvePoint } from "./edge-route-geometry";
+import { clamp } from "../graph/graph-utils";
+import type { EdgeId, GraphEdge } from "../graph/model";
+import {
+  reverseEdgeCurve,
+  type EdgeCurveGeometry,
+  type EdgeCurvePoint,
+} from "./edge-route-geometry";
 import { estimateLabelWidth } from "../graph/node-size";
-import type { EdgeRoutingMeta } from "./edge-routing";
 
-import type { GraphEdge, EdgeId } from "../graph/model";
+export type EdgeRoutingMeta = EdgeCurveGeometry & {
+  status?: "ready" | "pending" | "unresolved";
+  bowPx: number;
+  duplicate: boolean;
+  loopDirectionDeg: number;
+  loopSweepDeg: number;
+
+  loopStepSizePx?: number;
+};
+
+export type EdgeRoutingMode = "simple" | "parallel" | "quality";
+
+export type EdgeRoutingOptions = {
+  mode?: EdgeRoutingMode;
+  previousMeta?: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  rerouteEdgeIds?: ReadonlySet<EdgeId> | null;
+};
+
+export const EDGE_PAIR_SCORING_WORK_LIMIT = 4_000_000;
 
 export type RoutingWork = {
   units: number;
@@ -59,4 +82,50 @@ export function edgeLabelSize(edge: GraphEdge, work?: RoutingWork) {
   };
   work?.labelSizes?.set(edge.id, size);
   return size;
+}
+export function representativeBow(curve: EdgeCurveGeometry) {
+  if (curve.controlPointDistancesPx.length === 0) {
+    return 0;
+  }
+
+  return Math.round(
+    curve.controlPointDistancesPx.reduce(
+      (total, distance) => total + distance,
+      0,
+    ) / curve.controlPointDistancesPx.length,
+  );
+}
+
+export function clampCurveDistances(
+  curve: EdgeCurveGeometry,
+  minimum: number,
+  maximum: number,
+): EdgeCurveGeometry {
+  return {
+    ...curve,
+    controlPointDistancesPx: curve.controlPointDistancesPx.map((distance) =>
+      Math.round(clamp(distance, minimum, maximum)),
+    ),
+  };
+}
+
+export function orientCanonicalCurve(
+  edge: GraphEdge,
+  canonicalCurve: EdgeCurveGeometry,
+) {
+  return edge.source <= edge.target
+    ? canonicalCurve
+    : reverseEdgeCurve(canonicalCurve);
+}
+
+export function canonicalRoutingEdge(edge: GraphEdge): GraphEdge {
+  if (edge.source <= edge.target) {
+    return edge;
+  }
+
+  return {
+    ...edge,
+    source: edge.target,
+    target: edge.source,
+  };
 }

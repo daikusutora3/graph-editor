@@ -1,0 +1,131 @@
+import type { ResolvedEdgeRoutingOptions } from "./edge-routing-shared";
+import type { GraphNode } from "../graph/model";
+import {
+  nodeGeometryWidth,
+  nodeGeometryHeight,
+  nodeGeometryClearance,
+} from "../graph/node-size";
+import type { LoopPreparation } from "./edge-routing-loops";
+
+export function normalizeLoopStepSize(value?: number) {
+  return Number.isFinite(value)
+    ? Math.max(40, Math.min(180, Math.round(value!)))
+    : 40;
+}
+export type LoopPlacement = {
+  loopDirectionDeg: number;
+  loopSweepDeg: number;
+  loopStepSizePx?: number;
+  status?: "ready" | "unresolved";
+};
+
+export function loopSamplePoints(
+  source: GraphNode,
+  directionDeg: number,
+  options: ResolvedEdgeRoutingOptions,
+) {
+  const direction = ((directionDeg - 90) * Math.PI) / 180;
+  const sweep = (options.loopSweepDeg * Math.PI) / 180;
+  const radius = nodeGeometryClearance(source, options.nodeClearancePx) * 1.7;
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const t = index / 6;
+    const angle = direction - sweep / 2 + sweep * t;
+
+    return {
+      x: source.x + Math.cos(angle) * radius,
+      y: source.y + Math.sin(angle) * radius,
+    };
+  });
+}
+export function normalizeDegrees(value: number) {
+  return ((((value + 180) % 360) + 360) % 360) - 180;
+}
+
+export function loopLabelPoint(
+  source: GraphNode,
+  route: Pick<
+    LoopPlacement,
+    "loopDirectionDeg" | "loopSweepDeg" | "loopStepSizePx"
+  >,
+  bundleIndex = 0,
+) {
+  const direction = ((route.loopDirectionDeg - 90) * Math.PI) / 180;
+  const radius =
+    1.4 *
+    normalizeLoopStepSize(route.loopStepSizePx) *
+    (1 + bundleIndex / 3) *
+    Math.cos((route.loopSweepDeg * Math.PI) / 360);
+  return {
+    x: source.x + Math.cos(direction) * radius,
+    y: source.y + Math.sin(direction) * radius,
+  };
+}
+export function labelOverlap(
+  a: { x: number; y: number },
+  aSize: { width: number; height: number },
+  b: { x: number; y: number },
+  bSize: { width: number; height: number },
+) {
+  const x = (aSize.width + bSize.width) / 2 + 2 - Math.abs(a.x - b.x);
+  const y = (aSize.height + bSize.height) / 2 + 2 - Math.abs(a.y - b.y);
+  return x > 0 && y > 0 ? x * y : 0;
+}
+export function labelTouchesSource(
+  source: GraphNode,
+  point: { x: number; y: number },
+  size: { width: number; height: number },
+) {
+  const halfHeight = nodeGeometryHeight(source) / 2;
+  const a = Math.max(0, nodeGeometryWidth(source) / 2 - halfHeight);
+  const dx = Math.max(0, Math.abs(point.x - source.x) - a - size.width / 2 - 4);
+  const dy = Math.max(0, Math.abs(point.y - source.y) - size.height / 2 - 4);
+  return Math.hypot(dx, dy) < halfHeight;
+}
+
+export function nativeLoopSamplePoints(
+  source: GraphNode,
+  route: LoopPlacement,
+  extent: LoopPreparation["extent"],
+) {
+  const angle = ((route.loopDirectionDeg - 90) * Math.PI) / 180,
+    sweep = (route.loopSweepDeg * Math.PI) / 360;
+  const radius = 1.4 * normalizeLoopStepSize(route.loopStepSizePx);
+  const ray = (theta: number, r: number) => ({
+    x: source.x + Math.cos(theta) * r,
+    y: source.y + Math.sin(theta) * r,
+  });
+  const c1 = ray(angle - sweep, radius),
+    c2 = ray(angle + sweep, radius);
+  const start = ray(
+    angle - sweep,
+    extent(
+      nodeGeometryWidth(source) / 2,
+      nodeGeometryHeight(source) / 2,
+      angle - sweep,
+    ),
+  );
+  const end = ray(
+    angle + sweep,
+    extent(
+      nodeGeometryWidth(source) / 2,
+      nodeGeometryHeight(source) / 2,
+      angle + sweep,
+    ),
+  );
+  const mid = { x: (c1.x + c2.x) / 2, y: (c1.y + c2.y) / 2 };
+  const points: { x: number; y: number }[] = [];
+  for (const [a, c, b] of [
+    [start, c1, mid],
+    [mid, c2, end],
+  ])
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8,
+        u = 1 - t;
+      points.push({
+        x: u * u * a!.x + 2 * u * t * c!.x + t * t * b!.x,
+        y: u * u * a!.y + 2 * u * t * c!.y + t * t * b!.y,
+      });
+    }
+  return points;
+}

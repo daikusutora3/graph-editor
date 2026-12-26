@@ -115,7 +115,11 @@ from adapters or workflows. Keep route imports out of features and
 page implementations out of the editor. Oxlint limits Cytoscape value
 imports in product code to its adapter. Type-only references do not introduce runtime dependencies.
 
-The same check follows runtime imports from Next.js entry points in `app`,
+The check reports cycles between static imports and re-exports with the full
+path back to the first module. Keep shared calculations in a module both
+callers can import. Use `import type` for dependencies used only as types.
+
+It also follows runtime imports from Next.js entry points in `app`,
 including dynamic imports and module worker URLs. If it reports an unreachable
 file, check the intended entry point. Remove retired code and keep helpers
 used only by tests under `tests/fixtures/`.
