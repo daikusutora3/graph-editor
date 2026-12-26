@@ -42,7 +42,15 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
   ],
   compute: [
     "wasm-runtime.ts",
-    "wasm-worker.ts",
+    ...suiteSet(
+      "wasm-worker",
+      "worker-protocol.ts",
+      "worker-runtime.ts",
+      "worker-client-lifecycle.ts",
+      "worker-client-recovery.ts",
+      "worker-client-invalid.ts",
+      "worker-routing-delta.ts",
+    ),
     "worker-lanes.ts",
     "worker-cancellation.ts",
     "wasm-layouts.ts",

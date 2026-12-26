@@ -155,7 +155,11 @@ export function installRealComputeWorkers() {
   };
 }
 
-export async function bounded<T>(promise: Promise<T>, label: string) {
+export async function bounded<T>(
+  promise: Promise<T>,
+  label: string,
+  timeoutMs = 10_000,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -163,7 +167,7 @@ export async function bounded<T>(promise: Promise<T>, label: string) {
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error(`${label} timed out`)),
-          10_000,
+          timeoutMs,
         );
       }),
     ]);
