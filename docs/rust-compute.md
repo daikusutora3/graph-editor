@@ -58,6 +58,10 @@ stale replies, fallbacks and history.
   for equality before reporting timings. Add `--baseline-root <checkout>` to
   include the importer from another checkout.
 - `bun run benchmark:wasm-routing-distances` and `bun run benchmark:wasm-routing-optimizations` isolate routing geometry.
+  The optimization benchmark reports the first pass per fixture separately.
+  It warms up for at least five passes and measures at least 11 more.
+  Each phase targets 100 ms of routing time per backend, with a limit of
+  64 passes. Both backends run the same number of passes in alternating order.
 - `bun run benchmark:loop-preparation` and `bun run benchmark:wasm-loop-obstacles` cover self-loops.
 
 Compare warmed runs with the same fixtures. Measure download, initialization,

@@ -1,4 +1,3 @@
-/* oxlint-disable no-await-in-loop -- Keep backend timings isolated and alternate their order. */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -33,70 +32,98 @@ const fixtures: [string, GraphModel][] = [
   ["parallel 100/300", denseGraph(100, 300, true)],
   ["dense one edge 1000/1", mixedGraph(1000, 1)],
 ];
-for (const [name, model] of fixtures) {
-  const samples = new Map<
-    string,
-    { times: number[]; slices: number[]; signature: string; steps: number }
-  >();
-  let expectedSignature: string | undefined;
-  for (let pass = 0; pass < 16; pass++) {
-    for (let slot = 0; slot < backends.length; slot++) {
-      const backend = backends[(slot + pass) % backends.length]!;
-      const started = performance.now();
-      const task = backend.route(model, { mode: "quality" });
-      let step: ReturnType<typeof task.next>;
-      let steps = 0;
-      let maximumSlice = 0;
-      do {
-        const sliceStarted = performance.now();
-        step = task.next();
-        steps++;
-        while (!step.done && performance.now() - sliceStarted < 4) {
-          step = task.next();
-          steps++;
-        }
-        maximumSlice = Math.max(maximumSlice, performance.now() - sliceStarted);
-      } while (!step.done);
-      const elapsed = performance.now() - started;
-      const signature = createHash("sha256")
-        .update(JSON.stringify([...step.value]))
-        .digest("hex");
-      expectedSignature ??= signature;
-      if (signature !== expectedSignature)
-        throw new Error(`${name}: routing results differ across runs/backends`);
-      if (pass < 5) continue;
-      const sample = samples.get(backend.name) ?? {
-        times: [],
-        slices: [],
-        signature,
-        steps,
-      };
-      sample.times.push(elapsed);
-      sample.slices.push(maximumSlice);
-      samples.set(backend.name, sample);
+
+function measureRouting(backend: Backend, model: GraphModel) {
+  const started = performance.now();
+  const task = backend.route(model, { mode: "quality" });
+  let step: ReturnType<typeof task.next>;
+  let steps = 0;
+  let maximumSlice = 0;
+  do {
+    const sliceStarted = performance.now();
+    step = task.next();
+    steps++;
+    while (!step.done && performance.now() - sliceStarted < 4) {
+      step = task.next();
+      steps++;
     }
+    maximumSlice = Math.max(maximumSlice, performance.now() - sliceStarted);
+  } while (!step.done);
+  const elapsed = performance.now() - started;
+  const signature = createHash("sha256")
+    .update(JSON.stringify([...step.value]))
+    .digest("hex");
+  return { elapsed, maximumSlice, signature, steps };
+}
+
+function compareRouting(name: string, model: GraphModel) {
+  let signature: string | undefined;
+  let pass = 0;
+
+  // A handful of fast runs can fall within a single JIT or GC cycle.
+  // Both backends take the same number of turns, alternating the first slot.
+  function collect(minimum: number) {
+    const samples = new Map<
+      string,
+      { elapsed: number; times: number[]; slices: number[]; steps: number }
+    >();
+    for (let count = 0; count < 64; count++, pass++) {
+      if (
+        count >= minimum &&
+        [...samples.values()].every((s) => s.elapsed >= 100)
+      )
+        break;
+      for (let slot = 0; slot < backends.length; slot++) {
+        const backend = backends[(slot + pass) % backends.length]!;
+        const result = measureRouting(backend, model);
+        signature ??= result.signature;
+        if (signature !== result.signature)
+          throw new Error(
+            `${name}: routing results differ across runs/backends`,
+          );
+        const sample = samples.get(backend.name) ?? {
+          elapsed: 0,
+          times: [],
+          slices: [],
+          steps: result.steps,
+        };
+        sample.elapsed += result.elapsed;
+        sample.times.push(result.elapsed);
+        sample.slices.push(result.maximumSlice);
+        samples.set(backend.name, sample);
+      }
+    }
+    return samples;
   }
+
+  const warmup = collect(5);
+  const samples = collect(11);
   const before = samples.get("before");
   const after = samples.get("after")!;
-  console.log(
-    JSON.stringify({
-      name,
-      ...(before
-        ? {
-            beforeMs: upperMedian(before.times),
-            speedup: upperMedian(before.times) / upperMedian(after.times),
-            beforeMedianMaxSliceMs: upperMedian(before.slices),
-            beforeSteps: before.steps,
-          }
-        : {}),
-      afterMs: upperMedian(after.times),
-      afterMedianMaxSliceMs: upperMedian(after.slices),
-      afterSteps: after.steps,
-      signature: after.signature,
-      sameOutput: true,
-    }),
-  );
+  return {
+    name,
+    warmupPasses: warmup.get("after")!.times.length,
+    measuredPasses: after.times.length,
+    ...(before
+      ? {
+          beforeFirstMs: warmup.get("before")!.times[0],
+          beforeMs: upperMedian(before.times),
+          speedup: upperMedian(before.times) / upperMedian(after.times),
+          beforeMedianMaxSliceMs: upperMedian(before.slices),
+          beforeSteps: before.steps,
+        }
+      : {}),
+    afterFirstMs: warmup.get("after")!.times[0],
+    afterMs: upperMedian(after.times),
+    afterMedianMaxSliceMs: upperMedian(after.slices),
+    afterSteps: after.steps,
+    signature,
+    sameOutput: true,
+  };
 }
+
+for (const [name, model] of fixtures)
+  console.log(JSON.stringify(compareRouting(name, model)));
 
 function mixedGraph(nodeCount: number, edgeCount: number): GraphModel {
   return {
