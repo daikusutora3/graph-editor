@@ -2,7 +2,7 @@ import type { Core, Position } from "cytoscape";
 import { clamp } from "../../core/graph/graph-utils";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
 
-import type { GraphCanvasPalette } from "./cytoscape-adapter";
+import type { GraphCanvasPalette } from "./cytoscape-styles";
 import type {
   EditorLayout,
   GraphCanvasExportOptions,

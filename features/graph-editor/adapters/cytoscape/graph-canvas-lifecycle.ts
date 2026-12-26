@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   createGraphCanvasStylesheet,
   readSelectionRingScale,
-  type graphModelToCytoscapeElements,
-} from "./cytoscape-adapter";
+} from "./cytoscape-styles";
+import { type graphModelToCytoscapeElements } from "./cytoscape-adapter";
 import { withCytoscapeBatch } from "./cytoscape-batch";
 import type { GraphModel } from "../../core/graph/model";
 import type { SelectionState } from "../../core/view/types";

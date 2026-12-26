@@ -6,46 +6,33 @@ import {
   toCytoscapePosition,
   toGraphPosition,
 } from "../adapters/cytoscape/cytoscape-coordinates";
-import type {
-  MutableRefObject,
-  PointerEvent as ReactPointerEvent,
-} from "react";
-import { useCallback, useEffect, useRef } from "react";
-import { computeRoutingInWorker } from "../compute/worker-client";
-import { withMeasuredNodeGeometry } from "../adapters/browser/node-geometry";
-
-import { createMoveNodesCommand } from "../core/graph/graph-intents";
-import type {
-  EdgeId,
-  GraphIntent,
-  GraphModel,
-  NodeId,
-} from "../core/graph/model";
-import type {
-  EdgeRoutingMeta,
-  EdgeRoutingOptions,
-} from "../core/layout/edge-routing";
-import type { SelectionState } from "../shell/state/editor-state";
-
 import {
-  createCytoscapeRoutingTask,
-  applyCytoscapeRoutingMeta,
-} from "../adapters/cytoscape/cytoscape-adapter";
+  type MutableRefObject,
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useMemo,
+} from "react";
+import { createMoveNodesCommand } from "../core/graph/graph-intents";
+import type { EdgeId, GraphIntent, NodeId } from "../core/graph/model";
+import type { EdgeRoutingMeta } from "../core/layout/edge-routing";
+import type { SelectionState } from "../shell/state/editor-state";
 import { withCytoscapeBatch } from "../adapters/cytoscape/cytoscape-batch";
-import { refreshCytoscapeGeometry } from "../adapters/cytoscape/graph-canvas-geometry-refresh";
 import { isExtraFinger } from "./graph-canvas-zoom-gestures";
+import {
+  type DragPreviewOptions,
+  createDragPreview,
+} from "./graph-canvas-drag-preview";
 
 type DragSnapshot = Record<NodeId, Position>;
 type DragPointer = Pick<PointerEvent, "pointerId" | "clientX" | "clientY">;
 const NODE_DRAG_GRID_SIZE_PX = 24;
-const INTERACTIVE_EDGE_ROUTING_INTERVAL_MS = 80;
-
-const MAX_INTERACTIVE_EDGE_ROUTING_INTERVAL_MS = 400;
-
 type HtmlNodeDragState = {
   captureElement: HTMLButtonElement;
   pointerId: number;
   before: DragSnapshot;
+  originalRoutes: Map<EdgeId, EdgeRoutingMeta>;
   nodeIds: NodeId[];
   startClientX: number;
   startClientY: number;
@@ -53,22 +40,15 @@ type HtmlNodeDragState = {
 };
 type AtomSetter<T> = (value: T | ((current: T) => T)) => void;
 
-type UseHtmlNodeDragOptions = {
+type UseHtmlNodeDragOptions = DragPreviewOptions & {
   cyRef: MutableRefObject<Core | null>;
   draggingNodeIdsRef: MutableRefObject<ReadonlySet<NodeId>>;
   edgeRoutingMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
-  edgeRoutingOptions: EdgeRoutingOptions;
   executeCommand: (
     command: GraphIntent,
   ) => import("../shell/state/history-atoms").CommandResult;
-  acceptRoutingMeta: (
-    model: GraphModel,
-    meta: Map<EdgeId, EdgeRoutingMeta>,
-  ) => void;
-  graph: GraphModel;
   selectionRef: MutableRefObject<SelectionState>;
   setSelection: AtomSetter<SelectionState>;
-  updateRenderedHitboxes: (cy: Core) => void;
 };
 
 export function useHtmlNodeDrag({
@@ -84,276 +64,42 @@ export function useHtmlNodeDrag({
   updateRenderedHitboxes,
 }: UseHtmlNodeDragOptions) {
   const htmlNodeDragRef = useRef<HtmlNodeDragState | null>(null);
-  const routingFrameRef = useRef<number | null>(null);
-  const routingRequestRef = useRef(0);
-  const dragComputeControllerRef = useRef<AbortController | null>(null);
-  const routingActiveRef = useRef(false);
-  const dragPositionRevisionRef = useRef(0);
-  const dragRoutingPendingRef = useRef(false);
-  const dragFrameRef = useRef<number | null>(null);
-  const dragRoutingTimerRef = useRef<number | null>(null);
-  const lastDragRoutingAtRef = useRef(0);
-  const lastDragRoutingCostRef = useRef(0);
-  const postRoutingHitboxFrameRef = useRef<number | null>(null);
   const lastMovedAtRef = useRef(0);
   const suppressClickRef = useRef(false);
   const dragCleanupRef = useRef<(() => void) | null>(null);
-  const originalRoutesRef = useRef<Map<EdgeId, EdgeRoutingMeta>>(new Map());
-  const restoreRoutes = useCallback(
-    (cy: Core) => {
-      const routes = originalRoutesRef.current;
-      refreshCytoscapeGeometry(
-        withCytoscapeBatch(cy, () => applyCytoscapeRoutingMeta(cy, routes)),
-      );
-      acceptRoutingMeta(graph, routes);
-      updateRenderedHitboxes(cy);
-    },
-    [acceptRoutingMeta, graph, updateRenderedHitboxes],
+
+  const preview = useMemo(
+    () =>
+      createDragPreview({
+        graph,
+        edgeRoutingOptions,
+        acceptRoutingMeta,
+        updateRenderedHitboxes,
+      }),
+    [graph, edgeRoutingOptions, acceptRoutingMeta, updateRenderedHitboxes],
   );
-  const dragRoutingBaselineRef = useRef<ReadonlyMap<EdgeId, EdgeRoutingMeta>>(
-    new Map(),
-  );
-
-  const cancelScheduledDragFrame = useCallback(() => {
-    dragComputeControllerRef.current?.abort();
-    routingRequestRef.current++;
-    routingActiveRef.current = false;
-    dragRoutingPendingRef.current = false;
-    if (routingFrameRef.current !== null) {
-      cancelAnimationFrame(routingFrameRef.current);
-      routingFrameRef.current = null;
-    }
-    if (dragFrameRef.current !== null) {
-      window.cancelAnimationFrame(dragFrameRef.current);
-      dragFrameRef.current = null;
-    }
-
-    if (dragRoutingTimerRef.current !== null) {
-      window.clearTimeout(dragRoutingTimerRef.current);
-      dragRoutingTimerRef.current = null;
-    }
-  }, []);
-
-  const cancelScheduledPostRoutingHitboxes = useCallback(() => {
-    if (postRoutingHitboxFrameRef.current === null) {
-      return;
-    }
-
-    window.cancelAnimationFrame(postRoutingHitboxFrameRef.current);
-    postRoutingHitboxFrameRef.current = null;
-  }, []);
-
   const cleanupDragListeners = useCallback(() => {
     dragCleanupRef.current?.();
     dragCleanupRef.current = null;
   }, []);
 
-  const schedulePostRoutingHitboxes = useCallback(
-    (cy: Core) => {
-      if (postRoutingHitboxFrameRef.current !== null) {
-        return;
-      }
-
-      postRoutingHitboxFrameRef.current = window.requestAnimationFrame(() => {
-        postRoutingHitboxFrameRef.current = null;
-
-        if (!cy.destroyed()) {
-          updateRenderedHitboxes(cy);
-        }
-      });
+  const rollback = useCallback(
+    (cy: Core, state: HtmlNodeDragState) => {
+      withCytoscapeBatch(cy, () => restoreDragSnapshot(cy, state));
+      preview.restore(cy, state.originalRoutes);
     },
-    [updateRenderedHitboxes],
+    [preview],
   );
-
-  const syncDragPreview = useCallback(
-    function syncDragPreview(cy: Core, forceRouting = false) {
-      if (cy.destroyed()) {
-        return;
-      }
-
-      if (edgeRoutingOptions.mode === "quality") {
-        dragRoutingPendingRef.current = true;
-        const now = performance.now();
-        const elapsed = now - lastDragRoutingAtRef.current;
-
-        const interval = Math.min(
-          MAX_INTERACTIVE_EDGE_ROUTING_INTERVAL_MS,
-          Math.max(
-            INTERACTIVE_EDGE_ROUTING_INTERVAL_MS,
-            lastDragRoutingCostRef.current * 3,
-          ),
-        );
-
-        if (routingActiveRef.current) {
-        } else if (forceRouting || elapsed >= interval) {
-          if (dragRoutingTimerRef.current !== null) {
-            window.clearTimeout(dragRoutingTimerRef.current);
-            dragRoutingTimerRef.current = null;
-          }
-
-          const request = ++routingRequestRef.current;
-          const positionRevision = dragPositionRevisionRef.current;
-          routingActiveRef.current = true;
-          const positioned = {
-            ...graph,
-            nodes: graph.nodes.map((node) => {
-              const position = toGraphPosition(
-                cy,
-                getCytoscapeElement(cy, node.id).position(),
-              );
-              return { ...node, x: position.x, y: position.y };
-            }),
-          };
-          const task = createCytoscapeRoutingTask(
-            cy,
-            graph,
-            edgeRoutingOptions,
-            {
-              movedNodeIds: new Set(draggingNodeIdsRef.current),
-              previousMeta: dragRoutingBaselineRef.current,
-            },
-          );
-          let routingCost = 0;
-          const finishRouting = (meta: Map<EdgeId, EdgeRoutingMeta>) => {
-            routingActiveRef.current = false;
-            lastDragRoutingCostRef.current = routingCost;
-            dragRoutingBaselineRef.current = meta;
-            if (positionRevision === dragPositionRevisionRef.current) {
-              dragRoutingPendingRef.current = false;
-              refreshCytoscapeGeometry(
-                withCytoscapeBatch(cy, () =>
-                  applyCytoscapeRoutingMeta(cy, meta),
-                ),
-              );
-              acceptRoutingMeta(positioned, meta);
-              schedulePostRoutingHitboxes(cy);
-            } else if (dragRoutingPendingRef.current) {
-              const nextInterval = Math.min(
-                MAX_INTERACTIVE_EDGE_ROUTING_INTERVAL_MS,
-                Math.max(INTERACTIVE_EDGE_ROUTING_INTERVAL_MS, routingCost * 3),
-              );
-              dragRoutingTimerRef.current = window.setTimeout(
-                () => {
-                  dragRoutingTimerRef.current = null;
-                  syncDragPreview(cy, true);
-                },
-                Math.max(0, nextInterval - (performance.now() - now)),
-              );
-            }
-          };
-          const advance = () => {
-            routingFrameRef.current = null;
-            if (cy.destroyed() || request !== routingRequestRef.current) return;
-            const start = performance.now();
-            let step = task.next();
-            while (!step.done && performance.now() - start < 4)
-              step = task.next();
-            routingCost += performance.now() - start;
-            if (step.done) {
-              finishRouting(step.value);
-            } else routingFrameRef.current = requestAnimationFrame(advance);
-          };
-          lastDragRoutingAtRef.current = now;
-          dragComputeControllerRef.current?.abort();
-          const controller = new AbortController();
-          dragComputeControllerRef.current = controller;
-          const started = performance.now();
-          void computeRoutingInWorker(
-            withMeasuredNodeGeometry(positioned),
-            {
-              ...edgeRoutingOptions,
-              previousMeta: dragRoutingBaselineRef.current,
-            },
-            controller.signal,
-            {
-              movedNodeIds: new Set(draggingNodeIdsRef.current),
-              previousNodes: withMeasuredNodeGeometry({
-                ...graph,
-                nodes: graph.nodes.filter((node) =>
-                  draggingNodeIdsRef.current.has(node.id),
-                ),
-              }).nodes,
-            },
-          ).then((meta) => {
-            if (
-              cy.destroyed() ||
-              controller.signal.aborted ||
-              request !== routingRequestRef.current
-            )
-              return;
-            if (meta) {
-              routingCost = performance.now() - started;
-              finishRouting(meta);
-            } else advance();
-          });
-        } else if (dragRoutingTimerRef.current === null) {
-          dragRoutingTimerRef.current = window.setTimeout(() => {
-            dragRoutingTimerRef.current = null;
-            syncDragPreview(cy, true);
-          }, interval - elapsed);
-        }
-      }
-
-      schedulePostRoutingHitboxes(cy);
-    },
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [acceptRoutingMeta, edgeRoutingOptions, graph, schedulePostRoutingHitboxes],
-  );
-
-  const flushDragPreview = useCallback(
-    (cy: Core) => {
-      cancelScheduledDragFrame();
-      syncDragPreview(cy, true);
-    },
-    [cancelScheduledDragFrame, syncDragPreview],
-  );
-
-  const scheduleDragPreview = useCallback(
-    (cy: Core) => {
-      if (dragFrameRef.current !== null) {
-        return;
-      }
-
-      dragFrameRef.current = window.requestAnimationFrame(() => {
-        dragFrameRef.current = null;
-        syncDragPreview(cy);
-      });
-    },
-    [syncDragPreview],
-  );
-
   const cancel = useCallback(() => {
     const state = htmlNodeDragRef.current;
     const cy = cyRef.current;
-
     htmlNodeDragRef.current = null;
     cleanupDragListeners();
-    cancelScheduledDragFrame();
-    cancelScheduledPostRoutingHitboxes();
-    lastDragRoutingAtRef.current = 0;
-
-    if (!state || !cy || cy.destroyed()) {
-      draggingNodeIdsRef.current = new Set();
-      dragRoutingBaselineRef.current = new Map();
-      return;
-    }
-
-    releasePointerCapture(state);
-    withCytoscapeBatch(cy, () => {
-      restoreDragSnapshot(cy, state);
-    });
-    restoreRoutes(cy);
     draggingNodeIdsRef.current = new Set();
-    dragRoutingBaselineRef.current = new Map();
-  }, [
-    cancelScheduledDragFrame,
-    cancelScheduledPostRoutingHitboxes,
-    cleanupDragListeners,
-    cyRef,
-    draggingNodeIdsRef,
-    restoreRoutes,
-  ]);
+    if (state) releasePointerCapture(state);
+    if (state && cy && !cy.destroyed()) rollback(cy, state);
+    else preview.cancel();
+  }, [cleanupDragListeners, cyRef, draggingNodeIdsRef, preview, rollback]);
 
   useEffect(() => cancel, [cancel]);
 
@@ -373,28 +119,11 @@ export function useHtmlNodeDrag({
 
     cancel();
     const previousSelection = selectionRef.current;
-    dragRoutingBaselineRef.current = edgeRoutingMeta;
-    originalRoutesRef.current = new Map(edgeRoutingMeta);
-    lastDragRoutingAtRef.current = 0;
 
     const selectedNodeIds = selectionRef.current.nodeIds.includes(nodeId)
       ? selectionRef.current.nodeIds
       : [nodeId];
-    const before = Object.fromEntries(
-      selectedNodeIds
-        .map((id) => {
-          const node = getCytoscapeElement(cy, id);
-
-          if (node.empty() || !node.isNode()) {
-            return null;
-          }
-
-          return [id, toGraphPosition(cy, node.position())] as const;
-        })
-        .filter((entry): entry is readonly [NodeId, Position] =>
-          Boolean(entry),
-        ),
-    );
+    const before = readDragPositions(cy, selectedNodeIds, false);
 
     if (Object.keys(before).length === 0) {
       return;
@@ -407,11 +136,13 @@ export function useHtmlNodeDrag({
       pointerId: event.pointerId,
       before,
       nodeIds: selectedNodeIds,
+      originalRoutes: new Map(edgeRoutingMeta),
       startClientX: event.clientX,
       startClientY: event.clientY,
       moved: false,
     };
     draggingNodeIdsRef.current = new Set(selectedNodeIds);
+    preview.begin(edgeRoutingMeta, draggingNodeIdsRef.current);
     dragCleanupRef.current = listenForDragEnd(event.pointerId, {
       onCancel: cancel,
       onFinish: finishDrag,
@@ -475,13 +206,10 @@ export function useHtmlNodeDrag({
           }
         });
       });
-      if (positionsChanged) {
-        dragPositionRevisionRef.current++;
-        scheduleDragPreview(cy);
-      }
+      if (positionsChanged) preview.schedule(cy);
       return true;
     },
-    [cyRef, graph.settings.snapToGrid, scheduleDragPreview],
+    [cyRef, graph.settings.snapToGrid, preview],
   );
 
   const update = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -503,41 +231,19 @@ export function useHtmlNodeDrag({
       releasePointerCapture(state);
 
       if (!state.moved) {
-        cancelScheduledDragFrame();
-        withCytoscapeBatch(cy, () => {
-          restoreDragSnapshot(cy, state);
-        });
-        restoreRoutes(cy);
         draggingNodeIdsRef.current = new Set();
-        dragRoutingBaselineRef.current = new Map();
+        rollback(cy, state);
         return;
       }
-
       suppressClickRef.current = true;
       lastMovedAtRef.current = Date.now();
-      flushDragPreview(cy);
+
+      preview.flush(cy);
       draggingNodeIdsRef.current = new Set();
-      dragRoutingBaselineRef.current = new Map();
-      const after = Object.fromEntries(
-        state.nodeIds
-          .map((id) => {
-            const node = getCytoscapeElement(cy, id);
-
-            if (node.empty() || !node.isNode()) {
-              return null;
-            }
-
-            return [
-              id,
-              resolveDragPosition(
-                toGraphPosition(cy, node.position()),
-                graph.settings.snapToGrid,
-              ),
-            ] as const;
-          })
-          .filter((entry): entry is readonly [NodeId, Position] =>
-            Boolean(entry),
-          ),
+      const after = readDragPositions(
+        cy,
+        state.nodeIds,
+        graph.settings.snapToGrid,
       );
 
       if (Object.keys(after).length === 0) {
@@ -546,22 +252,19 @@ export function useHtmlNodeDrag({
 
       const result = executeCommand(createMoveNodesCommand("Move node", after));
       if (result.status !== "applied") {
-        cancelScheduledDragFrame();
-        withCytoscapeBatch(cy, () => restoreDragSnapshot(cy, state));
-        restoreRoutes(cy);
+        rollback(cy, state);
         return;
       }
       setSelection({ nodeIds: Object.keys(after) as NodeId[], edgeIds: [] });
     },
     [
-      cancelScheduledDragFrame,
       cleanupDragListeners,
       cyRef,
       draggingNodeIdsRef,
       executeCommand,
-      flushDragPreview,
+      preview,
+      rollback,
       graph.settings.snapToGrid,
-      restoreRoutes,
       setSelection,
       updateDragPosition,
     ],
@@ -608,6 +311,23 @@ function resolveDragPosition(
   snapToGrid: boolean,
 ): Position {
   return snapToGrid ? snapPositionToNodeDragGrid(position) : position;
+}
+
+function readDragPositions(
+  cy: Core,
+  nodeIds: NodeId[],
+  snapToGrid: boolean,
+): DragSnapshot {
+  const positions = new Map<NodeId, Position>();
+  for (const id of nodeIds) {
+    const node = getCytoscapeElement(cy, id);
+    if (node.empty() || !node.isNode()) continue;
+    positions.set(
+      id,
+      resolveDragPosition(toGraphPosition(cy, node.position()), snapToGrid),
+    );
+  }
+  return Object.fromEntries(positions);
 }
 
 function listenForDragEnd(

@@ -1,4 +1,7 @@
-import { syncCytoscapeEdgeRoutingData } from "@/tests/fixtures/cytoscape-routing";
+import {
+  createCytoscapeRoutingTask,
+  syncCytoscapeEdgeRoutingData,
+} from "@/tests/fixtures/cytoscape-routing";
 import { readFileSync } from "node:fs";
 import {
   NODE_FONT_PX,
@@ -8,13 +11,14 @@ import cytoscape, { type Core } from "cytoscape";
 
 import {
   createGraphCanvasStylesheet,
-  nodeDisplayLabel,
-  computeCytoscapeEdgeRoutingMeta,
-  createCytoscapeRoutingTask,
-  graphModelToCytoscapeElements,
   type GraphCanvasPalette,
+} from "@/features/graph-editor/adapters/cytoscape/cytoscape-styles";
+import {
+  nodeDisplayLabel,
+  graphModelToCytoscapeElements,
   type CytoscapeElementOptions,
 } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+import { computeCytoscapeEdgeRoutingMeta } from "@/features/graph-editor/adapters/cytoscape/cytoscape-routing";
 import { syncCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
 import { refreshCytoscapeStyle } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import {

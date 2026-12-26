@@ -30,7 +30,7 @@ import samplePreviewSvg from "@/tests/fixtures/sample-preview-svg.json";
 import {
   createGraphCanvasStylesheet,
   type GraphCanvasPalette,
-} from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+} from "@/features/graph-editor/adapters/cytoscape/cytoscape-styles";
 
 verifyPreviewPaintMatchesCanvas();
 verifyClippingFixtures();

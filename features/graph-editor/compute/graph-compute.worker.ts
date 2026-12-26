@@ -1,5 +1,3 @@
-import { createEdgeRoutingTask } from "../core/layout/edge-routing";
-import { interactiveRerouteEdgeIdsTask } from "../core/layout/interactive-routing";
 import { createManualLayoutTask } from "../layouts/manual-layouts";
 import { createOverlapTask } from "../layouts/resolve-node-overlaps";
 import {
@@ -14,7 +12,7 @@ import type {
   ComputeValue,
 } from "./worker-protocol";
 import { createRoutingDelta } from "./routing-result";
-import { restoreRoutingInteractionNodes } from "./routing-interaction";
+import { createRoutingJobTask } from "./routing-interaction";
 import { hasComputeJobCoordinates } from "./worker-input";
 import {
   isComputeResult,
@@ -47,25 +45,7 @@ scope.onmessage = (event) => {
       if (cancelled.has(id)) return;
       const task: Generator<void, ComputeValue> =
         job.kind === "routing"
-          ? (function* () {
-              const rerouteEdgeIds = job.interaction
-                ? yield* interactiveRerouteEdgeIdsTask(
-                    {
-                      ...job.model,
-                      nodes: restoreRoutingInteractionNodes(
-                        job.model,
-                        job.interaction,
-                      ),
-                    },
-                    job.options.previousMeta ?? new Map(),
-                    job.interaction.movedNodeIds,
-                  )
-                : job.options.rerouteEdgeIds;
-              return yield* createEdgeRoutingTask(job.model, {
-                ...job.options,
-                rerouteEdgeIds,
-              });
-            })()
+          ? createRoutingJobTask(job.model, job.options, job.interaction)
           : job.kind === "overlap"
             ? createOverlapTask(job.model)
             : createManualLayoutTask(job.model, job.layout, job.rootNodeId);

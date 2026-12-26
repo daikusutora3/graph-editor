@@ -20,10 +20,8 @@ import {
 } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
 import { keepThinLinesWhole } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-thin-lines";
 import { createEdgeLabelHitboxSnapshot } from "@/features/graph-editor/adapters/cytoscape/hitbox-reconciliation";
-import {
-  applyCytoscapeRoutingMeta,
-  graphModelToCytoscapeElements,
-} from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+import { applyCytoscapeRoutingMeta } from "@/features/graph-editor/adapters/cytoscape/cytoscape-routing";
+import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import {
   defaultEdgeRoutingMeta,
   type EdgeRoutingMeta,

@@ -8,10 +8,8 @@ import {
   encodeCytoscapeId,
   getCytoscapeElement,
 } from "@/features/graph-editor/adapters/cytoscape/cytoscape-ids";
-import {
-  applyCytoscapeRoutingMeta,
-  graphModelToCytoscapeElements,
-} from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+import { applyCytoscapeRoutingMeta } from "@/features/graph-editor/adapters/cytoscape/cytoscape-routing";
+import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { syncCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import {

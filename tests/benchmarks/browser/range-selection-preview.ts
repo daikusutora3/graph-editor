@@ -1,9 +1,7 @@
 import cytoscape from "cytoscape";
 
-import {
-  createGraphCanvasStylesheet,
-  graphModelToCytoscapeElements,
-} from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+import { createGraphCanvasStylesheet } from "@/features/graph-editor/adapters/cytoscape/cytoscape-styles";
+import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { readCanvasPalette } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
 import {
   readRangeSelectionPreview,

@@ -18,10 +18,8 @@ import {
   createEdgeLabelHitboxSnapshot,
   createNodeHitboxSnapshot,
 } from "@/features/graph-editor/adapters/cytoscape/hitbox-reconciliation";
-import {
-  graphModelToCytoscapeElements,
-  createGraphCanvasStylesheet,
-} from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+import { createGraphCanvasStylesheet } from "@/features/graph-editor/adapters/cytoscape/cytoscape-styles";
 import { readCanvasPalette } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { median } from "../statistics";

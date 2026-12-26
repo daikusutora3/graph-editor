@@ -1,14 +1,12 @@
+import { createCytoscapeRoutingTask } from "@/tests/fixtures/cytoscape-routing";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import cytoscape from "cytoscape";
 
-import {
-  computeCytoscapeEdgeRoutingMeta,
-  createCytoscapeRoutingTask,
-  graphModelToCytoscapeElements,
-} from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
+import { computeCytoscapeEdgeRoutingMeta } from "@/features/graph-editor/adapters/cytoscape/cytoscape-routing";
+import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { argument } from "../cli";
