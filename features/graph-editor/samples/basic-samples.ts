@@ -5,7 +5,7 @@ import {
 } from "../core/graph/graph-factory";
 import type { GraphModel, GraphSettings, NodeId } from "../core/graph/model";
 
-type Point = { x: number; y: number };
+export type Point = { x: number; y: number };
 
 export function layoutPoint(
   index: number,
@@ -35,6 +35,18 @@ export function withNodePositions(
       return position ? { ...node, ...position } : node;
     }),
   };
+}
+
+export function fixedPositions(
+  nodeIds: NodeId[],
+  points: readonly Point[],
+): Record<NodeId, Point> {
+  return Object.fromEntries(
+    nodeIds.map((nodeId, index) => [
+      nodeId,
+      points[index] ?? layoutPoint(index, nodeIds.length),
+    ]),
+  );
 }
 
 export function gridPositions(
