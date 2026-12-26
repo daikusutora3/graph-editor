@@ -12,38 +12,6 @@ start `PORT=3323 node scripts/toolchain.mjs run serve:out`. Bind an approved
 route to `localGraphTab` in the in-app browser. Use only the permitted controls.
 Restart the preview after rebuilding to reload the CSP hashes.
 
-### Hosted Safari
-
-The full 78-case review runs only on manual dispatch. In GitHub Actions,
-open [Safari regression](../../.github/workflows/safari.yml), choose **Run
-workflow** and select the ref to check. The default job uses a disposable
-Intel Mac. If the job cannot acquire a runner, select Apple silicon for the
-same ref. Both hosts run the same checks. See `environment.json` for the
-commit, architecture, OS and SafariDriver version. Diagnose failures on the runner.
-Do not launch or control local Safari without the specific request and
-focus-interference authorization described in [AGENTS.md](../../AGENTS.md).
-
-The job builds the static release and runs the fixed-origin
-[Safari runner](../../tests/browser/safari-workflow.py) against
-`http://127.0.0.1:3323` on `/`, `/en` and `/zh-hans`. Check the uploaded
-evidence for the Safari version, source fingerprint, all 78 cases, the input
-probe and three trusted Shift+ArrowDown sequences. Confirm matching run IDs,
-session closure and driver shutdown. Artifacts include screenshots, exports
-and failure diagnostics. Preserve the evidence before it expires.
-
-On a hosted Mac, SafariDriver launches the browser. After a timeout the runner
-stops the driver, confirms that Safari exited and lets a fresh driver open
-the next session. Three consecutive timeouts without progress fail the run.
-Inspect `driverRecoveries` in `results.json`.
-
-The regular verification job runs these quick policy and lifecycle checks
-without launching Safari.
-
-```sh
-bun run policy:check
-bun run test safari-runtime
-```
-
 ### Panel keyboard checks
 
 - Open the app menu. Up/Down wrap through available menu items, and Home/End

@@ -189,9 +189,6 @@ def _command_from(tool_input: Any) -> str:
     return str(command or "")
 
 
-LOCAL_SAFARI_RUN = re.compile(r"\s*(?:/usr/bin/)?python3\s+tests/browser/safari-workflow\.py\s*")
-
-
 def should_block(tool_name: str, tool_input: Any) -> bool:
 
     name = tool_name.casefold()
@@ -231,7 +228,7 @@ def should_block(tool_name: str, tool_input: Any) -> bool:
     if name in ("bash", "exec_command", "functions__exec_command"):
         command = _command_from(tool_input)
         if re.search(r"(?:^|\s)(?:/usr/bin/)?python3\s+tests/browser/safari-workflow\.py", command):
-            return not bool(LOCAL_SAFARI_RUN.fullmatch(command))
+            return True
         if GH_ISSUE_COMMAND.search(command) or GITHUB_ISSUE_URL.search(command):
             return True
         if GH_API_COMMAND.search(command) and ISSUE_API_SIGNAL.search(command):
@@ -302,7 +299,7 @@ def self_test() -> None:
         ("mcp__cua_repl__js", {"code": "await sitemapTab.getAXState();"}),
     ]
 
-    allowed.extend([
+    blocked.extend([
         ("Bash", {"command": "/usr/bin/python3 tests/browser/safari-workflow.py"}),
         ("exec_command", {"cmd": "python3 tests/browser/safari-workflow.py"}),
     ])

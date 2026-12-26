@@ -63,59 +63,11 @@ The user also authorized the existing editor paths `/`, `/en`, and
 `/zh-hans` with the single query parameter `?example=<slug>`, where `<slug>`
 is one of the five exact article slugs above. Agents may open or bind these
 example editors, edit the isolated example, reload to check restoration, and
-use the original-editor link. This extends only the in-app browser exception;
-the Safari runner's allowed paths and all other restrictions remain unchanged.
+use the original-editor link. All other restrictions remain unchanged.
 
-## Safari verification: GitHub Actions dedicated Mac
-
-Run Safari verification on the disposable GitHub-hosted Mac through
-`.github/workflows/safari.yml` by default. This includes the full 78-case matrix
-and the three native-input cases. Use `tests/browser/safari-workflow.py` with
-the approved preview origin and paths below. Safari activation and recovery
-restarts must occur on the hosted Mac so verification does not interrupt the
-user's normal work.
-
-Do not launch, activate, resize, minimize, restore, quit, or restart Safari on
-the user's Mac for routine verification, including exploratory background
-probes. If hosted execution is unavailable or fails, diagnose and repair the
-GitHub Actions run rather than falling back to local Safari. Report the actual
-hosted Safari version and retain results, screenshots, native-input evidence,
-and session/driver cleanup records.
-
-The local exception below applies only when the user explicitly requests a
-local Safari run and authorizes its possible focus interference for that run.
-Earlier permission to automate or restart Safari is not standing permission
-to interrupt the user's work. Routine hosted verification does not require
-another confirmation.
-
-## Local UI verification exception
-
-With the run-specific authorization above, agents may test this application's
-local preview in the installed Safari using Apple's `safaridriver` through
-`tests/browser/safari-workflow.py`.
-The approved preview origin for this task is `http://127.0.0.1:3323`;
-only `/`, `/en`, and `/zh-hans` may be navigated to by this test.
-Agents may enter graph test data, operate editor controls, capture screenshots,
-and save generated test exports in the test output directory. Use an isolated
-WebDriver session, preserve the user's normal browsing data, and close the test
-session afterward.
-
-The user additionally authorized enabling Safari remote automation on
-2026-10-06. Native Safari interaction may be used solely to open Safari
-Settings and enable that setting; approved literal calls must be added to the
-hook individually. This does not authorize general browsing or changes to
-other settings. Do not request or enter the user's administrator password.
-
-All GitHub Issue restrictions above remain in force. Unrelated applications,
-accounts, websites, settings changes, and messages are outside this exception.
-Keep the hook enabled. General computer-use calls remain restricted; this
-exception does not authorize an unrestricted Safari app binding. The runner
-must reject navigation to GitHub Issues and every other origin or path, and
-its policy checks must be tested before the Safari session is opened.
-
-Browser verification for this task covers desktop Safari and viewport
-simulations. First-use observation requires a real participant; an agent's
-walkthrough must be described as an expert review.
+Do not launch, control, or change settings in the user's installed Safari.
+Keep the hook enabled. First-use observation requires a real participant.
+Describe agent walkthroughs as expert reviews.
 
 ## Public repository privacy
 
