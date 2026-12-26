@@ -289,6 +289,13 @@ assert.equal(
 );
 assert.equal(status.props.role, "status");
 assert.equal(status.props["aria-live"], "polite");
+assert.match(status.props.className, /overflow-y-auto/);
+assert.match(
+  status.props.className,
+  /\[scrollbar-gutter:stable\]/,
+  "a vertical scrollbar must have space before the message wraps",
+);
+assert.match(status.props.className, /\[overflow-wrap:anywhere\]/);
 assert.equal(
   rendered.props.children[0].props["aria-describedby"],
   `creation-description ${status.props.id}`,

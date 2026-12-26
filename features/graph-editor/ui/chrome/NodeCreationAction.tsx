@@ -102,7 +102,7 @@ export function NodeCreationAction({
             ? cn(
                 focusRing,
                 surface.floating,
-                "ge-scrollbar order-first min-h-0 shrink overflow-y-auto overscroll-contain rounded-lg px-3 text-xs leading-tight text-[var(--text)]",
+                "ge-scrollbar order-first min-h-0 min-w-0 shrink [scrollbar-gutter:stable] overflow-y-auto overscroll-contain rounded-lg px-3 text-xs leading-tight [overflow-wrap:anywhere] text-[var(--text)]",
               )
             : "sr-only"
         }

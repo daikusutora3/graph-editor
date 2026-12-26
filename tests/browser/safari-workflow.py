@@ -1143,11 +1143,16 @@ def run_responsive_text_review(session, selected_case=None):
                                 if(count===3&&e&&!e.classList.contains('sr-only')&&e.textContent.trim())return {kind:'blocked',message:e.textContent.trim()};
                                 return false;""")
                             if outcome["kind"] == "blocked":
+                                capture("short-feedback-start")
                                 feedback = session.wait("""const e=document.querySelector('[data-node-creation-feedback]');
                                     if(!e||e.classList.contains('sr-only'))return false;
                                     const r=e.getBoundingClientRect(),line=parseFloat(getComputedStyle(e).lineHeight);
                                     if(e.clientHeight<line-1)return false;
+                                    const range=document.createRange();range.selectNodeContents(e);
+                                    const lines=[...range.getClientRects()].filter(b=>b.width&&b.height);
+                                    const left=r.left+e.clientLeft,right=left+e.clientWidth;
                                     return {bounds:{left:r.left,top:r.top,right:r.right,bottom:r.bottom},lineHeight:line,
+                                        textFits:lines.length>0&&lines.every(b=>b.left>=left-1&&b.right<=right+1),
                                         clientHeight:e.clientHeight,scrollHeight:e.scrollHeight,scrollTop:e.scrollTop,
                                         clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,tabIndex:e.tabIndex};""")
                                 updated_chrome = inspect_chrome()
@@ -1156,8 +1161,8 @@ def run_responsive_text_review(session, selected_case=None):
                                 assert all(not overlaps(feedback["bounds"], row["bounds"]) for row in updated_chrome["rows"]), feedback
                                 assert not overlaps(feedback["bounds"], updated_action), feedback
                                 assert feedback["tabIndex"] == 0 and feedback["scrollWidth"] <= feedback["clientWidth"] + 1, feedback
+                                assert feedback["textFits"], feedback
                                 unchanged_nodes = session.js("return JSON.stringify(JSON.parse(localStorage.getItem('graph-editor-graph')).nodes);")
-                                capture("short-feedback-start")
                                 session.js("""window.__feedbackKeys=[];const e=document.querySelector('[data-node-creation-feedback]');
                                     for(const type of ['keydown','keyup'])e.addEventListener(type,event=>{
                                         const row={type,key:event.key,code:event.code,shift:event.shiftKey,ctrl:event.ctrlKey,
