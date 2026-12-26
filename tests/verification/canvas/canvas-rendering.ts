@@ -28,7 +28,7 @@ import {
   defaultEdgeRoutingMeta,
   type EdgeRoutingMeta,
 } from "@/features/graph-editor/core/layout/edge-routing";
-import { createEdgeHitboxPath } from "@/features/graph-editor/canvas/GraphCanvasHitboxOverlays";
+import { createEdgeHitboxPath } from "@/features/graph-editor/canvas/edge-hitbox-geometry";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   parseGraphModelJson,

@@ -68,7 +68,7 @@ const input = new FakeElement("input", {}, body);
 const menu = new FakeElement("div", { role: "menu" }, body);
 const menuItem = new FakeElement("button", { role: "menuitem" }, menu);
 
-for (const key of [...EDITOR_KEYS, "Enter"]) {
+for (const key of [...EDITOR_KEYS, "Enter", "F2"]) {
   expect(!blocked(body, key), `${key} should work with nothing focused`);
   for (const element of [input, dialogButton, menuItem])
     expect(

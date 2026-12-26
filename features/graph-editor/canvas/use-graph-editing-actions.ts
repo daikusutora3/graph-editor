@@ -1,24 +1,49 @@
 "use client";
 
+import type { Core } from "cytoscape";
+import { useCallback, type RefObject } from "react";
+import { readGraphViewportPan } from "../adapters/cytoscape/cytoscape-coordinates";
+import {
+  measureNodeWidth,
+  withMeasuredNodeGeometry,
+} from "../adapters/browser/node-geometry";
+import { readCanvasPalette } from "../adapters/cytoscape/graph-canvas-viewport";
+import type { NodeId, GraphIntent, GraphModel } from "../core/graph/model";
+import {
+  findNodeCreationPosition,
+  createGraphNodeAtPosition,
+} from "./graph-canvas-node-creation";
+import { readEditorChromeInsets } from "../adapters/browser/editor-chrome-insets";
 import { nanoid } from "nanoid";
-import { useCallback } from "react";
-
 import { addEdgeCommand } from "../core/graph/graph-intents";
-import type { GraphIntent, GraphModel, NodeId } from "../core/graph/model";
-import type { EdgeDraft } from "../core/view/types";
+import type {
+  EdgeDraft,
+  EditorLayout,
+  SelectionState,
+} from "../core/view/types";
 import type { CommandResult } from "../shell/state/history-atoms";
 import { resolveEdgeCreation } from "./graph-canvas-edge-creation";
-import { createGraphNodeAtPosition } from "./graph-canvas-node-creation";
+import type { EditorMode } from "../shell/state/editor-state";
 
 type Position = { x: number; y: number };
 
 export function useGraphEditingActions({
+  containerRef,
+  cyRef,
+  layout,
+  mode,
+  setSelection,
   edgeDraft,
   executeCommand,
   graph,
   setEdgeDraft,
   showEditFeedback,
 }: {
+  containerRef: RefObject<HTMLDivElement | null>;
+  cyRef: RefObject<Core | null>;
+  layout: EditorLayout;
+  mode: EditorMode;
+  setSelection: (selection: SelectionState) => void;
   edgeDraft: EdgeDraft;
   executeCommand: (command: GraphIntent) => CommandResult;
   graph: GraphModel;
@@ -32,6 +57,50 @@ export function useGraphEditingActions({
       return node;
     },
     [executeCommand, showEditFeedback],
+  );
+
+  const addNodeInView = useCallback(
+    (actionHeight: number) => {
+      const cy = cyRef.current;
+      if (!cy || cy.destroyed() || mode !== "node") return null;
+      const palette = readCanvasPalette();
+      const position = findNodeCreationPosition(
+        withMeasuredNodeGeometry(graph, palette),
+        {
+          width: cy.width(),
+          height: cy.height(),
+          pan: readGraphViewportPan(cy),
+          zoom: cy.zoom(),
+        },
+        layout,
+        {
+          nodeSize: palette.nodeSize,
+          actionHeight,
+          viewportInsets: containerRef.current
+            ? readEditorChromeInsets(containerRef.current)
+            : undefined,
+          newNodeWidth: measureNodeWidth(
+            graph.settings.showNodeLabels
+              ? String(graph.nodes.length + graph.settings.indexBase)
+              : "",
+            palette,
+          ),
+        },
+      );
+      if (!position) return null;
+      const node = addNodeAtGraphPosition(position);
+      if (node) setSelection({ nodeIds: [node.id], edgeIds: [] });
+      return node;
+    },
+    [
+      addNodeAtGraphPosition,
+      containerRef,
+      cyRef,
+      layout,
+      graph,
+      mode,
+      setSelection,
+    ],
   );
 
   const drawEdgeFromNode = useCallback(
@@ -63,5 +132,5 @@ export function useGraphEditingActions({
     [edgeDraft, executeCommand, graph, setEdgeDraft, showEditFeedback],
   );
 
-  return { addNodeAtGraphPosition, drawEdgeFromNode };
+  return { addNodeAtGraphPosition, addNodeInView, drawEdgeFromNode };
 }

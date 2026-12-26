@@ -10,14 +10,13 @@ import {
 } from "../shell/state/editor-selection";
 import type { SelectionState } from "../shell/state/editor-state";
 
-import type { SyncContextSelectionTarget } from "./graph-canvas-types";
+import type {
+  CanvasPointer,
+  SyncContextSelectionTarget,
+} from "./graph-canvas-types";
 import { selectionForTarget } from "./selection-actions";
 
 type AtomSetter<T> = (value: T | ((current: T) => T)) => void;
-type CanvasPointer = {
-  clientX: number;
-  clientY: number;
-};
 type UseGraphCanvasSelectionActionsOptions = {
   hitboxLayerRef: MutableRefObject<HTMLDivElement | null>;
   selectionRef: MutableRefObject<SelectionState>;

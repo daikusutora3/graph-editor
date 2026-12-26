@@ -1,13 +1,10 @@
 "use client";
+
 import { integrityCopy } from "../i18n/integrity-copy";
 import { Button } from "@/components/ui/controls";
-
 import type { Core } from "cytoscape";
-import { getCytoscapeElement } from "../adapters/cytoscape/cytoscape-ids";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { cn } from "@/lib/utils";
-
-import type { PointerEvent as ReactPointerEvent } from "react";
 import {
   Activity,
   useCallback,
@@ -17,17 +14,8 @@ import {
   useRef,
   useState,
 } from "react";
-
 import { graphModelToCytoscapeElements } from "../adapters/cytoscape/cytoscape-adapter";
-import { readGraphViewportPan } from "../adapters/cytoscape/cytoscape-coordinates";
-import {
-  measureNodeWidth,
-  withMeasuredNodeGeometry,
-} from "../adapters/browser/node-geometry";
 import { releaseControlFocus } from "../adapters/browser/shortcut-targets";
-import { readCanvasPalette } from "../adapters/cytoscape/graph-canvas-viewport";
-import { updateEdgeCommand } from "../core/graph/graph-intents";
-
 import type { NodeId } from "../core/graph/model";
 import {
   edgeDraftAtom,
@@ -35,7 +23,6 @@ import {
   editorModeAtom,
   editorPanelAtom,
   editorViewAtom,
-  rangeSelectionFilterAtom,
   selectionAtom,
 } from "../shell/state/editor-atoms";
 import { graphAtom } from "../shell/state/graph-atoms";
@@ -43,7 +30,6 @@ import {
   deleteSelectionAtom,
   executeCommandAtom,
 } from "../shell/state/history-atoms";
-
 import { SelectionActionBar } from "./SelectionActionBar";
 import { GraphContextMenu } from "./GraphContextMenu";
 import { useGraphCanvasContextActions } from "./graph-canvas-context-actions";
@@ -61,43 +47,30 @@ import { useRenderedHitboxes } from "./graph-canvas-rendered-hitboxes";
 import { useGraphCanvasSelectionActions } from "./graph-canvas-selection-actions";
 import { useEdgePointer } from "./graph-canvas-edge-pointer";
 import { useZoomGestures } from "./graph-canvas-zoom-gestures";
-import { useRangeSelectionPointerForwarding } from "./graph-canvas-range-selection-forwarding";
-import { useRangeSelectionPreview } from "./graph-canvas-range-selection-preview";
 import { useGraphCanvasViewportActions } from "./graph-canvas-viewport-actions";
 import { useEdgeRoutingMeta } from "./use-edge-routing-meta";
 import { useGraphEditingActions } from "./use-graph-editing-actions";
-import { findNodeCreationPosition } from "./graph-canvas-node-creation";
 import { NodeCreationAction } from "../ui/chrome/NodeCreationAction";
-import { readEditorChromeInsets } from "../adapters/browser/editor-chrome-insets";
-import { useRangeSelectionKey } from "./use-range-selection-key";
-import {
-  rangeSelectionFilterFromModifiers,
-  type RangeSelectionFilter,
-} from "./range-selection-filter";
-import { nudgeEdgeBend } from "../core/layout/edge-route-geometry";
 import { describeSelection } from "./selection-actions";
 import { useI18n } from "../i18n/I18nProvider";
 import { useAnimatedNullableState } from "../ui/hooks/use-panel-presence";
 import {
-  type EdgeBend,
   EdgeNodeHitboxes,
-  SelectEdgeHitboxes,
   SelectNodeHitboxes,
-} from "./GraphCanvasHitboxOverlays";
+} from "./GraphCanvasNodeHitboxes";
+import { SelectEdgeHitboxes } from "./GraphCanvasEdgeHitboxes";
 import {
   EdgeDraftLine,
   EditFeedbackNodes,
-  FitToViewButton,
   InlineEditForm,
-  ZoomBadge,
-  ZoomControls,
 } from "./GraphCanvasOverlays";
+import { ZoomBadge, GraphCanvasControls } from "./GraphCanvasControls";
 import {
   useGraphCanvasApi,
   useGraphCanvasFitRequest,
 } from "./GraphCanvasProvider";
-
-const BEND_STEP_PX = 48;
+import { useGraphCanvasRangeSelection } from "./graph-canvas-range-selection";
+import { useCanvasEdgeBending } from "./graph-canvas-edge-bending";
 
 export function GraphCanvas() {
   const [attempt, setAttempt] = useState(0);
@@ -108,11 +81,8 @@ export function GraphCanvas() {
 function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
-  const getZoom = useCallback(() => cyRef.current?.zoom() ?? 1, []);
   const draggingNodeIdsRef = useRef<ReadonlySet<NodeId>>(new Set());
   const suppressSelectionSyncRef = useRef(false);
-  const rangeSelectionKeyActive = useRangeSelectionKey();
-  const rangeSelectionFilter = useAtomValue(rangeSelectionFilterAtom);
   const [zoomPercent, setZoomPercent] = useState(100);
   const {
     openValue: contextMenuTarget,
@@ -149,7 +119,6 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   selectionRef.current = selection;
   const edgeSourceNodeIdRef = useRef(edgeDraft);
   edgeSourceNodeIdRef.current = edgeDraft;
-  const rangeSelectionFilterRef = useRef<RangeSelectionFilter>("all");
 
   const exportPng = useGraphImageExport({
     cyRef,
@@ -187,48 +156,19 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   }, [edgeRoutingMeta, edgeRoutingOptions, graph]);
   const graphHasElements = elements.length > 0;
 
-  const { addNodeAtGraphPosition, drawEdgeFromNode } = useGraphEditingActions({
-    edgeDraft,
-    executeCommand,
-    graph,
-    setEdgeDraft,
-    showEditFeedback,
-  });
-  const addNodeInView = useCallback(
-    (actionHeight: number) => {
-      const cy = cyRef.current;
-      if (!cy || cy.destroyed() || mode !== "node") return null;
-      const palette = readCanvasPalette();
-      const position = findNodeCreationPosition(
-        withMeasuredNodeGeometry(graph, palette),
-        {
-          width: cy.width(),
-          height: cy.height(),
-          pan: readGraphViewportPan(cy),
-          zoom: cy.zoom(),
-        },
-        layout,
-        {
-          nodeSize: palette.nodeSize,
-          actionHeight,
-          viewportInsets: containerRef.current
-            ? readEditorChromeInsets(containerRef.current)
-            : undefined,
-          newNodeWidth: measureNodeWidth(
-            graph.settings.showNodeLabels
-              ? String(graph.nodes.length + graph.settings.indexBase)
-              : "",
-            palette,
-          ),
-        },
-      );
-      if (!position) return null;
-      const node = addNodeAtGraphPosition(position);
-      if (node) setSelection({ nodeIds: [node.id], edgeIds: [] });
-      return node;
-    },
-    [addNodeAtGraphPosition, layout, graph, mode, setSelection],
-  );
+  const { addNodeAtGraphPosition, addNodeInView, drawEdgeFromNode } =
+    useGraphEditingActions({
+      containerRef,
+      cyRef,
+      layout,
+      mode,
+      setSelection,
+      edgeDraft,
+      executeCommand,
+      graph,
+      setEdgeDraft,
+      showEditFeedback,
+    });
 
   const {
     hitboxPointFromPointer,
@@ -282,7 +222,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     graph,
     mode,
     nodeHitboxes,
-    selection,
+    selectionRef,
     setContextMenuTarget,
     syncContextSelection,
     zoomPercent,
@@ -293,6 +233,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     composingRef: inlineEditComposingRef,
     edit: inlineEdit,
     inputRef: inlineLabelInputRef,
+    editSelection,
     openEdgeInlineEdit,
     openNodeLabelEdit,
     position: inlineEditPosition,
@@ -348,39 +289,6 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   });
   useRefitAfterPanel({ cyRef, fitView, graph, panelFitRef, panelOpen });
 
-  const editSelectedNode = useCallback(() => {
-    const nodeId = selectionRef.current.nodeIds[0];
-    const hitbox = nodeHitboxes.find((node) => node.id === nodeId);
-
-    if (nodeId && hitbox) {
-      openNodeLabelEdit(nodeId, { x: hitbox.x, y: hitbox.y });
-    }
-  }, [nodeHitboxes, openNodeLabelEdit]);
-  const editSelectedEdge = useCallback(() => {
-    const edgeId = selectionRef.current.edgeIds[0];
-    const hitbox = edgeLabelHitboxes.find((edge) => edge.id === edgeId);
-
-    if (edgeId && hitbox) {
-      openEdgeInlineEdit(edgeId, { x: hitbox.x, y: hitbox.y });
-    }
-  }, [edgeLabelHitboxes, openEdgeInlineEdit]);
-  const editSelection = useCallback(() => {
-    if (mode !== "select") return false;
-    const current = selectionRef.current;
-
-    if (current.nodeIds.length === 1 && current.edgeIds.length === 0) {
-      editSelectedNode();
-      return true;
-    }
-
-    if (current.edgeIds.length === 1 && current.nodeIds.length === 0) {
-      editSelectedEdge();
-      return true;
-    }
-
-    return false;
-  }, [editSelectedEdge, editSelectedNode, mode]);
-
   useEffect(() => {
     registerGraphCanvasApi({
       editSelection,
@@ -434,11 +342,16 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     syncContextSelection,
   });
 
+  const rangeSelection = useGraphCanvasRangeSelection({
+    containerRef,
+    cyRef,
+    enabled: mode === "select" && !inlineEdit,
+  });
   useCytoscapeInteractionEvents({
     cyRef,
     mode,
     onPlaceNode: addNodeAtGraphPosition,
-    rangeSelectionFilterRef,
+    rangeSelectionFilterRef: rangeSelection.rangeSelectionFilterRef,
     setContextMenuTarget,
     setEdgeDraft,
     setSelection,
@@ -454,51 +367,19 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     nodeHitboxes,
     selection,
   });
-  const rangeSelectionActive =
-    mode === "select" && rangeSelectionKeyActive && !inlineEdit;
-  const previewEdgeBow = useCallback(
-    (edgeId: string, bend: EdgeBend) => {
-      const edge = cyRef.current
-        ? getCytoscapeElement(cyRef.current, edgeId)
-        : null;
-
-      if (!edge || edge.empty() || !edge.isEdge()) {
-        return null;
-      }
-
-      edge.data({
-        bow: bend.bowPx,
-        controlPointDistances: [bend.bowPx],
-        controlPointWeights: [bend.bowT],
-      });
-
-      const midpoint = edge.renderedMidpoint();
-
-      return Number.isFinite(midpoint.x) && Number.isFinite(midpoint.y)
-        ? { x: midpoint.x, y: midpoint.y }
-        : null;
-    },
-    [cyRef],
-  );
-  const restoreEdgeRouting = useCallback(
-    (edgeId: string) => {
-      const meta = edgeRoutingMeta.get(edgeId);
-      const edge = cyRef.current
-        ? getCytoscapeElement(cyRef.current, edgeId)
-        : null;
-
-      if (!meta || !edge || edge.empty() || !edge.isEdge()) {
-        return;
-      }
-
-      edge.data({
-        bow: meta.bowPx,
-        controlPointDistances: meta.controlPointDistancesPx,
-        controlPointWeights: meta.controlPointWeights,
-      });
-    },
-    [cyRef, edgeRoutingMeta],
-  );
+  const {
+    getZoom,
+    previewEdgeBow,
+    restoreEdgeRouting,
+    commitEdgeBend,
+    bendEdgeBy,
+    resetEdgeCurve,
+  } = useCanvasEdgeBending({
+    cyRef,
+    edges: graph.edges,
+    edgeRoutingMeta,
+    executeCommand,
+  });
   const { messages, locale } = useI18n();
   const selectedNodeIdSet = useMemo(
     () => new Set(selection.nodeIds),
@@ -513,60 +394,9 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
       ? describeSelection(graph, selection, messages)
       : "";
 
-  const bendEdgeBy = useCallback(
-    (edgeId: string, direction: -1 | 1) => {
-      const edge = graph.edges.find((candidate) => candidate.id === edgeId);
-      if (!edge) return;
-      const rendered = cyRef.current
-        ? getCytoscapeElement(cyRef.current, edgeId)
-        : null;
-      const routing = nudgeEdgeBend(
-        edge.routing,
-        rendered && !rendered.empty()
-          ? {
-              controlPointDistancesPx: rendered.data("controlPointDistances"),
-              controlPointWeights: rendered.data("controlPointWeights"),
-            }
-          : undefined,
-        direction * BEND_STEP_PX,
-      );
-      if (routing) executeCommand(updateEdgeCommand(edgeId, { routing }));
-    },
-    [executeCommand, graph.edges],
-  );
-  const resetEdgeCurve = useCallback(
-    (edgeId: string) =>
-      executeCommand(updateEdgeCommand(edgeId, { routing: undefined })),
-    [executeCommand],
-  );
   const closeContextMenu = useCallback(
     () => setContextMenuTarget(null),
     [setContextMenuTarget],
-  );
-  const previewRangeSelectionPointerDown = useRangeSelectionPreview({
-    containerRef,
-    cyRef,
-    enabled: mode === "select" && !inlineEdit,
-    rangeSelectionFilterRef,
-  });
-  const forwardRangeSelectionPointerDown = useRangeSelectionPointerForwarding({
-    containerRef,
-    enabled: mode === "select" && !inlineEdit,
-  });
-  const handleRangeSelectionPointerDown = useCallback(
-    (event: ReactPointerEvent<Element>) => {
-      rangeSelectionFilterRef.current = rangeSelectionFilterFromModifiers(
-        event,
-        rangeSelectionFilter,
-      );
-      previewRangeSelectionPointerDown(event);
-      return forwardRangeSelectionPointerDown(event);
-    },
-    [
-      forwardRangeSelectionPointerDown,
-      previewRangeSelectionPointerDown,
-      rangeSelectionFilter,
-    ],
   );
 
   return (
@@ -612,13 +442,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
         <div
           ref={containerRef}
           className="relative z-10 h-full w-full"
-          onPointerDownCapture={(event) => {
-            rangeSelectionFilterRef.current = rangeSelectionFilterFromModifiers(
-              event,
-              rangeSelectionFilter,
-            );
-            previewRangeSelectionPointerDown(event);
-          }}
+          onPointerDownCapture={rangeSelection.startOnCanvas}
         />
         {displayReady && layout === "mobile" ? (
           <ZoomBadge cyRef={cyRef} zoomPercent={zoomPercent} />
@@ -632,64 +456,32 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
         <div role="status" aria-live="polite" className="sr-only">
           {selectionSummary}
         </div>
-        {(() => {
-          const selectionBar =
-            mode === "select" &&
-            viewState.showSelectionActionBar &&
-            !panelOpen ? (
-              <SelectionActionBar
-                graph={graph}
-                selection={selection}
-                layout={barLayout}
-                onSetSelectionColor={setSelectionColor}
-                onReverseEdges={reverseSelectionEdges}
-                onResetEdgeCurve={resetEdgeCurve}
-                onEditSelectedNode={editSelectedNode}
-                onEditSelectedEdge={editSelectedEdge}
-                onDeleteSelection={() => deleteSelection(selection)}
-              />
-            ) : null;
-
-          if (layout !== "mobile") {
-            return (
-              <div
-                className={cn(
-                  "pointer-events-none absolute right-4 bottom-4 left-[calc(var(--ge-canvas-left)+1rem)] z-40 grid items-end gap-3",
-                  barLayout === "compact"
-                    ? "grid-cols-[minmax(0,1fr)_auto]"
-                    : "grid-cols-[1fr_auto_1fr]",
-                )}
-              >
-                {barLayout === "desktop" ? <span /> : null}
-                <div className="flex min-w-0 justify-center">
-                  {selectionBar}
-                </div>
-                <div className="flex justify-end">
-                  <ZoomControls
-                    disabled={!graphHasElements}
-                    minZoom={minZoom}
-                    maxZoom={maxZoom}
-                    zoomPercent={zoomPercent}
-                    onFitView={fitView}
-                    onZoom={zoomCanvas}
-                    onResetZoom={resetCanvasZoom}
-                  />
-                </div>
-              </div>
-            );
-          }
-
-          return (
-            <div className="pointer-events-none absolute inset-x-3 bottom-[var(--ge-mobile-controls-bottom,92px)] z-40 flex flex-col items-stretch gap-2">
-              {isGraphOutOfView ? (
-                <div className="flex justify-end">
-                  <FitToViewButton onFitView={fitView} />
-                </div>
-              ) : null}
-              {selectionBar}
-            </div>
-          );
-        })()}
+        <GraphCanvasControls
+          layout={barLayout}
+          isGraphOutOfView={isGraphOutOfView}
+          disabled={!graphHasElements}
+          minZoom={minZoom}
+          maxZoom={maxZoom}
+          zoomPercent={zoomPercent}
+          onFitView={fitView}
+          onZoom={zoomCanvas}
+          onResetZoom={resetCanvasZoom}
+        >
+          {mode === "select" &&
+          viewState.showSelectionActionBar &&
+          !panelOpen ? (
+            <SelectionActionBar
+              graph={graph}
+              selection={selection}
+              layout={barLayout}
+              onSetSelectionColor={setSelectionColor}
+              onReverseEdges={reverseSelectionEdges}
+              onResetEdgeCurve={resetEdgeCurve}
+              onEditSelection={editSelection}
+              onDeleteSelection={() => deleteSelection(selection)}
+            />
+          ) : null}
+        </GraphCanvasControls>
         <div
           ref={hitboxLayerRef}
           className="pointer-events-none absolute inset-0 z-20 will-change-transform"
@@ -734,28 +526,21 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
               <SelectEdgeHitboxes
                 edges={edgeLabelHitboxes}
                 selectedEdgeIds={selectedEdgeIdSet}
-                rangeSelectionActive={rangeSelectionActive}
+                rangeSelectionActive={rangeSelection.active}
                 weighted={graph.settings.weighted}
                 onSelect={selectEdge}
                 onEdit={openEdgeInlineEdit}
                 getZoom={getZoom}
                 onBendPreview={previewEdgeBow}
-                onBendCommit={(edgeId, bend) => {
-                  const result = executeCommand(
-                    updateEdgeCommand(edgeId, {
-                      routing: { bowPx: bend.bowPx, bowT: bend.bowT },
-                    }),
-                  );
-                  if (result.status === "rejected") restoreEdgeRouting(edgeId);
-                }}
+                onBendCommit={commitEdgeBend}
                 onBendCancel={restoreEdgeRouting}
-                onRangeSelectionPointerDown={handleRangeSelectionPointerDown}
+                onRangeSelectionPointerDown={rangeSelection.startOnHitbox}
                 onContextMenu={openEdgeContextMenu}
               />
               <SelectNodeHitboxes
                 nodes={nodeHitboxes}
                 selectedNodeIds={selectedNodeIdSet}
-                rangeSelectionActive={rangeSelectionActive}
+                rangeSelectionActive={rangeSelection.active}
                 onPointerDown={(nodeId, event) => {
                   if (event.shiftKey || event.metaKey || event.ctrlKey) {
                     return;
@@ -766,7 +551,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
                 onPointerMove={htmlNodeDrag.update}
                 onPointerUp={htmlNodeDrag.finish}
                 onPointerCancel={htmlNodeDrag.finish}
-                onRangeSelectionPointerDown={handleRangeSelectionPointerDown}
+                onRangeSelectionPointerDown={rangeSelection.startOnHitbox}
                 onClick={(node, event) => {
                   if (htmlNodeDrag.consumeSuppressedClick()) {
                     return;

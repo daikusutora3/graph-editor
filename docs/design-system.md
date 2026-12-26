@@ -184,4 +184,4 @@
 
 ## 例外
 
-例外は `tests/verification/ui/design-system.ts` の `allowed` に、理由のコメントと一緒に追加します。現在の例外は、`reading.ts` 自身と、`<button>` や `<a>` を直接書く4か所（頂点と辺の当たり判定、色見本、開始カード、Tabキーで現れるガイドへのリンク）です。
+例外は `tests/verification/ui/design-system.ts` の `allowed` に、理由のコメントと一緒に追加します。現在の例外は、`reading.ts` 自身と、`<button>` や `<a>` を直接書く箇所（頂点と辺の当たり判定、色見本、開始カード、Tabキーで現れるガイドへのリンク）です。

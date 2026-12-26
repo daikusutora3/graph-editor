@@ -22,7 +22,7 @@ mock.module(provider, () => ({
   useI18n: () => ({ messages: messagesByLocale.en }),
 }));
 const { EdgeNodeHitboxes } =
-  await import("@/features/graph-editor/canvas/GraphCanvasHitboxOverlays.tsx");
+  await import("@/features/graph-editor/canvas/GraphCanvasNodeHitboxes.tsx");
 
 for (const key of ["Enter", " "]) {
   const store = createStore();

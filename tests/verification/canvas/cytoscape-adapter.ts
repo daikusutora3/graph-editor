@@ -25,7 +25,7 @@ import {
 } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
-import { createEdgeHitboxPath } from "@/features/graph-editor/canvas/GraphCanvasHitboxOverlays";
+import { createEdgeHitboxPath } from "@/features/graph-editor/canvas/edge-hitbox-geometry";
 import { snapPositionToNodeDragGrid } from "@/features/graph-editor/canvas/graph-canvas-html-node-drag";
 import {
   createEdgeLabelHitboxSnapshot,

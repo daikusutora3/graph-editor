@@ -45,8 +45,7 @@ type SelectionActionBarProps = {
   ) => void;
   onReverseEdges: (edgeIds: EdgeId[]) => void;
   onResetEdgeCurve: (edgeId: EdgeId) => void;
-  onEditSelectedNode: () => void;
-  onEditSelectedEdge: () => void;
+  onEditSelection: () => void;
   onDeleteSelection: () => void;
 };
 
@@ -57,8 +56,7 @@ export function SelectionActionBar({
   onSetSelectionColor,
   onReverseEdges,
   onResetEdgeCurve,
-  onEditSelectedNode,
-  onEditSelectedEdge,
+  onEditSelection,
   onDeleteSelection,
 }: SelectionActionBarProps) {
   const { messages } = useI18n();
@@ -101,11 +99,7 @@ export function SelectionActionBar({
   const runAction = (id: SelectionActionId) => {
     switch (id) {
       case "edit":
-        if (selection.nodeIds.length === 1 && selection.edgeIds.length === 0) {
-          onEditSelectedNode();
-        } else {
-          onEditSelectedEdge();
-        }
+        onEditSelection();
         return;
       case "reverse":
         onReverseEdges(selection.edgeIds);

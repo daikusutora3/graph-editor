@@ -126,7 +126,10 @@ export function resolveGraphEditorShortcut(
     return { type: "delete-selection" };
   }
 
-  if (event.key === "Enter") {
+  if (
+    event.key === "Enter" ||
+    (event.key === "F2" && !event.shiftKey && !event.repeat)
+  ) {
     return { type: "edit-selection" };
   }
 

@@ -30,11 +30,8 @@ import {
   type EdgeLabelHitbox,
   type NodeHitbox,
 } from "../adapters/cytoscape/graph-canvas-hitboxes";
-import {
-  inlineEditCssProperties,
-  isInlineEditStartShortcut,
-} from "./graph-canvas-inline-edit";
-import { isEditorShortcutBlockedTarget } from "../adapters/browser/shortcut-targets";
+import { inlineEditCssProperties } from "./graph-canvas-inline-edit";
+import { singleSelectionTarget } from "./selection-actions";
 import { resolveInlineEditCommit } from "../core/graph/inline-edit-commit";
 import {
   MAX_CANVAS_ZOOM,
@@ -51,7 +48,7 @@ type UseGraphInlineEditOptions = {
   graph: GraphModel;
   mode: EditorMode;
   nodeHitboxes: NodeHitbox[];
-  selection: SelectionState;
+  selectionRef: MutableRefObject<SelectionState>;
   setContextMenuTarget: (target: GraphContextMenuTarget | null) => void;
   syncContextSelection: (target: SyncContextSelectionTarget) => void;
   zoomPercent: number;
@@ -65,7 +62,7 @@ export function useGraphInlineEdit({
   graph,
   mode,
   nodeHitboxes,
-  selection,
+  selectionRef,
   setContextMenuTarget,
   syncContextSelection,
   zoomPercent,
@@ -194,53 +191,26 @@ export function useGraphInlineEdit({
     [closeInlineEdit, executeCommand, graph, inlineEdit],
   );
 
-  useEffect(() => {
-    const openSelectionEdit = (event: KeyboardEvent) => {
-      if (
-        !isInlineEditStartShortcut(event) ||
-        mode !== "select" ||
-        inlineEdit ||
-        contextMenuTarget ||
-        isEditorShortcutBlockedTarget(event.target, event.key)
-      ) {
-        return;
-      }
+  const editSelection = useCallback(() => {
+    if (mode !== "select" || inlineEdit || contextMenuTarget) return false;
+    const target = singleSelectionTarget(selectionRef.current);
+    if (!target) return false;
 
-      if (selection.nodeIds.length === 1 && selection.edgeIds.length === 0) {
-        const nodeId = selection.nodeIds[0];
-        const position =
-          nodeHitboxes.find((node) => node.id === nodeId) ??
-          readRenderedNodePosition(cyRef.current, nodeId);
-
-        if (!position) {
-          return;
-        }
-
-        event.preventDefault();
-        openNodeLabelEdit(nodeId, position);
-        return;
-      }
-
-      if (selection.edgeIds.length === 1 && selection.nodeIds.length === 0) {
-        const edgeId = selection.edgeIds[0];
-        const position =
-          edgeLabelHitboxes.find((edge) => edge.id === edgeId) ??
-          readRenderedEdgeLabelPosition(cyRef.current, edgeId);
-
-        if (!position) {
-          return;
-        }
-
-        event.preventDefault();
-        openEdgeInlineEdit(edgeId, position);
-      }
-    };
-
-    window.addEventListener("keydown", openSelectionEdit);
-
-    return () => {
-      window.removeEventListener("keydown", openSelectionEdit);
-    };
+    // Keyboard input can arrive before the next hitbox refresh.
+    if (target.kind === "node") {
+      const position =
+        nodeHitboxes.find((node) => node.id === target.nodeId) ??
+        readRenderedNodePosition(cyRef.current, target.nodeId);
+      if (!position) return false;
+      openNodeLabelEdit(target.nodeId, position);
+    } else {
+      const position =
+        edgeLabelHitboxes.find((edge) => edge.id === target.edgeId) ??
+        readRenderedEdgeLabelPosition(cyRef.current, target.edgeId);
+      if (!position) return false;
+      openEdgeInlineEdit(target.edgeId, position);
+    }
+    return true;
   }, [
     contextMenuTarget,
     cyRef,
@@ -250,7 +220,7 @@ export function useGraphInlineEdit({
     nodeHitboxes,
     openEdgeInlineEdit,
     openNodeLabelEdit,
-    selection,
+    selectionRef,
   ]);
 
   const editingElementId =
@@ -335,6 +305,7 @@ export function useGraphInlineEdit({
     cancelInlineEdit,
     composingRef,
     edit: inlineEdit,
+    editSelection,
     inputRef,
     openEdgeInlineEdit,
     openNodeLabelEdit,

@@ -293,7 +293,26 @@ function verifyShortcutResolver() {
     "unknown modified keys should not resolve a shortcut",
   );
 
-  for (const key of ["n", "l", "c", "Delete", "Enter", "ArrowRight"]) {
+  for (const key of ["Enter", "F2"]) {
+    expect(
+      resolveGraphEditorShortcut(shortcutEvent({ key }))?.type ===
+        "edit-selection",
+      key + " should open the selected label",
+    );
+  }
+  for (const guard of [
+    { repeat: true },
+    { shiftKey: true },
+    { ctrlKey: true },
+    { metaKey: true },
+  ]) {
+    expect(
+      resolveGraphEditorShortcut(shortcutEvent({ key: "F2", ...guard })) ===
+        null,
+      "modified or held F2 should not trigger editing",
+    );
+  }
+  for (const key of ["n", "l", "c", "Delete", "Enter", "F2", "ArrowRight"]) {
     for (const guard of [
       { altKey: true },
       { isComposing: true },

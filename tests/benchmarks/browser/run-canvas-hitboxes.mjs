@@ -31,7 +31,7 @@ try {
         setup(builder) {
           if (savedSource !== null) {
             builder.onLoad(
-              { filter: /GraphCanvasHitboxOverlays\.tsx$/ },
+              { filter: /GraphCanvas(?:Node|Edge)Hitboxes\.tsx$/ },
               () => ({
                 contents: savedSource,
                 loader: "tsx",

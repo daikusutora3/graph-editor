@@ -1,6 +1,6 @@
 import { runTask } from "@/tests/fixtures/run-task";
 import { createConfiguredSampleGraph } from "@/tests/fixtures/sample-graph-helper";
-import { edgeBendFromRenderedPointer } from "@/features/graph-editor/canvas/GraphCanvasHitboxOverlays";
+import { edgeBendFromRenderedPointer } from "@/features/graph-editor/canvas/edge-hitbox-geometry";
 import { createStore } from "jotai/vanilla";
 
 import {

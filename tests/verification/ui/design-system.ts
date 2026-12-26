@@ -109,7 +109,8 @@ const allowed: Record<string, string[]> = {
   // The reading recipes themselves.
   "features/content/shared/reading.ts": ["reading-recipe"],
   // Invisible hit targets that sit on top of canvas nodes and edges.
-  "features/graph-editor/canvas/GraphCanvasHitboxOverlays.tsx": ["raw-button"],
+  "features/graph-editor/canvas/GraphCanvasEdgeHitboxes.tsx": ["raw-button"],
+  "features/graph-editor/canvas/GraphCanvasNodeHitboxes.tsx": ["raw-button"],
   // Color swatches are drawn as the color itself, not as a button face.
   "features/graph-editor/canvas/SelectionActionBar.tsx": ["raw-button"],
   // Start cards: the whole card (surface.card) is the button.

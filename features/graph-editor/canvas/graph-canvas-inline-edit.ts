@@ -3,22 +3,6 @@ import type { CSSProperties } from "react";
 import { clamp } from "../core/graph/graph-utils";
 import type { InlineEditTarget } from "./graph-canvas-types";
 
-export function isInlineEditStartShortcut(event: KeyboardEvent) {
-  if (
-    event.repeat ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    event.shiftKey ||
-    event.isComposing ||
-    event.keyCode === 229
-  ) {
-    return false;
-  }
-
-  return event.key === "Enter" || event.key === "F2";
-}
-
 const NODE_LABEL_PADDING = 14;
 
 const CARET_ROOM = 4;

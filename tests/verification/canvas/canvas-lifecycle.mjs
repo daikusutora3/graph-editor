@@ -138,7 +138,7 @@ const { useGraphIOScreenshot } = await import(
   feature("ui/io/graph-io-screenshot.ts")
 );
 const { SelectEdgeHitboxes } = await import(
-  feature("canvas/GraphCanvasHitboxOverlays.tsx")
+  feature("canvas/GraphCanvasEdgeHitboxes.tsx")
 );
 
 function sameDeps(previous, next) {

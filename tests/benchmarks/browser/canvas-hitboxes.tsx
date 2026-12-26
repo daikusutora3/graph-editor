@@ -4,10 +4,8 @@ import { flushSync } from "react-dom";
 import cytoscape from "cytoscape";
 
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
-import {
-  SelectEdgeHitboxes,
-  SelectNodeHitboxes,
-} from "@/features/graph-editor/canvas/GraphCanvasHitboxOverlays";
+import { SelectEdgeHitboxes } from "@/features/graph-editor/canvas/GraphCanvasEdgeHitboxes";
+import { SelectNodeHitboxes } from "@/features/graph-editor/canvas/GraphCanvasNodeHitboxes";
 import type {
   EdgeLabelHitbox,
   NodeHitbox,

@@ -13,6 +13,17 @@ import type { GraphModel } from "../core/graph/model";
 import type { SelectionState } from "../shell/state/editor-state";
 import type { SyncContextSelectionTarget } from "./graph-canvas-types";
 
+export function singleSelectionTarget({
+  nodeIds,
+  edgeIds,
+}: SelectionState): SyncContextSelectionTarget | null {
+  if (nodeIds.length === 1 && edgeIds.length === 0)
+    return { kind: "node", nodeId: nodeIds[0]! };
+  if (edgeIds.length === 1 && nodeIds.length === 0)
+    return { kind: "edge", edgeId: edgeIds[0]! };
+  return null;
+}
+
 export function selectionForTarget(
   target: SyncContextSelectionTarget,
   selection: SelectionState,
@@ -78,10 +89,9 @@ export function resolveSelectionActions(
   const selectedEdges = graph.edges.filter((edge) =>
     selectedEdgeIds.has(edge.id),
   );
-  const canEditNode =
-    selection.nodeIds.length === 1 && selection.edgeIds.length === 0;
-  const canEditEdge =
-    selection.edgeIds.length === 1 && selection.nodeIds.length === 0;
+  const target = singleSelectionTarget(selection);
+  const canEditNode = target?.kind === "node";
+  const canEditEdge = target?.kind === "edge";
   const canReverse =
     graph.settings.directed &&
     selectedEdges.some((edge) => edge.source !== edge.target);
@@ -97,7 +107,7 @@ export function resolveSelectionActions(
     });
   }
 
-  if (canEditNode || canEditEdge) {
+  if (target) {
     actions.push({
       id: "edit",
       icon: Pencil,

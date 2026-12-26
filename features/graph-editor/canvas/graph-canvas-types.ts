@@ -5,6 +5,11 @@ export type {
   RenderedPoint,
 } from "../core/view/types";
 
+export type CanvasPointer = {
+  clientX: number;
+  clientY: number;
+};
+
 export type ContextMenuAnchorRect = {
   height: number;
   left: number;

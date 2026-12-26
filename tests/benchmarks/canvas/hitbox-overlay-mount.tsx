@@ -6,10 +6,8 @@ import type {
   EdgeLabelHitbox,
   NodeHitbox,
 } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
-import {
-  SelectEdgeHitboxes,
-  SelectNodeHitboxes,
-} from "@/features/graph-editor/canvas/GraphCanvasHitboxOverlays";
+import { SelectEdgeHitboxes } from "@/features/graph-editor/canvas/GraphCanvasEdgeHitboxes";
+import { SelectNodeHitboxes } from "@/features/graph-editor/canvas/GraphCanvasNodeHitboxes";
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { argument } from "../cli";
 import { median } from "../statistics";
