@@ -1,3 +1,4 @@
+import { runTask } from "../compute/run-in-slices";
 import { GRAPH_MAX_INPUT_CHARS } from "../core/graph/graph-limits";
 import { edgePairKey } from "../core/graph/edge-constraints";
 import { exportEdgeList } from "./export-edge-list";
@@ -37,10 +38,7 @@ export function exportGraph(
   model: GraphModel,
   format: GraphExportFormat,
 ): string {
-  const task = createGraphExportTask(model, format);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
+  return runTask(createGraphExportTask(model, format));
 }
 
 export function* createGraphExportTask(

@@ -16,7 +16,8 @@ import {
   layoutDag,
   layoutScc,
 } from "@/features/graph-editor/layouts/layout-layered";
-import { layoutForce } from "@/features/graph-editor/layouts/layout-force";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
+import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-force";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";
 
@@ -24,7 +25,7 @@ const currentLayouts = {
   layoutBfs,
   layoutBipartite,
   layoutDag,
-  layoutForce,
+  layoutForce: (model: GraphModel) => runTask(createForceLayoutTask(model)),
   layoutRadial,
   layoutScc,
   layoutTree,

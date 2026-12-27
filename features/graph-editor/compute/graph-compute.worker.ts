@@ -1,3 +1,4 @@
+import { runTaskSlice } from "./run-in-slices";
 import { createManualLayoutTask } from "../layouts/manual-layouts";
 import { createOverlapTask } from "../layouts/resolve-node-overlaps";
 import {
@@ -51,13 +52,9 @@ scope.onmessage = (event) => {
             : createManualLayoutTask(job.model, job.layout, job.rootNodeId);
       const kernels: RustKernelCalls = {};
       while (!cancelled.has(id)) {
-        const step = withRustKernelDiagnostics(kernels, () => {
-          const deadline = performance.now() + 4;
-          let current = task.next();
-          while (!current.done && performance.now() < deadline)
-            current = task.next();
-          return current;
-        });
+        const step = withRustKernelDiagnostics(kernels, () =>
+          runTaskSlice(task),
+        );
         if (step.done) {
           if (!isComputeResult(job.kind, step.value)) {
             if (isComputeResultOutsideCoordinateRange(job.kind, step.value))

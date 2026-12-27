@@ -1,4 +1,4 @@
-import { runTask } from "../../fixtures/run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { readFileSync } from "node:fs";
 
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";

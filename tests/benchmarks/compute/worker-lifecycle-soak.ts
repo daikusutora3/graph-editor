@@ -1,4 +1,4 @@
-import { runTask } from "../../fixtures/run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 /* eslint-disable no-await-in-loop -- Each cycle owns its requests and cleanup before the next low-duty interval. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

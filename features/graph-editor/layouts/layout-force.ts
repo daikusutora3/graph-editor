@@ -19,13 +19,6 @@ import {
 const LAYOUT_TARGET_EDGE_LENGTH = 124;
 export const FORCE_LAYOUT_NODE_LIMIT = 300;
 
-export function layoutForce(model: GraphModel) {
-  const task = createForceLayoutTask(model);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
-}
-
 export function* createForceLayoutTask(
   model: GraphModel,
 ): Generator<void, Record<NodeId, { x: number; y: number }>> {

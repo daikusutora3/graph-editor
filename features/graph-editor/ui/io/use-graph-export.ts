@@ -1,5 +1,6 @@
 "use client";
 
+import { runTaskSlice } from "../../compute/run-in-slices";
 import { useAtomValue, atom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -76,9 +77,7 @@ function useGraphExportResult(
     const advance = () => {
       if (!active) return;
       try {
-        const deadline = performance.now() + 4;
-        let step = task.next();
-        while (!step.done && performance.now() < deadline) step = task.next();
+        const step = runTaskSlice(task);
         if (step.done) {
           setCompleted({ graph, text: step.value, blocked: false });
         } else {

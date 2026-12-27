@@ -1,4 +1,3 @@
-import { resolveNodeOverlaps } from "./resolve-node-overlaps";
 import type { GraphModel, NodeId } from "../core/graph/model";
 import { degreeMap, orderedNodeIds } from "../core/graph/graph-analysis";
 import {
@@ -70,10 +69,7 @@ export function layoutConcentric(model: GraphModel) {
 }
 
 export function layoutLine(model: GraphModel) {
-  return layoutPathIds(orderedNodeIds(model));
-}
-
-function layoutPathIds(nodeIds: NodeId[]) {
+  const nodeIds = orderedNodeIds(model);
   return Object.fromEntries(
     nodeIds.map((nodeId, index) => [
       nodeId,
@@ -83,8 +79,4 @@ function layoutPathIds(nodeIds: NodeId[]) {
       },
     ]),
   ) as Record<NodeId, { x: number; y: number }>;
-}
-
-export function layoutSpread(model: GraphModel) {
-  return resolveNodeOverlaps(model).positions;
 }

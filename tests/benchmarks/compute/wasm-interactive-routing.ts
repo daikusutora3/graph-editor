@@ -1,4 +1,4 @@
-import { runTask } from "../../fixtures/run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";

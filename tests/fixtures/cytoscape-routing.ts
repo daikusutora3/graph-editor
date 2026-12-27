@@ -4,7 +4,7 @@ import {
 } from "../../features/graph-editor/adapters/cytoscape/cytoscape-routing";
 import { refreshCytoscapeGeometry } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import { createRoutingJobTask } from "../../features/graph-editor/compute/routing-interaction";
-import { runTask } from "./run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 
 export function* createCytoscapeRoutingTask(
   ...args: Parameters<typeof prepareCytoscapeRouting>

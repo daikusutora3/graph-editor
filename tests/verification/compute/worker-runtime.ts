@@ -1,4 +1,9 @@
-import { runTask } from "@/tests/fixtures/run-task";
+import {
+  runInSlices,
+  runTask,
+  runTaskSlice,
+  SLICE_MS,
+} from "@/features/graph-editor/compute/run-in-slices";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { computeLayoutInWorker } from "@/features/graph-editor/compute/worker-client";
 import type {
@@ -20,6 +25,31 @@ import { model } from "@/tests/fixtures/worker-model";
 /* eslint-disable unicorn/require-post-message-target-origin -- Web Worker messages do not accept targetOrigin. */
 const { expect, finish } = createVerification("Wasm worker runtime");
 
+{
+  let steps = 0;
+  function* example() {
+    steps++;
+    yield;
+    steps++;
+    return "finished";
+  }
+  const task = example();
+  const first = runTaskSlice(task, performance.now() - SLICE_MS - 1);
+  expect(
+    !first.done && steps === 1,
+    "an expired time slice advances exactly one step",
+  );
+  expect(
+    runTask(task) === "finished" && steps === 2,
+    "synchronous execution resumes the same generator",
+  );
+  const controller = new AbortController();
+  controller.abort();
+  expect(
+    (await runInSlices(example(), controller.signal)) === null && steps === 2,
+    "a cancelled task never starts its next slice",
+  );
+}
 expect(
   (await computeLayoutInWorker(model, "force")) === null,
   "server rendering uses the fallback without a browser Worker",

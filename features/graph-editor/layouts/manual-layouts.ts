@@ -1,19 +1,12 @@
-import {
-  createForceLayoutTask,
-  FORCE_LAYOUT_NODE_LIMIT,
-  layoutForce,
-} from "./layout-force";
+import { runTask } from "../compute/run-in-slices";
+import { createForceLayoutTask, FORCE_LAYOUT_NODE_LIMIT } from "./layout-force";
 import { layoutBfs, layoutRadial, layoutTree } from "./layout-traversal";
 import { layoutBipartite, layoutDag, layoutScc } from "./layout-layered";
-import {
-  layoutConcentric,
-  layoutGrid,
-  layoutLine,
-  layoutSpread,
-} from "./layout-basic";
+import { layoutConcentric, layoutGrid, layoutLine } from "./layout-basic";
+import { resolveNodeOverlaps } from "./resolve-node-overlaps";
 import { createMoveNodesCommand } from "../core/graph/graph-intents";
 import { estimateNodeWidth, NODE_SIZE_PX } from "../core/graph/node-size";
-import type { GraphModel, NodeId } from "../core/graph/model";
+import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import {
   isBipartite,
   isDirectedAcyclic,
@@ -31,7 +24,7 @@ type LayoutRuntimeDefinition = {
   positions: (
     model: GraphModel,
     rootNodeId?: NodeId,
-  ) => Record<NodeId, { x: number; y: number }>;
+  ) => NodePositionMap | Generator<void, NodePositionMap>;
   disabledReason?: (model: GraphModel) => LayoutDisabledReason | null;
 };
 
@@ -47,7 +40,7 @@ export type LayoutDisabledReason =
 const manualLayoutDefinitions = [
   {
     kind: "force",
-    positions: layoutForce,
+    positions: createForceLayoutTask,
     disabledReason: (model) =>
       model.nodes.length > FORCE_LAYOUT_NODE_LIMIT ? "tooLargeGraph" : null,
   },
@@ -105,7 +98,7 @@ const manualLayoutDefinitions = [
   },
   {
     kind: "spread",
-    positions: layoutSpread,
+    positions: (model) => resolveNodeOverlaps(model).positions,
   },
 ] as const satisfies readonly LayoutRuntimeDefinition[];
 
@@ -118,10 +111,7 @@ export function createManualLayoutCommand(
   kind: LayoutKind,
   rootNodeId?: NodeId,
 ) {
-  const task = createManualLayoutTask(model, kind, rootNodeId);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
+  return runTask(createManualLayoutTask(model, kind, rootNodeId));
 }
 
 export function* createManualLayoutTask(
@@ -129,37 +119,24 @@ export function* createManualLayoutTask(
   kind: LayoutKind,
   rootNodeId?: NodeId,
 ): Generator<void, ReturnType<typeof createMoveNodesCommand>> {
-  const after = yield* createLayoutPositionsTask(model, kind, rootNodeId);
+  const runtime = getLayoutRuntime(kind);
+  let positions =
+    runtime.kind === "force"
+      ? yield* runtime.positions(model)
+      : runtime.positions(model, rootNodeId);
 
-  return createMoveNodesCommand(`Apply ${kind} layout`, after);
-}
-
-function* createLayoutPositionsTask(
-  model: GraphModel,
-  kind: LayoutKind,
-  rootNodeId?: NodeId,
-) {
-  const positions =
-    kind === "force"
-      ? yield* createForceLayoutTask(model)
-      : getLayoutRuntime(kind).positions(model, rootNodeId);
-
-  if (kind === "spread") return positions;
-
-  if (
-    kind === "force" &&
-    model.nodes.every((node) => estimateNodeWidth(node.label) <= NODE_SIZE_PX)
-  ) {
-    return positions;
+  // Spread has already resolved overlaps. Force accounts for standard-size nodes.
+  const needsClearance =
+    kind !== "spread" &&
+    (kind !== "force" ||
+      model.nodes.some((node) => estimateNodeWidth(node.label) > NODE_SIZE_PX));
+  if (needsClearance) {
+    const nodes = model.settings.showNodeLabels
+      ? model.nodes
+      : model.nodes.map((node) => ({ ...node, label: "" }));
+    positions = yield* createNodeClearanceTask(positions, nodes);
   }
-
-  return yield* createNodeClearanceTask(
-    positions,
-    model.nodes.map((node) => ({
-      ...node,
-      label: model.settings.showNodeLabels ? node.label : "",
-    })),
-  );
+  return createMoveNodesCommand(`Apply ${kind} layout`, positions);
 }
 
 export function manualLayoutDisabledReasonCode(
@@ -170,10 +147,11 @@ export function manualLayoutDisabledReasonCode(
     return "emptyGraph";
   }
 
-  return getLayoutRuntime(kind).disabledReason?.(model) ?? null;
+  const runtime: LayoutRuntimeDefinition = getLayoutRuntime(kind);
+  return runtime.disabledReason?.(model) ?? null;
 }
 
-function getLayoutRuntime(kind: LayoutKind): LayoutRuntimeDefinition {
+function getLayoutRuntime(kind: LayoutKind) {
   const runtime = manualLayoutDefinitions.find(
     (definition) => definition.kind === kind,
   );

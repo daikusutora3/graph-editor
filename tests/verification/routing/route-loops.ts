@@ -1,4 +1,4 @@
-import { runTask } from "@/tests/fixtures/run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { defaultGraphSettings } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { estimateNodeWidth } from "@/features/graph-editor/core/graph/node-size";

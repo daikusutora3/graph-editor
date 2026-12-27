@@ -1,5 +1,9 @@
+import { runTaskSlice } from "../../compute/run-in-slices";
 import { withMeasuredNodeGeometry } from "../../adapters/browser/node-geometry";
-import { createOverlapTask } from "../../layouts/resolve-node-overlaps";
+import {
+  createOverlapTask,
+  type OverlapResult,
+} from "../../layouts/resolve-node-overlaps";
 import { atom } from "jotai";
 import {
   computeLayoutInWorker,
@@ -14,7 +18,11 @@ import {
   reverseEdgesCommand,
   updateSettingsCommand,
 } from "../../core/graph/graph-intents";
-import type { GraphModel, GraphSettings } from "../../core/graph/model";
+import type {
+  GraphIntent,
+  GraphModel,
+  GraphSettings,
+} from "../../core/graph/model";
 import {
   createManualLayoutCommand,
   createManualLayoutTask,
@@ -113,12 +121,6 @@ export const applyManualLayoutAtom = atom(
           controller.signal.aborted ||
           get(graphAtom) !== graph ||
           get(graphRevisionAtom) !== revision;
-        const task =
-          kind === "spread"
-            ? createOverlapTask(measured)
-            : createManualLayoutTask(measured, kind, rootNodeId);
-        const nextFallbackStep = () =>
-          withRustKernelSuppressed(() => task.next());
         try {
           let computed =
             kind === "spread"
@@ -129,30 +131,26 @@ export const applyManualLayoutAtom = atom(
                   rootNodeId,
                   controller.signal,
                 );
-          if (superseded())
+          if (!computed) {
+            const task: Generator<void, GraphIntent | OverlapResult> =
+              kind === "spread"
+                ? createOverlapTask(measured)
+                : createManualLayoutTask(measured, kind, rootNodeId);
+            while (!superseded()) {
+              const step = withRustKernelSuppressed(() => runTaskSlice(task));
+              if (step.done) {
+                computed = step.value;
+                break;
+              }
+              // eslint-disable-next-line no-await-in-loop
+              await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            }
+          }
+          if (!computed || superseded())
             return {
               status: "rejected" as const,
               message: "Layout superseded",
             };
-          while (!computed) {
-            if (superseded()) {
-              return {
-                status: "rejected" as const,
-                message: "Layout superseded",
-              };
-            }
-            const deadline = performance.now() + 4;
-            let step = nextFallbackStep();
-            while (!step.done && performance.now() < deadline)
-              step = nextFallbackStep();
-            if (step.done) {
-              computed = step.value;
-              break;
-            }
-
-            // eslint-disable-next-line no-await-in-loop
-            await new Promise<void>((resolve) => setTimeout(resolve, 0));
-          }
           if (!("positions" in computed))
             return set(executeCommandAtom, computed);
           const command = set(

@@ -1,4 +1,4 @@
-import { runTask } from "@/tests/fixtures/run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 /* oxlint-disable no-await-in-loop -- Each comparison depends on the global kernel state from the previous step. */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

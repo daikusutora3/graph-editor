@@ -1,4 +1,4 @@
-import { runTask } from "@/tests/fixtures/run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { readFileSync } from "node:fs";
 
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
@@ -12,7 +12,6 @@ import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
   createForceLayoutTask,
-  layoutForce,
   createForceComponentTask,
 } from "@/features/graph-editor/layouts/layout-force";
 import { connectedComponents } from "@/features/graph-editor/core/graph/graph-analysis";
@@ -76,7 +75,7 @@ const originals = graphs.map(([name, graph]) => ({
   name,
   graph,
   input: JSON.stringify(graph),
-  result: layoutForce(graph),
+  result: runTask(createForceLayoutTask(graph)),
 }));
 const clearanceFixtures = graphs.map(([name, graph]) => ({
   name,
@@ -163,7 +162,7 @@ expect(
 let maximumForceDifference = 0;
 let exactForceFixtures = 0;
 for (const { name, graph, input, result } of originals) {
-  const accelerated = layoutForce(graph);
+  const accelerated = runTask(createForceLayoutTask(graph));
   const exact = JSON.stringify(accelerated) === JSON.stringify(result);
   if (exact) exactForceFixtures++;
   const maximumDifference = Math.max(
@@ -183,7 +182,8 @@ for (const { name, graph, input, result } of originals) {
     `${name}: force vertex ordering matches the JavaScript fallback`,
   );
   expect(
-    JSON.stringify(layoutForce(graph)) === JSON.stringify(accelerated),
+    JSON.stringify(runTask(createForceLayoutTask(graph))) ===
+      JSON.stringify(accelerated),
     `${name}: Rust force layout is deterministic`,
   );
   expect(JSON.stringify(graph) === input, `${name}: input is not mutated`);

@@ -1,3 +1,4 @@
+import { runTask } from "../compute/run-in-slices";
 import type { GraphModel, NodePositionMap } from "../core/graph/model";
 import {
   GRAPH_MAX_ABS_COORDINATE,
@@ -14,10 +15,7 @@ export type OverlapResult = {
 };
 
 export function resolveNodeOverlaps(model: GraphModel): OverlapResult {
-  const task = createOverlapTask(model);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
+  return runTask(createOverlapTask(model));
 }
 
 export function* createOverlapTask(

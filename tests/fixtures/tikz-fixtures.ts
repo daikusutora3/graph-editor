@@ -1,4 +1,4 @@
-import { runTask } from "./run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 import { computeEdgeRouting } from "../../features/graph-editor/core/layout/edge-routing";

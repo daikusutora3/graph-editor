@@ -1,4 +1,4 @@
-import { runTask } from "../../fixtures/run-task";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 /* oxlint-disable no-await-in-loop -- Measure one global backend at a time. */
 import { readFileSync } from "node:fs";
 

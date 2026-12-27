@@ -1,5 +1,6 @@
 "use client";
 
+import { SLICE_MS } from "../../compute/run-in-slices";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type LineChunk = { text: string; x: number; width: number };
@@ -74,7 +75,7 @@ export function useExportLineLayout(text: string) {
       let escaped = false;
       const advance = () => {
         if (!active) return;
-        const deadline = performance.now() + 4;
+        const deadline = performance.now() + SLICE_MS;
         do {
           let end = offset;
           do {
