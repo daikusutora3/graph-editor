@@ -28,7 +28,7 @@ export function staleRevision(action: string) {
   );
 }
 
-export type NodeSelector =
+type NodeSelector =
   { id: string; label?: undefined } | { id?: undefined; label: string };
 
 export const nodeSelectorSchema = {

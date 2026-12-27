@@ -16,6 +16,7 @@ import type {
   GraphSettings,
   NodeId,
 } from "../../core/graph/model";
+import type { EdgeRoutes } from "../../core/layout/edge-routing";
 import type { TikzDocument } from "./tikz-document";
 import {
   chooseTikzView,
@@ -27,7 +28,6 @@ import {
   sameShape,
   tikzEdgeShape,
   toCanvasPoint,
-  type EdgeRoutes,
   type EdgeShape,
   type TikzView,
 } from "./tikz-graph";

@@ -1,7 +1,7 @@
 import { MAX_BOW_PX } from "../graph/edge-routing-overrides";
 import {
   type ResolvedEdgeRoutingOptions,
-  type EdgeRoutingMeta,
+  type EdgeRoutes,
   clampCurveDistances,
 } from "./edge-routing-shared";
 import {
@@ -14,7 +14,7 @@ import {
   scoreCurveNodeAndShape,
   scoreCurveLabelOverlap,
 } from "./edge-routing-scoring";
-import type { EdgeId, GraphEdge, GraphNode, NodeId } from "../graph/model";
+import type { GraphEdge, GraphNode, NodeId } from "../graph/model";
 import {
   curveThroughChordOffset,
   singleBowCurve,
@@ -33,7 +33,7 @@ export function* chooseEdgeCurve(
   nodes: GraphNode[],
   nodesById: Map<NodeId, GraphNode>,
   options: ResolvedEdgeRoutingOptions,
-  resolvedMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  resolvedMeta: EdgeRoutes,
 ): Generator<void, EdgeCurveGeometry> {
   if (edge.routing?.bowPx !== undefined)
     return singleBowCurve(edge.routing.bowPx, edge.routing.bowT);

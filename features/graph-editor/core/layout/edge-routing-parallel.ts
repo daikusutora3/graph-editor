@@ -5,6 +5,7 @@ import {
   edgeHasVisibleLabel,
   edgeLabelSize,
   type EdgeRoutingMeta,
+  type EdgeRoutes,
   representativeBow,
   clampCurveDistances,
   orientCanonicalCurve,
@@ -187,7 +188,7 @@ export function duplicateBowSpacing(
 
 export function orderParallelEdges(
   edges: GraphEdge[],
-  previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  previousMeta: EdgeRoutes,
 ) {
   // Groups are built in model order. Stable sorting preserves ties.
   if (edges.length < 2 || !previousMeta.size) return edges;

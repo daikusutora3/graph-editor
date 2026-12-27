@@ -17,7 +17,6 @@ import {
   shownNodeLabel,
   toPaperPoint,
   type EdgeEnd,
-  type EdgeRoutes,
   type EdgeShape,
   type TikzView,
 } from "./tikz-graph";
@@ -25,7 +24,10 @@ import { NODE_RADIUS_CM } from "./tikz-looks";
 import { encodeTikzLabel } from "./tikz-text";
 import { formatNumber } from "./tikz-values";
 import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
-import type { EdgeRoutingMeta } from "../../core/layout/edge-routing";
+import type {
+  EdgeRoutingMeta,
+  EdgeRoutes,
+} from "../../core/layout/edge-routing";
 
 const MAX_SPAN_CM = 12;
 /** TeX cannot calculate with coordinates in the ten thousands. */

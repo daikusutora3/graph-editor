@@ -8,10 +8,10 @@ import {
   GRAPH_MAX_NODES,
 } from "@/features/graph-editor/core/graph/graph-limits";
 import {
-  GRAPH_STORAGE_KEY,
   parseStoredGraph,
   serializeStoredGraphForWrite,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
+import { GRAPH_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/graph-storage-context";
 import {
   graphAtom,
   graphStorageReadyAtom,

@@ -3,7 +3,7 @@ import type { syncCytoscapeElements } from "../../features/graph-editor/adapters
 import { graphModelToCytoscapeElements } from "../../features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import {
   defaultEdgeRoutingMeta,
-  type EdgeRoutingMeta,
+  type EdgeRoutes,
 } from "../../features/graph-editor/core/layout/edge-routing";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 
@@ -30,7 +30,7 @@ export function elementSyncCounts({
 
 export function createCalculationCanvas(
   graph: GraphModel,
-  edgeRoutingMeta?: ReadonlyMap<string, EdgeRoutingMeta>,
+  edgeRoutingMeta?: EdgeRoutes,
 ) {
   const cy = cytoscape({
     headless: true,
@@ -109,7 +109,7 @@ export function createCalculationCanvas(
 
 export function calculationElements(
   graph: GraphModel,
-  edgeRoutingMeta?: ReadonlyMap<string, EdgeRoutingMeta>,
+  edgeRoutingMeta?: EdgeRoutes,
 ) {
   return graphModelToCytoscapeElements(graph, {
     edgeRoutingMeta:

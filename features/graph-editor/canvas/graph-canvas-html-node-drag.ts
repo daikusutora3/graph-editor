@@ -16,7 +16,7 @@ import {
 } from "react";
 import { createMoveNodesCommand } from "../core/graph/graph-intents";
 import type { EdgeId, GraphIntent, NodeId } from "../core/graph/model";
-import type { EdgeRoutingMeta } from "../core/layout/edge-routing";
+import type { EdgeRoutingMeta, EdgeRoutes } from "../core/layout/edge-routing";
 import type { SelectionState } from "../core/view/types";
 import { withCytoscapeBatch } from "../adapters/cytoscape/cytoscape-batch";
 import { isExtraFinger } from "./graph-canvas-zoom-gestures";
@@ -42,7 +42,7 @@ type HtmlNodeDragState = {
 type UseHtmlNodeDragOptions = DragPreviewOptions & {
   cyRef: MutableRefObject<Core | null>;
   draggingNodeIdsRef: MutableRefObject<ReadonlySet<NodeId>>;
-  edgeRoutingMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  edgeRoutingMeta: EdgeRoutes;
   executeCommand: (
     command: GraphIntent,
   ) => import("../shell/state/history-atoms").CommandResult;

@@ -18,7 +18,7 @@ import {
   NODE_SIZE_PX,
 } from "../graph/node-size";
 import { createCurveNodeDistance } from "./edge-route-geometry";
-import type { EdgeRoutingMeta } from "./edge-routing";
+import type { EdgeRoutes } from "./edge-routing-shared";
 
 type Bounds = { x1: number; x2: number; y1: number; y2: number };
 
@@ -48,7 +48,7 @@ function outside(a: Bounds, b: Bounds) {
 
 export function* interactiveRerouteEdgeIdsTask(
   model: GraphModel,
-  previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  previousMeta: EdgeRoutes,
   movedNodeIds: ReadonlySet<NodeId>,
 ): Generator<void, Set<EdgeId> | null> {
   if (previousMeta.size === 0 || movedNodeIds.size === 0) {
@@ -167,7 +167,7 @@ export function* interactiveRerouteEdgeIdsTask(
 function routeCandidate(
   edge: GraphEdge,
   nodesById: Map<NodeId, GraphNode>,
-  previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  previousMeta: EdgeRoutes,
   movedNodeIds: ReadonlySet<NodeId>,
 ): InteractiveRoutingCandidate | null {
   const previous = previousMeta.get(edge.id);

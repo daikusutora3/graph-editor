@@ -1,6 +1,7 @@
 import type {
   RoutingWork,
   EdgeRoutingMeta,
+  EdgeRoutes,
   EdgeRoutingOptions,
 } from "./edge-routing-shared";
 import type { EdgeId, GraphModel } from "../graph/model";
@@ -32,6 +33,7 @@ export {
 } from "./edge-routing-options";
 export {
   type EdgeRoutingMeta,
+  type EdgeRoutes,
   type EdgeRoutingMode,
   type EdgeRoutingOptions,
 } from "./edge-routing-shared";
@@ -43,7 +45,7 @@ type EdgeRoutingTaskState = {
   task: EdgeRoutingTask;
   work: RoutingWork;
   meta: Map<EdgeId, EdgeRoutingMeta>;
-  retainedMeta?: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  retainedMeta?: EdgeRoutes;
   result?: Map<EdgeId, EdgeRoutingMeta>;
   cacheKey: string;
   options: EdgeRoutingOptions;
@@ -52,7 +54,7 @@ type EdgeRoutingTaskState = {
 };
 const routingTaskStates = new WeakMap<EdgeRoutingTask, EdgeRoutingTaskState>();
 const routingContinuations = new WeakMap<
-  ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  EdgeRoutes,
   { state: EdgeRoutingTaskState; pending: ReadonlySet<EdgeId> }
 >();
 
@@ -240,9 +242,7 @@ function* routingTask(
   return result;
 }
 
-export function edgeRoutingProgress(
-  routes: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
-) {
+export function edgeRoutingProgress(routes: EdgeRoutes) {
   const pendingEdgeIds: EdgeId[] = [];
   const unresolvedEdgeIds: EdgeId[] = [];
   for (const [id, route] of routes) {

@@ -26,11 +26,11 @@ import {
   shouldPreventDefaultForGraphEditorShortcut,
   type GraphEditorShortcut,
 } from "../../shell/state/editor-shortcuts";
+import { observeExternalStorage } from "../../adapters/browser/stored-graph";
 import {
   GRAPH_STORAGE_KEY,
-  observeExternalStorage,
-} from "../../adapters/browser/stored-graph";
-import { getGraphStorageContext } from "../../adapters/browser/graph-storage-context";
+  getGraphStorageContext,
+} from "../../adapters/browser/graph-storage-context";
 import {
   deleteSelectionAtom,
   redoAtom,

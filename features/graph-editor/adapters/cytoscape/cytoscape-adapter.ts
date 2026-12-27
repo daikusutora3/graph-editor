@@ -3,6 +3,7 @@ import type { ElementDefinition } from "cytoscape";
 import {
   defaultEdgeRoutingMeta,
   type EdgeRoutingMeta,
+  type EdgeRoutes,
   type EdgeRoutingOptions,
 } from "../../core/layout/edge-routing";
 import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
@@ -41,7 +42,7 @@ type CytoscapeEdgeData = {
 };
 
 export type CytoscapeElementOptions = {
-  edgeRoutingMeta?: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  edgeRoutingMeta?: EdgeRoutes;
   edgeRoutingOptions?: EdgeRoutingOptions;
 };
 

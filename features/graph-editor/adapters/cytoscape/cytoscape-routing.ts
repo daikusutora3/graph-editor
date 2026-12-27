@@ -5,10 +5,11 @@ import type { Core } from "cytoscape";
 import {
   computeEdgeRouting,
   type EdgeRoutingMeta,
+  type EdgeRoutes,
   type EdgeRoutingOptions,
 } from "../../core/layout/edge-routing";
 import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
-import type { EdgeId, GraphModel, NodeId } from "../../core/graph/model";
+import type { GraphModel, NodeId } from "../../core/graph/model";
 
 export function computeCytoscapeEdgeRoutingMeta(
   model: GraphModel,
@@ -26,7 +27,7 @@ export function prepareCytoscapeRouting(
   options: EdgeRoutingOptions = {},
   drag?: {
     movedNodeIds: ReadonlySet<NodeId>;
-    previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+    previousMeta: EdgeRoutes;
   },
 ) {
   const positioned = graphModelWithCytoscapeNodePositions(cy, model);
@@ -48,7 +49,7 @@ export function prepareCytoscapeRouting(
 
 export function applyCytoscapeRoutingMeta(
   cy: Core,
-  edgeRoutingMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  edgeRoutingMeta: EdgeRoutes,
 ) {
   const changed = cy.collection();
   cy.edges().forEach((edge) => {

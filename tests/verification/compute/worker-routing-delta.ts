@@ -4,7 +4,7 @@ import {
   computeRoutingInWorker,
 } from "@/features/graph-editor/compute/worker-client";
 import type { ComputeRequest } from "@/features/graph-editor/compute/worker-protocol";
-import type { EdgeRoutingMeta } from "@/features/graph-editor/core/layout/edge-routing";
+import type { EdgeRoutes } from "@/features/graph-editor/core/layout/edge-routing";
 import {
   restoreRoutingDelta,
   type RoutingDelta,
@@ -40,10 +40,7 @@ await runWorkerCases(
       ...model,
       edges: [...model.edges, { id: "ac", source: "a", target: "c" }],
     };
-    const submit = (
-      baseline: ReadonlyMap<string, EdgeRoutingMeta>,
-      signal?: AbortSignal,
-    ) =>
+    const submit = (baseline: EdgeRoutes, signal?: AbortSignal) =>
       computeRoutingInWorker(
         routingModel,
         { mode: "quality", previousMeta: baseline },

@@ -1,7 +1,7 @@
 import { normalizeEdgeRoutingOverride } from "../graph/edge-routing-overrides";
 import type { EdgeId, GraphEdge, GraphModel } from "../graph/model";
 
-import type { EdgeRoutingMeta } from "./edge-routing";
+import type { EdgeRoutingMeta, EdgeRoutes } from "./edge-routing-shared";
 
 type AutomaticRoute = Pick<GraphEdge, "source" | "target"> & {
   meta: EdgeRoutingMeta;
@@ -38,7 +38,7 @@ export function readPreviousAutomaticRoutingMeta(
 export function updateAutomaticRoutingSnapshot(
   graph: GraphModel,
   previousSnapshot: EdgeRoutingContinuitySnapshot,
-  renderedMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  renderedMeta: EdgeRoutes,
 ): EdgeRoutingContinuitySnapshot {
   const snapshot = new Map<EdgeId, AutomaticRoute>();
 

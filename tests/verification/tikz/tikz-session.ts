@@ -11,7 +11,7 @@ import type {
   GraphIntent,
   GraphModel,
 } from "@/features/graph-editor/core/graph/model";
-import type { EdgeRoutes } from "@/features/graph-editor/io/tikz/tikz-graph";
+import type { EdgeRoutes } from "@/features/graph-editor/core/layout/edge-routing";
 import {
   clearGraphAtom,
   replaceGraphModelAtom,

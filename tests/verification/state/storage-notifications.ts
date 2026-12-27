@@ -2,13 +2,13 @@ import {
   cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
-  GRAPH_STORAGE_KEY,
   observeExternalStorage,
   readStoredGraph,
   scheduleStoredGraphWrite,
   STORAGE_STATE_EVENT,
   uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
+import { GRAPH_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/graph-storage-context";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
 import { createVerification } from "../assertions";

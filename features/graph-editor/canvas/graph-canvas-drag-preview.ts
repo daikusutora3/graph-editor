@@ -5,6 +5,7 @@ import { runTaskSlice } from "../compute/run-in-slices";
 import type { EdgeId, GraphModel, NodeId } from "../core/graph/model";
 import type {
   EdgeRoutingMeta,
+  EdgeRoutes,
   EdgeRoutingOptions,
 } from "../core/layout/edge-routing";
 import {
@@ -13,8 +14,6 @@ import {
 } from "../adapters/cytoscape/cytoscape-routing";
 import { withCytoscapeBatch } from "../adapters/cytoscape/cytoscape-batch";
 import { refreshCytoscapeGeometry } from "../adapters/cytoscape/graph-canvas-geometry-refresh";
-
-type Routes = ReadonlyMap<EdgeId, EdgeRoutingMeta>;
 
 export type DragPreviewOptions = {
   edgeRoutingOptions: EdgeRoutingOptions;
@@ -38,7 +37,7 @@ export function createDragPreview({
   acceptRoutingMeta,
   updateRenderedHitboxes,
 }: DragPreviewOptions) {
-  let baseline: Routes = new Map();
+  let baseline: EdgeRoutes = new Map();
   let movedIds: ReadonlySet<NodeId> = new Set();
   let revision = 0;
   let startedAt = 0;
@@ -66,7 +65,7 @@ export function createDragPreview({
     movedIds = new Set();
   }
 
-  function begin(routes: Routes, nodeIds: ReadonlySet<NodeId>) {
+  function begin(routes: EdgeRoutes, nodeIds: ReadonlySet<NodeId>) {
     baseline = routes;
     movedIds = nodeIds;
     startedAt = 0;

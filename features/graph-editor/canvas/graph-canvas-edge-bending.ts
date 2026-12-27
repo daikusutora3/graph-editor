@@ -8,7 +8,7 @@ import { nudgeEdgeBend } from "../core/layout/edge-route-geometry";
 import type { EdgeBend } from "./edge-hitbox-geometry";
 import type { GraphIntent, GraphModel, EdgeId } from "../core/graph/model";
 import type { CommandResult } from "../shell/state/history-atoms";
-import type { EdgeRoutingMeta } from "../core/layout/edge-routing";
+import type { EdgeRoutes } from "../core/layout/edge-routing";
 
 const BEND_STEP_PX = 48;
 
@@ -20,7 +20,7 @@ export function useCanvasEdgeBending({
 }: {
   cyRef: RefObject<Core | null>;
   edges: GraphModel["edges"];
-  edgeRoutingMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  edgeRoutingMeta: EdgeRoutes;
   executeCommand: (command: GraphIntent) => CommandResult;
 }) {
   const getZoom = useCallback(() => cyRef.current?.zoom() ?? 1, [cyRef]);

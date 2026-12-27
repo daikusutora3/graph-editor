@@ -1,6 +1,6 @@
 import { ContentSection, InlineText } from "../shared/ContentSection";
 import { GuideShortcuts } from "./GuideShortcuts";
-import type { GuideSection } from "./guide-content";
+import type { GuideSection } from "./copy/types";
 import type { Locale } from "@/lib/locale";
 import {
   DrawingExample,

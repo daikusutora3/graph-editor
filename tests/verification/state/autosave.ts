@@ -14,12 +14,12 @@ import {
   cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
-  GRAPH_STORAGE_KEY,
   observeExternalStorage,
   readStoredGraph,
   scheduleStoredGraphWrite,
   uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
+import { GRAPH_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/graph-storage-context";
 import { TIKZ_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/stored-tikz";
 import { createVerification } from "../assertions";
 const { expect, finish } = createVerification("Autosave");

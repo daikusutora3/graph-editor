@@ -9,7 +9,6 @@ import {
   type GraphStorageContext,
 } from "./graph-storage-context";
 
-export { GRAPH_STORAGE_KEY } from "./graph-storage-context";
 export const STORAGE_STATE_EVENT = "graph-editor:storage-state";
 type SaveStatus =
   "saved" | "pending" | "failed" | "conflict" | "unavailable" | "invalid";

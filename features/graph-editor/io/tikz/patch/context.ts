@@ -6,7 +6,7 @@ import type {
   NodeId,
 } from "../../../core/graph/model";
 import type { TikzDifferences, TikzDocument } from "../tikz-document";
-import type { EdgeRoutes } from "../tikz-graph";
+import type { EdgeRoutes } from "../../../core/layout/edge-routing";
 import type { TextEdit } from "../tikz-source";
 import { createNameSource } from "../tikz-write";
 import { StatementTemplates } from "./templates";

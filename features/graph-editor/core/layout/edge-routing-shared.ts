@@ -17,11 +17,13 @@ export type EdgeRoutingMeta = EdgeCurveGeometry & {
   loopStepSizePx?: number;
 };
 
+export type EdgeRoutes = ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+
 export type EdgeRoutingMode = "simple" | "parallel" | "quality";
 
 export type EdgeRoutingOptions = {
   mode?: EdgeRoutingMode;
-  previousMeta?: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  previousMeta?: EdgeRoutes;
   rerouteEdgeIds?: ReadonlySet<EdgeId> | null;
 };
 
@@ -56,9 +58,9 @@ export type ResolvedEdgeRoutingOptions = {
   loopSweepStepDeg: number;
   maxLoopSweepDeg: number;
   nodeClearancePx: number;
-  previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  previousMeta: EdgeRoutes;
 
-  retainedMeta?: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  retainedMeta?: EdgeRoutes;
 
   previousRoute?: EdgeRoutingMeta;
   rerouteEdgeIds: ReadonlySet<EdgeId> | null;
@@ -67,7 +69,7 @@ export type ResolvedEdgeRoutingOptions = {
 };
 export function canonicalPreviousBow(
   edge: GraphEdge,
-  previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  previousMeta: EdgeRoutes,
 ) {
   const bowPx = previousMeta.get(edge.id)?.bowPx ?? 0;
 

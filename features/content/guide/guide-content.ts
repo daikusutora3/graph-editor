@@ -4,8 +4,6 @@ import * as ja from "./copy/ja";
 import * as en from "./copy/en";
 import * as zhHans from "./copy/zh-hans";
 
-export type { GuideSection } from "./copy/types";
-
 export const guideCopy: Record<Locale, GuideCopy> = {
   ja: ja.guide,
   en: en.guide,

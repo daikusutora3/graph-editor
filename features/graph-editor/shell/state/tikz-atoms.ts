@@ -15,7 +15,8 @@ import {
   type TikzDocument,
 } from "../../io/tikz/tikz-document";
 import { rebaseTikzDraft } from "../../io/tikz/tikz-draft";
-import type { EdgeRoutes, EdgeShape } from "../../io/tikz/tikz-graph";
+import type { EdgeRoutes } from "../../core/layout/edge-routing";
+import type { EdgeShape } from "../../io/tikz/tikz-graph";
 import {
   mergeTikzText,
   openTikzText,

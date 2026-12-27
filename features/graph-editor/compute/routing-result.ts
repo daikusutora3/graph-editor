@@ -1,10 +1,10 @@
-import type { EdgeRoutingMeta } from "../core/layout/edge-routing";
+import type { EdgeRoutingMeta, EdgeRoutes } from "../core/layout/edge-routing";
 
 export type RoutingDelta = Map<string, EdgeRoutingMeta | null>;
 
 export function createRoutingDelta(
   result: Map<string, EdgeRoutingMeta>,
-  previous: ReadonlyMap<string, EdgeRoutingMeta>,
+  previous: EdgeRoutes,
 ): RoutingDelta | null {
   const delta: RoutingDelta = new Map();
   let retained = 0;
@@ -17,10 +17,7 @@ export function createRoutingDelta(
   return retained > result.size / 2 ? delta : null;
 }
 
-export function restoreRoutingDelta(
-  delta: RoutingDelta,
-  previous: ReadonlyMap<string, EdgeRoutingMeta>,
-) {
+export function restoreRoutingDelta(delta: RoutingDelta, previous: EdgeRoutes) {
   const result = new Map<string, EdgeRoutingMeta>();
   for (const [id, meta] of delta) {
     const value = meta === null ? previous.get(id) : meta;

@@ -5,7 +5,7 @@ import {
   type TikzDifferences,
   type TikzDocument,
 } from "./tikz-document";
-import type { EdgeRoutes } from "./tikz-graph";
+import type { EdgeRoutes } from "../../core/layout/edge-routing";
 import { PatchContext, type PatchOptions } from "./patch/context";
 import { applyTikzPatch } from "./tikz-patch";
 

@@ -16,7 +16,7 @@ import {
 import { runInSlices, runTaskSlice } from "../compute/run-in-slices";
 import { computeRoutingInWorker } from "../compute/worker-client";
 
-import type { EdgeId, GraphModel } from "../core/graph/model";
+import type { GraphModel } from "../core/graph/model";
 import { withMeasuredNodeGeometry } from "../adapters/browser/node-geometry";
 import { observeCanvasTypography } from "../adapters/browser/canvas-typography";
 import {
@@ -24,7 +24,7 @@ import {
   computeEdgeRouting,
   createEdgeRoutingTask,
   createEdgeRoutingCacheKey,
-  type EdgeRoutingMeta,
+  type EdgeRoutes,
   type EdgeRoutingOptions,
 } from "../core/layout/edge-routing";
 import {
@@ -33,11 +33,9 @@ import {
   updateAutomaticRoutingSnapshot,
 } from "../core/layout/edge-routing-continuity";
 
-type RoutingMeta = ReadonlyMap<EdgeId, EdgeRoutingMeta>;
-
 // A published route map is a snapshot. Selection, zoom and pointer updates can
 // reuse its pending IDs without scanning every edge on each render.
-function routingCache(key: string, meta: RoutingMeta) {
+function routingCache(key: string, meta: EdgeRoutes) {
   return { key, meta, pending: edgeRoutingProgress(meta).pendingEdgeIds };
 }
 
@@ -97,7 +95,7 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
   const cached = hasEdges ? cacheRef.current : noRoutes;
 
   const acceptRoutingMeta = useCallback(
-    (model: GraphModel, meta: RoutingMeta) => {
+    (model: GraphModel, meta: EdgeRoutes) => {
       const key =
         model === graph
           ? cacheKey
@@ -130,7 +128,7 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
         ),
       };
       for (;;) {
-        const meta: RoutingMeta | null =
+        const meta: EdgeRoutes | null =
           // Each round finishes edges that the one before had to leave open.
           // eslint-disable-next-line no-await-in-loop
           (await computeRoutingInWorker(measuredModel, options, signal)) ??

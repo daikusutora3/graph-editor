@@ -6,6 +6,7 @@ import type {
 import type {
   createEdgeRoutingTask,
   EdgeRoutingMeta,
+  EdgeRoutes,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
 
@@ -32,9 +33,7 @@ export function finishTask(task: ReturnType<typeof createEdgeRoutingTask>) {
   if (!step.done) throw new Error("Routing task did not finish");
   return step.value;
 }
-export function canonicalSignature(
-  routes: ReadonlyMap<string, EdgeRoutingMeta>,
-) {
+export function canonicalSignature(routes: EdgeRoutes) {
   return JSON.stringify(
     [...routes].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
@@ -63,7 +62,7 @@ export function routeMeta(bowPx: number): EdgeRoutingMeta {
   };
 }
 
-export function routingSignature(routes: ReadonlyMap<string, EdgeRoutingMeta>) {
+export function routingSignature(routes: EdgeRoutes) {
   return JSON.stringify(
     [...routes].map(([id, route]) => [
       id,

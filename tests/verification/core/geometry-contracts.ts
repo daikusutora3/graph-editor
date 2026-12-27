@@ -47,12 +47,12 @@ import {
   cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
-  GRAPH_STORAGE_KEY,
   parseStoredGraph,
   readStoredGraph,
   scheduleStoredGraphWrite,
   uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
+import { GRAPH_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/graph-storage-context";
 import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { SampleGraphPreview } from "@/features/graph-editor/ui/samples/SampleGraphPreview";
 import { preparePreviewGeometry } from "@/features/graph-editor/ui/samples/preview-geometry";

@@ -1,6 +1,5 @@
 import type { EdgeRoutingMeta } from "../../core/layout/edge-routing";
 import type {
-  EdgeId,
   GraphColor,
   GraphEdge,
   GraphModel,
@@ -20,8 +19,6 @@ import { normalizeLabel } from "./tikz-text";
 
 /** Places a picture on the canvas: its scale and where its origin lies. */
 export type TikzView = { pxPerCm: number; x: number; y: number };
-
-export type EdgeRoutes = ReadonlyMap<EdgeId, EdgeRoutingMeta>;
 
 /** What an edge looks like on the canvas, whichever side it comes from. */
 export type EdgeShape = { bend: CanvasBend | null; loop: CanvasLoop | null };

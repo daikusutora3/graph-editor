@@ -7,12 +7,12 @@ import {
   cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
-  GRAPH_STORAGE_KEY,
   observeExternalStorage,
   readStoredGraph,
   scheduleStoredGraphWrite,
   uninstallStorageFlushListeners,
 } from "../../features/graph-editor/adapters/browser/stored-graph";
+import { GRAPH_STORAGE_KEY } from "../../features/graph-editor/adapters/browser/graph-storage-context";
 import { GraphCanvasProvider } from "../../features/graph-editor/canvas/GraphCanvasProvider";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import { serializeGraphModel } from "../../features/graph-editor/core/graph/graph-json";

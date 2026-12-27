@@ -11,8 +11,8 @@ import {
   type ReactNode,
 } from "react";
 
-import type { EdgeId, GraphModel } from "../core/graph/model";
-import type { EdgeRoutingMeta } from "../core/layout/edge-routing";
+import type { GraphModel } from "../core/graph/model";
+import type { EdgeRoutes } from "../core/layout/edge-routing";
 
 /**
  * Shows a whole graph, or only makes room for what was added out of view, or
@@ -28,7 +28,7 @@ export type CanvasFitRequest = {
 /** A graph on the canvas together with the finished routes of its edges. */
 type RoutedGraph = {
   graph: GraphModel;
-  routes: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+  routes: EdgeRoutes;
 };
 
 import type { GraphCanvasExportOptions } from "../core/view/types";

@@ -8,7 +8,7 @@ import { layoutTree } from "@/features/graph-editor/layouts/layout-traversal";
 import {
   createEdgeRoutingCacheKey,
   computeEdgeRouting,
-  type EdgeRoutingMeta,
+  type EdgeRoutes,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { createVerification } from "../assertions";
 import {
@@ -282,20 +282,14 @@ expect(
   "straightening a hexagon chord must preserve distinct parallel routes",
 );
 
-function relativeOrder(
-  edges: GraphEdge[],
-  routes: ReadonlyMap<string, EdgeRoutingMeta>,
-) {
+function relativeOrder(edges: GraphEdge[], routes: EdgeRoutes) {
   return edges
     .toSorted((a, b) => canonicalBow(a, routes) - canonicalBow(b, routes))
     .map((edge) => edge.id)
     .join(",");
 }
 
-function canonicalBow(
-  edge: GraphEdge,
-  routes: ReadonlyMap<string, EdgeRoutingMeta>,
-) {
+function canonicalBow(edge: GraphEdge, routes: EdgeRoutes) {
   const bowPx = routes.get(edge.id)?.bowPx ?? 0;
   return edge.source <= edge.target ? bowPx : -bowPx;
 }

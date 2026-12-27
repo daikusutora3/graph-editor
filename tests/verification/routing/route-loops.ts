@@ -19,7 +19,7 @@ import {
   createEdgeRoutingTask,
   edgeRoutingProgress,
   computeEdgeRouting,
-  type EdgeRoutingMeta,
+  type EdgeRoutes,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { createVerification } from "../assertions";
 import {
@@ -57,10 +57,7 @@ function verifyLoopGroupGeometry() {
       label,
     })),
   });
-  const assertLabelsSeparate = (
-    graph: GraphModel,
-    routes: ReadonlyMap<string, EdgeRoutingMeta>,
-  ) => {
+  const assertLabelsSeparate = (graph: GraphModel, routes: EdgeRoutes) => {
     for (let i = 0; i < graph.edges.length; i++)
       for (let j = 0; j < i; j++) {
         const a = graph.edges[i]!,

@@ -8,14 +8,14 @@ import {
 import {
   EDGE_PAIR_SCORING_WORK_LIMIT,
   representativeBow,
-  type EdgeRoutingMeta,
+  type EdgeRoutes,
   edgeHasVisibleLabel,
   edgeLabelSize,
   edgeLabelOverlapArea,
   type ResolvedEdgeRoutingOptions,
 } from "./edge-routing-shared";
 
-import type { GraphEdge, GraphNode, EdgeId, NodeId } from "../graph/model";
+import type { GraphEdge, GraphNode, NodeId } from "../graph/model";
 import {
   approximateCurveLength,
   edgeCurveMidpoint,
@@ -100,7 +100,7 @@ export function scoreCurveNodeAndShape(
 function routeForEdge(
   edge: GraphEdge,
   options: ResolvedEdgeRoutingOptions,
-  resolvedMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  resolvedMeta: EdgeRoutes,
 ): EdgeCurveGeometry {
   if (edge.routing?.bowPx !== undefined)
     return singleBowCurve(edge.routing.bowPx, edge.routing.bowT);
@@ -117,7 +117,7 @@ export function scoreCurveLabelOverlap(
   nodesById: Map<NodeId, GraphNode>,
   curve: EdgeCurveGeometry,
   options: ResolvedEdgeRoutingOptions,
-  resolvedMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
+  resolvedMeta: EdgeRoutes,
   includeParallelLabels = false,
 ) {
   if (

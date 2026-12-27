@@ -5,6 +5,7 @@ import type {
   GraphNode,
   NodeId,
 } from "../../core/graph/model";
+import type { EdgeRoutes } from "../../core/layout/edge-routing";
 import {
   edgeEnds,
   fitsDirection,
@@ -20,7 +21,6 @@ import {
   shownNodeLabel,
   tikzEdgeShape,
   toCanvasPoint,
-  type EdgeRoutes,
   type TikzView,
 } from "./tikz-graph";
 import { parseTikz } from "./tikz-parse";
