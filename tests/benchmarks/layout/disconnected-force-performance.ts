@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -12,7 +11,7 @@ import { finishTaskWithSteps } from "../../fixtures/finish-task";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { disconnectedForceFixture } from "../../fixtures/disconnected-force";
-import { argument } from "../cli";
+import { optionalPath } from "../cli";
 import {
   assertSameWork,
   readBaseline,
@@ -29,10 +28,9 @@ type Metric = TaskWork & {
   edgeCount: number;
   medianMs: number;
 };
-const modulePath = argument("--module");
+const modulePath = optionalPath("--module");
 const createTask: typeof createForceLayoutTask = modulePath
-  ? (await import(pathToFileURL(resolve(modulePath)).href))
-      .createForceLayoutTask
+  ? (await import(pathToFileURL(modulePath).href)).createForceLayoutTask
   : createForceLayoutTask;
 const baseline = readBaseline<Metric>();
 await loadTestKernel();

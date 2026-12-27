@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -14,7 +13,7 @@ import {
   manualParallelRoutingFixture,
   parallelRoutingFixture,
 } from "../../fixtures/parallel-routing";
-import { argument } from "../cli";
+import { optionalPath } from "../cli";
 import {
   assertSameWork,
   readBaseline,
@@ -30,11 +29,10 @@ type Metric = TaskWork & {
   medianMs: number;
   medianMaxStepMs: number;
 };
-const modulePath = argument("--module");
+const modulePath = optionalPath("--module");
 const manual = process.argv.includes("--manual");
 const createTask: typeof createEdgeRoutingTask = modulePath
-  ? (await import(pathToFileURL(resolve(modulePath)).href))
-      .createEdgeRoutingTask
+  ? (await import(pathToFileURL(modulePath).href)).createEdgeRoutingTask
   : createEdgeRoutingTask;
 const baseline = readBaseline<Metric>();
 const metrics: Metric[] = [];

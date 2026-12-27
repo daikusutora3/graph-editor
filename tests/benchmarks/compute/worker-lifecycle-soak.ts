@@ -5,7 +5,6 @@ import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import {
   computeLayoutInWorker,
@@ -24,10 +23,12 @@ import {
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
 import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
+import { kernelFile } from "../../fixtures/wasm-kernel";
 import { hashFile, outputSignature } from "../../fixtures/signatures";
 import {
   bounded,
   installRealComputeWorkers,
+  workerFile,
 } from "../../fixtures/real-compute-workers";
 
 const options = parseOptions();
@@ -57,7 +58,7 @@ function moduleSources(folder: string) {
 
 const sourceFiles = [
   "../../../features/graph-editor/compute/worker-client.ts",
-  "../../../features/graph-editor/compute/graph-compute.worker.ts",
+  workerFile,
   "../../../features/graph-editor/compute/wasm-routing.ts",
   "../../../features/graph-editor/compute/routing-result.ts",
   "../../../features/graph-editor/compute/routing-interaction.ts",
@@ -67,7 +68,8 @@ const sourceFiles = [
   "../../fixtures/real-compute-workers.ts",
   "./worker-lifecycle-soak.ts",
   "../../fixtures/signatures.ts",
-  `../../../public${RUST_KERNEL_URL}`,
+  "../../fixtures/wasm-kernel.ts",
+  kernelFile,
 ].map((sourceRelative) => {
   const path = fileURLToPath(new URL(sourceRelative, import.meta.url));
   return {

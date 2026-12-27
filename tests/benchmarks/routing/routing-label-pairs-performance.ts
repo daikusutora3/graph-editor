@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 import {
   withRustKernelDiagnostics,
@@ -10,54 +9,49 @@ import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-
 
 import { kernelFile, loadTestKernel } from "../../fixtures/wasm-kernel";
 import { fileIdentity, outputSignature } from "../../fixtures/signatures";
+import { finishTaskWithSteps } from "../../fixtures/finish-task";
 import { routingFixture } from "../../fixtures/routing-benchmarks";
-import { argument } from "../cli";
-import { saveReport } from "../report";
+import { optionalPath } from "../cli";
+import { runAlternatingPair } from "../measurements";
+import { assertSameWork, saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const PASSES = 15;
 const WARMUPS = 5;
-const modulePath = argument("--module");
+// Use prepare-routing-snapshot-comparison.mjs for comparisons across revisions.
+// Separate checkouts otherwise load independent kernel state and diagnostics.
+const modulePath = optionalPath("--module");
 const createCurrentTask: typeof createEdgeRoutingTask = modulePath
-  ? (await import(pathToFileURL(resolve(modulePath)).href))
-      .createEdgeRoutingTask
+  ? (await import(pathToFileURL(modulePath).href)).createEdgeRoutingTask
   : createEdgeRoutingTask;
-const referencePath = argument("--reference");
+const referencePath = optionalPath("--reference");
 const reference: typeof createEdgeRoutingTask | undefined = referencePath
-  ? (await import(pathToFileURL(resolve(referencePath)).href))
-      .createEdgeRoutingTask
+  ? (await import(pathToFileURL(referencePath).href)).createEdgeRoutingTask
   : undefined;
 await loadTestKernel();
 const provenance = {
   environment: `Bun ${process.versions.bun}; CPU routing tasks with one shared Rust kernel; excludes browser scheduling and paint`,
-  ...(referencePath ? { reference: fileIdentity(resolve(referencePath)) } : {}),
+  ...(referencePath ? { reference: fileIdentity(referencePath) } : {}),
   current: fileIdentity(
-    modulePath
-      ? resolve(modulePath)
-      : fileURLToPath(
-          new URL(
-            "../../../features/graph-editor/core/layout/edge-routing.ts",
-            import.meta.url,
-          ),
-        ),
-  ),
-  scoring: fileIdentity(
-    fileURLToPath(
+    modulePath ??
       new URL(
-        "../../../features/graph-editor/core/layout/edge-routing-scoring.ts",
+        "../../../features/graph-editor/core/layout/edge-routing.ts",
         import.meta.url,
       ),
+  ),
+  scoring: fileIdentity(
+    new URL(
+      "../../../features/graph-editor/core/layout/edge-routing-scoring.ts",
+      import.meta.url,
     ),
   ),
   snapshot: fileIdentity(
-    fileURLToPath(
-      new URL(
-        "../../../features/graph-editor/compute/wasm-routing.ts",
-        import.meta.url,
-      ),
+    new URL(
+      "../../../features/graph-editor/compute/wasm-routing.ts",
+      import.meta.url,
     ),
   ),
-  wasm: fileIdentity(fileURLToPath(kernelFile)),
+  wasm: fileIdentity(kernelFile),
 };
 console.log(JSON.stringify(provenance));
 const results = [];
@@ -79,47 +73,30 @@ for (const [name, nodeCount, edgeCount, labels, parallel, sparse] of [
   const previous: number[] = [];
   let sample;
   for (let pass = 0; pass < PASSES; pass++) {
-    const variants =
-      reference && pass % 2
-        ? ([
-            ["reference", reference],
-            ["current", createCurrentTask],
-          ] as const)
-        : ([
-            ["current", createCurrentTask],
-            ...(reference ? [["reference", reference] as const] : []),
-          ] as const);
-    const samples = [];
-    for (const [variant, createTask] of variants) {
+    const measure = (
+      createTask: typeof createEdgeRoutingTask,
+      times: number[],
+    ) => {
       const kernels: RustKernelCalls = {};
-      let steps = 0;
       const started = performance.now();
-      const routes = withRustKernelDiagnostics(kernels, () => {
-        const task = createTask(graph, { mode: "quality" });
-        let step;
-        do {
-          step = task.next();
-          steps++;
-        } while (!step.done);
-        return [...step.value];
+      const { routes, steps } = withRustKernelDiagnostics(kernels, () => {
+        const completed = finishTaskWithSteps(
+          createTask(graph, { mode: "quality" }),
+        );
+        return { routes: [...completed.value], steps: completed.steps };
       });
       const elapsed = performance.now() - started;
-      const measured = {
-        steps,
-        kernels,
-        signature: outputSignature(routes),
-      };
-      samples.push(measured);
-      sample = measured;
-      if (pass >= WARMUPS)
-        (variant === "current" ? current : previous).push(elapsed);
-    }
-    if (samples.length > 1)
-      assert.deepEqual(
-        samples[0],
-        samples[1],
-        "exact route output, yields and kernel work",
-      );
+      if (pass >= WARMUPS) times.push(elapsed);
+      return { steps, kernels, signature: outputSignature(routes) };
+    };
+    const [actual, expected] = runAlternatingPair(
+      pass,
+      () => measure(createCurrentTask, current),
+      () => reference && measure(reference, previous),
+    );
+    if (expected) assertSameWork(actual, expected);
+    if (sample) assertSameWork(actual, sample);
+    sample = actual;
   }
   assert.equal(
     JSON.stringify(graph),

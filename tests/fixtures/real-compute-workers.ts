@@ -1,10 +1,15 @@
 /* eslint-disable unicorn/require-post-message-target-origin -- Dedicated Workers have no targetOrigin. */
 import { readFile } from "node:fs/promises";
-import { RUST_KERNEL_URL } from "../../features/graph-editor/compute/kernel-asset";
+import { kernelFile } from "./wasm-kernel";
 import type {
   ComputeRequest,
   ComputeResponse,
 } from "../../features/graph-editor/compute/worker-protocol";
+
+export const workerFile = new URL(
+  "../../features/graph-editor/compute/graph-compute.worker.ts",
+  import.meta.url,
+);
 
 export function installRealComputeWorkers() {
   const NativeWorker = globalThis.Worker;
@@ -14,12 +19,6 @@ export function installRealComputeWorkers() {
     addEventListener: events.addEventListener.bind(events),
     removeEventListener: events.removeEventListener.bind(events),
   } as unknown as Window & typeof globalThis;
-  const assetUrl = new URL(`../../public${RUST_KERNEL_URL}`, import.meta.url);
-  const workerUrl = new URL(
-    "../../features/graph-editor/compute/graph-compute.worker.ts",
-    import.meta.url,
-  );
-
   const transports = new Set<Transport>();
   let created = 0;
   let initialized = 0;
@@ -37,7 +36,7 @@ export function installRealComputeWorkers() {
       nativePostMessage(message, ...options);
     };
     let current = { id: 0, nodes: 0 };
-    globalThis.fetch = async () => new Response(await readFile(new URL(${JSON.stringify(assetUrl.href)})));
+    globalThis.fetch = async () => new Response(await readFile(new URL(${JSON.stringify(kernelFile.href)})));
     WebAssembly.instantiate = async (...args) => {
       const result = await originalInstantiate(...args);
       const actual = result.instance.exports;
@@ -52,7 +51,7 @@ export function installRealComputeWorkers() {
       postMessage({ probe: "initialized", bytes: actual.memory.buffer.byteLength });
       return { ...result, instance: { exports } };
     };
-    await import(${JSON.stringify(workerUrl.href)});
+    await import(${JSON.stringify(workerFile.href)});
     const compute = globalThis.onmessage;
     globalThis.onmessage = (event) => {
       if ("id" in event.data) current = { id: event.data.id, nodes: event.data.job.model.nodes.length };
@@ -121,7 +120,7 @@ export function installRealComputeWorkers() {
   }
   globalThis.Worker = Transport as unknown as typeof Worker;
   return {
-    wasmBytes: () => readFile(assetUrl).then((bytes) => bytes.length),
+    wasmBytes: () => readFile(kernelFile).then((bytes) => bytes.length),
     heavyKernelStarted(nodes: number) {
       if (waiting) throw new Error("Already waiting for a heavy kernel");
       return new Promise<void>((resolve) => {

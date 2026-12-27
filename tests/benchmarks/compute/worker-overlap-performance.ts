@@ -1,58 +1,45 @@
 /* oxlint-disable no-await-in-loop -- Every measurement owns the same warm Worker lane until its reply. */
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { computeOverlapsInWorker } from "@/features/graph-editor/compute/worker-client";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { cycleEdges } from "../../fixtures/cycle-graphs";
 import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
+import { kernelFile } from "../../fixtures/wasm-kernel";
 import { fileIdentity } from "../../fixtures/signatures";
 import {
   bounded,
   installRealComputeWorkers,
+  workerFile,
 } from "../../fixtures/real-compute-workers";
-import { argument } from "../cli";
+import { optionalPath } from "../cli";
 import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
-const referencePath = argument("--reference");
+const referencePath = optionalPath("--reference");
 if (!referencePath)
   throw new Error(
     "Supply --reference with a saved original worker-client module; comparing the current module with itself does not measure an improvement.",
   );
-const referenceFile = resolve(referencePath);
 const reference: typeof computeOverlapsInWorker = (
-  await import(pathToFileURL(referenceFile).href)
+  await import(pathToFileURL(referencePath).href)
 ).computeOverlapsInWorker;
-const currentFile = fileURLToPath(
-  new URL(
-    "../../../features/graph-editor/compute/worker-client.ts",
-    import.meta.url,
-  ),
-);
-const workerFile = fileURLToPath(
-  new URL(
-    "../../../features/graph-editor/compute/graph-compute.worker.ts",
-    import.meta.url,
-  ),
-);
-const wasmFile = fileURLToPath(
-  new URL(`../../../public${RUST_KERNEL_URL}`, import.meta.url),
-);
 const provenance = {
   environment: `Bun ${process.versions.bun}; real native Workers, production client/Worker and checked-in Wasm; excludes browser scheduling and paint`,
-  reference: fileIdentity(referenceFile),
-  current: fileIdentity(currentFile),
-  worker: fileIdentity(workerFile),
-  harness: fileIdentity(
-    fileURLToPath(
-      new URL("../../fixtures/real-compute-workers.ts", import.meta.url),
+  reference: fileIdentity(referencePath),
+  current: fileIdentity(
+    new URL(
+      "../../../features/graph-editor/compute/worker-client.ts",
+      import.meta.url,
     ),
   ),
-  wasm: fileIdentity(wasmFile),
+  worker: fileIdentity(workerFile),
+  harness: fileIdentity(
+    new URL("../../fixtures/real-compute-workers.ts", import.meta.url),
+  ),
+  wasm: fileIdentity(kernelFile),
 };
 console.log(JSON.stringify(provenance));
 const runtime = installRealComputeWorkers();

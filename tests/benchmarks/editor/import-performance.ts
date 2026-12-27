@@ -1,5 +1,4 @@
 import { pathToFileURL } from "node:url";
-import { resolve } from "node:path";
 
 import { evaluateGraphInput as currentEvaluate } from "@/features/graph-editor/io/import-graph";
 import type { ImportOptions } from "@/features/graph-editor/io/import-utils";
@@ -13,11 +12,11 @@ import {
   weightedDirectedMatrix,
   largeEdgeList,
 } from "../../fixtures/import-inputs";
-import { argument } from "../cli";
+import { optionalPath } from "../cli";
 
-const reference = argument("--reference");
+const reference = optionalPath("--reference");
 const evaluate: typeof currentEvaluate = reference
-  ? (await import(pathToFileURL(resolve(reference)).href)).evaluateGraphInput
+  ? (await import(pathToFileURL(reference).href)).evaluateGraphInput
   : currentEvaluate;
 const { measure: measureOperation, metrics } = createMeasurements(9, 3);
 

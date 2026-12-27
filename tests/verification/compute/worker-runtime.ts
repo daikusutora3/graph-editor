@@ -19,7 +19,8 @@ import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layo
 import { createManualLayoutCommand } from "@/features/graph-editor/layouts/manual-layouts";
 import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
 import { createVerification } from "@/tests/verification/assertions";
-import { bounded } from "@/tests/fixtures/real-compute-workers";
+import { bounded, workerFile } from "@/tests/fixtures/real-compute-workers";
+import { kernelFile } from "@/tests/fixtures/wasm-kernel";
 import { model } from "@/tests/fixtures/worker-model";
 
 /* eslint-disable unicorn/require-post-message-target-origin -- Web Worker messages do not accept targetOrigin. */
@@ -58,12 +59,6 @@ await verifyRealWorker(false);
 await verifyRealWorker(true);
 await verifyRealWorker("abi");
 async function verifyRealWorker(failFirst: boolean | "abi") {
-  const moduleUrl = new URL(
-    "../../../features/graph-editor/compute/graph-compute.worker.ts",
-    import.meta.url,
-  ).href;
-  const bytesUrl = new URL(`../../../public${RUST_KERNEL_URL}`, import.meta.url)
-    .href;
   const source = `
     import { readFile } from "node:fs/promises";
     let calls = 0;
@@ -73,9 +68,9 @@ async function verifyRealWorker(failFirst: boolean | "abi") {
       await new Promise(resolve => setTimeout(resolve, 30));
       if (${failFirst === true} && calls === 1) return new Response(null, {status: 404});
       if (${failFirst === "abi"}) return new Response(new Uint8Array([0,97,115,109,1,0,0,0]));
-      return new Response(await readFile(new URL(${JSON.stringify(bytesUrl)})));
+      return new Response(await readFile(new URL(${JSON.stringify(kernelFile.href)})));
     };
-    await import(${JSON.stringify(moduleUrl)});
+    await import(${JSON.stringify(workerFile.href)});
     postMessage({ready: true});
   `;
   const worker = new Worker(

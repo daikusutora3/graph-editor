@@ -1,18 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { argument } from "../cli.ts";
+import { argument, optionalPath } from "../cli.ts";
+import { hashFile, sha256 } from "../../fixtures/signatures.ts";
 
 const revision = argument("--reference-revision");
-const output = argument("--output-directory");
-if (!revision || !output)
+const directory = optionalPath("--output-directory");
+if (!revision || !directory)
   throw new Error(
     "Pass --reference-revision <commit> --output-directory <path>",
   );
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const directory = resolve(output);
 const snapshotSource = "features/graph-editor/compute/wasm-routing.ts";
 const sources = process.argv.includes("--all-routing-changes")
   ? [
@@ -79,13 +78,12 @@ await Promise.all(
     if (!result.success) throw new Error(JSON.stringify(result.logs));
   }),
 );
-const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const provenance = {
   referenceRevision,
   sources: sources.map((source, index) => ({
     source,
     referenceSha256: sha256(referenceSources[index]),
-    currentSha256: sha256(readFileSync(resolve(root, source))),
+    currentSha256: hashFile(resolve(root, source)),
   })),
   preparation:
     "Both factory bundles use current source; only the listed reference modules come from the recorded commit. Both externalize one canonical rust-kernel.ts instance.",
