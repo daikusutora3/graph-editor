@@ -14,6 +14,7 @@ import * as currentPatch from "@/features/graph-editor/core/graph/graph-patch";
 import { sha256 } from "../../fixtures/signatures";
 import { upperMedian, upperPercentile } from "../statistics";
 import { argument } from "../cli";
+import { runAlternatingPair } from "../measurements";
 import { printReport } from "../report";
 
 const root = argument("--reference-root");
@@ -96,18 +97,15 @@ for (const [name, count, edgeCount, label, styled] of [
     for (let pass = 0; pass < 45; pass++) {
       const run = (callback: () => unknown, times: number[]) => {
         const start = performance.now();
-        const value = callback();
+        callback();
         const elapsed = performance.now() - start;
         if (pass >= 10) times.push(elapsed);
-        return value;
       };
-      if (pass % 2 === 0) {
-        run(reference, before);
-        run(candidate, after);
-      } else {
-        run(candidate, after);
-        run(reference, before);
-      }
+      runAlternatingPair(
+        pass,
+        () => run(reference, before),
+        () => run(candidate, after),
+      );
     }
     const baselineMedianMs = upperMedian(before),
       candidateMedianMs = upperMedian(after);

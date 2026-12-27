@@ -3,6 +3,27 @@ import type {
   GraphEdge,
   GraphModel,
 } from "@/features/graph-editor/core/graph/model";
+import {
+  defaultEdgeRoutingMeta,
+  type EdgeRoutingMeta,
+} from "@/features/graph-editor/core/layout/edge-routing";
+
+// Keep separate control-point arrays per edge so structuredClone measures the
+// full routing payload, even though every edge starts with the same curve.
+export function previousRoutingMeta(
+  graph: GraphModel,
+): Map<string, EdgeRoutingMeta> {
+  return new Map(
+    graph.edges.map(({ id }) => [
+      id,
+      {
+        ...defaultEdgeRoutingMeta,
+        controlPointDistancesPx: [24, -36],
+        controlPointWeights: [0.33, 0.67],
+      },
+    ]),
+  );
+}
 
 export function routingFixture(
   nodeCount: number,

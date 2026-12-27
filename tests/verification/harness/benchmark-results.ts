@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { createMeasurements } from "../../benchmarks/measurements";
+import {
+  createMeasurements,
+  runAlternatingPair,
+} from "../../benchmarks/measurements";
 import { assertSameWork } from "../../benchmarks/report";
 import {
   compareTimings,
@@ -56,6 +59,17 @@ assert.equal(
 );
 assert.deepEqual(savedGraph, generated);
 assert.notEqual(outputSignature(savedGraph), outputSignature(generated));
+
+const order: string[] = [];
+for (let round = 0; round < 2; round++) {
+  const pair = runAlternatingPair(
+    round,
+    () => order.push("baseline"),
+    () => order.push("candidate"),
+  );
+  assert.deepEqual(pair, round === 0 ? [1, 2] : [4, 3]);
+}
+assert.deepEqual(order, ["baseline", "candidate", "candidate", "baseline"]);
 
 const { measure, measureSliced, metrics } = createMeasurements(2, 1);
 const calls: string[] = [];

@@ -16,6 +16,7 @@ import {
 } from "../../fixtures/hitbox-reconciliation-reference";
 import { withDocumentNodeOrder } from "../../fixtures/cycle-graphs";
 import { hitboxBenchmarkCases } from "../../fixtures/canvas-rendering";
+import { runAlternatingPair } from "../measurements";
 import { printReport } from "../report";
 import { upperMedian } from "../statistics";
 
@@ -48,8 +49,9 @@ for (const {
       oldEdges = reconcileEdgeLabelHitboxes(oldEdges, snapshot.edges!);
       return { nodes: oldNodes, edges: oldEdges };
     };
+    const readNew = () => newReader.read(graph, true);
     readOld();
-    newReader.read(graph, true);
+    readNew();
     const oldTotal: number[] = [],
       newTotal: number[] = [];
     const oldRead: number[] = [],
@@ -77,43 +79,35 @@ for (const {
     };
     try {
       for (let iteration = 0; iteration < iterations; iteration++) {
-        let before, after;
-        const runOld = () => {
+        const measure = <T>(
+          cy: Core,
+          read: () => T,
+          reads: number[],
+          totals: number[],
+        ) => {
           const start = performance.now();
-          prepare(reference.cy, iteration);
+          prepare(cy, iteration);
           const readStart = performance.now();
-          before = readOld();
+          const result = read();
           const end = performance.now();
           if (iteration >= warmup) {
-            oldRead.push(end - readStart);
-            oldTotal.push(end - start);
+            reads.push(end - readStart);
+            totals.push(end - start);
           }
+          return result;
         };
-        const runNew = () => {
-          const start = performance.now();
-          prepare(optimized.cy, iteration);
-          const readStart = performance.now();
-          after = newReader.read(graph, true);
-          const end = performance.now();
-          if (iteration >= warmup) {
-            newRead.push(end - readStart);
-            newTotal.push(end - start);
-          }
-        };
-        if (iteration % 2) {
-          runNew();
-          runOld();
-        } else {
-          runOld();
-          runNew();
-        }
+        const [before, after] = runAlternatingPair(
+          iteration,
+          () => measure(reference.cy, readOld, oldRead, oldTotal),
+          () => measure(optimized.cy, readNew, newRead, newTotal),
+        );
         assert.deepEqual(
           after,
           before,
           "geometry and order match the previous pipeline",
         );
         if (movedNodeCount) {
-          assert.equal(after!.nodes[0]!.x, iteration % 2 ? 24 : -24);
+          assert.equal(after.nodes[0]!.x, iteration % 2 ? 24 : -24);
         }
       }
       results.push({

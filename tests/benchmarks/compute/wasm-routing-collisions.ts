@@ -6,6 +6,7 @@ import {
 
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { collisionFixture } from "../../fixtures/routing-collisions";
+import { runAlternatingPair } from "../measurements";
 import { median } from "../statistics";
 
 await loadTestKernel();
@@ -29,25 +30,17 @@ for (const dense of [true, false]) {
       }
       const previousTimes: number[] = [],
         newTimes: number[] = [];
+      const measure = (times: number[]) => {
+        const start = performance.now();
+        for (let index = 0; index < repeats; index++) consumed += run();
+        times.push((performance.now() - start) / repeats);
+      };
       for (let batch = 0; batch < 9; batch++) {
-        const previous = () =>
-          withRustKernelSuppressed(() => {
-            const start = performance.now();
-            for (let index = 0; index < repeats; index++) consumed += run();
-            previousTimes.push((performance.now() - start) / repeats);
-          });
-        const current = () => {
-          const start = performance.now();
-          for (let index = 0; index < repeats; index++) consumed += run();
-          newTimes.push((performance.now() - start) / repeats);
-        };
-        if (batch % 2) {
-          current();
-          previous();
-        } else {
-          previous();
-          current();
-        }
+        runAlternatingPair(
+          batch,
+          () => withRustKernelSuppressed(() => measure(previousTimes)),
+          () => measure(newTimes),
+        );
       }
       const previousMs = median(previousTimes);
       const currentMs = median(newTimes);

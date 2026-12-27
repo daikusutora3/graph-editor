@@ -4,7 +4,8 @@ import { restoreRoutingInteractionNodes } from "@/features/graph-editor/compute/
 import type { ComputeJob } from "@/features/graph-editor/compute/worker-protocol";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
-import { defaultEdgeRoutingMeta } from "@/features/graph-editor/core/layout/edge-routing";
+import { previousRoutingMeta } from "../../fixtures/routing-benchmarks";
+import { runAlternatingPair } from "../measurements";
 import { printReport } from "../report";
 import { upperMedian } from "../statistics";
 
@@ -21,44 +22,33 @@ for (const [nodeCount, edgeCount, movedCount] of [
   [1000, 5000, 1],
   [1000, 5000, 128],
   [1000, 5000, 1000],
-]) {
+] as const) {
   const graph: GraphModel = {
     ...createEmptyGraphModel(),
-    nodes: Array.from({ length: nodeCount! }, (_, order) => ({
+    nodes: Array.from({ length: nodeCount }, (_, order) => ({
       id: `n${order}`,
       label: order % 4 === 0 ? `Long node label ${order}` : `${order}`,
       order,
       x: (order % 32) * 96,
       y: Math.floor(order / 32) * 96,
     })),
-    edges: Array.from({ length: edgeCount! }, (_, index) => ({
+    edges: Array.from({ length: edgeCount }, (_, index) => ({
       id: `e${index}`,
-      source: `n${index % nodeCount!}`,
-      target: `n${(index + 1) % nodeCount!}`,
+      source: `n${index % nodeCount}`,
+      target: `n${(index + 1) % nodeCount}`,
       weight: `${index % 10}`,
     })),
   };
   const movedNodeIds = new Set(
     graph.nodes.slice(0, movedCount).map((node) => node.id),
   );
-  const previousMeta = new Map(
-    graph.edges.map((edge) => [
-      edge.id,
-      {
-        ...defaultEdgeRoutingMeta,
-        controlPointDistancesPx: [24, -36],
-        controlPointWeights: [0.33, 0.67],
-      },
-    ]),
-  );
+  const previousMeta = previousRoutingMeta(graph);
   const fullPrepare: number[] = [],
     compactPrepare: number[] = [],
     fullClone: number[] = [],
     compactClone: number[] = [],
     fullTotal: number[] = [],
     compactTotal: number[] = [];
-  let full!: { job: BenchmarkJob; restored: GraphModel["nodes"] };
-  let compact!: { job: BenchmarkJob; restored: GraphModel["nodes"] };
   const measure = (isCompact: boolean, round: number) => {
     const start = performance.now();
 
@@ -109,26 +99,24 @@ for (const [nodeCount, edgeCount, movedCount] of [
     return { job: transported, restored };
   };
   for (let round = 0; round < 60; round++) {
-    if (round % 2) {
-      compact = measure(true, round);
-      full = measure(false, round);
-    } else {
-      full = measure(false, round);
-      compact = measure(true, round);
-    }
+    const [full, compact] = runAlternatingPair(
+      round,
+      () => measure(false, round),
+      () => measure(true, round),
+    );
     assert.deepEqual(compact.job.model, full.job.model);
     assert.deepEqual(compact.job.options, full.job.options);
     assert.deepEqual(compact.restored, full.restored);
     assert.deepEqual(
-      compact.job.interaction!.movedNodeIds,
-      full.job.interaction!.movedNodeIds,
+      compact.job.interaction.movedNodeIds,
+      full.job.interaction.movedNodeIds,
     );
   }
   results.push({
     nodeCount,
     edgeCount,
     movedCount,
-    fullInteractionNodes: nodeCount! + movedCount!,
+    fullInteractionNodes: nodeCount + movedCount,
     compactInteractionNodes: movedCount,
     fullPrepareMedianMs: upperMedian(fullPrepare),
     compactPrepareMedianMs: upperMedian(compactPrepare),

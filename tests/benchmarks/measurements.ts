@@ -10,6 +10,17 @@ type Timing = {
   signature: string;
 };
 
+// Alternate which side runs first without swapping the returned results.
+export function runAlternatingPair<A, B>(
+  iteration: number,
+  baseline: () => A,
+  candidate: () => B,
+): [A, B] {
+  if (iteration % 2 === 0) return [baseline(), candidate()];
+  const after = candidate();
+  return [baseline(), after];
+}
+
 export function timeOperation<T>(
   run: () => T,
   iterations: number,
