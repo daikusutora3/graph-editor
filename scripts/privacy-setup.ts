@@ -1,11 +1,23 @@
-import { spawnSync } from "node:child_process";
-import { isPublicCommitEmail } from "./privacy-check-core";
+import {
+  isPublicCommitEmail,
+  normalizePrivacyValues,
+} from "./privacy-check-core";
+import { git, readLocalConfig } from "./privacy-git";
 
-function git(args: string[], required = true) {
-  const result = spawnSync("git", args, { encoding: "utf8" });
-  if (required && result.status !== 0)
-    throw new Error("Git configuration failed");
+function currentIdentity(key: "user.email" | "user.name") {
+  // Include inherited values before installing repository-local overrides.
+  const result = git(["config", key], { allowFailure: true });
   return result.status === 0 ? result.stdout.trim() : "";
+}
+
+function addMissingValues(key: string, values: string[]) {
+  const existing = new Set(
+    readLocalConfig(key).map((value) => value.toLowerCase()),
+  );
+  for (const value of normalizePrivacyValues(values)) {
+    if (!existing.has(value.toLowerCase()))
+      git(["config", "--local", "--add", key, value]);
+  }
 }
 
 try {
@@ -19,8 +31,8 @@ try {
     }
     options.set(args[index], args[index + 1]);
   }
-  const previousEmail = git(["config", "user.email"], false);
-  const previousName = git(["config", "user.name"], false);
+  const previousEmail = currentIdentity("user.email");
+  const previousName = currentIdentity("user.name");
   const email = options.get("--email") ?? previousEmail;
   if (!isPublicCommitEmail(email)) {
     throw new Error(
@@ -34,30 +46,11 @@ try {
       "Provide a public account alias using --name; no configuration was changed",
     );
   }
-  const blocked = git(
-    ["config", "--local", "--get-all", "privacy.blockedPattern"],
-    false,
-  ).split("\n");
-  for (const value of [
-    previousEmail && !isPublicCommitEmail(previousEmail) ? previousEmail : "",
+  addMissingValues("privacy.blockedPattern", [
+    isPublicCommitEmail(previousEmail) ? "" : previousEmail,
     /\s/.test(previousName) && previousName !== name ? previousName : "",
-  ]) {
-    if (
-      value &&
-      !blocked.some(
-        (existing) => existing.toLowerCase() === value.toLowerCase(),
-      )
-    ) {
-      git(["config", "--local", "--add", "privacy.blockedPattern", value]);
-    }
-  }
-  const allowed = git(
-    ["config", "--local", "--get-all", "privacy.allowedEmail"],
-    false,
-  ).split("\n");
-  if (!allowed.some((value) => value.toLowerCase() === email.toLowerCase())) {
-    git(["config", "--local", "--add", "privacy.allowedEmail", email]);
-  }
+  ]);
+  addMissingValues("privacy.allowedEmail", [email]);
   git(["config", "--local", "user.useConfigOnly", "true"]);
   git(["config", "--local", "user.name", name]);
   git(["config", "--local", "user.email", email]);

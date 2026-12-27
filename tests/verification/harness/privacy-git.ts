@@ -88,6 +88,7 @@ function rejected(result: ReturnType<typeof guard>, reason: string) {
     "scripts/toolchain.mjs",
     "scripts/privacy-check.ts",
     "scripts/privacy-check-core.ts",
+    "scripts/privacy-git.ts",
     "scripts/privacy-setup.ts",
     ".githooks/pre-commit",
     ".githooks/commit-msg",
@@ -100,11 +101,8 @@ function rejected(result: ReturnType<typeof guard>, reason: string) {
   }
   git(cwd, ["config", "user.name", "Private Fixture"]);
   git(cwd, ["config", "user.email", privateEmail]);
-  const setup = command(cwd, "bun", [
-    "scripts/privacy-setup.ts",
-    "--email",
-    safeEmail,
-  ]);
+  const setupArgs = ["scripts/privacy-setup.ts", "--email", safeEmail];
+  const setup = command(cwd, "bun", setupArgs);
   expect(
     setup.status === 0,
     "setup should replace a private local identity with an explicit public identity",
@@ -125,14 +123,16 @@ function rejected(result: ReturnType<typeof guard>, reason: string) {
     git(cwd, ["config", "--local", "core.hooksPath"]) === ".githooks",
     "setup should install the maintained hooks",
   );
+  git(cwd, ["config", "user.email", privateEmail.toUpperCase()]);
+  git(cwd, ["config", "user.name", "PRIVATE FIXTURE"]);
+  const repeated = command(cwd, "bun", setupArgs);
   expect(
-    git(cwd, [
-      "config",
-      "--local",
-      "--get-all",
-      "privacy.blockedPattern",
-    ]).includes(privateEmail),
-    "setup should keep previous private values only in local configuration",
+    repeated.status === 0 &&
+      git(cwd, ["config", "--local", "--get-all", "privacy.allowedEmail"]) ===
+        safeEmail &&
+      git(cwd, ["config", "--local", "--get-all", "privacy.blockedPattern"]) ===
+        [privateEmail, "Private Fixture"].join("\n"),
+    "repeated setup preserves local values without case-insensitive duplicates",
   );
   writeFileSync(join(cwd, "public.txt"), "public\n");
   git(cwd, ["add", "public.txt"]);

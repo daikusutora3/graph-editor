@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import {
@@ -7,12 +6,11 @@ import {
   isAllowedEmail,
   isPublicCommitEmail,
   isZeroOid,
-  normalizePrivacyValues,
   parsePushUpdates,
   type PrivacyFinding,
 } from "./privacy-check-core";
+import { git, readLocalConfig } from "./privacy-git";
 
-const MAX_BUFFER = 64 * 1024 * 1024;
 let blockedPatterns: string[] = [];
 let allowedEmails: string[] = [];
 let ci = false;
@@ -64,29 +62,6 @@ try {
     "Privacy check could not complete; inspect Git configuration and repository access locally. No private error details were printed.",
   );
   process.exit(1);
-}
-
-function git(arguments_: string[], options?: { allowFailure?: boolean }) {
-  const result = spawnSync("git", arguments_, {
-    encoding: "utf8",
-    maxBuffer: MAX_BUFFER,
-  });
-
-  if (result.status !== 0 && !options?.allowFailure) {
-    throw new Error("Git command failed");
-  }
-
-  return result;
-}
-
-function readLocalConfig(key: string) {
-  const result = git(["config", "--local", "--get-all", key], {
-    allowFailure: true,
-  });
-
-  return result.status === 0
-    ? normalizePrivacyValues(result.stdout.split("\n"))
-    : [];
 }
 
 function emailAllowed(email: string) {
