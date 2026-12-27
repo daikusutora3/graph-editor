@@ -31,6 +31,7 @@ async function verify(viewport: ViewportSize) {
   const page = await context.newPage();
   const errors = collectPageErrors(page);
   const panel = page.locator('[data-editor-panel="png"]');
+  const openPng = page.getByRole("button", { name: "PNG image", exact: true });
   const image = panel.getByRole("img", { name: "Preview of the PNG export" });
   const count = () =>
     page.evaluate(() =>
@@ -111,14 +112,27 @@ async function verify(viewport: ViewportSize) {
       });
     }
 
-    async function expectZoomRefresh(zoom: number, message?: string) {
+    async function expectOneRefresh(
+      change: () => Promise<void>,
+      message?: string,
+    ) {
       const url = await image.getAttribute("src");
       const exportsBefore = await count();
-      const hash = await imageHash();
-      await changeZoom(zoom);
+      await change();
       await waitFresh(url);
-      assert.equal(await count(), exportsBefore + 1);
+      assert.equal(await count(), exportsBefore + 1, message);
+    }
+
+    async function expectZoomRefresh(zoom: number, message?: string) {
+      const hash = await imageHash();
+      await expectOneRefresh(() => changeZoom(zoom));
       assert.notEqual(await imageHash(), hash, message);
+    }
+
+    async function selectOption(name: string, exact = false) {
+      const previous = await image.getAttribute("src");
+      await panel.getByRole("radio", { name, exact }).click();
+      await waitFresh(previous);
     }
 
     async function expectPanReuse(message: string) {
@@ -149,33 +163,31 @@ async function verify(viewport: ViewportSize) {
         readPreviewImageBytes: (url: string) => blobs.get(url)!.arrayBuffer(),
       });
     });
-    await page.getByRole("button", { name: "PNG image", exact: true }).click();
+    await openPng.click();
     await waitFresh(null);
     const fullUrl = await image.getAttribute("src");
     const fullHash = await imageHash();
     assert.equal(await count(), 1, "opening full PNG creates one preview");
-    for (const zoom of [0.2, 0.5, 1, 1.5]) {
-      await changeZoom(zoom);
+    async function expectFullReuse(exportsBefore: number, message: string) {
       await page.waitForTimeout(350);
-      assert.equal(await count(), 1, "full PNG does not depend on zoom");
+      assert.equal(await count(), exportsBefore, message);
       assert.equal(await image.getAttribute("src"), fullUrl);
     }
+
+    for (const zoom of [0.2, 0.5, 1, 1.5]) {
+      await changeZoom(zoom);
+      await expectFullReuse(1, "full PNG does not depend on zoom");
+    }
     await changePan();
-    await page.waitForTimeout(350);
-    assert.equal(await count(), 1, "full PNG does not depend on pan");
-    assert.equal(await image.getAttribute("src"), fullUrl);
+    await expectFullReuse(1, "full PNG does not depend on pan");
 
     if (viewport.width > 768) {
       await page.getByRole("button", { name: "Zoom out", exact: true }).click();
 
       await panel.waitFor({ state: "detached" });
-      await page
-        .getByRole("button", { name: "PNG image", exact: true })
-        .click();
+      await openPng.click();
       await image.waitFor();
-      await page.waitForTimeout(350);
-      assert.equal(await count(), 1);
-      assert.equal(await image.getAttribute("src"), fullUrl);
+      await expectFullReuse(1, "zooming out and reopening reuses the full PNG");
     }
     assert.equal(await savedPngHash(), fullHash);
     assert.equal(await count(), 2, "saving still exports the current graph");
@@ -183,25 +195,19 @@ async function verify(viewport: ViewportSize) {
     await panel.getByRole("button", { name: "Close", exact: true }).click();
     await panel.waitFor({ state: "detached" });
     await changeZoom(0.2);
-    await page.getByRole("button", { name: "PNG image", exact: true }).click();
+    await openPng.click();
     await image.waitFor();
-    await page.waitForTimeout(350);
-    assert.equal(await count(), 2, "reopening full PNG after zoom reuses it");
-    assert.equal(await image.getAttribute("src"), fullUrl);
+    await expectFullReuse(2, "reopening full PNG after zoom reuses it");
 
     await panel.getByText("More options", { exact: true }).click();
     await panel
       .getByRole("radio", { name: "Image size: Current zoom" })
       .click();
     await waitFresh(fullUrl);
-    let previous = await image.getAttribute("src");
-    let previousCount = await count();
     const width = await image.evaluate(
       (element) => (element as HTMLImageElement).naturalWidth,
     );
-    await changeZoom(0.4);
-    await waitFresh(previous);
-    assert.equal(await count(), previousCount + 1);
+    await expectOneRefresh(() => changeZoom(0.4));
     assert.ok(
       (await image.evaluate(
         (element) => (element as HTMLImageElement).naturalWidth,
@@ -218,11 +224,7 @@ async function verify(viewport: ViewportSize) {
       "natural PNG preview matches the saved PNG after fractional zoom",
     );
     await expectPanReuse("natural PNG ignores pan");
-    previous = await image.getAttribute("src");
-    await panel
-      .getByRole("radio", { name: "Image size: Fixed canvas" })
-      .click();
-    await waitFresh(previous);
+    await selectOption("Image size: Fixed canvas");
     await expectZoomRefresh(0.6);
     assert.deepEqual(
       await image.evaluate((element) => ({
@@ -237,9 +239,7 @@ async function verify(viewport: ViewportSize) {
     );
     await expectPanReuse("fixed canvas ignores pan");
 
-    previous = await image.getAttribute("src");
-    await panel.getByRole("radio", { name: "Scope: Viewport" }).click();
-    await waitFresh(previous);
+    await selectOption("Scope: Viewport");
     await expectZoomRefresh(0.3);
 
     await expectZoomRefresh(
@@ -247,12 +247,8 @@ async function verify(viewport: ViewportSize) {
       "viewport PNG follows zoom changes within the same rounded percentage",
     );
 
-    previous = await image.getAttribute("src");
-    previousCount = await count();
     const beforePanHash = await imageHash();
-    await changePan();
-    await waitFresh(previous);
-    assert.equal(await count(), previousCount + 1);
+    await expectOneRefresh(changePan);
     const pannedHash = await imageHash();
     assert.notEqual(pannedHash, beforePanHash, "viewport PNG follows pan");
     assert.equal(
@@ -261,24 +257,16 @@ async function verify(viewport: ViewportSize) {
       "the viewport preview matches the saved PNG after panning",
     );
     await page.waitForTimeout(350);
-    previous = await image.getAttribute("src");
-    previousCount = await count();
-    await page.setViewportSize({
-      width: viewport.width + 20,
-      height: viewport.height,
-    });
-    await waitFresh(previous);
-    assert.equal(
-      await count(),
-      previousCount + 1,
+    const resized = { width: viewport.width + 20, height: viewport.height };
+    await expectOneRefresh(
+      () => page.setViewportSize(resized),
       "viewport PNG follows resize",
     );
 
     const display = await context.newCDPSession(page);
     const changeDisplayScale = async (deviceScaleFactor: number) => {
       await display.send("Emulation.setDeviceMetricsOverride", {
-        width: viewport.width + 20,
-        height: viewport.height,
+        ...resized,
         deviceScaleFactor,
         mobile: false,
       });
@@ -288,19 +276,15 @@ async function verify(viewport: ViewportSize) {
         ).signalDisplayDensityChange(),
       );
     };
-    previous = await image.getAttribute("src");
-    await panel
-      .getByRole("radio", { name: "Scope: Full", exact: true })
-      .click();
-    await waitFresh(previous);
-    previous = await image.getAttribute("src");
-    previousCount = await count();
+    await selectOption("Scope: Full", true);
+    const fixedUrl = await image.getAttribute("src");
+    const fixedCount = await count();
     const beforeDisplayScaleFullHash = await imageHash();
     await changeDisplayScale(2);
     await page.waitForTimeout(350);
     assert.equal(await page.evaluate(() => devicePixelRatio), 2);
-    assert.equal(await count(), previousCount, "fixed-size full ignores DPR");
-    assert.equal(await image.getAttribute("src"), previous);
+    assert.equal(await count(), fixedCount, "fixed-size full ignores DPR");
+    assert.equal(await image.getAttribute("src"), fixedUrl);
     assert.equal(
       await savedPngHash(),
       beforeDisplayScaleFullHash,
@@ -315,15 +299,9 @@ async function verify(viewport: ViewportSize) {
       "Image size: Fixed canvas",
       "Scope: Viewport",
     ]) {
-      previous = await image.getAttribute("src");
-      await panel.getByRole("radio", { name }).click();
-      await waitFresh(previous);
-      previous = await image.getAttribute("src");
-      previousCount = await count();
+      await selectOption(name);
       const beforeDprHash = await imageHash();
-      await changeDisplayScale(2);
-      await waitFresh(previous);
-      assert.equal(await count(), previousCount + 1);
+      await expectOneRefresh(() => changeDisplayScale(2));
       const afterDprHash = await imageHash();
       assert.notEqual(afterDprHash, beforeDprHash, `${name} follows DPR`);
       assert.equal(
@@ -332,26 +310,19 @@ async function verify(viewport: ViewportSize) {
         `${name} preview matches the saved PNG at a different display density`,
       );
       await page.waitForTimeout(350);
-      previous = await image.getAttribute("src");
-      previousCount = await count();
-      await changeDisplayScale(1);
-      await waitFresh(previous);
-      assert.equal(await count(), previousCount + 1);
+      await expectOneRefresh(() => changeDisplayScale(1));
     }
-    previous = await image.getAttribute("src");
-    previousCount = await count();
+
+    const lastUrl = await image.getAttribute("src");
+    const lastCount = await count();
     await panel.getByRole("button", { name: "Close", exact: true }).click();
     await panel.waitFor({ state: "detached" });
     await changeDisplayScale(2);
     await page.waitForTimeout(350);
-    assert.equal(
-      await count(),
-      previousCount,
-      "hidden preview does not export",
-    );
-    await page.getByRole("button", { name: "PNG image", exact: true }).click();
-    await waitFresh(previous);
-    assert.equal(await count(), previousCount + 1);
+    assert.equal(await count(), lastCount, "hidden preview does not export");
+    await openPng.click();
+    await waitFresh(lastUrl);
+    assert.equal(await count(), lastCount + 1);
     assert.deepEqual(errors, []);
     console.log(
       `PNG preview zoom, pan, resize, DPR, reopening and exact download passed: ${viewport.width}px`,
