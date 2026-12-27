@@ -32,9 +32,8 @@ import {
   type TikzView,
 } from "./tikz-graph";
 import { parseTikz } from "./tikz-parse";
-import { definitionEdit } from "./tikz-patch";
+import { withDefinitions } from "./patch/finish";
 import type { TikzEdge, TikzNode, TikzPicture } from "./tikz-picture";
-import { applyEdits } from "./tikz-source";
 import { normalizeLabel } from "./tikz-text";
 
 type TikzMerge = {
@@ -71,8 +70,7 @@ export function mergeTikzText(
 ): { picture: TikzPicture; merge: TikzMerge | null } {
   let picture = parseTikz(text);
   if (picture.problems.length > 0) return { picture, merge: null };
-  const definitions = definitionEdit(picture);
-  if (definitions) picture = parseTikz(applyEdits(text, [definitions]));
+  picture = withDefinitions(picture);
 
   const isNew = isNewPicture(document.picture, picture);
   const base: TikzDocument = isNew

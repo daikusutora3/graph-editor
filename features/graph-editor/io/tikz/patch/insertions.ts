@@ -1,7 +1,7 @@
-import type { GraphEdge } from "../../../core/graph/model";
-import { lineEnd } from "../tikz-source";
+import type { GraphEdge, NodeId, EdgeId } from "../../../core/graph/model";
+import { indentAt, lineEnd } from "../tikz-source";
 import type { PatchContext } from "./context";
-import { nodeStatement, edgeStatement, indentAt } from "./format";
+import { nodeStatement, edgeStatement } from "./format";
 
 type Insertion = {
   /** The statement it follows; -1 stands for the start of the body. */
@@ -11,22 +11,25 @@ type Insertion = {
   apart: boolean;
 };
 
-export type NewElement = Insertion & { id: string };
+type NewElement = Insertion & { kind: "nodes" | "edges"; id: string };
 
 /** The last statement that an edge's two nodes are or will be written in. */
-export function definitionOf(ctx: PatchContext, { source, target }: GraphEdge) {
+export function definitionOf(
+  ctx: PatchContext,
+  { source, target }: GraphEdge,
+  lastNode: number,
+) {
   const { lostNodes } = ctx.differences;
-  return Math.max(
-    ...[source, target].map((id) => {
-      const index = ctx.pictureIndexes.get(id);
-      return index === undefined || lostNodes.has(index)
-        ? lastStatementWith(ctx, "nodes")
-        : ctx.picture.nodes[index]!.statement;
-    }),
-  );
+  const statement = (id: NodeId) => {
+    const index = ctx.pictureIndexes.get(id);
+    return index === undefined || lostNodes.has(index)
+      ? lastNode
+      : ctx.picture.nodes[index]!.statement;
+  };
+  return Math.max(statement(source), statement(target));
 }
 
-function lastStatementWith(ctx: PatchContext, kind: "nodes" | "edges") {
+export function lastStatementWith(ctx: PatchContext, kind: "nodes" | "edges") {
   const { lostNodes, lostEdges } = ctx.differences;
   return ctx.picture.statements.findLastIndex(
     (statement) =>
@@ -36,42 +39,60 @@ function lastStatementWith(ctx: PatchContext, kind: "nodes" | "edges") {
   );
 }
 
-export function insertElements(ctx: PatchContext) {
+export function insertElements(ctx: PatchContext, lastNode: number) {
   const { newNodes, newEdges } = ctx.differences;
   const { statements } = ctx.picture;
-  const lastNode = lastStatementWith(ctx, "nodes");
   const lastEdge = lastStatementWith(ctx, "edges");
+  const nodeFrame = statements[lastNode]?.frame ?? ctx.picture.frame;
 
   const nodes = newNodes.map((node): NewElement => {
     const name = ctx.names.get(node.id)!;
-    const frame = statements[lastNode]?.frame ?? ctx.picture.frame;
     return {
       after: lastNode,
-      text: nodeStatement(ctx, node, name, frame),
+      text: nodeStatement(ctx, node, name, nodeFrame),
+      kind: "nodes",
       id: node.id,
       apart: false,
     };
   });
   const edges = newEdges.map((edge): NewElement => {
-    const after = Math.max(lastEdge, definitionOf(ctx, edge));
+    const after = Math.max(lastEdge, definitionOf(ctx, edge, lastNode));
     const frame = statements[after]?.frame ?? ctx.picture.frame;
     return {
       after,
       text: edgeStatement(ctx, edge, frame),
+      kind: "edges",
       id: edge.id,
       apart: lastEdge < 0,
     };
   });
-  writeInsertions(ctx, [...nodes, ...edges]);
-  return { nodes, edges };
+  const inserted = writeInsertions(ctx, [...nodes, ...edges]);
+  // Follow the same insertion order for the IDs as for the text.
+  const nodeIds: NodeId[] = [];
+  const edgeIds: EdgeId[] = [];
+  const append = (after: number) => {
+    for (const item of inserted.get(after) ?? [])
+      (item.kind === "nodes" ? nodeIds : edgeIds).push(item.id);
+  };
+  append(-1);
+  statements.forEach((statement, index) => {
+    for (const node of statement.nodes)
+      if (!ctx.differences.lostNodes.has(node))
+        nodeIds.push(ctx.document.nodeIds[node]!);
+    for (const edge of statement.edges)
+      if (!ctx.differences.lostEdges.has(edge))
+        edgeIds.push(ctx.document.edgeIds[edge]!);
+    append(index);
+  });
+  return { nodeIds, edgeIds };
 }
 
-export function writeInsertions(
+export function writeInsertions<T extends Insertion>(
   ctx: PatchContext,
-  insertions: readonly Insertion[],
+  insertions: readonly T[],
 ) {
   const { text, picture } = ctx;
-  const byPlace = new Map<number, Insertion[]>();
+  const byPlace = new Map<number, T[]>();
   for (const insertion of insertions) {
     const group = byPlace.get(insertion.after);
     if (group) group.push(insertion);
@@ -83,21 +104,33 @@ export function writeInsertions(
       writeAtStart(ctx, group);
       continue;
     }
-    const indent = indentAt(ctx, statement.start);
+    const indent = indentAt(text, statement.start);
     const stop = lineEnd(text, statement.end);
     const rest = text.slice(statement.end, stop);
     const isLast = /^\s*(?:%.*)?$/.test(rest);
     const at = isLast ? stop : statement.end;
-    const lines = group.map(({ text: line, apart }, index) => {
-      const isApart = apart && !group[index - 1]?.apart;
-      return `${isApart ? "\n" : ""}\n${indent}${line}`;
-    });
+    const lines = insertionLines(group, indent, true);
     ctx.edits.push({
       start: at,
       end: at,
-      text: `${lines.join("")}${isLast ? "" : `\n${indent}`}`,
+      text: `${lines}${isLast ? "" : `\n${indent}`}`,
     });
   }
+  return byPlace;
+}
+
+function insertionLines(
+  group: readonly Insertion[],
+  indent: string,
+  separateFirst: boolean,
+) {
+  return group
+    .map(({ text: line, apart }, index) => {
+      const isApart =
+        apart && (index > 0 ? !group[index - 1]!.apart : separateFirst);
+      return `${isApart ? "\n" : ""}\n${indent}${line}`;
+    })
+    .join("");
 }
 
 /** Puts the first statements after the definitions of the body. */
@@ -107,17 +140,14 @@ function writeAtStart(ctx: PatchContext, group: readonly Insertion[]) {
   const at =
     definitionsEnd === null ? body.start : lineEnd(text, definitionsEnd);
   const indent = begin
-    ? `${indentAt(ctx, begin.start)}  `
-    : indentAt(ctx, body.start);
-  const lines = group.map(({ text: line, apart }, index) => {
-    const isApart = apart && index > 0 && !group[index - 1]!.apart;
-    return `${isApart ? "\n" : ""}\n${indent}${line}`;
-  });
+    ? `${indentAt(text, begin.start)}  `
+    : indentAt(text, body.start);
+  const lines = insertionLines(group, indent, false);
   const isClosing = begin !== null && /^\s*\\end/.test(text.slice(at));
   const isInline = isClosing && !text.slice(at).startsWith("\n");
   ctx.edits.push({
     start: at,
     end: at,
-    text: `${definitionsEnd === null ? "" : "\n"}${lines.join("")}${isInline ? "\n" : ""}`,
+    text: `${definitionsEnd === null ? "" : "\n"}${lines}${isInline ? "\n" : ""}`,
   });
 }

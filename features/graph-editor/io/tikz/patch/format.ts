@@ -17,7 +17,7 @@ import {
   type EdgeEnd,
 } from "../tikz-graph";
 import type { TikzNodeSource } from "../tikz-picture";
-import { lineStart, type SourceRange } from "../tikz-source";
+import type { SourceRange } from "../tikz-source";
 import {
   decodeTikzLabel,
   encodeTikzLabel,
@@ -162,10 +162,6 @@ export function edgeStatement(
     kind === "edge" ? `edge${shape}` : shape ? `to${shape}` : "--";
   const label = shownEdgeLabel(edge, ctx.model.settings.weighted);
   return `\\${command}${options} (${nameOf(ctx, edge.source)}) ${connector}${labelNode(ctx, label)} (${nameOf(ctx, edge.target)});`;
-}
-
-export function indentAt(ctx: PatchContext, index: number) {
-  return /^[ \t]*/.exec(ctx.text.slice(lineStart(ctx.text, index), index))![0];
 }
 
 /** Whether the label comes from a `label=…` key instead of the node text. */

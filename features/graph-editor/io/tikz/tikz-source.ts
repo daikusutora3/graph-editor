@@ -43,6 +43,10 @@ export function lineStart(text: string, index: number) {
   return text.lastIndexOf("\n", index - 1) + 1;
 }
 
+export function indentAt(text: string, index: number) {
+  return /^[ \t]*/.exec(text.slice(lineStart(text, index), index))![0];
+}
+
 export function lineEnd(text: string, index: number, end = text.length) {
   const newline = text.indexOf("\n", index);
   return newline < 0 || newline > end ? end : newline;

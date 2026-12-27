@@ -1,7 +1,13 @@
 import type { EdgeId, NodeId } from "../../../core/graph/model";
 import type { TikzDocument } from "../tikz-document";
 import { parseTikz } from "../tikz-parse";
-import { applyEdits, lineEnd, lineStart, type TextEdit } from "../tikz-source";
+import {
+  applyEdits,
+  indentAt,
+  lineEnd,
+  lineStart,
+  type TextEdit,
+} from "../tikz-source";
 import { definitionLines } from "../tikz-write";
 import type { PatchContext } from "./context";
 
@@ -10,15 +16,9 @@ export function finish(
   nodeIds: NodeId[],
   edgeIds: EdgeId[],
 ): TikzDocument | null {
-  let text = applyEdits(ctx.text, ctx.edits);
-  let picture = parseTikz(text);
-  const definitions = definitionEdit(picture);
-  if (definitions) {
-    text = applyEdits(text, [definitions]);
-    picture = parseTikz(text);
-  }
-  const cleaned = withoutUnusedColors(ctx, text);
-  if (cleaned !== text) picture = parseTikz(cleaned);
+  let picture = withDefinitions(parseTikz(applyEdits(ctx.text, ctx.edits)));
+  const cleaned = withoutUnusedColors(ctx, picture.text);
+  if (cleaned !== picture.text) picture = parseTikz(cleaned);
   return picture.problems.length > 0 ||
     picture.nodes.length !== nodeIds.length ||
     picture.edges.length !== edgeIds.length
@@ -55,9 +55,12 @@ function withoutUnusedDefinition(text: string, name: string) {
 }
 
 /** Defines the `ge …` styles and colors that a text uses but lacks. */
-export function definitionEdit(
-  picture: TikzDocument["picture"],
-): TextEdit | null {
+export function withDefinitions(picture: TikzDocument["picture"]) {
+  const edit = definitionEdit(picture);
+  return edit ? parseTikz(applyEdits(picture.text, [edit])) : picture;
+}
+
+function definitionEdit(picture: TikzDocument["picture"]): TextEdit | null {
   const { text, body, begin, definitionsEnd, styles, colors, missing } =
     picture;
   const lines = definitionLines(
@@ -69,15 +72,13 @@ export function definitionEdit(
     definitionsEnd === null ? body.start : lineEnd(text, definitionsEnd);
   if (!begin && definitionsEnd === null)
     return { start: at, end: at, text: `${lines.join("\n")}\n` };
-  const indentOf = (index: number) =>
-    /^[ \t]*/.exec(text.slice(lineStart(text, index), index))![0];
   const next = picture.statements[0];
   const indent =
     definitionsEnd !== null
-      ? indentOf(definitionsEnd)
+      ? indentAt(text, definitionsEnd)
       : next && lineStart(text, next.start) > body.start
-        ? indentOf(next.start)
-        : `${indentOf(begin!.start)}  `;
+        ? indentAt(text, next.start)
+        : `${indentAt(text, begin!.start)}  `;
   return {
     start: at,
     end: at,

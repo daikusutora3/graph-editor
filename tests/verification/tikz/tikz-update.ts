@@ -627,6 +627,35 @@ for (const [title, text, change, lines] of CHANGES) {
 }
 
 {
+  // Edges can be written in a different order from the edit that added them.
+  const pair = createTikzPair();
+  pair.type(String.raw`\begin{tikzpicture}
+  \node (a) at (0,0) {a};
+  \node (b) at (1,0) {b};
+  \draw (a) -- (b); % retained
+  \node (c) at (2,0) {c};
+  \node (d) at (3,0) {d};
+\end{tikzpicture}`);
+  const original = pair.document.edgeIds[0];
+  pair.draw(
+    all(
+      addNode("e", at(4, 0)),
+      addEdge("c", "e"),
+      addEdge("a", "c"),
+      addEdge("b", "d"),
+      addEdge("d", "e"),
+    )(pair.graph),
+  );
+  expect(
+    pair.document.edgeIds.join() ===
+      [original, "new a c", "new c e", "new b d", "new d e"].join() &&
+      pair.differences.isEmpty &&
+      pair.text.includes("% retained"),
+    `IDs must follow the text at each insertion point:\n${pair.text}`,
+  );
+}
+
+{
   // Text of the editor itself is written anew for another layout.
   const pair = createTikzPair();
   const place = (graph: GraphModel, step: number) => ({

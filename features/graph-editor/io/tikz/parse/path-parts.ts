@@ -1,5 +1,5 @@
 import type { TikzPoint } from "../tikz-coordinates";
-import { findClosing, skipTrivia, trimRange, wordEnd } from "../tikz-source";
+import { skipTrivia, trimRange, wordEnd } from "../tikz-source";
 import type { Source, Scope, PathPoint, NodeText, Connector } from "./types";
 import type { ParseContext } from "./context";
 import { pointEnd } from "./syntax";
@@ -75,16 +75,8 @@ export function readConnector(
   const result = connector(word, stop);
   const bracket = skipTrivia(text, stop, end);
   if (text[bracket] !== "[") return result;
-  const close = findClosing(text, bracket + 1, "]", end);
-  if (close < 0) {
-    ctx.diagnostics.failAt(
-      source,
-      "unclosed",
-      { start: bracket, end: bracket + 1 },
-      "[",
-    );
-    return "failed";
-  }
+  const close = ctx.requiredClosing(source, bracket, "]", end);
+  if (close < 0) return "failed";
   result.lists.push(ctx.readList(source, bracket + 1, close));
   return result;
 }
@@ -150,29 +142,13 @@ export function readNodeText(
     const next = skipTrivia(text, index, end);
     const character = text[next];
     if (character === "[") {
-      const close = findClosing(text, next + 1, "]", end);
-      if (close < 0) {
-        ctx.diagnostics.failAt(
-          source,
-          "unclosed",
-          { start: next, end: next + 1 },
-          "[",
-        );
-        return null;
-      }
+      const close = ctx.requiredClosing(source, next, "]", end);
+      if (close < 0) return null;
       node.lists.push(ctx.readList(source, next + 1, close));
       index = close + 1;
     } else if (character === "(") {
-      const close = findClosing(text, next + 1, ")", end);
-      if (close < 0) {
-        ctx.diagnostics.failAt(
-          source,
-          "unclosed",
-          { start: next, end: next + 1 },
-          "(",
-        );
-        return null;
-      }
+      const close = ctx.requiredClosing(source, next, ")", end);
+      if (close < 0) return null;
       node.name = trimRange(text, { start: next + 1, end: close });
       index = close + 1;
     } else if (/^at(?![a-zA-Z])/.test(text.slice(next, next + 3))) {
@@ -191,16 +167,8 @@ export function readNodeText(
       node.position = { start: open, end: close };
       index = close;
     } else if (character === "{" && !coordinate) {
-      const close = findClosing(text, next + 1, "}", end);
-      if (close < 0) {
-        ctx.diagnostics.failAt(
-          source,
-          "unclosed",
-          { start: next, end: next + 1 },
-          "{",
-        );
-        return null;
-      }
+      const close = ctx.requiredClosing(source, next, "}", end);
+      if (close < 0) return null;
       node.content = { start: next + 1, end: close };
       node.range.end = close + 1;
       return node;

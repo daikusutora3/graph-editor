@@ -128,16 +128,8 @@ export function readPath(
       return finish(index + 1);
     }
     if (character === "[") {
-      const close = findClosing(text, index + 1, "]", end);
-      if (close < 0) {
-        ctx.diagnostics.failAt(
-          source,
-          "unclosed",
-          { start: index, end: index + 1 },
-          "[",
-        );
-        return end;
-      }
+      const close = ctx.requiredClosing(source, index, "]", end);
+      if (close < 0) return end;
       lists.push(ctx.readList(source, index + 1, close));
       index = previousEnd = close + 1;
       continue;

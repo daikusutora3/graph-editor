@@ -1,16 +1,19 @@
 import { fitsDirection } from "../tikz-graph";
 import type { TikzEdge, TikzStatement } from "../tikz-picture";
-import type { SourceRange } from "../tikz-source";
+import { indentAt, type SourceRange } from "../tikz-source";
 import type { PatchContext } from "./context";
 import { optionsOf, optionText } from "./options";
 import { finish } from "./finish";
-import { refersTo, shadowedNodes } from "./names";
-import { formatPaperPoint, indentAt, isInOptions } from "./format";
+import { refersTo } from "./names";
+import { formatPaperPoint, isInOptions } from "./format";
 import { definitionOf, writeInsertions } from "./insertions";
 import { removeStatements } from "./removals";
 
 /** Statements whose parts cannot change on their own as they are written. */
-export function statementsToSplit(ctx: PatchContext) {
+export function statementsToSplit(
+  ctx: PatchContext,
+  shadowed: ReadonlySet<number>,
+) {
   const { nodes, edges, lostNodes, lostEdges } = ctx.differences;
   const { directed } = ctx.model.settings;
   const { statements } = ctx.picture;
@@ -60,7 +63,7 @@ export function statementsToSplit(ctx: PatchContext) {
     if (statement.nodes.some(nodeNeeds) || statement.edges.some(edgeNeeds))
       split.add(index);
   });
-  for (const index of shadowedNodes(ctx)) {
+  for (const index of shadowed) {
     const { statement } = ctx.picture.nodes[index]!;
     if (statements[statement]!.expansion !== null) split.add(statement);
   }
@@ -69,7 +72,7 @@ export function statementsToSplit(ctx: PatchContext) {
 
 export function splitStatement(ctx: PatchContext, index: number) {
   const statement = ctx.picture.statements[index]!;
-  const indent = indentAt(ctx, statement.start);
+  const indent = indentAt(ctx.text, statement.start);
   const lines =
     statement.expansion !== null
       ? statement.expansion
@@ -136,12 +139,12 @@ function singleStatements(ctx: PatchContext, statement: TikzStatement) {
 }
 
 /** Edges move behind the nodes they now lead to, which TikZ must know. */
-export function statementsToMove(ctx: PatchContext) {
+export function statementsToMove(ctx: PatchContext, lastNode: number) {
   const moves = new Map<number, number>();
   for (const [index, { ends }] of ctx.differences.edges) {
     if (!ends) continue;
     const edge = ctx.edgesById.get(ctx.document.edgeIds[index]!)!;
-    const after = definitionOf(ctx, edge);
+    const after = definitionOf(ctx, edge, lastNode);
     const { statement } = ctx.picture.edges[index]!;
     if (after > statement) moves.set(statement, after);
   }
@@ -154,18 +157,16 @@ export function moveStatements(
 ) {
   const { statements } = ctx.picture;
   const { nodeIds, edgeIds } = ctx.document;
-  const moved = [...moves].map(([index, after]) => ({
-    after,
-    statement: statements[index]!,
-  }));
-  writeInsertions(
-    ctx,
-    moved.map(({ after, statement: { start, end } }) => ({
+  const moved = [...moves].map(([index, after]) => {
+    const statement = statements[index]!;
+    return {
       after,
-      text: ctx.text.slice(start, end),
+      statement,
+      text: ctx.text.slice(statement.start, statement.end),
       apart: false,
-    })),
-  );
+    };
+  });
+  const inserted = writeInsertions(ctx, moved);
   removeStatements(
     ctx,
     moved.map(({ statement }) => statement),
@@ -175,9 +176,7 @@ export function moveStatements(
       ? []
       : [
           statement,
-          ...moved
-            .filter(({ after }) => after === index)
-            .map(({ statement: next }) => next),
+          ...(inserted.get(index) ?? []).map((item) => item.statement),
         ],
   );
   return finish(

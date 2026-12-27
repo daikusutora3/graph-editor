@@ -5,12 +5,7 @@ import {
 import { BASE_FRAME } from "./tikz-coordinates";
 import { mixedArrowEdges } from "./tikz-graph";
 import type { TikzNode, TikzPicture } from "./tikz-picture";
-import {
-  findClosing,
-  lineEnd,
-  skipTrivia,
-  type SourceRange,
-} from "./tikz-source";
+import { lineEnd, skipTrivia, type SourceRange } from "./tikz-source";
 import type { Source, Scope } from "./parse/types";
 import { ParseContext } from "./parse/context";
 import { findCommand } from "./parse/syntax";
@@ -34,10 +29,8 @@ export function parseTikz(text: string): TikzPicture {
   if (begin) {
     const bracket = skipTrivia(text, index);
     if (text[bracket] === "[") {
-      const close = findClosing(text, bracket + 1, "]");
-      if (close < 0)
-        ctx.diagnostics.fail("unclosed", bracket, bracket + 1, "[");
-      else {
+      const close = ctx.requiredClosing(source, bracket, "]", text.length);
+      if (close >= 0) {
         options = { start: bracket + 1, end: close };
         ctx.applyScopeOptions(source, options, scope);
         index = close + 1;

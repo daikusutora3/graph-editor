@@ -44,23 +44,28 @@ export function applyFrame({ matrix }: TikzFrame, point: TikzPoint): TikzPoint {
   };
 }
 
+export const radians = (degrees: number) => (degrees * Math.PI) / 180;
+export const degrees = (angle: number) => (angle * 180) / Math.PI;
+
+function direction(angle: number) {
+  const value = radians(angle);
+  return { cos: Math.cos(value), sin: Math.sin(value) };
+}
+
 /** The direction on paper of an angle written inside the frame. */
 export function angleOnPaper({ matrix }: TikzFrame, angle: number) {
   const [a, b, c, d] = matrix;
-  const cos = Math.cos((angle * Math.PI) / 180);
-  const sin = Math.sin((angle * Math.PI) / 180);
-  return (Math.atan2(b * cos + d * sin, a * cos + c * sin) * 180) / Math.PI;
+  const { cos, sin } = direction(angle);
+  return degrees(Math.atan2(b * cos + d * sin, a * cos + c * sin));
 }
 
 /** The angle to write inside the frame for a direction on paper. */
 export function angleInFrame({ matrix }: TikzFrame, angle: number) {
   const [a, b, c, d] = matrix;
-  const cos = Math.cos((angle * Math.PI) / 180);
-  const sin = Math.sin((angle * Math.PI) / 180);
+  const { cos, sin } = direction(angle);
   const side = isMirrored({ matrix }) ? -1 : 1;
-  return (
-    (Math.atan2(side * (a * sin - b * cos), side * (d * cos - c * sin)) * 180) /
-    Math.PI
+  return degrees(
+    Math.atan2(side * (a * sin - b * cos), side * (d * cos - c * sin)),
   );
 }
 
@@ -160,8 +165,7 @@ export function readPosition(
   const first = radii[0];
   const second = radii[1] ?? first;
   if (angle === null || !first || !second || radii.length > 2) return null;
-  const cos = Math.cos((angle * Math.PI) / 180);
-  const sin = Math.sin((angle * Math.PI) / 180);
+  const { cos, sin } = direction(angle);
   if (first.hasUnit) return { x: first.value * cos, y: second.value * sin };
   return {
     x: first.value * cos * xVector.x + second.value * sin * yVector.x,
@@ -219,10 +223,8 @@ const withoutParentheses = (source: string) =>
 
 const shiftBy = ({ x, y }: TikzPoint): Matrix => [1, 0, 0, 1, x, y];
 
-function turnBy(degrees: number): Matrix {
-  const angle = (degrees * Math.PI) / 180;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
+function turnBy(angle: number): Matrix {
+  const { cos, sin } = direction(angle);
   return [cos, sin, -sin, cos, 0, 0];
 }
 

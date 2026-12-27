@@ -12,7 +12,12 @@ import type {
   TikzNode,
   TikzStatement,
 } from "../tikz-picture";
-import { readOptions, type SourceRange, type TikzOption } from "../tikz-source";
+import {
+  findClosing,
+  readOptions,
+  type SourceRange,
+  type TikzOption,
+} from "../tikz-source";
 import { ParseDiagnostics } from "./diagnostics";
 import type { Source, Scope, NamedPoint } from "./types";
 
@@ -73,6 +78,24 @@ export class ParseContext {
       ...statement,
     });
     return this.statements.length - 1;
+  }
+
+  /** Report missing delimiters at the opening token, or its enclosing loop. */
+  requiredClosing(
+    source: Source,
+    open: number,
+    delimiter: "]" | "}" | ")",
+    end: number,
+  ) {
+    const close = findClosing(source.text, open + 1, delimiter, end);
+    if (close < 0)
+      this.diagnostics.failAt(
+        source,
+        "unclosed",
+        { start: open, end: open + 1 },
+        source.text[open],
+      );
+    return close;
   }
 
   readList(source: Source, start: number, end: number): OptionList {

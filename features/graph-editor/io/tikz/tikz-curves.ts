@@ -3,7 +3,10 @@ import {
   angleInFrame,
   angleOnPaper,
   isMirrored,
+  degrees,
+  radians,
   type TikzFrame,
+  type TikzPoint as Point,
 } from "./tikz-coordinates";
 import { formatNumber } from "./tikz-values";
 
@@ -19,8 +22,6 @@ const MAX_LOOP_SWEEP = 180;
 /** A bend with one control point, measured like the routes of the canvas. */
 export type CanvasBend = { bowPx: number; weight: number };
 export type CanvasLoop = { directionDeg: number; sweepDeg: number };
-
-type Point = { x: number; y: number };
 
 /** How a TikZ `to` leaves and enters; angles from the chord, left positive. */
 export type TikzTangents = {
@@ -44,16 +45,27 @@ const DEFAULT_TIKZ_TANGENTS: TikzTangents = {
   relative: false,
 };
 
-const radians = (degrees: number) => (degrees * Math.PI) / 180;
-const degrees = (angle: number) => (angle * 180) / Math.PI;
-
 /** Folds an angle into (-180, 180]. */
 function signedAngle(angle: number) {
-  const folded = ((angle % 360) + 360) % 360;
+  const folded = positiveAngle(angle);
   return folded > 180 ? folded - 360 : folded;
 }
 
 const positiveAngle = (angle: number) => ((angle % 360) + 360) % 360;
+
+function chordEndpoints(
+  chord: number,
+  radius: number,
+  out: number,
+  into: number,
+) {
+  const start = { x: radius * Math.cos(out), y: radius * Math.sin(out) };
+  const end = {
+    x: chord - radius * Math.cos(into),
+    y: radius * Math.sin(into),
+  };
+  return { start, end };
+}
 
 /**
  * The curve TikZ draws between two borders `radius` away from the ends of a
@@ -63,11 +75,7 @@ const positiveAngle = (angle: number) => ((angle % 360) + 360) % 360;
 function tikzCurve(chord: number, radius: number, tangents: TikzTangents) {
   let out = radians(tangents.out);
   let into = radians(tangents.in);
-  const start = { x: radius * Math.cos(out), y: radius * Math.sin(out) };
-  const end = {
-    x: chord - radius * Math.cos(into),
-    y: radius * Math.sin(into),
-  };
+  const { start, end } = chordEndpoints(chord, radius, out, into);
   const tilt =
     tangents.relative && end.x > start.x
       ? Math.atan2(end.y - start.y, end.x - start.x)
@@ -239,11 +247,7 @@ export function bendFromControls(
 ): FittedBend {
   const out = Math.atan2(first.y, first.x);
   const into = Math.atan2(second.y, chord - second.x);
-  const start = { x: radius * Math.cos(out), y: radius * Math.sin(out) };
-  const end = {
-    x: chord - radius * Math.cos(into),
-    y: radius * Math.sin(into),
-  };
+  const { start, end } = chordEndpoints(chord, radius, out, into);
   if (Math.abs(first.y) < 1e-6 && Math.abs(second.y) < 1e-6)
     return { height: 0, weight: 0.5, exact: true };
   return fitCurve(

@@ -6,7 +6,8 @@ import {
   type TikzDocument,
 } from "./tikz-document";
 import type { EdgeRoutes } from "./tikz-graph";
-import { TikzPatch, type PatchOptions } from "./tikz-patch";
+import { PatchContext, type PatchOptions } from "./patch/context";
+import { applyTikzPatch } from "./tikz-patch";
 
 const MAX_ROUNDS = 6;
 /** From this share of moved nodes on, the graph counts as laid out anew. */
@@ -58,7 +59,9 @@ function* patchTask(
     if (differences.isEmpty) return current;
     yield;
     const apply = (patchOptions: PatchOptions) =>
-      new TikzPatch(current, model, routes, differences, patchOptions).apply();
+      applyTikzPatch(
+        new PatchContext(current, model, routes, differences, patchOptions),
+      );
     const next = apply(options) ?? apply({ ...options, keepNames: true });
     if (!next || next.picture.text === current.picture.text) return null;
     current = next;

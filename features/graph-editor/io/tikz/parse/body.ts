@@ -56,16 +56,8 @@ export function readBody(
       return index;
     }
     if (character === "{") {
-      const close = findClosing(text, index + 1, "}", end);
-      if (close < 0) {
-        ctx.diagnostics.failAt(
-          source,
-          "unclosed",
-          { start: index, end: index + 1 },
-          "{",
-        );
-        return end;
-      }
+      const close = ctx.requiredClosing(source, index, "}", end);
+      if (close < 0) return end;
       readNested(ctx, source, index + 1, close, scope, depth);
       index = close + 1;
       continue;
@@ -196,16 +188,8 @@ function readEnvironment(
   if (environment === "pgfonlayer" && text[bracket] === "{")
     index = findClosing(text, bracket + 1, "}", end) + 1 || end;
   else if (text[bracket] === "[") {
-    const close = findClosing(text, bracket + 1, "]", end);
-    if (close < 0) {
-      ctx.diagnostics.failAt(
-        source,
-        "unclosed",
-        { start: bracket, end: bracket + 1 },
-        "[",
-      );
-      return end;
-    }
+    const close = ctx.requiredClosing(source, bracket, "]", end);
+    if (close < 0) return end;
     ctx.applyScopeOptions(source, { start: bracket + 1, end: close }, inner);
     index = close + 1;
   }
