@@ -44,7 +44,10 @@ and buffer handling when adding cases.
 ## Rebuild after Rust changes
 
 Install the [pinned toolchain](../rust/graph-kernels/rust-toolchain.toml) with
-the listed target and components. Run from the repository root.
+the listed target and components. The [Cargo launcher](../scripts/rust-toolchain.ts)
+uses `.local-bin/rust/cargo/bin/cargo` when present and otherwise uses Cargo
+on `PATH`. Both native tests and Wasm builds run offline with the lockfile
+enforced. Run these commands from the repository root.
 
 ```sh
 bun run test:rust
@@ -58,9 +61,9 @@ and [content-addressed binary](../public/wasm/) together. The
 [build script](../scripts/build-wasm.ts) replaces the previous binary.
 It hashes the Cargo manifest and lockfile, the pinned toolchain and every Rust
 file under `src/`, including nested modules and tests.
-Ordinary application builds verify the source hash, artifact hash and Wasm
-validity without compiling Rust. Run `bun run check:all` to include native tests,
-the [static export](development.md#static-build-and-headers) and release checks.
+The build verifies the recorded source hash, the content hash in the filename
+and Wasm validity. See [verification options](development.md#choose-checks-for-the-change)
+for native tests and release checks.
 
 ## Verification and measurement
 

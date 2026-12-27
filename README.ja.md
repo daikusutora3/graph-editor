@@ -118,22 +118,11 @@ JSON の頂点座標には ±1,000,000,000 以内の有限の数値を指定し�
 
 ## ローカルで開発する
 
-[環境構築の手順](docs/development.md#local-setup)に従って Node **26.15.1** と Bun **1.5.0** を用意してください。
-このリポジトリ専用の `.local-bin/bun` も使えます。
+[環境構築と起動の手順](docs/development.md#local-setup)に沿って、指定の Node と Bun を用意し、エディタを起動します。
+変更に合うテストは[コードとテストの対応表](docs/development.md#code-boundaries)から選べます。
+公開用ビルドを準備するときは[検証手順](docs/development.md#choose-checks-for-the-change)を確認してください。
 
-```bash
-node scripts/toolchain.mjs install --frozen-lockfile
-node scripts/toolchain.mjs run dev
-```
-
-Next.js が表示する URL（通常は `http://localhost:3000`）を開きます。
-
-- 環境診断は `node scripts/toolchain.mjs --doctor`、テスト一覧は `node scripts/toolchain.mjs run test --list` で確認できます。
-- 公開ビルドの準備には `node scripts/toolchain.mjs run check:all` を実行してください。
-
-[開発ガイド](docs/development.md) · [変更箇所とテストの対応表](docs/development.md#code-boundaries) · [ドキュメント一覧](docs/README.md) · [llms.txt](public/llms.txt)
-
-Next.js 16 · React 19 · TypeScript · Cytoscape.js · Jotai · Tailwind CSS · Bun
+[ドキュメント一覧](docs/README.md) · [llms.txt](public/llms.txt)
 
 ## ライセンス
 

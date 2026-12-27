@@ -129,23 +129,12 @@ to restore hidden labels and settings such as the index base.
 
 ## Local development
 
-Follow the [setup guide](docs/development.md#local-setup) to select Node
-**26.15.1** and Bun **1.5.0**. The launcher also accepts a checkout-local
-`.local-bin/bun`.
+Follow the [setup guide](docs/development.md#local-setup) to install the pinned
+Node and Bun versions and start the editor. The [code and test map](docs/development.md#code-boundaries)
+points to a focused check for each area. See [verification options](docs/development.md#choose-checks-for-the-change)
+for the full build.
 
-```bash
-node scripts/toolchain.mjs install --frozen-lockfile
-node scripts/toolchain.mjs run dev
-```
-
-Open the URL printed by Next.js, usually `http://localhost:3000`.
-
-- Diagnose setup with `node scripts/toolchain.mjs --doctor` and list tests with `node scripts/toolchain.mjs run test --list`.
-- Run `node scripts/toolchain.mjs run check:all` before preparing a public build.
-
-[Development guide](docs/development.md) · [Code and test map](docs/development.md#code-boundaries) · [Documentation index](docs/README.md) · [llms.txt](public/llms.txt)
-
-Next.js 16 · React 19 · TypeScript · Cytoscape.js · Jotai · Tailwind CSS · Bun
+[Documentation index](docs/README.md) · [llms.txt](public/llms.txt)
 
 ## License
 

@@ -4,13 +4,23 @@ Keep screenshots, exports and measurements outside the repository. Record the
 commit, browser version, input method and cases actually exercised. Browser
 checks run separately from `bun run check:all`.
 
+## Static preview
+
+Run [the static build](../../docs/development.md#static-build-and-headers)
+from the repository root. The preview serves `out/` on `127.0.0.1` and loads
+`out/_headers` at startup. Restart it after rebuilding to refresh the CSP hashes.
+The server rejects malformed paths and paths that resolve outside `out/`,
+including symlink targets. Set `PORT` to override the default port of 3123.
+
+- For the approved in-app preview, use `PORT=3323 node scripts/toolchain.mjs run serve:out`.
+- For the [human-run Playwright checks](#playwright-checks-for-human-maintainers),
+  use `bun run serve:out` in a separate terminal.
+
 ## Agent verification
 
 Follow the [repository policy](../../AGENTS.md) for permitted routes and
-operations. Keep the policy hook enabled. After a [static build](../../docs/development.md#static-build-and-headers)
-start `PORT=3323 node scripts/toolchain.mjs run serve:out`. Bind an approved
+operations. Keep the policy hook enabled. Bind an approved [local preview](#static-preview)
 route to `localGraphTab` in the in-app browser. Use only the permitted controls.
-Restart the preview after rebuilding to reload the CSP hashes.
 
 ### Panel keyboard checks
 
@@ -27,8 +37,7 @@ Restart the preview after rebuilding to reload the CSP hashes.
   as `{"version":999}`, Apply must remain disabled while warnings are visible.
 - At narrow widths with pointer input, inspect the range selector separately.
   It may be 24px wide while the other toolbar controls remain at least 44px.
-  Record the input platform with the screenshots. An in-app desktop preview
-  does not establish touch-device coverage.
+  A desktop preview does not establish touch-device coverage.
 
 Run `bun run test focus-navigation panel-dismissal` for the corresponding
 nonbrowser checks.
@@ -56,8 +65,12 @@ desktop viewport simulations from physical device observations.
 
 Run from the repository root. Install the browser engines you use with
 `bunx playwright install chromium` or `bunx playwright install firefox webkit`.
-Build the app with `bun run build` and start `bun run serve:out` in a separate
-terminal. The commands below use the default static preview port 3123.
+Start the [static preview](#static-preview). In a separate terminal, set the
+preview URL once for the commands below. Adjust the port if needed.
+
+```sh
+preview=http://127.0.0.1:3123
+```
 
 ### Screenshots and geometry
 
@@ -67,8 +80,8 @@ for both runs, for example `WIDTHS=320,768 HEIGHTS=390,900 THEMES=light,dark LOC
 
 ```sh
 review="$(mktemp -d)"
-BASE_URL=http://127.0.0.1:3123 OUTPUT_DIR="$review/before" bun scripts/audit/ui-review.mjs
-BASE_URL=http://127.0.0.1:3123 OUTPUT_DIR="$review/after" FAIL_ON_FINDINGS=1 bun scripts/audit/ui-review.mjs
+BASE_URL="$preview" OUTPUT_DIR="$review/before" bun scripts/audit/ui-review.mjs
+BASE_URL="$preview" OUTPUT_DIR="$review/after" FAIL_ON_FINDINGS=1 bun scripts/audit/ui-review.mjs
 INPUT_DIR="$review" bun scripts/audit/ui-review-report.mjs
 ```
 
@@ -81,18 +94,17 @@ and remaining off-screen or clipped controls fail the comparison.
 
 Pass the root URL for localized runs. The responsive tests cover pointer and
 touch profiles. The range selector is pointer-only and may be 24px wide.
-Mobile controls otherwise need at least 44×44px.
+Other mobile controls need at least 44×44px. Use `THEME=light` or `THEME=dark`
+for the UI audit. For the workflow check, set `BROWSER` to `chromium`,
+`firefox` or `webkit` and install the chosen engine first.
 
 ```sh
-BASE_URL=http://127.0.0.1:3123 bun run audit:ui
-THEME=dark BASE_URL=http://127.0.0.1:3123 bun run audit:ui
-BASE_URL=http://127.0.0.1:3123 bun tests/browser/responsive-ui-regressions.ts
-BASE_URL=http://127.0.0.1:3123 bun tests/browser/panel-focus.ts
-BASE_URL=http://127.0.0.1:3123 bun tests/browser/ui-workflow.ts
-BROWSER=firefox BASE_URL=http://127.0.0.1:3123 bun tests/browser/ui-workflow.ts
-BROWSER=webkit BASE_URL=http://127.0.0.1:3123 bun tests/browser/ui-workflow.ts
-BASE_URL=http://127.0.0.1:3123 bun tests/browser/sample-catalog.ts
-BASE_URL=http://127.0.0.1:3123 bun tests/browser/sample-gallery.ts
+THEME=light BASE_URL="$preview" bun run audit:ui
+BASE_URL="$preview" bun tests/browser/responsive-ui-regressions.ts
+BASE_URL="$preview" bun tests/browser/panel-focus.ts
+BROWSER=chromium BASE_URL="$preview" bun tests/browser/ui-workflow.ts
+BASE_URL="$preview" bun tests/browser/sample-catalog.ts
+BASE_URL="$preview" bun tests/browser/sample-gallery.ts
 ```
 
 These checks expect the English editor URL. Choose the one that exercises
@@ -100,15 +112,15 @@ the changed behavior. The editor regression covers renderer failures, retry,
 fitting, history and gestures.
 
 ```sh
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/editor-regressions.ts
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/canvas-mode-regressions.ts
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/canvas-performance-regressions.ts
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/png-preview-regressions.ts
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/preview-performance-regressions.ts
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/starter-performance-regressions.ts
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/export-performance-regressions.ts
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/export-rendering-regressions.ts
-BASE_URL=http://127.0.0.1:3123/en bun tests/browser/export-line-layout-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/editor-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/canvas-mode-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/canvas-performance-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/png-preview-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/preview-performance-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/starter-performance-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/export-performance-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/export-rendering-regressions.ts
+BASE_URL="$preview/en" bun tests/browser/export-line-layout-regressions.ts
 ```
 
 Use `bun tests/browser/run-dormant-work.mjs` and
@@ -117,7 +129,7 @@ Use `bun tests/browser/run-dormant-work.mjs` and
 
 ### Static-export headers
 
-Run `BASE_URL=http://127.0.0.1:3123 bun run audit:csp` against the static
+Run `BASE_URL="$preview" bun run audit:csp` against the static
 preview. It applies `out/_headers`, visits localized pages and a missing route,
 and exercises PNG preview. Check for CSP violations, console and page errors.
 Stop the preview server when finished.

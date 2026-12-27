@@ -113,22 +113,11 @@ JSON 顶点坐标必须是 ±1,000,000,000 以内的有限数值。坐标越界�
 
 ## 本地开发
 
-按照[环境设置指南](docs/development.md#local-setup)准备 Node **26.15.1** 和 Bun **1.5.0**。
-启动器也支持当前项目下的 `.local-bin/bun`。
+按照[环境设置与启动指南](docs/development.md#local-setup)安装指定版本的 Node 和 Bun，并启动编辑器。
+根据[代码与测试对照表](docs/development.md#code-boundaries)选择与改动相关的测试。
+准备发布版本时，请参阅[完整验证流程](docs/development.md#choose-checks-for-the-change)。
 
-```bash
-node scripts/toolchain.mjs install --frozen-lockfile
-node scripts/toolchain.mjs run dev
-```
-
-打开 Next.js 输出的地址，通常是 `http://localhost:3000`。
-
-- 运行 `node scripts/toolchain.mjs --doctor` 检查环境，运行 `node scripts/toolchain.mjs run test --list` 查看测试列表。
-- 准备公开构建前请运行 `node scripts/toolchain.mjs run check:all`。
-
-[开发指南](docs/development.md) · [代码与测试对照表](docs/development.md#code-boundaries) · [文档索引](docs/README.md) · [llms.txt](public/llms.txt)
-
-Next.js 16 · React 19 · TypeScript · Cytoscape.js · Jotai · Tailwind CSS · Bun
+[文档索引](docs/README.md) · [llms.txt](public/llms.txt)
 
 ## 许可证
 

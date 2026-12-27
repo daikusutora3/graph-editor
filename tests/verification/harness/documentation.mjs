@@ -18,6 +18,27 @@ const pages = [
     .map((name) => `docs/${name}`),
 ];
 
+// Resolve Markdown and embedded HTML links alike, including the language
+// switcher and logo in each README. Fenced examples remain escaped text.
+function documentLinks(source) {
+  const links = new Set();
+  new HTMLRewriter()
+    .on("a[href]", {
+      element(link) {
+        links.add(link.getAttribute("href"));
+      },
+    })
+    .on("img[src]", {
+      element(image) {
+        links.add(image.getAttribute("src"));
+      },
+    })
+    .transform(markdown.html(source));
+  return links;
+}
+
+const headings = new Map();
+
 function brokenLink(file, href) {
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)) return false;
   const [path, anchor] = href.split("#");
@@ -27,19 +48,22 @@ function brokenLink(file, href) {
   if (relative(".", target).startsWith("..") || !existsSync(target))
     return true;
   if (!anchor || !target.endsWith(".md")) return false;
-  const ids = new Set();
-  markdown.render(readFileSync(target, "utf8"), {
-    heading(text) {
-      // Keep non-Latin letters in GitHub heading links.
-      ids.add(
-        text
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N}\p{M}_ -]/gu, "")
-          .replaceAll(" ", "-"),
-      );
-    },
-  });
-  return !ids.has(decodeURIComponent(anchor));
+  if (!headings.has(target)) {
+    const ids = new Set();
+    markdown.render(readFileSync(target, "utf8"), {
+      heading(text) {
+        // Keep non-Latin letters in GitHub heading links.
+        ids.add(
+          text
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}\p{M}_ -]/gu, "")
+            .replaceAll(" ", "-"),
+        );
+      },
+    });
+    headings.set(target, ids);
+  }
+  return !headings.get(target).has(decodeURIComponent(anchor));
 }
 
 // Check references only. Never execute commands or request external links.
@@ -78,6 +102,12 @@ function checkReferences(code) {
   return null;
 }
 
+assert.deepEqual(
+  documentLinks(
+    '[Guide](docs/README.md) ![](icon.svg)\n\n<a href="README.ja.md"><img src="logo.webp"></a>\n\n`<img src="example">`',
+  ),
+  new Set(["docs/README.md", "icon.svg", "README.ja.md", "logo.webp"]),
+);
 assert.equal(
   brokenLink("README.md", "docs/development.md#missing-section"),
   true,
@@ -112,11 +142,11 @@ for (const page of pages) {
     expect(!error, `${page}: ${error}`);
     return text;
   }
-  markdown.render(readFileSync(page, "utf8"), {
-    link: (_, { href }) =>
-      expect(!brokenLink(page, href), `${page}: check link ${href}`),
-    image: (_, { src }) =>
-      expect(!brokenLink(page, src), `${page}: check image ${src}`),
+  const source = readFileSync(page, "utf8");
+  for (const href of documentLinks(source)) {
+    expect(!brokenLink(page, href), `${page}: check link ${href}`);
+  }
+  markdown.render(source, {
     codespan: checkCode,
     code: checkCode,
   });
