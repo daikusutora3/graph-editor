@@ -1,6 +1,7 @@
 import cytoscape, { type Core } from "cytoscape";
 import { createGraphImageExporter } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-image-export";
 import type { SelectionState } from "@/features/graph-editor/core/view/types";
+import { stubProperties } from "../../fixtures/stub-properties";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Image export ownership");
@@ -330,14 +331,8 @@ await verifyLabelBackground("transparent", "rgb(249,250,251)");
 
 {
   const f = fixture();
-  const originalFontsReady = document.fonts.ready;
-  let finishFonts!: () => void;
-  Object.defineProperty(document.fonts, "ready", {
-    configurable: true,
-    value: new Promise<void>((resolve) => {
-      finishFonts = resolve;
-    }),
-  });
+  const { promise, resolve: finishFonts } = Promise.withResolvers<void>();
+  const restoreFonts = stubProperties(document.fonts, { ready: promise });
   try {
     const controller = new AbortController();
     const preview = f
@@ -354,20 +349,14 @@ await verifyLabelBackground("transparent", "rgb(249,250,251)");
       !f.suppressSelectionSyncRef.current && f.renders.length === 0,
       "pre-encoding cancellation restores selection and releases the renderer",
     );
-    Object.defineProperty(document.fonts, "ready", {
-      configurable: true,
-      value: originalFontsReady,
-    });
+    restoreFonts();
     const action = f.exportPng(detail);
     await paint();
     f.completions.shift()!.resolve(new Blob(["action"]));
     await action;
   } finally {
     finishFonts();
-    Object.defineProperty(document.fonts, "ready", {
-      configurable: true,
-      value: originalFontsReady,
-    });
+    restoreFonts();
     f.cy.destroy();
   }
 }
@@ -427,14 +416,8 @@ async function verifyLabelBackground(
 
 async function verifyPrePaintChanges(includeSelection: boolean) {
   const f = fixture();
-  const originalFontsReady = document.fonts.ready;
-  let finishFonts: (() => void) | undefined;
-  Object.defineProperty(document.fonts, "ready", {
-    configurable: true,
-    value: new Promise<void>((resolve) => {
-      finishFonts = resolve;
-    }),
-  });
+  const { promise, resolve: finishFonts } = Promise.withResolvers<void>();
+  const restoreFonts = stubProperties(document.fonts, { ready: promise });
   try {
     const pending = f.exportPng({ ...detail, includeSelection });
     await microtasks();
@@ -450,7 +433,7 @@ async function verifyPrePaintChanges(includeSelection: boolean) {
     f.cy.getElementById("b").addClass("edge-source");
 
     f.cy.getElementById("a").select();
-    finishFonts!();
+    finishFonts();
     await microtasks();
     f.edgeSourceNodeIdRef.current = "a";
     f.cy.nodes(".edge-source").removeClass("edge-source");
@@ -474,11 +457,8 @@ async function verifyPrePaintChanges(includeSelection: boolean) {
       "restoration uses the latest selection and draft after font/frame changes",
     );
   } finally {
-    finishFonts?.();
-    Object.defineProperty(document.fonts, "ready", {
-      configurable: true,
-      value: originalFontsReady,
-    });
+    finishFonts();
+    restoreFonts();
     f.cy.destroy();
   }
 }

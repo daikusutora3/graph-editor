@@ -1,7 +1,4 @@
-import {
-  defaultGraphSettings,
-  createEmptyGraphModel,
-} from "@/features/graph-editor/core/graph/graph-factory";
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
   createGraphExportTask,
@@ -15,28 +12,9 @@ import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Export roundtrip");
 
-const weightedDirectedModel: GraphModel = {
-  version: 1,
-  nodes: [
-    { id: "n0", label: "0", order: 0, x: 0, y: 0 },
-    { id: "n1", label: "1", order: 1, x: 120, y: 0 },
-    { id: "n2", label: "2", order: 2, x: 240, y: 0 },
-  ],
-  edges: [
-    { id: "e0", source: "n0", target: "n1", weight: "5" },
-    { id: "e1", source: "n1", target: "n2", weight: "-3" },
-  ],
-  settings: {
-    ...defaultGraphSettings,
-    directed: true,
-    weighted: true,
-    indexBase: 0,
-    weightKind: "number",
-  },
-};
-
+// The JSON round trip compares serialized text, including node key order.
 const plainUndirectedModel: GraphModel = {
-  version: 1,
+  ...createEmptyGraphModel({ directed: false, weighted: false, indexBase: 0 }),
   nodes: [
     { id: "n0", label: "0", order: 0, x: 0, y: 0 },
     { id: "n1", label: "1", order: 1, x: 120, y: 0 },
@@ -46,22 +24,29 @@ const plainUndirectedModel: GraphModel = {
     { id: "e0", source: "n0", target: "n1" },
     { id: "e1", source: "n1", target: "n2" },
   ],
+};
+const weightedDirectedModel: GraphModel = {
+  ...plainUndirectedModel,
   settings: {
-    ...defaultGraphSettings,
-    directed: false,
-    weighted: false,
-    indexBase: 0,
+    ...plainUndirectedModel.settings,
+    directed: true,
+    weighted: true,
+    weightKind: "number",
   },
+  edges: [
+    { ...plainUndirectedModel.edges[0]!, weight: "5" },
+    { ...plainUndirectedModel.edges[1]!, weight: "-3" },
+  ],
 };
 
 const relabeledUndirectedModel: GraphModel = {
   ...plainUndirectedModel,
   nodes: [
-    { id: "n0", label: "0", order: 0, x: 0, y: 0 },
-    { id: "n1", label: "2", order: 1, x: 120, y: 0 },
-    { id: "n2", label: "1", order: 2, x: 240, y: 0 },
+    plainUndirectedModel.nodes[0]!,
+    { ...plainUndirectedModel.nodes[1]!, label: "2" },
+    { ...plainUndirectedModel.nodes[2]!, label: "1" },
   ],
-  edges: [{ id: "e0", source: "n0", target: "n1" }],
+  edges: [plainUndirectedModel.edges[0]!],
 };
 
 const parallelEdgeModel: GraphModel = {
@@ -256,12 +241,16 @@ for (const directed of [false, true]) {
   }
 }
 
-for (const weight of ["tag#1", "a//b", "#foo", "https://x", "//"]) {
-  const model: GraphModel = {
+function stringWeightGraph(weight: string): GraphModel {
+  return {
     ...weightedDirectedModel,
     settings: { ...weightedDirectedModel.settings, weightKind: "string" },
     edges: [{ id: "text", source: "n0", target: "n1", weight }],
   };
+}
+
+for (const weight of ["tag#1", "a//b", "#foo", "https://x", "//"]) {
+  const model = stringWeightGraph(weight);
   for (const format of ["edge-list", "adjacency-list"] as const) {
     for (const run of [
       () => exportGraph(model, format),
@@ -302,11 +291,7 @@ for (const weight of ["tag#1", "a//b", "#foo", "https://x", "//"]) {
   );
 }
 for (const weight of ["tag/1", "-2", "日本語"]) {
-  const model: GraphModel = {
-    ...weightedDirectedModel,
-    settings: { ...weightedDirectedModel.settings, weightKind: "string" },
-    edges: [{ id: "text", source: "n0", target: "n1", weight }],
-  };
+  const model = stringWeightGraph(weight);
   for (const format of ["edge-list", "adjacency-list"] as const)
     assertRoundTrip(model, format);
 }

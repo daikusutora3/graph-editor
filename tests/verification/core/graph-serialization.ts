@@ -82,14 +82,15 @@ function outcome(run: () => string) {
 let cases = 0;
 function verify(value: unknown, label: string) {
   const graph = value as GraphModel;
+  const actual = outcome(() => serializeGraphModel(graph));
   assert.deepEqual(
-    outcome(() => serializeGraphModel(graph)),
+    actual,
     outcome(() => reference(graph)),
     label,
   );
   if (original) {
     assert.deepEqual(
-      outcome(() => serializeGraphModel(graph)),
+      actual,
       outcome(() => original.serializeGraphModel(graph)),
       `${label}: untouched original serializer`,
     );
@@ -165,63 +166,59 @@ const values: unknown[] = [
 ];
 verify(fixture(), "complete valid document");
 verify(createEmptyGraphModel(), "empty document");
-for (const section of [
-  "model",
-  "node",
-  "edge",
-  "settings",
-  "routing",
-] as const) {
-  const keys =
-    section === "model"
-      ? ["version", "nodes", "edges", "settings", "extra"]
-      : section === "node"
-        ? ["id", "label", "order", "x", "y", "color", "extra"]
-        : section === "edge"
-          ? [
-              "id",
-              "source",
-              "target",
-              "weight",
-              "label",
-              "color",
-              "routing",
-              "extra",
-            ]
-          : section === "settings"
-            ? [...Object.keys(fixture().settings), "extra"]
-            : ["bowPx", "bowT", "loopDirectionDeg", "loopSweepDeg", "extra"];
+const sections: [string, string[], (graph: GraphModel) => object][] = [
+  [
+    "model",
+    ["version", "nodes", "edges", "settings", "extra"],
+    (graph) => graph,
+  ],
+  [
+    "node",
+    ["id", "label", "order", "x", "y", "color", "extra"],
+    (graph) => graph.nodes[0]!,
+  ],
+  [
+    "edge",
+    ["id", "source", "target", "weight", "label", "color", "routing", "extra"],
+    (graph) => graph.edges[0]!,
+  ],
+  [
+    "settings",
+    [...Object.keys(fixture().settings), "extra"],
+    (graph) => graph.settings,
+  ],
+  [
+    "routing",
+    ["bowPx", "bowT", "loopDirectionDeg", "loopSweepDeg", "extra"],
+    (graph) => graph.edges[0]!.routing!,
+  ],
+];
+for (const [section, keys, select] of sections) {
+  function freshTarget() {
+    const graph = fixture();
+    return { graph, target: select(graph) as Record<string, unknown> };
+  }
   for (const key of keys) {
     for (const value of values) {
-      const graph = fixture();
-      const target = (
-        section === "model"
-          ? graph
-          : section === "node"
-            ? graph.nodes[0]
-            : section === "edge"
-              ? graph.edges[0]
-              : section === "settings"
-                ? graph.settings
-                : graph.edges[0]!.routing
-      ) as Record<string, unknown>;
+      const { graph, target } = freshTarget();
       target[key] = value;
       verify(graph, `${section}.${key}=${String(value)}`);
     }
-    const graph = fixture();
-    const target = (
-      section === "model"
-        ? graph
-        : section === "node"
-          ? graph.nodes[0]
-          : section === "edge"
-            ? graph.edges[0]
-            : section === "settings"
-              ? graph.settings
-              : graph.edges[0]!.routing
-    ) as Record<string, unknown>;
+    const { graph, target } = freshTarget();
     delete target[key];
     verify(graph, `missing ${section}.${key}`);
+  }
+  for (const mode of ["undefined", "non-enumerable", "inherited"] as const) {
+    const { graph, target } = freshTarget();
+    if (mode === "undefined") target.extra = undefined;
+    else {
+      const key = Object.keys(target)[0]!;
+      const value = target[key];
+      delete target[key];
+      if (mode === "inherited") Object.setPrototypeOf(target, { [key]: value });
+      else Object.defineProperty(target, key, { value });
+    }
+    verify(graph, `${section} ${mode} property`);
   }
 }
 for (const key of ["id", "order"] as const) {
@@ -238,37 +235,6 @@ for (const [key, value] of [
   const graph = fixture();
   Object.assign(graph.edges[0]!, { [key!]: value });
   verify(graph, `edge reference ${key}=${value}`);
-}
-for (const section of [
-  "model",
-  "node",
-  "edge",
-  "settings",
-  "routing",
-] as const) {
-  for (const mode of ["undefined", "non-enumerable", "inherited"] as const) {
-    const graph = fixture();
-    const target = (
-      section === "model"
-        ? graph
-        : section === "node"
-          ? graph.nodes[0]
-          : section === "edge"
-            ? graph.edges[0]
-            : section === "settings"
-              ? graph.settings
-              : graph.edges[0]!.routing
-    ) as Record<string, unknown>;
-    if (mode === "undefined") target.extra = undefined;
-    else {
-      const key = Object.keys(target)[0]!;
-      const value = target[key];
-      delete target[key];
-      if (mode === "inherited") Object.setPrototypeOf(target, { [key]: value });
-      else Object.defineProperty(target, key, { value });
-    }
-    verify(graph, `${section} ${mode} property`);
-  }
 }
 const mutable = fixture();
 serializeGraphModel(mutable);
