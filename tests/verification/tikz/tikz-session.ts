@@ -1,3 +1,4 @@
+import { memoryStorage } from "../../fixtures/storage-environment";
 import { createStore } from "jotai/vanilla";
 
 import {
@@ -46,15 +47,10 @@ const { expect, finish } = createVerification("TikZ session");
 
 /** An editor with the text open, whose canvas answers at once. */
 function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
-  const items = storage ?? new Map<string, string>();
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
-      localStorage: {
-        getItem: (key: string) => items.get(key) ?? null,
-        setItem: (key: string, value: string) => items.set(key, value),
-        removeItem: (key: string) => items.delete(key),
-      },
+      localStorage: memoryStorage(storage),
       addEventListener: () => {},
       dispatchEvent: () => true,
       setTimeout: () => 0,

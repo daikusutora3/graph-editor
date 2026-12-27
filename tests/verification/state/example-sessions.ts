@@ -1,3 +1,4 @@
+import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
 import { createStore } from "jotai/vanilla";
 import {
   articleSlugs,
@@ -11,13 +12,11 @@ import {
   EXAMPLE_GRAPH_STORAGE_PREFIX,
 } from "@/features/graph-editor/adapters/browser/graph-storage-context";
 import {
-  cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
   observeExternalStorage,
   readStoredGraph,
   scheduleStoredGraphWrite,
-  uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import {
   parseGraphModelJson,
@@ -31,12 +30,6 @@ import {
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Article example sessions");
-const originalDescriptors = Object.fromEntries(
-  (["window", "document", "navigator"] as const).map((key) => [
-    key,
-    Object.getOwnPropertyDescriptor(globalThis, key),
-  ]),
-);
 const originalGraph = {
   ...createEmptyGraphModel(),
   nodes: [{ id: "original", label: "My saved work", order: 0, x: 0, y: 0 }],
@@ -55,9 +48,8 @@ const listeners = new Map<string, EventListener>();
 let lockRelease: (() => void) | null = null;
 let holdLock = false;
 
-Object.defineProperty(globalThis, "window", {
-  configurable: true,
-  value: {
+const { restore, setLockRequest } = installStorageEnvironment(
+  {
     location,
     localStorage: {
       getItem(key: string) {
@@ -88,42 +80,23 @@ Object.defineProperty(globalThis, "window", {
         sessionValues.set(key, raw);
       },
     },
-    dispatchEvent() {},
     addEventListener(type: string, listener: EventListener) {
       listeners.set(type, listener);
     },
     removeEventListener(type: string) {
       listeners.delete(type);
     },
-    setTimeout: () => 1,
-    clearTimeout() {},
   },
-});
-Object.defineProperty(globalThis, "document", {
-  configurable: true,
-  value: {
-    addEventListener() {},
-    removeEventListener() {},
-    visibilityState: "visible",
+  async (_name: string, callback: () => void) => {
+    lockRequests++;
+    if (holdLock) {
+      await new Promise<void>((resolve) => {
+        lockRelease = resolve;
+      });
+    }
+    callback();
   },
-});
-Object.defineProperty(globalThis, "navigator", {
-  configurable: true,
-  value: {
-    locks: {
-      request: async (_name: string, callback: () => void) => {
-        lockRequests++;
-        if (holdLock) {
-          await new Promise<void>((resolve) => {
-            lockRelease = resolve;
-          });
-        }
-        callback();
-      },
-    },
-  },
-});
-
+);
 try {
   expect(
     getGraphStorageContext().kind === "example",
@@ -259,10 +232,7 @@ try {
   );
 
   location.search = "?example=edge-list";
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {},
-  });
+  setLockRequest(null);
   const unlockedExample = readStoredGraph();
   scheduleStoredGraphWrite(unlockedExample!);
   await flushStoredGraphWrite();
@@ -299,13 +269,7 @@ try {
     "the storage adapter itself never installs a shared storage listener",
   );
 } finally {
-  cancelScheduledStoredGraphWrite();
-  uninstallStorageFlushListeners();
-  for (const key of ["window", "document", "navigator"] as const) {
-    const descriptor = originalDescriptors[key];
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restore();
 }
 
 finish();

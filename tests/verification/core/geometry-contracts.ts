@@ -1,3 +1,4 @@
+import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -44,13 +45,11 @@ import {
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 import {
-  cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
   parseStoredGraph,
   readStoredGraph,
   scheduleStoredGraphWrite,
-  uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { GRAPH_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/graph-storage-context";
 import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
@@ -445,45 +444,21 @@ function verifyLoopIdentity() {
 }
 
 async function verifyStorageBoundary() {
-  const descriptors = Object.fromEntries(
-    ["window", "document", "navigator"].map((name) => [
-      name,
-      Object.getOwnPropertyDescriptor(globalThis, name),
-    ]),
-  );
   const invalid = graphAt(1e308);
   let raw = JSON.stringify(invalid);
   const originalRaw = raw;
   let writes = 0;
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: {
-      localStorage: {
-        getItem(key: string) {
-          assert.equal(key, GRAPH_STORAGE_KEY);
-          return raw;
-        },
-        setItem(key: string, value: string) {
-          assert.equal(key, GRAPH_STORAGE_KEY);
-          writes++;
-          raw = value;
-        },
+  const { restore } = installStorageEnvironment({
+    localStorage: {
+      getItem(key: string) {
+        assert.equal(key, GRAPH_STORAGE_KEY);
+        return raw;
       },
-      dispatchEvent() {},
-      addEventListener() {},
-      removeEventListener() {},
-      setTimeout: () => 1,
-      clearTimeout() {},
-    },
-  });
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: { addEventListener() {}, removeEventListener() {} },
-  });
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {
-      locks: { request: async (_key: string, work: () => void) => work() },
+      setItem(key: string, value: string) {
+        assert.equal(key, GRAPH_STORAGE_KEY);
+        writes++;
+        raw = value;
+      },
     },
   });
   try {
@@ -519,11 +494,6 @@ async function verifyStorageBoundary() {
     assert.equal(writes, 1);
     assert.equal(raw, serializeGraphModel(graphAt(limit)));
   } finally {
-    cancelScheduledStoredGraphWrite();
-    uninstallStorageFlushListeners();
-    for (const [name, descriptor] of Object.entries(descriptors)) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restore();
   }
 }

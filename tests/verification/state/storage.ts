@@ -1,3 +1,4 @@
+import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
 import { createStore } from "jotai/vanilla";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
@@ -184,12 +185,6 @@ function withStorageEnvironment(
   rawValue: string | null,
   callback: (env: StorageEnvironment) => void,
 ) {
-  const globals = globalThis as typeof globalThis & {
-    document?: Document;
-    window?: Window;
-  };
-  const previousDocument = globals.document;
-  const previousWindow = globals.window;
   const env: StorageEnvironment = {
     removeItemCalls: 0,
     setItemCalls: 0,
@@ -213,41 +208,19 @@ function withStorageEnvironment(
     },
   };
 
-  const fakeWindow = {
-    addEventListener() {},
-    clearTimeout() {},
-    localStorage,
-    removeEventListener() {},
-    setTimeout() {
-      env.setTimeoutCalls += 1;
-      return 1;
+  const { restore } = installStorageEnvironment(
+    {
+      localStorage,
+      setTimeout() {
+        env.setTimeoutCalls += 1;
+        return 1;
+      },
     },
-  } as unknown as Window;
-  const fakeDocument = {
-    addEventListener() {},
-    removeEventListener() {},
-    visibilityState: "visible",
-  } as unknown as Document;
-
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: fakeWindow,
-  });
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: fakeDocument,
-  });
-
+    null,
+  );
   try {
     callback(env);
   } finally {
-    Object.defineProperty(globalThis, "window", {
-      configurable: true,
-      value: previousWindow,
-    });
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: previousDocument,
-    });
+    restore();
   }
 }

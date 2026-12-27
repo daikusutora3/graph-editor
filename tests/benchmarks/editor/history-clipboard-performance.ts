@@ -1,3 +1,4 @@
+import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
 import { createMeasurements } from "../measurements";
 import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
@@ -11,10 +12,6 @@ import {
   graphAtom,
   syncExternalGraphAtom,
 } from "@/features/graph-editor/shell/state/graph-atoms";
-import {
-  cancelScheduledStoredGraphWrite,
-  uninstallStorageFlushListeners,
-} from "@/features/graph-editor/adapters/browser/stored-graph";
 import { argument } from "../cli";
 
 const originalDir = argument("--original-dir");
@@ -29,31 +26,12 @@ const clipboard = (await import(
     : "../../../features/graph-editor/io/clipboard"
 )) as typeof import("@/features/graph-editor/io/clipboard");
 const { measure, metrics } = createMeasurements(15, 5);
-const originals = Object.fromEntries(
-  ["window", "document", "navigator"].map((name) => [
-    name,
-    Object.getOwnPropertyDescriptor(globalThis, name),
-  ]),
-);
-Object.defineProperty(globalThis, "window", {
-  configurable: true,
-  value: {
+const { restore } = installStorageEnvironment(
+  {
     localStorage: { getItem: () => null },
-    dispatchEvent() {},
-    addEventListener() {},
-    removeEventListener() {},
-    setTimeout: () => 1,
-    clearTimeout() {},
   },
-});
-Object.defineProperty(globalThis, "document", {
-  configurable: true,
-  value: { addEventListener() {}, removeEventListener() {} },
-});
-Object.defineProperty(globalThis, "navigator", {
-  configurable: true,
-  value: { locks: { request: async () => {} } },
-});
+  async () => {},
+);
 try {
   for (const [name, label] of [
     ["limits short labels", "node"],
@@ -142,12 +120,7 @@ try {
     );
   }
 } finally {
-  cancelScheduledStoredGraphWrite();
-  uninstallStorageFlushListeners();
-  for (const [name, descriptor] of Object.entries(originals)) {
-    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-    else Reflect.deleteProperty(globalThis, name);
-  }
+  restore();
 }
 const { changed, missing } = reportMetrics(metrics);
 if (changed || missing)

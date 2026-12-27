@@ -1,11 +1,13 @@
+import {
+  installStorageEnvironment,
+  immediateLock,
+} from "@/tests/fixtures/storage-environment";
 import assert from "node:assert/strict";
 
 import {
-  cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
   readStoredGraph,
-  uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
@@ -305,15 +307,6 @@ const fixture: GraphModel = {
 // A successful mutation carries storage status; a large returned ID is never
 // reported as a failed mutation merely because its response is too large.
 {
-  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
-  const originalDocument = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "document",
-  );
-  const originalNavigator = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "navigator",
-  );
   let raw: string | null = null;
   const storage = {
     getItem: () => raw,
@@ -321,33 +314,14 @@ const fixture: GraphModel = {
       raw = value;
     },
   };
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: {
+  const { restore, setLockRequest } = installStorageEnvironment(
+    {
       location: { search: "" },
       localStorage: storage,
       sessionStorage: storage,
-      dispatchEvent() {},
-      addEventListener() {},
-      removeEventListener() {},
-      setTimeout() {
-        return 1;
-      },
-      clearTimeout() {},
     },
-  });
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: {
-      addEventListener() {},
-      removeEventListener() {},
-      visibilityState: "visible",
-    },
-  });
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {},
-  });
+    null,
+  );
   try {
     const hugeId = `node-${"x".repeat(20_000)}`;
     const graph = {
@@ -370,14 +344,7 @@ const fixture: GraphModel = {
     assert(JSON.stringify(moved).length <= 16_000);
     assert.equal(store.get(graphAtom).nodes[0]?.x, 10);
 
-    Object.defineProperty(globalThis, "navigator", {
-      configurable: true,
-      value: {
-        locks: {
-          request: async (_key: string, action: () => void) => action(),
-        },
-      },
-    });
+    setLockRequest(immediateLock);
     readStoredGraph();
     const pending = await call("update_graph_elements", {
       nodes: [{ node: { label: "Huge" }, color: "red" }],
@@ -392,16 +359,7 @@ const fixture: GraphModel = {
     assert.equal(JSON.parse(raw!).nodes[0].color, "red");
     dispose();
   } finally {
-    cancelScheduledStoredGraphWrite();
-    uninstallStorageFlushListeners();
-    for (const [key, descriptor] of [
-      ["window", originalWindow],
-      ["document", originalDocument],
-      ["navigator", originalNavigator],
-    ] as const) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restore();
   }
 }
 

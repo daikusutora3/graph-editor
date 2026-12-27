@@ -1,3 +1,4 @@
+import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
 import { isDeepStrictEqual } from "node:util";
 import { createStore } from "jotai/vanilla";
 
@@ -42,10 +43,8 @@ import {
 } from "@/features/graph-editor/shell/state/history-atoms";
 import {
   acceptStorageBaseline,
-  cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
-  uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { createVerification } from "../assertions";
 
@@ -260,19 +259,12 @@ expect(
 verifyMixedClipboard();
 verifyHistoryBudgets();
 
-const originals = Object.fromEntries(
-  ["window", "document", "navigator"].map((name) => [
-    name,
-    Object.getOwnPropertyDescriptor(globalThis, name),
-  ]),
-);
 let raw: string | null = serializeGraphModel(graph);
 let writes = 0;
 let blocked = false;
 let release: (() => void) | undefined;
-Object.defineProperty(globalThis, "window", {
-  configurable: true,
-  value: {
+const { restore } = installStorageEnvironment(
+  {
     localStorage: {
       getItem: () => raw,
       setItem: (_key: string, next: string) => {
@@ -280,31 +272,15 @@ Object.defineProperty(globalThis, "window", {
         writes += 1;
       },
     },
-    dispatchEvent() {},
-    addEventListener() {},
-    removeEventListener() {},
-    setTimeout: () => 1,
-    clearTimeout() {},
   },
-});
-Object.defineProperty(globalThis, "document", {
-  configurable: true,
-  value: { addEventListener() {}, removeEventListener() {} },
-});
-Object.defineProperty(globalThis, "navigator", {
-  configurable: true,
-  value: {
-    locks: {
-      request: async (_name: string, callback: () => void) => {
-        if (blocked)
-          await new Promise<void>((resolve) => {
-            release = resolve;
-          });
-        callback();
-      },
-    },
+  async (_name: string, callback: () => void) => {
+    if (blocked)
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    callback();
   },
-});
+);
 try {
   acceptStorageBaseline(raw);
   const store = createStore();
@@ -358,12 +334,7 @@ try {
     "undo still respects a newer external storage document",
   );
 } finally {
-  cancelScheduledStoredGraphWrite();
-  uninstallStorageFlushListeners();
-  for (const [name, descriptor] of Object.entries(originals)) {
-    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-    else Reflect.deleteProperty(globalThis, name);
-  }
+  restore();
 }
 finish();
 

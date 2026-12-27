@@ -1,3 +1,4 @@
+import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
 import { createStore } from "jotai/vanilla";
 import { resolveStorageConflictAtom } from "@/features/graph-editor/shell/state/editor-actions";
 import {
@@ -11,23 +12,16 @@ import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-js
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   acceptStorageBaseline,
-  cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
   observeExternalStorage,
   readStoredGraph,
   scheduleStoredGraphWrite,
-  uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { GRAPH_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/graph-storage-context";
 import { TIKZ_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/stored-tikz";
 import { createVerification } from "../assertions";
 const { expect, finish } = createVerification("Autosave");
-const original = {
-  window: Object.getOwnPropertyDescriptor(globalThis, "window"),
-  document: Object.getOwnPropertyDescriptor(globalThis, "document"),
-  navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"),
-};
 let raw: string | null = null;
 let fail = false;
 let writes = 0;
@@ -52,44 +46,26 @@ const edited = {
   ...graph,
   nodes: [{ id: "a", label: "latest", order: 0, x: 0, y: 0 }],
 };
-Object.defineProperty(globalThis, "window", {
-  configurable: true,
-  value: {
+function writeUnderLock(callback: () => void) {
+  locked = true;
+  try {
+    callback();
+  } finally {
+    locked = false;
+  }
+}
+const { restore, setLockRequest } = installStorageEnvironment(
+  {
     localStorage: storage,
-    dispatchEvent() {},
-    addEventListener() {},
-    removeEventListener() {},
-    setTimeout: () => 1,
-    clearTimeout() {},
   },
-});
-Object.defineProperty(globalThis, "document", {
-  configurable: true,
-  value: {
-    addEventListener() {},
-    removeEventListener() {},
-    visibilityState: "visible",
+  async (_name, callback) => {
+    if (hold)
+      await new Promise<void>((resolve) => {
+        hold = resolve;
+      });
+    writeUnderLock(callback);
   },
-});
-Object.defineProperty(globalThis, "navigator", {
-  configurable: true,
-  value: {
-    locks: {
-      request: async (_name: string, callback: () => void) => {
-        if (hold)
-          await new Promise<void>((resolve) => {
-            hold = resolve;
-          });
-        locked = true;
-        try {
-          callback();
-        } finally {
-          locked = false;
-        }
-      },
-    },
-  },
-});
+);
 try {
   readStoredGraph();
   fail = true;
@@ -195,21 +171,9 @@ try {
   );
   acceptStorageBaseline(raw);
   const lockWaiters: Array<() => void> = [];
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {
-      locks: {
-        request: async (_name: string, callback: () => void) => {
-          await new Promise<void>((resolve) => lockWaiters.push(resolve));
-          locked = true;
-          try {
-            callback();
-          } finally {
-            locked = false;
-          }
-        },
-      },
-    },
+  setLockRequest(async (_name, callback) => {
+    await new Promise<void>((resolve) => lockWaiters.push(resolve));
+    writeUnderLock(callback);
   });
   scheduleStoredGraphWrite(graph);
   const duplicateCount = writes;
@@ -227,23 +191,11 @@ try {
     resolve: () => void;
     reject: (error: Error) => void;
   }> = [];
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {
-      locks: {
-        request: async (_name: string, callback: () => void) => {
-          await new Promise<void>((resolve, reject) => {
-            queuedLocks.push({ resolve, reject });
-          });
-          locked = true;
-          try {
-            callback();
-          } finally {
-            locked = false;
-          }
-        },
-      },
-    },
+  setLockRequest(async (_name, callback) => {
+    await new Promise<void>((resolve, reject) => {
+      queuedLocks.push({ resolve, reject });
+    });
+    writeUnderLock(callback);
   });
   scheduleStoredGraphWrite(edited);
   const successful = flushStoredGraphWrite();
@@ -258,10 +210,7 @@ try {
     "a redundant lock failure cannot mark an already completed edit unsaved",
   );
   acceptStorageBaseline(null);
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: {},
-  });
+  setLockRequest(null);
   scheduleStoredGraphWrite(edited);
   await flushStoredGraphWrite();
   expect(
@@ -269,12 +218,6 @@ try {
     "no unlocked fallback when Web Locks is unavailable",
   );
 } finally {
-  cancelScheduledStoredGraphWrite();
-  uninstallStorageFlushListeners();
-  for (const key of ["window", "document", "navigator"] as const) {
-    const descriptor = original[key];
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restore();
 }
 finish();

@@ -1,3 +1,5 @@
+import { immediateLock, memoryStorage } from "../fixtures/storage-environment";
+import { stubProperties } from "../fixtures/stub-properties";
 import { Provider, createStore } from "jotai";
 import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -116,26 +118,11 @@ export async function verifyDormantWork() {
     [...host.querySelectorAll("button")].some(
       (button) => button.textContent === label,
     );
-  const originalLocks = Object.getOwnPropertyDescriptor(navigator, "locks");
-  const originalStorage = Object.getOwnPropertyDescriptor(
-    window,
-    "localStorage",
-  );
-  const storage = new Map<string, string>();
-  Object.defineProperty(window, "localStorage", {
-    configurable: true,
-    value: {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => storage.set(key, value),
-    },
+  const restoreStorage = stubProperties(window, {
+    localStorage: memoryStorage(),
   });
-  const workingLocks = {
-    request: async (_key: string, callback: () => void) => callback(),
-  };
-  Object.defineProperty(navigator, "locks", {
-    configurable: true,
-    value: workingLocks,
-  });
+  const workingLocks = { request: immediateLock };
+  const restoreLocks = stubProperties(navigator, { locks: workingLocks });
   try {
     localStorage.setItem(GRAPH_STORAGE_KEY, validInput);
     await renderStarter(true, true);
@@ -374,13 +361,13 @@ export async function verifyDormantWork() {
   } finally {
     cancelScheduledStoredGraphWrite();
     uninstallStorageFlushListeners();
-    await act(async () => root.unmount());
-    host.remove();
-    if (originalLocks) Object.defineProperty(navigator, "locks", originalLocks);
-    else Reflect.deleteProperty(navigator, "locks");
-    if (originalStorage)
-      Object.defineProperty(window, "localStorage", originalStorage);
-    else Reflect.deleteProperty(window, "localStorage");
+    try {
+      await act(async () => root.unmount());
+    } finally {
+      host.remove();
+      restoreLocks();
+      restoreStorage();
+    }
   }
 }
 

@@ -1,12 +1,11 @@
+import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
 import {
-  cancelScheduledStoredGraphWrite,
   flushStoredGraphWrite,
   getStorageSnapshot,
   observeExternalStorage,
   readStoredGraph,
   scheduleStoredGraphWrite,
   STORAGE_STATE_EVENT,
-  uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { GRAPH_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/graph-storage-context";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
@@ -14,12 +13,6 @@ import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-js
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Storage notifications");
-const descriptors = new Map(
-  ["window", "document", "navigator"].map((name) => [
-    name,
-    Object.getOwnPropertyDescriptor(globalThis, name),
-  ]),
-);
 const model = {
   ...createEmptyGraphModel(),
   nodes: [{ id: "a", label: "A", order: 0, x: 0, y: 0 }],
@@ -48,22 +41,7 @@ const fakeWindow = {
   },
   clearTimeout: (id: number) => timeouts.delete(id),
 };
-const fakeDocument = new EventTarget();
-for (const [name, value] of [
-  ["window", fakeWindow],
-  ["document", fakeDocument],
-  [
-    "navigator",
-    {
-      locks: {
-        request: async (_key: string, callback: () => void) => callback(),
-      },
-    },
-  ],
-] as const) {
-  Object.defineProperty(globalThis, name, { configurable: true, value });
-}
-
+const { restore } = installStorageEnvironment(fakeWindow);
 try {
   readStoredGraph();
   events.addEventListener(STORAGE_STATE_EVENT, () => notifications++);
@@ -110,11 +88,6 @@ try {
     "a different conflicting document still notifies",
   );
 } finally {
-  cancelScheduledStoredGraphWrite();
-  uninstallStorageFlushListeners();
-  for (const [name, descriptor] of descriptors) {
-    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-    else Reflect.deleteProperty(globalThis, name);
-  }
+  restore();
 }
 finish();

@@ -1,3 +1,5 @@
+import { immediateLock, memoryStorage } from "../fixtures/storage-environment";
+import { stubProperties } from "../fixtures/stub-properties";
 import { Provider, createStore } from "jotai";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -96,16 +98,6 @@ export async function verifyExportLifecycle() {
       index === 0 ? { ...node, label: "CANCELED" } : node,
     ),
   };
-  const descriptors = {
-    raf: Object.getOwnPropertyDescriptor(window, "requestAnimationFrame"),
-    caf: Object.getOwnPropertyDescriptor(window, "cancelAnimationFrame"),
-    now: Object.getOwnPropertyDescriptor(performance, "now"),
-    timeout: Object.getOwnPropertyDescriptor(window, "setTimeout"),
-    clearTimeout: Object.getOwnPropertyDescriptor(window, "clearTimeout"),
-    clipboard: Object.getOwnPropertyDescriptor(navigator, "clipboard"),
-    locks: Object.getOwnPropertyDescriptor(navigator, "locks"),
-    storage: Object.getOwnPropertyDescriptor(window, "localStorage"),
-  };
   const frames = new Map<number, FrameRequestCallback>();
   const timers = new Map<number, { callback: () => void; delay: number }>();
   let clock = 0;
@@ -115,40 +107,30 @@ export async function verifyExportLifecycle() {
   const storage = new Map([
     ["graph-editor-graph", serializeGraphModel(graphA)],
   ]);
-  Object.defineProperty(window, "requestAnimationFrame", {
-    configurable: true,
-    value: (callback: FrameRequestCallback) => {
+  const restoreWindow = stubProperties(window, {
+    localStorage: memoryStorage(storage),
+    requestAnimationFrame(callback: FrameRequestCallback) {
       const id = nextId++;
       frames.set(id, callback);
       return id;
     },
-  });
-  Object.defineProperty(window, "cancelAnimationFrame", {
-    configurable: true,
-    value: (id: number) => frames.delete(id),
-  });
-  Object.defineProperty(performance, "now", {
-    configurable: true,
-    value: () => {
-      clock += 5;
-      return clock;
-    },
-  });
-  Object.defineProperty(window, "setTimeout", {
-    configurable: true,
-    value: (callback: () => void, delay = 0) => {
+    cancelAnimationFrame: (id: number) => frames.delete(id),
+    setTimeout(callback: () => void, delay = 0) {
       const id = nextId++;
       timers.set(id, { callback, delay });
       return id;
     },
+    clearTimeout: (id: number) => timers.delete(id),
   });
-  Object.defineProperty(window, "clearTimeout", {
-    configurable: true,
-    value: (id: number) => timers.delete(id),
+  const restoreClock = stubProperties(performance, {
+    now: () => {
+      clock += 5;
+      return clock;
+    },
   });
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: {
+  const restoreNavigator = stubProperties(navigator, {
+    locks: { request: immediateLock },
+    clipboard: {
       writeText: (text: string) => {
         const request: { text: string; resolve?: () => void } = { text };
         copies.push(request);
@@ -160,20 +142,6 @@ export async function verifyExportLifecycle() {
       },
     },
   });
-  Object.defineProperty(navigator, "locks", {
-    configurable: true,
-    value: {
-      request: async (_name: string, callback: () => void) => callback(),
-    },
-  });
-  Object.defineProperty(window, "localStorage", {
-    configurable: true,
-    value: {
-      getItem: (key: string) => storage.get(key) ?? null,
-      setItem: (key: string, value: string) => storage.set(key, value),
-    },
-  });
-
   const output = () => host.querySelector("pre[aria-label^='Exported']");
   const exportButtons = () =>
     [...host.querySelectorAll<HTMLButtonElement>("button")].filter((button) =>
@@ -458,20 +426,13 @@ export async function verifyExportLifecycle() {
   } finally {
     cancelScheduledStoredGraphWrite();
     uninstallStorageFlushListeners();
-    if (mounted) await act(async () => root.unmount());
-    host.remove();
-    for (const [target, key, descriptor] of [
-      [window, "requestAnimationFrame", descriptors.raf],
-      [window, "cancelAnimationFrame", descriptors.caf],
-      [performance, "now", descriptors.now],
-      [window, "setTimeout", descriptors.timeout],
-      [window, "clearTimeout", descriptors.clearTimeout],
-      [navigator, "clipboard", descriptors.clipboard],
-      [navigator, "locks", descriptors.locks],
-      [window, "localStorage", descriptors.storage],
-    ] as const) {
-      if (descriptor) Object.defineProperty(target, key, descriptor);
-      else Reflect.deleteProperty(target, key);
+    try {
+      if (mounted) await act(async () => root.unmount());
+    } finally {
+      host.remove();
+      restoreNavigator();
+      restoreClock();
+      restoreWindow();
     }
   }
 }
