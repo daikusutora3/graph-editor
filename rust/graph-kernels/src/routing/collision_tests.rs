@@ -63,9 +63,7 @@ fn point_segment_distance(p: Point, a: Point, b: Point) -> f64 {
     let dy = b.y - a.y;
     let squared = dx * dx + dy * dy;
     let denominator = if squared == 0.0 { 1.0 } else { squared };
-    let t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / denominator)
-        .max(0.0)
-        .min(1.0);
+    let t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / denominator).clamp(0.0, 1.0);
     hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
 }
 
@@ -73,7 +71,7 @@ fn segment_distance(a: Point, b: Point, c: Point, d: Point) -> f64 {
     if a.y != b.y {
         let t = (c.y - a.y) / (b.y - a.y);
         let x = a.x + t * (b.x - a.x);
-        if t >= 0.0 && t <= 1.0 && x >= c.x && x <= d.x {
+        if (0.0..=1.0).contains(&t) && x >= c.x && x <= d.x {
             return 0.0;
         }
     }
@@ -114,7 +112,7 @@ fn reference(
     let mut collisions = 0.0;
     let mut penetration = 0.0;
     let mut units = 0.0;
-    for node in nodes.chunks_exact(3) {
+    for node in nodes.as_chunks::<3>().0 {
         if node[0] + node[2] < min_x
             || node[0] - node[2] > max_x
             || node[1] < min_y

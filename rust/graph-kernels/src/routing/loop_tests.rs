@@ -2,10 +2,10 @@ use super::{hypot, routing_loop_obstacles, seeded_random};
 
 fn reference(nodes: &[f64], points: &[f64], clearance: f64, pill: bool) -> Vec<f64> {
     let mut output = vec![0.0; nodes.len()];
-    for (index, node) in nodes.chunks_exact(3).enumerate() {
+    for (index, node) in nodes.as_chunks::<3>().0.iter().enumerate() {
         let span = if pill { (node[2] - 24.0).max(0.0) } else { 0.0 };
         let mut distance = f64::INFINITY;
-        for point in points.chunks_exact(2) {
+        for point in points.as_chunks::<2>().0 {
             let dx = if pill {
                 ((point[0] - node[0]).abs() - span).max(0.0)
             } else {

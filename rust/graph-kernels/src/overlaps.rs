@@ -143,6 +143,9 @@ fn resolve(nodes: &mut [Node], snap: bool) -> (usize, bool) {
     (count_pairs(nodes, usize::MAX), changed)
 }
 
+/// # Safety
+/// Provide 3 * node_count input values and space for 2 * node_count output
+/// coordinates followed by the remaining pair count and the change flag.
 #[no_mangle]
 pub unsafe extern "C" fn resolve_overlaps(
     nodes_ptr: *const f64,
@@ -151,23 +154,17 @@ pub unsafe extern "C" fn resolve_overlaps(
     snap: u32,
 ) {
     let count = node_count as usize;
-    let input = std::slice::from_raw_parts(nodes_ptr, count * 3);
-    let output = std::slice::from_raw_parts_mut(output_ptr, count * 2 + 2);
+    let input = std::slice::from_raw_parts(nodes_ptr.cast::<[f64; 3]>(), count);
+    let output = std::slice::from_raw_parts_mut(output_ptr.cast::<[f64; 2]>(), count + 1);
     let mut nodes: Vec<Node> = input
-        .chunks_exact(3)
-        .map(|point| Node {
-            x: point[0],
-            y: point[1],
-            span: point[2],
-        })
+        .iter()
+        .map(|&[x, y, span]| Node { x, y, span })
         .collect();
     let (remaining, changed) = resolve(&mut nodes, snap != 0);
-    for (i, node) in nodes.iter().enumerate() {
-        output[i * 2] = node.x;
-        output[i * 2 + 1] = node.y;
+    for (position, node) in output.iter_mut().zip(nodes) {
+        *position = [node.x, node.y];
     }
-    output[count * 2] = remaining as f64;
-    output[count * 2 + 1] = if changed { 1.0 } else { 0.0 };
+    output[count] = [remaining as f64, if changed { 1.0 } else { 0.0 }];
 }
 
 #[cfg(test)]

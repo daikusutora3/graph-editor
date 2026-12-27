@@ -2,6 +2,9 @@ use crate::nodes::RoutingNodes;
 use crate::numeric::{coordinate_scale, routing_tolerance, LineSegment, Point};
 use std::slice;
 
+/// # Safety
+/// Provide 3 * node_count node values, node_count half-heights, 6 * edge_count
+/// edge values and space for edge_count results.
 #[no_mangle]
 pub unsafe extern "C" fn interactive_straight_reroutes(
     nodes_ptr: *const f64,
@@ -12,29 +15,23 @@ pub unsafe extern "C" fn interactive_straight_reroutes(
     edge_count: usize,
 ) {
     let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
-    let edges = slice::from_raw_parts(edges_ptr, edge_count * 6);
+    let edges = slice::from_raw_parts(edges_ptr.cast::<[f64; 6]>(), edge_count);
     let output = slice::from_raw_parts_mut(output_ptr, edge_count);
-    for (edge_index, edge) in edges.chunks_exact(6).enumerate() {
-        output[edge_index] = 0.0;
-        if edge[5] == 0.0 {
+    for (&[sx, sy, tx, ty, weight, enabled], status) in edges.iter().zip(output) {
+        *status = 0.0;
+        if enabled == 0.0 {
             continue;
         }
-        let source = Point {
-            x: edge[0],
-            y: edge[1],
-        };
-        let target = Point {
-            x: edge[2],
-            y: edge[3],
-        };
+        let source = Point { x: sx, y: sy };
+        let target = Point { x: tx, y: ty };
         let control = Point {
-            x: source.x + (target.x - source.x) * edge[4],
-            y: source.y + (target.y - source.y) * edge[4],
+            x: sx + (tx - sx) * weight,
+            y: sy + (ty - sy) * weight,
         };
         let line = LineSegment::new(source, target);
         let error = line.point_distance(control) / 2.0;
         if error > 0.25 {
-            output[edge_index] = 2.0;
+            *status = 2.0;
             continue;
         }
         let scale = coordinate_scale(source, target);
@@ -53,11 +50,11 @@ pub unsafe extern "C" fn interactive_straight_reroutes(
             let coordinate_scale = scale.max(x.abs()).max(y.abs()).max(span);
             let tolerance = routing_tolerance(coordinate_scale);
             if (distance - clearance).abs() <= tolerance || !distance.is_finite() {
-                output[edge_index] = 2.0;
+                *status = 2.0;
                 break;
             }
             if distance < clearance {
-                output[edge_index] = 1.0;
+                *status = 1.0;
                 break;
             }
         }

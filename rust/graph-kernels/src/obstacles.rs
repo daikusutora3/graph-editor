@@ -109,8 +109,8 @@ fn project<'a>(
         {
             return None;
         }
-        let start = raw_start.max(0.08).min(0.92);
-        let end = raw_end.max(0.08).min(0.92);
+        let start = raw_start.clamp(0.08, 0.92);
+        let end = raw_end.clamp(0.08, 0.92);
         if start >= end {
             continue;
         }
@@ -167,6 +167,9 @@ fn project<'a>(
     Some((vec![collapsed], true))
 }
 
+/// # Safety
+/// Provide 3 * node_count node values, node_count half-heights and space for
+/// 10 output values.
 #[no_mangle]
 pub unsafe extern "C" fn routing_projected_obstacles(
     nodes_ptr: *const f64,

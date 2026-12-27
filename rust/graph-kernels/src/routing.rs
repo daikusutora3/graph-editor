@@ -41,6 +41,9 @@ fn candidate_nodes<'a>(
         })
 }
 
+/// # Safety
+/// Provide 3 * node_count node values, node_count half-heights, a complete
+/// curve buffer and space for 3 results (collisions, score, work units).
 #[no_mangle]
 pub unsafe extern "C" fn routing_node_shape(
     nodes_ptr: *const f64,
@@ -97,6 +100,9 @@ pub unsafe extern "C" fn routing_node_shape(
     out[2] = units;
 }
 
+/// # Safety
+/// Provide 3 * node_count node values, node_count half-heights, a complete
+/// curve buffer and space for 3 results (collisions, work units, fallback flag).
 #[no_mangle]
 pub unsafe extern "C" fn routing_node_collisions(
     nodes_ptr: *const f64,
@@ -153,6 +159,9 @@ pub unsafe extern "C" fn routing_node_collisions(
     out[2] = if needs_js && units > 0.0 { 1.0 } else { 0.0 };
 }
 
+/// # Safety
+/// Provide a complete curve buffer, 4 * label_count label values and space for
+/// one score.
 #[no_mangle]
 pub unsafe extern "C" fn routing_label_overlap(
     curve_ptr: *const f64,
@@ -170,18 +179,21 @@ pub unsafe extern "C" fn routing_label_overlap(
     let source = Point { x: sx, y: sy };
     let target = Point { x: tx, y: ty };
     let anchor = curve_midpoint(&curve.segments(source, target), source, target);
-    let labels = slice::from_raw_parts(labels_ptr, label_count * 4);
+    let labels = slice::from_raw_parts(labels_ptr.cast::<[f64; 4]>(), label_count);
     let mut score = 0.0;
-    for label in labels.chunks_exact(4) {
-        let x = (width + label[2]) / 2.0 + 2.0 - (anchor.x - label[0]).abs();
-        let y = (height + label[3]) / 2.0 + 2.0 - (anchor.y - label[1]).abs();
-        if x > 0.0 && y > 0.0 {
-            score += 10_000.0 + x * y * 1.4;
+    for &[x, y, label_width, label_height] in labels {
+        let overlap_x = (width + label_width) / 2.0 + 2.0 - (anchor.x - x).abs();
+        let overlap_y = (height + label_height) / 2.0 + 2.0 - (anchor.y - y).abs();
+        if overlap_x > 0.0 && overlap_y > 0.0 {
+            score += 10_000.0 + overlap_x * overlap_y * 1.4;
         }
     }
     *output_ptr = score;
 }
 
+/// # Safety
+/// Provide 3 * node_count node values, node_count half-heights, 2 * point_count
+/// coordinates and space for 3 * node_count output values.
 #[no_mangle]
 pub unsafe extern "C" fn routing_loop_obstacles(
     nodes_ptr: *const f64,
@@ -198,13 +210,14 @@ pub unsafe extern "C" fn routing_loop_obstacles(
     pill_nodes: u32,
 ) {
     let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
-    let points = slice::from_raw_parts(points_ptr, point_count * 2);
-    let out = slice::from_raw_parts_mut(output_ptr, node_count * 3);
+    let points = slice::from_raw_parts(points_ptr.cast::<[f64; 2]>(), point_count);
+    let out = slice::from_raw_parts_mut(output_ptr.cast::<[f64; 3]>(), node_count);
     let point_scale = points
         .iter()
+        .flatten()
         .fold(1.0_f64, |scale, coordinate| scale.max(coordinate.abs()));
     let mut needs_js = false;
-    for (index, (node, half_height)) in nodes.iter().enumerate() {
+    for ((&[x, y, half_width], half_height), result) in nodes.iter().zip(out.iter_mut()) {
         let extra = (half_height - 24.0).max(0.0);
         let node_clearance = (clearance + half_height - 24.0).max(0.0);
         let mut score = 0.0;
@@ -213,31 +226,27 @@ pub unsafe extern "C" fn routing_loop_obstacles(
         if pill_nodes == 0 {
             units += 1.0;
         }
-        if !(node[0] + extra < min_x
-            || node[0] - extra > max_x
-            || node[1] + extra < min_y
-            || node[1] - extra > max_y)
-        {
+        if !(x + extra < min_x || x - extra > max_x || y + extra < min_y || y - extra > max_y) {
             let span = if pill_nodes != 0 {
-                (node[2] - half_height).max(0.0)
+                (half_width - half_height).max(0.0)
             } else {
                 0.0
             };
             let scale = point_scale
-                .max(node[0].abs())
-                .max(node[1].abs())
+                .max(x.abs())
+                .max(y.abs())
                 .max(span)
                 .max(clearance.abs());
             let tolerance = routing_tolerance(scale);
             let mut distance = node_clearance + tolerance * 2.0;
-            for point in points.chunks_exact(2) {
+            for &[px, py] in points {
                 units += 1.0;
                 let dx = if pill_nodes != 0 {
-                    ((point[0] - node[0]).abs() - span).max(0.0)
+                    ((px - x).abs() - span).max(0.0)
                 } else {
-                    node[0] - point[0]
+                    x - px
                 };
-                let dy = node[1] - point[1];
+                let dy = y - py;
                 if dx.abs().max(dy.abs()) <= distance + tolerance {
                     distance = distance.min(hypot(dx, dy));
                 }
@@ -249,11 +258,9 @@ pub unsafe extern "C" fn routing_loop_obstacles(
                 collisions = 1.0;
             }
         }
-        out[index * 3] = score;
-        out[index * 3 + 1] = units;
-        out[index * 3 + 2] = collisions;
+        *result = [score, units, collisions];
     }
     if needs_js && node_count > 0 {
-        out[2] = -1.0;
+        out[0][2] = -1.0;
     }
 }

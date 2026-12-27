@@ -13,6 +13,11 @@ The [geometry module](../rust/graph-kernels/src/routing/geometry.rs)
 subdivides curves for candidate and final routes. The [numeric module](../rust/graph-kernels/src/numeric.rs)
 computes distances to node shapes for both interactive and final routing.
 
+The [buffer contract](../rust/graph-kernels/src/lib.rs) applies to every
+kernel. Match the lengths in each function's `# Safety` section to the
+arrays and output size passed to `runRustKernel`. Read fixed-width rows as
+arrays so the row width is defined once at the Wasm boundary.
+
 The [worker](../features/graph-editor/compute/graph-compute.worker.ts) receives a
 snapshot including measured node sizes. It yields between routing stages so
 cancellation can arrive. Check revision and request identity before applying

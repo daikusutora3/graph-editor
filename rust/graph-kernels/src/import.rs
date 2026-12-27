@@ -92,6 +92,9 @@ fn scan_matrix(data: &[u8], output: &mut [f64], size: usize, capacity: usize) ->
     true
 }
 
+/// # Safety
+/// input must cover byte_length bytes. output needs 5 header values and
+/// 3 * capacity more doubles for the entries.
 #[no_mangle]
 pub unsafe extern "C" fn import_integer_matrix(
     input: *const f64,

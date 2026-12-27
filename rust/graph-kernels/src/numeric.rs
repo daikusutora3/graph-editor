@@ -71,8 +71,7 @@ impl LineSegment {
     pub(crate) fn point_distance(&self, point: Point) -> f64 {
         let t = (((point.x - self.start.x) * self.dx + (point.y - self.start.y) * self.dy)
             / self.denominator)
-            .max(0.0)
-            .min(1.0);
+            .clamp(0.0, 1.0);
         hypot(
             point.x - self.start.x - t * self.dx,
             point.y - self.start.y - t * self.dy,
