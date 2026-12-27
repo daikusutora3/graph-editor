@@ -1,7 +1,7 @@
 import { getNodeByOrder } from "../core/graph/selectors";
 import type { GraphModel, GraphNode } from "../core/graph/model";
 
-type ExportNodeEntry = {
+export type ExportNodeEntry = {
   node: GraphNode;
   label: number;
 };

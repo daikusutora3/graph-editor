@@ -3,42 +3,29 @@ import { edgePairKey } from "../core/graph/edge-constraints";
 import { exportEdgeList } from "./export-edge-list";
 import { createTikzExportTask } from "./export-tikz";
 import type { GraphModel } from "../core/graph/model";
-import { getExportNodeEntries } from "./export-node-labels";
+import {
+  getExportNodeEntries,
+  type ExportNodeEntry,
+} from "./export-node-labels";
 import { serializeGraphModel } from "../core/graph/graph-json";
 
 export type GraphExportFormat =
   "edge-list" | "adjacency-list" | "adjacency-matrix" | "json" | "tikz";
+
+const plainText = {
+  extension: "txt",
+  mimeType: "text/plain;charset=utf-8",
+} as const;
 
 export const GRAPH_EXPORT_FORMATS: Array<{
   value: GraphExportFormat;
   extension: "txt" | "json" | "tex";
   mimeType: string;
 }> = [
-  {
-    value: "edge-list",
-
-    extension: "txt",
-    mimeType: "text/plain;charset=utf-8",
-  },
-  {
-    value: "adjacency-list",
-
-    extension: "txt",
-    mimeType: "text/plain;charset=utf-8",
-  },
-  {
-    value: "adjacency-matrix",
-
-    extension: "txt",
-    mimeType: "text/plain;charset=utf-8",
-  },
-
-  {
-    value: "json",
-
-    extension: "json",
-    mimeType: "application/json",
-  },
+  { value: "edge-list", ...plainText },
+  { value: "adjacency-list", ...plainText },
+  { value: "adjacency-matrix", ...plainText },
+  { value: "json", extension: "json", mimeType: "application/json" },
   {
     value: "tikz",
     extension: "tex",
@@ -117,81 +104,58 @@ export function getGraphExportFormat(format: GraphExportFormat) {
   );
 }
 
+function forEachAdjacency(
+  model: GraphModel,
+  entries: ExportNodeEntry[],
+  visit: (row: number, column: number, weight: string) => void,
+) {
+  const indices = new Map(entries.map(({ node }, index) => [node.id, index]));
+  const { directed, weighted } = model.settings;
+  for (const edge of model.edges) {
+    const source = indices.get(edge.source);
+    const target = indices.get(edge.target);
+    if (source == null || target == null) continue;
+    const value = weighted ? (edge.weight ?? "1") : "1";
+    visit(source, target, value);
+    if (!directed && source !== target) visit(target, source, value);
+  }
+}
+
 function exportAdjacencyList(model: GraphModel): string {
   const entries = getExportNodeEntries(model);
-  const nodeIndex = new Map(
-    entries.map((entry) => [entry.node.id, entry.label]),
-  );
-  const adjacency = new Map(
-    entries.map((entry) => [
-      entry.node.id,
-      [] as Array<{ label: number; value: string }>,
-    ]),
-  );
-
-  for (const edge of model.edges) {
-    const source = nodeIndex.get(edge.source);
-    const target = nodeIndex.get(edge.target);
-    if (source == null || target == null) continue;
-
-    adjacency.get(edge.source)?.push({
-      label: target,
-      value: formatAdjacencyTarget(
-        target,
-        edge.weight,
-        model.settings.weighted,
-      ),
+  const rows = entries.map((): { label: number; value: string }[] => []);
+  forEachAdjacency(model, entries, (source, target, weight) => {
+    const label = entries[target]!.label;
+    rows[source]!.push({
+      label,
+      value: model.settings.weighted ? `${label}(${weight})` : String(label),
     });
-
-    if (!model.settings.directed && edge.source !== edge.target) {
-      adjacency.get(edge.target)?.push({
-        label: source,
-        value: formatAdjacencyTarget(
-          source,
-          edge.weight,
-          model.settings.weighted,
-        ),
-      });
-    }
-  }
-
-  return entries
-    .map((entry) => {
-      const targets = (adjacency.get(entry.node.id) ?? [])
-        .toSorted((a, b) => a.label - b.label)
-        .map((target) => target.value);
-      return `${entry.label}: ${targets.join(" ")}`;
+  });
+  return rows
+    .map((row, index) => {
+      const targets = row
+        .sort((a, b) => a.label - b.label)
+        .map(({ value }) => value);
+      return `${entries[index]!.label}: ${targets.join(" ")}`;
     })
     .join("\n");
 }
 
 function exportAdjacencyMatrix(model: GraphModel): string {
   const entries = getExportNodeEntries(model);
-  const orderIndex = new Map(
-    entries.map((entry, index) => [entry.node.id, index]),
-  );
-
-  if (entries.length ** 2 < model.edges.length * 2)
-    return exportDenseAdjacencyMatrix(model, orderIndex, entries.length);
-  const rows = Array.from(
-    { length: entries.length },
-    () => new Map<number, string>(),
-  );
-
-  for (const edge of model.edges) {
-    const source = orderIndex.get(edge.source);
-    const target = orderIndex.get(edge.target);
-    if (source == null || target == null) continue;
-
-    const value = model.settings.weighted ? (edge.weight ?? "1") : "1";
-    rows[source]!.set(target, value);
-
-    if (!model.settings.directed) {
-      rows[target]!.set(source, value);
-    }
+  if (entries.length === 0) return "";
+  if (entries.length ** 2 < model.edges.length * 2) {
+    const matrix = entries.map(() => Array<string>(entries.length).fill("0"));
+    forEachAdjacency(model, entries, (row, column, value) => {
+      matrix[row]![column] = value;
+    });
+    return matrix.map((row) => row.join(" ")).join("\n");
   }
 
-  if (entries.length === 0) return "";
+  const rows = entries.map(() => new Map<number, string>());
+  forEachAdjacency(model, entries, (row, column, value) => {
+    rows[row]!.set(column, value);
+  });
   const emptyRow = "0 ".repeat(entries.length - 1) + "0";
   return rows
     .map((row) => {
@@ -211,33 +175,6 @@ function exportAdjacencyMatrix(model: GraphModel): string {
     .join("\n");
 }
 
-function exportDenseAdjacencyMatrix(
-  model: GraphModel,
-  orderIndex: Map<string, number>,
-  nodeCount: number,
-) {
-  const matrix = Array.from({ length: nodeCount }, () =>
-    Array.from({ length: nodeCount }, () => "0"),
-  );
-  for (const edge of model.edges) {
-    const source = orderIndex.get(edge.source);
-    const target = orderIndex.get(edge.target);
-    if (source == null || target == null) continue;
-    const value = model.settings.weighted ? (edge.weight ?? "1") : "1";
-    matrix[source]![target] = value;
-    if (!model.settings.directed) matrix[target]![source] = value;
-  }
-  return matrix.map((row) => row.join(" ")).join("\n");
-}
-
-function formatAdjacencyTarget(
-  target: number,
-  weight: string | undefined,
-  weighted: boolean,
-) {
-  return weighted ? `${target}(${weight ?? "1"})` : String(target);
-}
-
 export function graphExportProblem(
   model: GraphModel,
   format: GraphExportFormat,
@@ -247,11 +184,10 @@ export function graphExportProblem(
   if (format === "adjacency-matrix") {
     if (
       model.settings.weighted &&
-      model.edges.some(
-        (edge) =>
-          !Number.isFinite(Number(edge.weight ?? "1")) ||
-          Number(edge.weight ?? "1") === 0,
-      )
+      model.edges.some((edge) => {
+        const weight = Number(edge.weight ?? "1");
+        return !Number.isFinite(weight) || weight === 0;
+      })
     )
       return "matrix-weight";
 
