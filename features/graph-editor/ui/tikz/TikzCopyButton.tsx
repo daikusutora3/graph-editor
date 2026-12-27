@@ -11,38 +11,13 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { inputGuidanceCopy } from "../../i18n/input-guidance-copy";
 import { tikzCopy } from "../../i18n/tikz-copy";
 import { tikzTextAtom } from "../../shell/state/tikz-atoms";
-import { PanelHeader } from "../chrome/PanelHeader";
-import { HistoryButtons } from "../chrome/ToolbarButtons";
 import { useTimedState } from "../hooks/use-timed-state";
 
-export function TikzDockHeader({
-  mobile,
-  onClose,
-  onCopyFailed,
-}: {
-  mobile: boolean;
-  onClose: () => void;
-  onCopyFailed: (message: string) => void;
-}) {
-  const { locale } = useI18n();
-  const copy = tikzCopy[locale];
-
-  return (
-    <PanelHeader closeKey="T" title={copy.title} onClose={onClose}>
-      {mobile ? <HistoryButtons /> : null}
-      <CopyButton
-        stacked={mobile}
-        onFailed={() => onCopyFailed(copy.copyFailure)}
-      />
-    </PanelHeader>
-  );
-}
-
-function CopyButton({
+export function TikzCopyButton({
   onFailed,
   stacked,
 }: {
-  onFailed: () => void;
+  onFailed: (message: string) => void;
   stacked: boolean;
 }) {
   const { locale, messages } = useI18n();
@@ -59,7 +34,7 @@ function CopyButton({
           const text = store.get(tikzTextAtom);
           if (text === null) return;
           if (await copyTextToClipboard(text)) setIsCopied(true);
-          else onFailed();
+          else onFailed(tikzCopy[locale].copyFailure);
         }}
       >
         <Icon

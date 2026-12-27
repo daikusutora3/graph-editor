@@ -15,7 +15,9 @@ import type { TikzProblem } from "../../io/tikz/tikz-picture";
 import type { SourceRange } from "../../io/tikz/tikz-source";
 import { graphIsEmptyAtom } from "../../shell/state/graph-atoms";
 import { tikzSessionAtom } from "../../shell/state/tikz-atoms";
-import { TikzDockHeader } from "./TikzDockHeader";
+import { PanelHeader } from "../chrome/PanelHeader";
+import { HistoryButtons } from "../chrome/ToolbarButtons";
+import { TikzCopyButton } from "./TikzCopyButton";
 import { TikzField, type TikzFieldHandle } from "./TikzField";
 
 /** Half-typed text is no mistake yet, so messages wait for a pause. */
@@ -101,11 +103,10 @@ export function TikzDock({
           : "bottom-4 left-4 w-[var(--ge-dock-width)]",
       )}
     >
-      <TikzDockHeader
-        mobile={mobile}
-        onClose={onClose}
-        onCopyFailed={onCopyFailed}
-      />
+      <PanelHeader closeKey="T" title={copy.title} onClose={onClose}>
+        {mobile ? <HistoryButtons /> : null}
+        <TikzCopyButton stacked={mobile} onFailed={onCopyFailed} />
+      </PanelHeader>
       <TikzField
         ref={fieldRef}
         errorId={errorId}

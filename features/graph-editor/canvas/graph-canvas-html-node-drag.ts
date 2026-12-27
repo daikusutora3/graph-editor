@@ -119,8 +119,8 @@ export function useHtmlNodeDrag({
     cancel();
     const previousSelection = selectionRef.current;
 
-    const selectedNodeIds = selectionRef.current.nodeIds.includes(nodeId)
-      ? selectionRef.current.nodeIds
+    const selectedNodeIds = previousSelection.nodeIds.includes(nodeId)
+      ? previousSelection.nodeIds
       : [nodeId];
     const before = readDragPositions(cy, selectedNodeIds, false);
 
@@ -154,120 +154,98 @@ export function useHtmlNodeDrag({
     setSelection({ nodeIds: selectedNodeIds, edgeIds: [] });
   };
 
-  const updateDragPosition = useCallback(
-    (event: DragPointer) => {
-      const state = htmlNodeDragRef.current;
-      const cy = cyRef.current;
+  function updateDragPosition(cy: Core, event: DragPointer) {
+    const state = htmlNodeDragRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
 
-      if (!state || !cy || state.pointerId !== event.pointerId) {
-        return false;
-      }
+    const renderedDx = event.clientX - state.startClientX;
+    const renderedDy = event.clientY - state.startClientY;
+    const zoom = cy.zoom();
+    const dx = renderedDx / zoom;
+    const dy = renderedDy / zoom;
 
-      const renderedDx = event.clientX - state.startClientX;
-      const renderedDy = event.clientY - state.startClientY;
-      const dx = renderedDx / cy.zoom();
-      const dy = renderedDy / cy.zoom();
+    if (Math.abs(renderedDx) > 2 || Math.abs(renderedDy) > 2) {
+      state.moved = true;
+    }
 
-      if (Math.abs(renderedDx) > 2 || Math.abs(renderedDy) > 2) {
-        state.moved = true;
-      }
+    let positionsChanged = false;
+    withCytoscapeBatch(cy, () => {
+      state.nodeIds.forEach((id) => {
+        const startPosition = state.before[id];
 
-      let positionsChanged = false;
-      withCytoscapeBatch(cy, () => {
-        state.nodeIds.forEach((id) => {
-          const startPosition = state.before[id];
+        if (!startPosition) {
+          return;
+        }
 
-          if (!startPosition) {
-            return;
-          }
+        const node = getCytoscapeElement(cy, id);
 
-          const node = getCytoscapeElement(cy, id);
+        if (node.empty() || !node.isNode()) {
+          return;
+        }
 
-          if (node.empty() || !node.isNode()) {
-            return;
-          }
-
-          const nextGraphPosition = resolveDragPosition(
-            {
-              x: startPosition.x + dx,
-              y: startPosition.y + dy,
-            },
-            graph.settings.snapToGrid,
-          );
-          const nextPosition = toCytoscapePosition(cy, nextGraphPosition);
-          const currentPosition = node.position();
-          if (
-            currentPosition.x !== nextPosition.x ||
-            currentPosition.y !== nextPosition.y
-          ) {
-            positionsChanged = true;
-            node.position(nextPosition);
-          }
-        });
+        const nextGraphPosition = resolveDragPosition(
+          {
+            x: startPosition.x + dx,
+            y: startPosition.y + dy,
+          },
+          graph.settings.snapToGrid,
+        );
+        const nextPosition = toCytoscapePosition(cy, nextGraphPosition);
+        const currentPosition = node.position();
+        if (
+          currentPosition.x !== nextPosition.x ||
+          currentPosition.y !== nextPosition.y
+        ) {
+          positionsChanged = true;
+          node.position(nextPosition);
+        }
       });
-      if (positionsChanged) preview.schedule(cy);
-      return true;
-    },
-    [cyRef, graph.settings.snapToGrid, preview],
-  );
+    });
+    if (positionsChanged) preview.schedule(cy);
+    return state;
+  }
 
   const update = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (updateDragPosition(event)) event.preventDefault();
+    const cy = cyRef.current;
+    if (cy && updateDragPosition(cy, event)) event.preventDefault();
   };
 
-  const finishDrag = useCallback(
-    (event: DragPointer) => {
-      const state = htmlNodeDragRef.current;
-      const cy = cyRef.current;
+  function finishDrag(event: DragPointer) {
+    const cy = cyRef.current;
+    if (!cy) return;
+    const state = updateDragPosition(cy, event);
+    if (!state) return;
+    htmlNodeDragRef.current = null;
+    cleanupDragListeners();
+    releasePointerCapture(state);
 
-      if (!state || !cy || state.pointerId !== event.pointerId) {
-        return;
-      }
-
-      updateDragPosition(event);
-      htmlNodeDragRef.current = null;
-      cleanupDragListeners();
-      releasePointerCapture(state);
-
-      if (!state.moved) {
-        draggingNodeIdsRef.current = new Set();
-        rollback(cy, state);
-        return;
-      }
-      suppressClickRef.current = true;
-      lastMovedAtRef.current = Date.now();
-
-      preview.flush(cy);
+    if (!state.moved) {
       draggingNodeIdsRef.current = new Set();
-      const after = readDragPositions(
-        cy,
-        state.nodeIds,
-        graph.settings.snapToGrid,
-      );
+      rollback(cy, state);
+      return;
+    }
+    suppressClickRef.current = true;
+    lastMovedAtRef.current = Date.now();
 
-      if (Object.keys(after).length === 0) {
-        return;
-      }
-
-      const result = executeCommand(createMoveNodesCommand("Move node", after));
-      if (result.status !== "applied") {
-        rollback(cy, state);
-        return;
-      }
-      setSelection({ nodeIds: Object.keys(after) as NodeId[], edgeIds: [] });
-    },
-    [
-      cleanupDragListeners,
-      cyRef,
-      draggingNodeIdsRef,
-      executeCommand,
-      preview,
-      rollback,
+    preview.flush(cy);
+    draggingNodeIdsRef.current = new Set();
+    const after = readDragPositions(
+      cy,
+      state.nodeIds,
       graph.settings.snapToGrid,
-      setSelection,
-      updateDragPosition,
-    ],
-  );
+    );
+
+    if (Object.keys(after).length === 0) {
+      return;
+    }
+
+    const result = executeCommand(createMoveNodesCommand("Move node", after));
+    if (result.status !== "applied") {
+      rollback(cy, state);
+      return;
+    }
+    setSelection({ nodeIds: Object.keys(after) as NodeId[], edgeIds: [] });
+  }
 
   const finish = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.type === "pointercancel") {
@@ -337,27 +315,20 @@ function listenForDragEnd(
     onPinch: () => void;
   },
 ) {
-  const finishIfCurrentPointer = (event: PointerEvent) => {
-    if (event.pointerId === pointerId) {
-      handlers.onFinish(event);
-    }
-  };
-
-  const cancel = () => handlers.onCancel();
   const pinchWithOtherPointer = (event: PointerEvent) => {
     if (event.pointerId !== pointerId) handlers.onPinch();
   };
 
-  window.addEventListener("pointerup", finishIfCurrentPointer, true);
-  window.addEventListener("pointercancel", cancel, true);
-  window.addEventListener("blur", cancel);
+  window.addEventListener("pointerup", handlers.onFinish, true);
+  window.addEventListener("pointercancel", handlers.onCancel, true);
+  window.addEventListener("blur", handlers.onCancel);
   window.addEventListener("pointerdown", pinchWithOtherPointer, true);
 
   return () => {
     window.removeEventListener("pointerdown", pinchWithOtherPointer, true);
-    window.removeEventListener("pointerup", finishIfCurrentPointer, true);
-    window.removeEventListener("pointercancel", cancel, true);
-    window.removeEventListener("blur", cancel);
+    window.removeEventListener("pointerup", handlers.onFinish, true);
+    window.removeEventListener("pointercancel", handlers.onCancel, true);
+    window.removeEventListener("blur", handlers.onCancel);
   };
 }
 

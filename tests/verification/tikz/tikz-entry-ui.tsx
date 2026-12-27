@@ -28,7 +28,7 @@ import {
   MobileBottomBar,
   MobileTopRow,
 } from "@/features/graph-editor/ui/chrome/EditorToolbar";
-import { TikzDockHeader } from "@/features/graph-editor/ui/tikz/TikzDockHeader";
+import { TikzDock } from "@/features/graph-editor/ui/tikz/TikzDock";
 import { UnfinishedTikzButton } from "@/features/graph-editor/ui/tikz/UnfinishedTikzButton";
 
 const store = createStore();
@@ -86,18 +86,18 @@ for (const locale of SUPPORTED_LOCALES) {
   );
   assert.deepEqual(unfinishedButtons(locale), nothing);
 
-  const header = (mobile: boolean) =>
+  const dock = (mobile: boolean) =>
     show(
       locale,
-      <TikzDockHeader mobile={mobile} onClose={ignore} onCopyFailed={ignore} />,
+      <TikzDock mobile={mobile} onClose={ignore} onCopyFailed={ignore} />,
     );
   assert.deepEqual(
-    names(header(false)),
+    names(dock(false)),
     [copy.copy, messages.common.close],
     `${locale}: the code is copied and closed from its own header`,
   );
   assert.deepEqual(
-    names(header(true)),
+    names(dock(true)),
     [
       messages.toolbar.undo,
       messages.toolbar.redo,

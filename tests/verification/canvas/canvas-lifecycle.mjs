@@ -259,7 +259,15 @@ const { SelectEdgeHitboxes } =
       for (const position of moves)
         hook.value.update({ ...event, ...position });
       const release = { ...event, type: "pointerup", clientX: 46, clientY: 44 };
-      listeners.get("pointerup")({ ...release, pointerId: 10 });
+      const other = { ...release, pointerId: 10 };
+      hook.value.update({
+        ...other,
+        type: "pointermove",
+        preventDefault: () =>
+          assert.fail("An unrelated pointer must pass through"),
+      });
+      hook.value.finish(other);
+      listeners.get("pointerup")(other);
       assert.deepEqual(
         store.get(graphAtom),
         graph,
@@ -267,6 +275,8 @@ const { SelectEdgeHitboxes } =
       );
       assert(capturedPointers.has(event.pointerId));
       listeners.get("pointerup")(release);
+      // The same release also reaches React after the window capture listener.
+      hook.value.finish(release);
       assert.deepEqual(
         store.get(graphAtom),
         moved,
