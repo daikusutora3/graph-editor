@@ -4,7 +4,9 @@ import { chromium, type Page } from "playwright";
 import { createReviewContext } from "../fixtures/browser-viewport";
 import {
   collectPageErrors,
+  openEditor,
   openSampleGallery,
+  openSamplesFromEmptyState,
   readStoredGraph,
   waitForStoredGraph,
 } from "../fixtures/browser-editor";
@@ -41,8 +43,8 @@ async function screenshot(name: string) {
   await page.screenshot({ path: `${artifacts}/${name}.png` });
 }
 try {
-  await page.goto(`${base}/en`);
-  await page.getByRole("button", { name: /Choose a sample/ }).click();
+  await openEditor(page, base, "en");
+  await openSamplesFromEmptyState(page, "en");
   await card("path").waitFor();
   assert.equal(await page.locator("[data-sample-kind]").count(), 79);
   await screenshot("desktop-light");
@@ -389,7 +391,7 @@ try {
   );
 
   await Promise.all(
-    ["", "/en", "/zh-hans"].flatMap((route) =>
+    (["ja", "en", "zh-Hans"] as const).flatMap((locale) =>
       (["light", "dark"] as const).map(async (theme) => {
         const mobile = await createReviewContext(browser, {
           viewport: { width: 375, height: 812 },
@@ -400,15 +402,8 @@ try {
         const mobilePage: Page = await mobile.newPage();
         mobilePage.setDefaultTimeout(10_000);
         collectPageErrors(mobilePage, errors);
-        await mobilePage.goto(`${base}${route}`);
-        const entry =
-          route === "/en"
-            ? /Choose a sample/
-            : route === "/zh-hans"
-              ? /选择示例/
-              : /サンプルから/;
-        await mobilePage.getByRole("button", { name: entry }).click();
-        await mobilePage.locator("[data-sample-kind]").first().waitFor();
+        await openEditor(mobilePage, base, locale);
+        await openSamplesFromEmptyState(mobilePage, locale);
         await mobilePage.getByRole("searchbox").fill("cycle");
         const mobileCycleInput = mobilePage
           .locator('[data-sample-kind="cycle"]')
@@ -445,10 +440,10 @@ try {
           );
         assert(
           geometry.every((r) => r.left >= 0 && r.right <= 375 && !r.overflow),
-          `cards fit mobile viewport: ${route} ${theme}`,
+          `cards fit mobile viewport: ${locale} ${theme}`,
         );
         await mobilePage.screenshot({
-          path: `${artifacts}/mobile-${route.replaceAll("/", "") || "ja"}-${theme}.png`,
+          path: `${artifacts}/mobile-${locale.toLowerCase()}-${theme}.png`,
         });
         await mobile.close();
       }),

@@ -2,7 +2,6 @@ import type { Core } from "cytoscape";
 import type { Browser, Page } from "playwright";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import type { Locale } from "@/lib/locale";
-import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import type { SampleGraphKind } from "@/features/graph-editor/samples/sample-graphs";
 
 export function collectPageErrors(page: Page, errors: string[] = []) {
@@ -14,9 +13,15 @@ export function waitForCanvas(page: Page) {
   return page.locator('[data-canvas-ready="true"]').waitFor();
 }
 
-export async function openEditor(page: Page, base: string, locale?: Locale) {
+export async function openEditor(
+  page: Page,
+  base: string,
+  locale: Locale = "ja",
+  options?: Parameters<Page["goto"]>[1],
+) {
   await page.goto(
-    locale && locale !== "ja" ? `${base}/${locale.toLowerCase()}` : base,
+    locale === "ja" ? base : `${base}/${locale.toLowerCase()}`,
+    options,
   );
   await waitForCanvas(page);
 }
@@ -109,12 +114,24 @@ export function starterPanel(page: Page) {
   return { panel, input, format, preview, button };
 }
 
-export async function openSampleGallery(page: Page, locale: Locale = "en") {
-  await waitForCanvas(page);
+export async function openSampleGallery(page: Page) {
   const { button } = starterPanel(page);
-  const { openStarter, starterUseSample } = messagesByLocale[locale].chrome;
-  await button(openStarter).click();
-  await button(starterUseSample).click();
+  await button("Load a graph").click();
+  await button("Use a sample").click();
+}
+
+// Match the visible title, independently of the application's translation loader.
+export async function openSamplesFromEmptyState(page: Page, locale: Locale) {
+  const title = {
+    en: "Choose a sample",
+    ja: "サンプルから選ぶ",
+    "zh-Hans": "选择示例",
+  };
+  await page
+    .locator("[data-editor-empty-state]")
+    .getByRole("button", { name: title[locale] })
+    .click();
+  await page.locator("[data-sample-kind]").first().waitFor();
 }
 
 export async function applySample(page: Page, kind: SampleGraphKind) {

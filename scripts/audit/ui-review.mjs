@@ -2,8 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import {
   applySample,
+  openEditor,
   starterPanel,
-  waitForCanvas,
 } from "../../tests/fixtures/browser-editor.ts";
 import { createReviewContext } from "../../tests/fixtures/browser-viewport.ts";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages.ts";
@@ -66,11 +66,7 @@ try {
             await page.keyboard.press("Escape");
             await page.waitForTimeout(200);
           };
-          await page.goto(
-            locale === "ja" ? base : `${base}/${locale.toLowerCase()}`,
-            { waitUntil: "networkidle" },
-          );
-          await waitForCanvas(page);
+          await openEditor(page, base, locale, { waitUntil: "networkidle" });
           await page.addStyleTag({
             content: "nextjs-portal { display: none !important; }",
           });

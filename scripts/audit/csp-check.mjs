@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import {
   applySample,
-  openSampleGallery,
+  openEditor,
+  openSamplesFromEmptyState,
 } from "../../tests/fixtures/browser-editor.ts";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3123";
@@ -42,8 +43,8 @@ await page.addInitScript(() => {
 page.on("pageerror", (e) =>
   errors.push("pageerror: " + e.message.slice(0, 160)),
 );
-await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
-await openSampleGallery(page, "ja");
+await openEditor(page, `${BASE_URL}/`, "ja", { waitUntil: "networkidle" });
+await openSamplesFromEmptyState(page, "ja");
 await applySample(page, "cycle");
 await page.waitForTimeout(1000);
 console.log(

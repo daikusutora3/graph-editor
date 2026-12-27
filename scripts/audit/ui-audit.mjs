@@ -1,7 +1,8 @@
 import { chromium } from "playwright";
 import {
   applySample,
-  openSampleGallery,
+  openEditor,
+  openSamplesFromEmptyState,
 } from "../../tests/fixtures/browser-editor.ts";
 import { createReviewContext } from "../../tests/fixtures/browser-viewport.ts";
 
@@ -205,8 +206,8 @@ try {
         colorScheme: process.env.THEME === "dark" ? "dark" : "light",
       });
       const page = await ctx.newPage();
-      await page.goto(BASE_URL, { waitUntil: "networkidle" });
-      await openSampleGallery(page, "ja");
+      await openEditor(page, BASE_URL, "ja", { waitUntil: "networkidle" });
+      await openSamplesFromEmptyState(page, "ja");
       await applySample(page, "cycle");
       await page.waitForTimeout(800);
       const res = await page.evaluate(auditEditor);
