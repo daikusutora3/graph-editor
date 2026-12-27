@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
+import { createCallbackQueue } from "@/tests/fixtures/callback-queue.mjs";
 import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import * as routing from "@/features/graph-editor/core/layout/edge-routing";
@@ -90,11 +91,11 @@ mock.module("@/features/graph-editor/compute/worker-client.ts", () => ({
     ),
 }));
 const fonts = new Set(),
-  frames = new Map(),
+  frameQueue = createCallbackQueue(),
   probes = new Set(),
   typographyMutations = [],
   typographyResizes = [];
-let nextFrame = 0;
+const frames = frameQueue.pending;
 Object.assign(globalThis, {
   document: {
     documentElement: {},
@@ -138,12 +139,8 @@ Object.assign(globalThis, {
       this.disconnected = true;
     }
   },
-  requestAnimationFrame: (callback) => {
-    const id = ++nextFrame;
-    frames.set(id, callback);
-    return id;
-  },
-  cancelAnimationFrame: (id) => frames.delete(id),
+  requestAnimationFrame: frameQueue.schedule,
+  cancelAnimationFrame: frameQueue.cancel,
 });
 const { useEdgeRoutingMeta } =
   await import("@/features/graph-editor/canvas/use-edge-routing-meta.ts");

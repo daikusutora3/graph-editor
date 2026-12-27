@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
+import { createCallbackQueue } from "@/tests/fixtures/callback-queue.mjs";
 import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 
 const harness = installHookHarness();
@@ -8,8 +9,7 @@ let downloads = [];
 let downloadThrows = false;
 let clipboardMode = "hold";
 let clipboardWrites = [];
-const timers = new Map();
-let nextTimer = 0;
+const timers = createCallbackQueue();
 mock.module("@/features/graph-editor/canvas/GraphCanvasProvider.tsx", () => ({
   useGraphCanvasApi: () => ({
     exportPng: (detail) =>
@@ -57,26 +57,16 @@ URL.createObjectURL = () => {
 URL.revokeObjectURL = (url) => urls.delete(url);
 Object.assign(globalThis, {
   window: {
-    clearTimeout: (id) => timers.delete(id),
-    setTimeout: (callback) => {
-      const id = ++nextTimer;
-      timers.set(id, callback);
-      return id;
-    },
+    setTimeout: timers.schedule,
+    clearTimeout: timers.cancel,
   },
   navigator: {
     clipboard: {
       write: (items) => {
         if (clipboardMode === "blocked")
           return Promise.reject(new Error("clipboard blocked"));
-        let resolve;
-        let reject;
-        const completed = new Promise((accept, fail) => {
-          resolve = accept;
-          reject = fail;
-        });
-        const write = { items, resolve, reject };
-        clipboardWrites.push(write);
+        const { promise: completed, resolve, reject } = Promise.withResolvers();
+        clipboardWrites.push({ items, resolve, reject });
         if (clipboardMode === "auto") resolve();
 
         return Promise.all(
@@ -133,7 +123,11 @@ function screenshotFixture(extraOptions = {}) {
   bitmapCount = 0;
   bitmapCloses = 0;
   assert.equal(urls.size, 0, "previous fixture releases all URLs");
-  assert.equal(timers.size, 0, "previous fixture releases all action timers");
+  assert.equal(
+    timers.pending.size,
+    0,
+    "previous fixture releases all action timers",
+  );
   const options = {
     graphRevision: 1,
     isGraphEmpty: false,
@@ -146,6 +140,18 @@ function screenshotFixture(extraOptions = {}) {
   return { options, hook };
 }
 const png = () => new Blob(["original"], { type: "image/png" });
+
+async function checkRestartedPreview(hook, reason) {
+  assert.equal(exports.length, 2, reason);
+  assert.equal(exports[0].detail.signal.aborted, true);
+  assert.equal(exports[1].detail.signal.aborted, false, reason);
+  exports[1].resolve(png());
+  exports[0].resolve(png());
+  await hook.flush();
+  assert.equal(hook.value.preview.state, "ready");
+  hook.unmount();
+  assert.equal(urls.size, 0);
+}
 
 {
   const { options, hook } = screenshotFixture({ previewEnabled: false });
@@ -237,16 +243,7 @@ const png = () => new Blob(["original"], { type: "image/png" });
   assert.equal(exports[0].detail.signal.aborted, true);
   options.previewEnabled = true;
   hook.render();
-  assert.equal(
-    exports.length,
-    2,
-    "reopening restarts a canceled loading preview",
-  );
-  exports[1].resolve(png());
-  exports[0].resolve(png());
-  await hook.flush();
-  assert.equal(hook.value.preview.state, "ready");
-  hook.unmount();
+  await checkRestartedPreview(hook, "reopening");
 }
 {
   const { options, hook } = screenshotFixture();
@@ -303,19 +300,16 @@ const png = () => new Blob(["original"], { type: "image/png" });
 {
   const { hook } = screenshotFixture();
   hook.replayEffects();
-  assert.equal(exports.length, 2);
-  assert.equal(exports[0].detail.signal.aborted, true);
-  assert.equal(
-    exports[1].detail.signal.aborted,
-    false,
-    "Strict Mode setup gets a fresh request",
-  );
-  exports[1].resolve(png());
-  exports[0].resolve(png());
+  await checkRestartedPreview(hook, "Strict Mode setup");
+}
+
+async function checkPendingActions(hook, message) {
   await hook.flush();
-  assert.equal(hook.value.preview.state, "ready");
-  hook.unmount();
-  assert.equal(urls.size, 0);
+  assert.equal(hook.value.copyState, "copying");
+  assert.equal(hook.value.downloadState, "saving");
+  hook.value.copy();
+  hook.value.download();
+  assert.equal(exports.length, 2, message);
 }
 
 /* eslint-disable no-await-in-loop -- The fixtures share a hook host and explicitly order each completion/timer. */
@@ -337,14 +331,8 @@ for (const copyFirst of [true, false]) {
   hook.value.setPaddingPx(48);
   hook.value.setBackground("transparent");
   hook.value.setScope("natural");
-  await hook.flush();
-  assert.equal(hook.value.copyState, "copying");
-  assert.equal(hook.value.downloadState, "saving");
-  hook.value.copy();
-  hook.value.download();
-  assert.equal(
-    exports.length,
-    2,
+  await checkPendingActions(
+    hook,
     "settings edits do not release action ownership",
   );
   const finishCopy = async () => {
@@ -373,7 +361,7 @@ for (const copyFirst of [true, false]) {
     await finishCopy();
   }
   assert.equal(
-    timers.size,
+    timers.pending.size,
     0,
     "obsolete settings create no feedback-reset timers",
   );
@@ -390,7 +378,7 @@ for (const kind of ["copy", "download"]) {
   const pendingState = kind === "copy" ? "copying" : "saving";
   const property = `${kind}State`;
   assert.equal(hook.value[property], finishedState);
-  const obsoleteTimer = [...timers.values()][0];
+  const obsoleteTimer = [...timers.pending.values()][0];
   hook.value[kind]();
   obsoleteTimer();
   await hook.flush();
@@ -404,7 +392,7 @@ for (const kind of ["copy", "download"]) {
     finishedState,
     "old timer cannot clear a newer completion",
   );
-  const currentTimer = [...timers.values()][0];
+  const currentTimer = [...timers.pending.values()][0];
   currentTimer();
   await hook.flush();
   assert.equal(
@@ -412,7 +400,7 @@ for (const kind of ["copy", "download"]) {
     "idle",
     "the owning timer resets its own feedback",
   );
-  assert.equal(timers.size, 0);
+  assert.equal(timers.pending.size, 0);
   hook.unmount();
   currentTimer();
   await hook.flush();
@@ -482,7 +470,7 @@ for (const kind of ["copy", "download"]) {
   await hook.flush();
   assert.equal(hook.value.downloadState, "failed");
   assert.equal(hook.value.downloadMessage, "canvas-too-small");
-  const failedTimer = [...timers.values()][0];
+  const failedTimer = [...timers.pending.values()][0];
   hook.value.download();
   downloadThrows = true;
   exports[2].resolve(png());
@@ -496,7 +484,7 @@ for (const kind of ["copy", "download"]) {
     "failed",
     "old failure timer cannot clear the new failure",
   );
-  const currentTimer = [...timers.values()][0];
+  const currentTimer = [...timers.pending.values()][0];
   currentTimer();
   await hook.flush();
   assert.equal(hook.value.downloadState, "idle", "the button can be retried");
@@ -505,7 +493,7 @@ for (const kind of ["copy", "download"]) {
     "download-failed",
     "the reason stays readable after the button returns to normal",
   );
-  assert.equal(timers.size, 0, "a message that stays needs no timer");
+  assert.equal(timers.pending.size, 0, "a message that stays needs no timer");
   clipboardMode = "hold";
   hook.value.copy();
   await hook.flush();
@@ -569,14 +557,8 @@ for (const blocked of [true, false]) {
   hook.value.download();
   await hook.flush();
   hook.replayEffects();
-  await hook.flush();
-  assert.equal(hook.value.copyState, "copying");
-  assert.equal(hook.value.downloadState, "saving");
-  hook.value.copy();
-  hook.value.download();
-  assert.equal(
-    exports.length,
-    2,
+  await checkPendingActions(
+    hook,
     "Strict effect replay retains explicit pending owners",
   );
   hook.unmount();
@@ -597,7 +579,7 @@ for (const blocked of [true, false]) {
     "explicit Save and clipboard action/fallback finish after unmount",
   );
   assert.equal(hook.lateUpdates, 0);
-  assert.equal(timers.size, 0);
+  assert.equal(timers.pending.size, 0);
 }
 
 {
@@ -636,7 +618,7 @@ for (const blocked of [true, false]) {
   hook.replayEffects();
   await hook.flush();
   assert.equal(
-    timers.size,
+    timers.pending.size,
     1,
     "Strict effect replay restores the completed feedback's timer",
   );
@@ -647,6 +629,6 @@ console.warn = originalWarn;
 /* eslint-enable no-await-in-loop */
 
 assert.equal(urls.size, 0);
-assert.equal(timers.size, 0);
+assert.equal(timers.pending.size, 0);
 assert.equal(bitmapCloses, bitmapCount);
 console.log("Screenshot lifecycle verification passed");

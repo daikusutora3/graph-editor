@@ -1,3 +1,4 @@
+import { createCallbackQueue } from "./callback-queue.mjs";
 import cytoscape from "cytoscape";
 import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
@@ -27,10 +28,8 @@ export function installResizeEnvironment() {
   });
   const mediaQueries = [];
   const listeners = new Map();
-  let nextFrame = 0;
-  const frames = new Map();
-  let nextTimeout = 0;
-  const timeouts = new Map();
+  const frameQueue = createCallbackQueue();
+  const timeouts = createCallbackQueue();
   const canvasWindow = {
     devicePixelRatio: 1,
     addEventListener: (type, listener) => listeners.set(type, listener),
@@ -55,12 +54,8 @@ export function installResizeEnvironment() {
       mediaQueries.push(query);
       return query;
     },
-    setTimeout: (callback) => {
-      const id = ++nextTimeout;
-      timeouts.set(id, callback);
-      return id;
-    },
-    clearTimeout: (id) => timeouts.delete(id),
+    setTimeout: timeouts.schedule,
+    clearTimeout: timeouts.cancel,
   };
   let rootFontSize = 16;
   const typographyProbes = new Set();
@@ -93,12 +88,8 @@ export function installResizeEnvironment() {
       fontSize: `${rootFontSize}px`,
       fontFamily: "system-ui",
     }),
-    requestAnimationFrame: (callback) => {
-      const id = ++nextFrame;
-      frames.set(id, callback);
-      return id;
-    },
-    cancelAnimationFrame: (id) => frames.delete(id),
+    requestAnimationFrame: frameQueue.schedule,
+    cancelAnimationFrame: frameQueue.cancel,
   });
   const resizeObservers = [];
   globalThis.ResizeObserver = class {
@@ -230,12 +221,12 @@ export function installResizeEnvironment() {
     canvasWindow,
     elements,
     graph,
-    frames,
+    frames: frameQueue.pending,
     mediaQueries,
     resizeObservers,
     mutationObservers,
     listeners,
-    timeouts,
+    timeouts: timeouts.pending,
     typographyProbes,
     setRootFontSize(value) {
       rootFontSize = value;

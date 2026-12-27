@@ -1,18 +1,14 @@
 import assert from "node:assert/strict";
+import { createCallbackQueue } from "@/tests/fixtures/callback-queue.mjs";
 import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 import cytoscape from "cytoscape";
 
 const harness = installHookHarness();
-const timers = new Map();
-let nextTimer = 0;
+const timers = createCallbackQueue();
 Object.assign(globalThis, {
   window: {
-    clearTimeout: (id) => timers.delete(id),
-    setTimeout: (callback) => {
-      const id = ++nextTimer;
-      timers.set(id, callback);
-      return id;
-    },
+    setTimeout: timers.schedule,
+    clearTimeout: timers.cancel,
   },
   document: {
     createElement: () => ({
@@ -129,8 +125,7 @@ const { SelectEdgeHitboxes } =
   const { executeCommandAtom, undoAtom, redoAtom } =
     await import("@/features/graph-editor/shell/state/history-atoms.ts");
   const { createStore } = await import("jotai/vanilla");
-  const frames = new Map();
-  let nextFrame = 0;
+  const frameQueue = createCallbackQueue();
   const listeners = new Map();
   const dragListeners = () =>
     [...listeners.keys()].filter((type) => /^(pointer|blur)/.test(type));
@@ -139,12 +134,8 @@ const { SelectEdgeHitboxes } =
     fontSize: "16px",
   });
   Object.assign(window, {
-    requestAnimationFrame: (callback) => {
-      const id = ++nextFrame;
-      frames.set(id, callback);
-      return id;
-    },
-    cancelAnimationFrame: (id) => frames.delete(id),
+    requestAnimationFrame: frameQueue.schedule,
+    cancelAnimationFrame: frameQueue.cancel,
     addEventListener: (type, callback) => listeners.set(type, callback),
     removeEventListener: (type, callback) => {
       if (listeners.get(type) === callback) listeners.delete(type);
@@ -370,7 +361,7 @@ const { SelectEdgeHitboxes } =
     hook.unmount();
     cancelScheduledStoredGraphWrite();
     uninstallStorageFlushListeners();
-    assert.equal(frames.size, 0);
+    assert.equal(frameQueue.pending.size, 0);
     assert.equal(listeners.size, 0);
 
     const taps = [];
@@ -682,5 +673,5 @@ const { SelectEdgeHitboxes } =
   assert.equal(targets.length, 1);
   cy.destroy();
 }
-assert.equal(timers.size, 0);
+assert.equal(timers.pending.size, 0);
 console.log("Canvas lifecycle verification passed");
