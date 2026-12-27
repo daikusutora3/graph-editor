@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Provider, createStore } from "jotai";
 import { renderToStaticMarkup } from "react-dom/server";
+import { escaped, openingTags } from "@/tests/fixtures/markup";
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { integrityCopy } from "@/features/graph-editor/i18n/integrity-copy";
@@ -68,7 +69,6 @@ const recoveryCases: {
   },
 ];
 const actionKeys = ["backup", "retry", "raw", "load", "fresh"] as const;
-const escapedText = (text: string) => renderToStaticMarkup(<>{text}</>);
 
 for (const locale of SUPPORTED_LOCALES) {
   const copy = integrityCopy[locale];
@@ -115,7 +115,7 @@ for (const locale of SUPPORTED_LOCALES) {
     );
     for (const action of actionKeys) {
       assert.equal(
-        buttons.some((button) => button.includes(escapedText(copy[action]))),
+        buttons.some((button) => button.includes(escaped(copy[action]))),
         actions.includes(action),
         `${locale}/${name}: ${action} is shown only when available`,
       );
@@ -126,7 +126,7 @@ for (const locale of SUPPORTED_LOCALES) {
     ] as const) {
       if (!actions.includes(action)) continue;
       const button = buttons.find((markup) =>
-        markup.includes(escapedText(copy[action])),
+        markup.includes(escaped(copy[action])),
       )!;
       const descriptionId = button.match(/aria-describedby="([^"]+)"/)?.[1];
       assert(
@@ -137,7 +137,7 @@ for (const locale of SUPPORTED_LOCALES) {
         .match(/<p\b[^>]*>[\s\S]*?<\/p>/g)
         ?.find((markup) => markup.includes(`id="${descriptionId}"`));
       assert(
-        description?.includes(escapedText(hint)),
+        description?.includes(escaped(hint)),
         `${locale}/${name}: ${action} refers to its own accessible explanation`,
       );
       assert(
@@ -145,7 +145,7 @@ for (const locale of SUPPORTED_LOCALES) {
         `${locale}/${name}: ${action} detail does not add a visible caption`,
       );
       assert(
-        button.includes(`data-tooltip="${escapedText(hint)}"`),
+        button.includes(`data-tooltip="${escaped(hint)}"`),
         `${locale}/${name}: ${action} detail is available on hover or keyboard focus`,
       );
     }
@@ -159,7 +159,7 @@ for (const locale of SUPPORTED_LOCALES) {
     );
     if (state.status !== "conflict") {
       assert(
-        html.includes(escapedText(copy[state.status])),
+        html.includes(escaped(copy[state.status])),
         `${locale}/${name}: the storage problem is explained`,
       );
     } else {
@@ -170,17 +170,17 @@ for (const locale of SUPPORTED_LOCALES) {
             ? copy.conflictInvalid
             : copy.conflict;
       assert(
-        visibleParagraphs[0]!.includes(escapedText(explanation)),
+        visibleParagraphs[0]!.includes(escaped(explanation)),
         `${locale}/${name}: the short explanation describes the actual conflict`,
       );
       assert.equal(
-        html.includes(escapedText(copy.loadHint)),
+        html.includes(escaped(copy.loadHint)),
         actions.includes("load"),
         `${locale}/${name}: graph replacement and Undo are explained only for switching`,
       );
     }
     assert(
-      html.includes(escapedText(copy.backupHint)),
+      html.includes(escaped(copy.backupHint)),
       `${locale}/${name}: download details explain the JSON file`,
     );
     assert(
@@ -199,6 +199,16 @@ for (const locale of SUPPORTED_LOCALES) {
     `${locale}: deleted external content has a distinct recovery notice`,
   );
   const store = createStore();
+  const renderNotice = () =>
+    renderToStaticMarkup(
+      <Provider store={store}>
+        <I18nProvider initialLocale={locale}>
+          <GraphCanvasProvider>
+            <StorageNotice />
+          </GraphCanvasProvider>
+        </I18nProvider>
+      </Provider>,
+    );
   for (const reason of [
     "coordinate-range",
     "invalid-graph",
@@ -208,28 +218,18 @@ for (const locale of SUPPORTED_LOCALES) {
       reason,
       message: "Internal diagnostics must not determine localized copy",
     });
-    const html = renderToStaticMarkup(
-      <Provider store={store}>
-        <I18nProvider initialLocale={locale}>
-          <GraphCanvasProvider>
-            <StorageNotice />
-          </GraphCanvasProvider>
-        </I18nProvider>
-      </Provider>,
-    );
+    const html = renderNotice();
     assert(
       html.includes(
-        renderToStaticMarkup(
-          <>
-            {reason === "coordinate-range"
-              ? copy.coordinatesRejected
-              : copy.rejected}
-          </>,
+        escaped(
+          reason === "coordinate-range"
+            ? copy.coordinatesRejected
+            : copy.rejected,
         ),
       ),
       `${locale}/${reason}: rendered explanation follows the typed reason`,
     );
-    const buttons = html.match(/<button\b[^>]*>/g) ?? [];
+    const buttons = openingTags(html, "button");
     assert.equal(
       buttons.length,
       1,
@@ -243,18 +243,7 @@ for (const locale of SUPPORTED_LOCALES) {
     assert(!html.includes("Internal diagnostics"));
   }
   store.set(commandErrorAtom, null);
-  assert.equal(
-    renderToStaticMarkup(
-      <Provider store={store}>
-        <I18nProvider initialLocale={locale}>
-          <GraphCanvasProvider>
-            <StorageNotice />
-          </GraphCanvasProvider>
-        </I18nProvider>
-      </Provider>,
-    ),
-    "",
-  );
+  assert.equal(renderNotice(), "");
 }
 assert.notEqual(integrityCopy["zh-Hans"].failed, integrityCopy.en.failed);
 assert.notEqual(

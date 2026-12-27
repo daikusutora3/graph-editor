@@ -7,6 +7,7 @@ import { isBipartite } from "@/features/graph-editor/core/graph/graph-analysis";
 import { createVerification } from "../assertions";
 import {
   verifyModelIntegrity,
+  hasNumericWeights,
   isRegular,
 } from "@/tests/fixtures/sample-topology";
 
@@ -104,12 +105,7 @@ function verifySizedSampleGraphs() {
       if (
         !model.settings.weighted ||
         model.settings.weightKind !== "number" ||
-        !model.edges.every(
-          (edge) =>
-            edge.weight != null &&
-            edge.weight.trim() !== "" &&
-            Number.isFinite(Number(edge.weight)),
-        )
+        !hasNumericWeights(model)
       ) {
         fail(
           `${kind}: numeric sample weights should override incoming weight kind ${weightKind}`,

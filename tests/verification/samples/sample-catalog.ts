@@ -18,6 +18,7 @@ import {
 import {
   verifyModelIntegrity,
   countBridges,
+  hasNumericWeights,
   isRegular,
   isTriangleFree,
   chromaticNumber,
@@ -98,15 +99,7 @@ for (const kind of sampleGraphKinds) {
     fail(`${kind}: weighted expectation failed`);
   }
 
-  if (
-    expectation.numericWeights &&
-    !model.edges.every(
-      (edge) =>
-        edge.weight != null &&
-        edge.weight.trim() !== "" &&
-        Number.isFinite(Number(edge.weight)),
-    )
-  ) {
+  if (expectation.numericWeights && !hasNumericWeights(model)) {
     fail(`${kind}: numeric weight expectation failed`);
   }
 

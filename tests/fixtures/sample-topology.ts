@@ -136,6 +136,13 @@ export function countBridges(model: GraphModel): number {
   return bridges;
 }
 
+export function hasNumericWeights(model: GraphModel): boolean {
+  return model.edges.every(
+    ({ weight }) =>
+      weight != null && weight.trim() !== "" && Number.isFinite(Number(weight)),
+  );
+}
+
 export function isRegular(model: GraphModel, degree: number): boolean {
   const neighbors = neighborMap(model);
   return model.nodes.every((node) => neighbors.get(node.id)?.size === degree);

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
 import * as React from "react";
+import { stubProperties } from "@/tests/fixtures/stub-properties";
 
+const HOVER_DELAY = 350;
 let effects = [];
 mock.module("react", () => ({
   ...React,
@@ -160,7 +162,7 @@ function mount() {
       timers.delete(id);
     },
   });
-  Object.assign(globalThis, {
+  const restore = stubProperties(globalThis, {
     document: documentSurface,
     window: windowSurface,
     Element: TestElement,
@@ -203,7 +205,11 @@ function mount() {
   const key = (value) => dispatch("keydown", body, { key: value });
   const notifyMutation = () => observers[1].notify();
   const unmount = () => {
-    cleanups.forEach((cleanup) => cleanup());
+    try {
+      cleanups.forEach((cleanup) => cleanup());
+    } finally {
+      restore();
+    }
     assert.equal(body.children.includes(tooltip), false, "tooltip is removed");
     assert.equal(documentSurface.listeners.length, 0, "document cleanup");
     assert.equal(windowSurface.listeners.length, 0, "window cleanup");
@@ -222,6 +228,10 @@ function mount() {
     trigger,
     dispatch,
     hover,
+    hoverAndWait(target, properties) {
+      hover(target, properties);
+      advance(HOVER_DELAY);
+    },
     focus,
     key,
     advance,
@@ -235,7 +245,7 @@ function mount() {
   const first = layer.trigger("First hint");
   const second = layer.trigger("Second hint");
   layer.hover(first);
-  layer.advance(349);
+  layer.advance(HOVER_DELAY - 1);
   assert(layer.tooltip.hidden, "hover waits before showing a tooltip");
   layer.advance(1);
   assert.equal(layer.tooltip.hidden, false, "hover shows after 350 ms");
@@ -283,12 +293,11 @@ function mount() {
   trigger.append(child);
   layer.hover(child);
   layer.focus(trigger);
-  layer.advance(350);
+  layer.advance(HOVER_DELAY);
   assert(layer.tooltip.hidden, "the dismissed trigger stays dismissed");
   layer.dispatch("focusout", trigger, { relatedTarget: layer.body });
   layer.dispatch("pointerout", child, { relatedTarget: layer.body });
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   assert.equal(layer.tooltip.hidden, false, "a fresh hover can show it again");
   layer.unmount();
   assert.equal(
@@ -304,7 +313,7 @@ function mount() {
   layer.key("Shift");
   layer.key("l");
   layer.focus(trigger);
-  layer.advance(350);
+  layer.advance(HOVER_DELAY);
   assert(layer.tooltip.hidden, "opening a panel does not cover it with a hint");
   layer.dispatch("focusout", trigger, { relatedTarget: layer.body });
   layer.key("ArrowRight");
@@ -318,13 +327,11 @@ function mount() {
   const layer = mount();
   const trigger = layer.trigger("Export");
   trigger.innerText = "Export";
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   assert(layer.tooltip.hidden, "a hint does not repeat the visible caption");
   layer.dispatch("pointerout", trigger, { relatedTarget: layer.body });
   trigger.innerText = "";
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   assert.equal(
     layer.tooltip.hidden,
     false,
@@ -336,8 +343,7 @@ function mount() {
 {
   const layer = mount();
   const trigger = layer.trigger("Hoverable hint");
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   layer.dispatch("pointerout", trigger, { relatedTarget: layer.tooltip });
   layer.hover(layer.tooltip);
   layer.advance(1000);
@@ -364,8 +370,7 @@ function mount() {
   layer.key("Tab");
   layer.focus(focused);
   layer.advance(0);
-  layer.hover(hovered);
-  layer.advance(350);
+  layer.hoverAndWait(hovered);
   assert.equal(layer.tooltip.textContent, "Hint being read with the pointer");
   layer.dispatch("pointerout", hovered, { relatedTarget: layer.body });
   layer.hover(layer.body);
@@ -404,8 +409,7 @@ function mount() {
   layer.key("Tab");
   layer.focus(focused);
   layer.advance(0);
-  layer.hover(hovered);
-  layer.advance(350);
+  layer.hoverAndWait(hovered);
   layer.dispatch("pointerout", hovered, { relatedTarget: layer.body });
   layer.advance(100);
   layer.hover(layer.tooltip);
@@ -419,8 +423,7 @@ function mount() {
   );
   assert.equal(focused.getAttribute("aria-describedby"), null);
   assert.equal(hovered.getAttribute("aria-describedby"), null);
-  layer.hover(focused);
-  layer.advance(350);
+  layer.hoverAndWait(focused);
   assert.equal(
     layer.tooltip.textContent,
     "Previously focused neighbour",
@@ -432,8 +435,7 @@ function mount() {
 {
   const layer = mount();
   const trigger = layer.trigger("Cross the gap");
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   layer.dispatch("pointerout", trigger, { relatedTarget: layer.body });
   layer.hover(layer.body);
   layer.advance(140);
@@ -454,12 +456,10 @@ function mount() {
   assert.equal(layer.tooltip.hidden, false);
   layer.key("Escape");
   assert(layer.tooltip.hidden, "Escape also dismisses a pointer hint");
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   assert(layer.tooltip.hidden, "hovering the same trigger cannot undo Escape");
   layer.dispatch("pointerout", trigger, { relatedTarget: layer.body });
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   assert.equal(
     layer.tooltip.hidden,
     false,
@@ -477,19 +477,16 @@ function mount() {
 {
   const layer = mount();
   const trigger = layer.trigger("Click dismisses the hint");
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   layer.dispatch("pointerdown", trigger);
   layer.focus(trigger);
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   assert(
     layer.tooltip.hidden,
     "pointer focus does not reopen a dismissed hint",
   );
   layer.dispatch("pointerout", trigger, { relatedTarget: layer.body });
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   assert.equal(
     layer.tooltip.hidden,
     false,
@@ -510,8 +507,7 @@ function mount() {
     "leaving before the reveal cancels the pending hint",
   );
   assert.equal(layer.timers.size, 0);
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   layer.dispatch("pointerout", trigger, { relatedTarget: layer.body });
   layer.unmount();
   layer.advance(150);
@@ -550,8 +546,7 @@ function mount() {
   const layer = mount();
   const expanded = layer.trigger("Open popover trigger");
   expanded.setAttribute("aria-expanded", "true");
-  layer.hover(expanded);
-  layer.advance(350);
+  layer.hoverAndWait(expanded);
   assert(layer.tooltip.hidden, "open popovers suppress their trigger hints");
   const toolbar = new TestElement();
   toolbar.setAttribute("role", "toolbar");
@@ -560,15 +555,13 @@ function mount() {
   menu.setAttribute("data-range-selection-controls", "");
   toolbar.append(menu);
   const rangeTrigger = layer.trigger("Range toolbar hint", toolbar);
-  layer.hover(rangeTrigger);
-  layer.advance(350);
+  layer.hoverAndWait(rangeTrigger);
   assert(
     layer.tooltip.hidden,
     "range menus suppress surrounding toolbar hints",
   );
   menu.remove();
-  layer.hover(rangeTrigger);
-  layer.advance(350);
+  layer.hoverAndWait(rangeTrigger);
   assert.equal(layer.tooltip.hidden, false, "closed range menus permit hints");
   rangeTrigger.setAttribute("aria-expanded", "true");
   layer.notifyMutation();
@@ -583,8 +576,7 @@ function mount() {
 {
   const layer = mount();
   const trigger = layer.trigger("Scroll hint");
-  layer.hover(trigger);
-  layer.advance(350);
+  layer.hoverAndWait(trigger);
   layer.dispatch("scroll", layer.body);
   assert(layer.tooltip.hidden, "scroll dismisses a visible tooltip");
   assert.equal(trigger.getAttribute("aria-describedby"), null);
@@ -602,13 +594,12 @@ function mount() {
 {
   const layer = mount();
   const mouseTrigger = layer.trigger("Mouse-only hint");
-  layer.hover(mouseTrigger, { pointerType: "touch" });
-  layer.advance(350);
+  layer.hoverAndWait(mouseTrigger, { pointerType: "touch" });
   assert(layer.tooltip.hidden, "touch interaction does not invent hover hints");
   layer.hover(mouseTrigger);
   assert.equal(layer.timers.size, 1, "hover schedules a pending hint");
   layer.unmount();
-  layer.advance(350);
+  layer.advance(HOVER_DELAY);
   assert(layer.tooltip.hidden, "unmount cannot resurrect a pending tooltip");
 }
 
@@ -616,8 +607,7 @@ function mount() {
   const layer = mount();
   const removed = layer.trigger("Removed hover target");
   const focused = layer.trigger("Keyboard hint after removal");
-  layer.hover(removed);
-  layer.advance(350);
+  layer.hoverAndWait(removed);
   removed.remove();
   layer.notifyMutation();
   assert(layer.tooltip.hidden, "removing a trigger hides its tooltip");
