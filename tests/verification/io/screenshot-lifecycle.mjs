@@ -3,8 +3,6 @@ import { mock } from "bun:test";
 import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 
 const harness = installHookHarness();
-const feature = (path) =>
-  new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
 let exports = [];
 let downloads = [];
 let downloadThrows = false;
@@ -12,7 +10,7 @@ let clipboardMode = "hold";
 let clipboardWrites = [];
 const timers = new Map();
 let nextTimer = 0;
-mock.module(feature("canvas/GraphCanvasProvider.tsx"), () => ({
+mock.module("@/features/graph-editor/canvas/GraphCanvasProvider.tsx", () => ({
   useGraphCanvasApi: () => ({
     exportPng: (detail) =>
       new Promise((resolve, reject) =>
@@ -22,7 +20,7 @@ mock.module(feature("canvas/GraphCanvasProvider.tsx"), () => ({
   useGraphCanvasExportScaleSignature: () => "",
   useGraphCanvasViewportSignature: () => "",
 }));
-mock.module(feature("i18n/I18nProvider.tsx"), () => ({
+mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({
     messages: {
       screenshot: {
@@ -34,10 +32,10 @@ mock.module(feature("i18n/I18nProvider.tsx"), () => ({
     },
   }),
 }));
-mock.module(feature("ui/hooks/use-debounced-value.ts"), () => ({
+mock.module("@/features/graph-editor/ui/hooks/use-debounced-value.ts", () => ({
   useDebouncedValue: (value) => value,
 }));
-mock.module(feature("adapters/browser/file-actions.ts"), () => ({
+mock.module("@/features/graph-editor/adapters/browser/file-actions.ts", () => ({
   ensurePngBlob: (blob) => blob,
   downloadBlob: (blob) => {
     if (downloadThrows) throw new Error("download blocked");
@@ -123,9 +121,8 @@ Object.assign(globalThis, {
   },
 });
 
-const { useGraphIOScreenshot } = await import(
-  feature("ui/io/graph-io-screenshot.ts")
-);
+const { useGraphIOScreenshot } =
+  await import("@/features/graph-editor/ui/io/graph-io-screenshot.ts");
 function screenshotFixture(extraOptions = {}) {
   exports = [];
   downloads = [];

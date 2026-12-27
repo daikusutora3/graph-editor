@@ -11,7 +11,7 @@ import { messagesByLocale } from "@/features/graph-editor/i18n/messages.ts";
 
 let locale = "en";
 const harness = installHookHarness();
-mock.module("../../../features/graph-editor/i18n/I18nProvider.tsx", () => ({
+mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({ locale, messages: messagesByLocale[locale] }),
 }));
 

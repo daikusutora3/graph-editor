@@ -7,6 +7,7 @@ import {
   type RangeSelectionBox,
   type RangeSelectionViewport,
 } from "@/features/graph-editor/canvas/range-selection-preview-geometry";
+import { seededRandom } from "@/tests/fixtures/random";
 import {
   edgeControlPathInBoxReference,
   readRangeSelectionPreviewReference,
@@ -180,11 +181,7 @@ for (const viewport of [
       );
 assert.equal(edgeControlPathInBox(smallBox, fakeEdge(examples[9])), true);
 
-let seed = 0x12345678;
-const random = () => {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  return seed / 0x100000000;
-};
+const random = seededRandom(0x12345678);
 for (let index = 0; index < 500; index++) {
   const nextPoint = () => point(random() * 300 - 100, random() * 300 - 100);
   const example = {

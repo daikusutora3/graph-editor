@@ -4,15 +4,13 @@ import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 import { createStore } from "jotai/vanilla";
 import * as Jotai from "jotai";
 
-const feature = (path) =>
-  new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
 const store = createStore();
 const harness = installHookHarness();
 mock.module("jotai", () => ({
   ...Jotai,
   useAtomValue: (atom) => store.get(atom),
 }));
-mock.module(feature("i18n/I18nProvider.tsx"), () => ({
+mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({
     messages: {
       chrome: {
@@ -60,13 +58,12 @@ Object.assign(globalThis, {
   },
 });
 
-const { CanvasHint } = await import(feature("ui/chrome/CanvasHint.tsx"));
-const { edgeDraftAtom, editorModeAtom, selectionAtom } = await import(
-  feature("shell/state/editor-atoms.ts")
-);
-const { graphAtom, syncExternalGraphAtom } = await import(
-  feature("shell/state/graph-atoms.ts")
-);
+const { CanvasHint } =
+  await import("@/features/graph-editor/ui/chrome/CanvasHint.tsx");
+const { edgeDraftAtom, editorModeAtom, selectionAtom } =
+  await import("@/features/graph-editor/shell/state/editor-atoms.ts");
+const { graphAtom, syncExternalGraphAtom } =
+  await import("@/features/graph-editor/shell/state/graph-atoms.ts");
 
 store.set(syncExternalGraphAtom, {
   ...store.get(graphAtom),

@@ -17,6 +17,7 @@ import {
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { GRAPH_MAX_ABS_COORDINATE } from "@/features/graph-editor/core/graph/graph-coordinates";
+import { seededRandom } from "@/tests/fixtures/random";
 import { collisionFixture } from "@/tests/fixtures/routing-collisions";
 import { createVerification } from "../assertions";
 
@@ -124,11 +125,7 @@ for (const translation of [0, 1e9, 1e20]) {
     );
   }
 }
-let seed = 3671;
-const random = () => {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  return seed / 2 ** 32;
-};
+const random = seededRandom(3671);
 for (let index = 0; index < 60; index++) {
   const count = 1 + Math.floor(random() * 4);
   const curve = {

@@ -19,6 +19,7 @@ import {
   type EdgeRoutingMeta,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
+import { seededRandom } from "@/tests/fixtures/random";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Rust interactive selection");
@@ -187,11 +188,7 @@ for (const translation of [0, 1e9]) {
   }
 }
 
-let seed = 8182;
-function random() {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  return seed / 2 ** 32;
-}
+const random = seededRandom(8182);
 for (let pass = 0; pass < 20; pass++) {
   const graph = fixture(300, 200);
   graph.nodes = graph.nodes.map((node, index) => ({

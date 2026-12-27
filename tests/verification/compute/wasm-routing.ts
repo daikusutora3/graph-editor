@@ -1,8 +1,8 @@
-import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 /* oxlint-disable no-await-in-loop -- Each comparison depends on the global kernel state from the previous step. */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   getRustKernelReady,
@@ -31,6 +31,7 @@ import {
   scoreCurveLabelOverlap,
   scoreCurveNodeAndShape,
 } from "@/features/graph-editor/core/layout/edge-routing-scoring";
+import { seededRandom } from "@/tests/fixtures/random";
 import { routingOptions } from "../../fixtures/route-examples";
 import {
   createSampleGraph,
@@ -41,11 +42,7 @@ import { selectSuites } from "../suites";
 
 const { expect, finish } = createVerification("Rust routing");
 const bytes = readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`);
-let seed = 3971;
-function random() {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  return seed / 2 ** 32;
-}
+const random = seededRandom(3971);
 
 function fixture(): GraphModel {
   const nodes = Array.from({ length: 90 }, (_, index) => ({

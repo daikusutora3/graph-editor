@@ -17,14 +17,11 @@ mock.module("react", () => ({
   },
 }));
 let locale = "en";
-const feature = (path) =>
-  new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
-mock.module(feature("i18n/I18nProvider.tsx"), () => ({
+mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({ locale, messages: messagesByLocale[locale] }),
 }));
-const { StarterSampleBody } = await import(
-  feature("ui/panels/StarterSamplePanel.tsx")
-);
+const { StarterSampleBody } =
+  await import("@/features/graph-editor/ui/panels/StarterSamplePanel.tsx");
 let applied = 0;
 const onSampleApplied = () => applied++;
 const render = () => StarterSampleBody({ onSampleApplied }).props.children;

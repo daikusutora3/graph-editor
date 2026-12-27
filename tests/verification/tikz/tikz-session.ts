@@ -11,7 +11,6 @@ import type {
   GraphIntent,
   GraphModel,
 } from "@/features/graph-editor/core/graph/model";
-import { computeEdgeRouting } from "@/features/graph-editor/core/layout/edge-routing";
 import type { EdgeRoutes } from "@/features/graph-editor/io/tikz/tikz-graph";
 import {
   clearGraphAtom,
@@ -40,14 +39,10 @@ import {
   typeTikzAtom,
   type TikzCanvas,
 } from "@/features/graph-editor/shell/state/tikz-atoms";
+import { routeGraph } from "@/tests/fixtures/tikz-fixtures";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("TikZ session");
-
-const route = (graph: GraphModel): EdgeRoutes =>
-  computeEdgeRouting(graph, {
-    mode: graph.settings.autoEdgeRouting ? "quality" : "simple",
-  });
 
 /** An editor with the text open, whose canvas answers at once. */
 function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
@@ -76,7 +71,7 @@ function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
   let isPressed = false;
   let release = () => {};
   const canvas: TikzCanvas = {
-    routeGraph: (model) => Promise.resolve(route(model)),
+    routeGraph: (model) => Promise.resolve(routeGraph(model)),
     adoptRoutes: (model, routes) => {
       adopted = { graph: model, routes };
     },
@@ -112,7 +107,7 @@ function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
       const routes =
         adopted && JSON.stringify(adopted.graph) === JSON.stringify(current)
           ? adopted.routes
-          : route(current);
+          : routeGraph(current);
       await store.set(
         syncTikzAtom,
         { graph: current, routes },
@@ -370,14 +365,14 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
   await editor.sync();
   await editor.edit(() => PICTURE);
   editor.type((text) => text.replace("(2,0)", "(4,0)"));
-  const { routeGraph } = editor.canvas;
+  const originalRouteGraph = editor.canvas.routeGraph;
   editor.canvas.routeGraph = async (model, signal) => {
-    editor.canvas.routeGraph = routeGraph;
+    editor.canvas.routeGraph = originalRouteGraph;
     editor.store.set(
       executeCommandAtom,
       updateNodeCommand(editor.node("A")!.id, { label: "Z" }),
     );
-    return routeGraph(model, signal);
+    return originalRouteGraph(model, signal);
   };
   const stale = await editor.apply();
   expect(stale === null, "text should not overwrite a newer graph");

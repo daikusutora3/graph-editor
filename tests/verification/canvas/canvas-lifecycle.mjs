@@ -3,8 +3,6 @@ import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
 import cytoscape from "cytoscape";
 
 const harness = installHookHarness();
-const feature = (path) =>
-  new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
 const timers = new Map();
 let nextTimer = 0;
 Object.assign(globalThis, {
@@ -25,9 +23,8 @@ Object.assign(globalThis, {
   },
 });
 
-const { SelectEdgeHitboxes } = await import(
-  feature("canvas/GraphCanvasEdgeHitboxes.tsx")
-);
+const { SelectEdgeHitboxes } =
+  await import("@/features/graph-editor/canvas/GraphCanvasEdgeHitboxes.tsx");
 
 {
   const cy = cytoscape({ headless: true });
@@ -111,35 +108,26 @@ const { SelectEdgeHitboxes } = await import(
 }
 
 {
-  const { useHtmlNodeDrag } = await import(
-    feature("canvas/graph-canvas-html-node-drag.ts")
-  );
-  const { useCytoscapeInteractionEvents } = await import(
-    feature("canvas/graph-canvas-interaction-events.ts")
-  );
-  const { syncCytoscapeElements } = await import(
-    feature("adapters/cytoscape/graph-canvas-elements-sync.ts")
-  );
-  const { graphModelToCytoscapeElements } = await import(
-    feature("adapters/cytoscape/cytoscape-adapter.ts")
-  );
-  const { toGraphPosition, toCytoscapePosition } = await import(
-    feature("adapters/cytoscape/cytoscape-coordinates.ts")
-  );
-  const { getCytoscapeElement } = await import(
-    feature("adapters/cytoscape/cytoscape-ids.ts")
-  );
-  const { createEmptyGraphModel } = await import(
-    feature("core/graph/graph-factory.ts")
-  );
-  const { graphAtom, syncExternalGraphAtom } = await import(
-    feature("shell/state/graph-atoms.ts")
-  );
+  const { useHtmlNodeDrag } =
+    await import("@/features/graph-editor/canvas/graph-canvas-html-node-drag.ts");
+  const { useCytoscapeInteractionEvents } =
+    await import("@/features/graph-editor/canvas/graph-canvas-interaction-events.ts");
+  const { syncCytoscapeElements } =
+    await import("@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync.ts");
+  const { graphModelToCytoscapeElements } =
+    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-adapter.ts");
+  const { toGraphPosition, toCytoscapePosition } =
+    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-coordinates.ts");
+  const { getCytoscapeElement } =
+    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-ids.ts");
+  const { createEmptyGraphModel } =
+    await import("@/features/graph-editor/core/graph/graph-factory.ts");
+  const { graphAtom, syncExternalGraphAtom } =
+    await import("@/features/graph-editor/shell/state/graph-atoms.ts");
   const { cancelScheduledStoredGraphWrite, uninstallStorageFlushListeners } =
-    await import(feature("adapters/browser/stored-graph.ts"));
-  const { executeCommandAtom, undoAtom, redoAtom } = await import(
-    feature("shell/state/history-atoms.ts")
-  );
+    await import("@/features/graph-editor/adapters/browser/stored-graph.ts");
+  const { executeCommandAtom, undoAtom, redoAtom } =
+    await import("@/features/graph-editor/shell/state/history-atoms.ts");
   const { createStore } = await import("jotai/vanilla");
   const frames = new Map();
   let nextFrame = 0;
@@ -398,21 +386,16 @@ const { SelectEdgeHitboxes } = await import(
 }
 
 {
-  const { useRenderedHitboxes } = await import(
-    feature("canvas/graph-canvas-rendered-hitboxes.ts")
-  );
-  const { syncCytoscapeElements } = await import(
-    feature("adapters/cytoscape/graph-canvas-elements-sync.ts")
-  );
-  const { graphModelToCytoscapeElements } = await import(
-    feature("adapters/cytoscape/cytoscape-adapter.ts")
-  );
-  const { getCytoscapeElement } = await import(
-    feature("adapters/cytoscape/cytoscape-ids.ts")
-  );
-  const { createEmptyGraphModel } = await import(
-    feature("core/graph/graph-factory.ts")
-  );
+  const { useRenderedHitboxes } =
+    await import("@/features/graph-editor/canvas/graph-canvas-rendered-hitboxes.ts");
+  const { syncCytoscapeElements } =
+    await import("@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync.ts");
+  const { graphModelToCytoscapeElements } =
+    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-adapter.ts");
+  const { getCytoscapeElement } =
+    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-ids.ts");
+  const { createEmptyGraphModel } =
+    await import("@/features/graph-editor/core/graph/graph-factory.ts");
   const { createCalculationCanvas } =
     await import("@/tests/fixtures/calculation-canvas");
   const graph = {
@@ -499,18 +482,14 @@ const { SelectEdgeHitboxes } = await import(
 
 {
   // Hitboxes are read once, then their layer follows the view while panning.
-  const { useGraphCanvasContextActions } = await import(
-    feature("canvas/graph-canvas-context-actions.ts")
-  );
-  const { useGraphCanvasSelectionActions } = await import(
-    feature("canvas/graph-canvas-selection-actions.ts")
-  );
-  const { useGraphCanvasModeEffects } = await import(
-    feature("canvas/graph-canvas-mode-effects.ts")
-  );
-  const { createEmptyGraphModel } = await import(
-    feature("core/graph/graph-factory.ts")
-  );
+  const { useGraphCanvasContextActions } =
+    await import("@/features/graph-editor/canvas/graph-canvas-context-actions.ts");
+  const { useGraphCanvasSelectionActions } =
+    await import("@/features/graph-editor/canvas/graph-canvas-selection-actions.ts");
+  const { useGraphCanvasModeEffects } =
+    await import("@/features/graph-editor/canvas/graph-canvas-mode-effects.ts");
+  const { createEmptyGraphModel } =
+    await import("@/features/graph-editor/core/graph/graph-factory.ts");
   const { createCalculationCanvas } =
     await import("@/tests/fixtures/calculation-canvas");
   const at = (left, top) => ({ getBoundingClientRect: () => ({ left, top }) });
@@ -601,12 +580,10 @@ const { SelectEdgeHitboxes } = await import(
   );
   pointer.unmount();
 
-  const { useEdgePointer } = await import(
-    feature("canvas/graph-canvas-edge-pointer.ts")
-  );
-  const { getGraphCanvasViewState } = await import(
-    feature("canvas/graph-canvas-view-state.ts")
-  );
+  const { useEdgePointer } =
+    await import("@/features/graph-editor/canvas/graph-canvas-edge-pointer.ts");
+  const { getGraphCanvasViewState } =
+    await import("@/features/graph-editor/canvas/graph-canvas-view-state.ts");
   globalThis.Element = Function;
   let layerX = moved.x;
   let hitboxes = [node];

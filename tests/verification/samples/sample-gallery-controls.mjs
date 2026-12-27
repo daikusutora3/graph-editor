@@ -47,7 +47,7 @@ mock.module("jotai", () => ({
   ...Jotai,
   useStore: () => ({ get: () => createEmptyGraphModel().settings }),
 }));
-mock.module("../../../features/graph-editor/i18n/I18nProvider.tsx", () => ({
+mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({ locale, messages: messagesByLocale[locale] }),
 }));
 mock.module(

@@ -22,29 +22,24 @@ mock.module("react", () => ({
     ];
   },
 }));
-const feature = (path) =>
-  new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
-mock.module(feature("i18n/I18nProvider.tsx"), () => ({
+mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({ locale: "en" }),
 }));
-const { useEditorChromeBounds } = await import(
-  feature("ui/chrome/editor-chrome-bounds.ts")
-);
+const { useEditorChromeBounds } =
+  await import("@/features/graph-editor/ui/chrome/editor-chrome-bounds.ts");
 const {
   measureEditorChromeInsets,
   measureInsetsBesidePanel,
   openPanelCoversGraph,
   readEditorChromeInsets,
-} = await import(feature("adapters/browser/editor-chrome-insets.ts"));
-const { NodeCreationAction } = await import(
-  feature("ui/chrome/NodeCreationAction.tsx")
-);
-const { findNodeCreationPosition } = await import(
-  feature("canvas/graph-canvas-node-creation.ts")
-);
-const { createEmptyGraphModel } = await import(
-  feature("core/graph/graph-factory.ts")
-);
+} =
+  await import("@/features/graph-editor/adapters/browser/editor-chrome-insets.ts");
+const { NodeCreationAction } =
+  await import("@/features/graph-editor/ui/chrome/NodeCreationAction.tsx");
+const { findNodeCreationPosition } =
+  await import("@/features/graph-editor/canvas/graph-canvas-node-creation.ts");
+const { createEmptyGraphModel } =
+  await import("@/features/graph-editor/core/graph/graph-factory.ts");
 
 const viewport = { top: 100, bottom: 944, height: 844 };
 let topRect = { top: 118, bottom: 280, height: 162 };

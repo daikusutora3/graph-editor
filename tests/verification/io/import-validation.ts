@@ -8,6 +8,7 @@ import {
   MULTIPLE_FORMATS_AMBIGUITY_WARNING,
   WEIGHTED_PARENT_LIST_AMBIGUITY_WARNING,
 } from "@/features/graph-editor/io/import-graph";
+import { nextSeed } from "@/tests/fixtures/random";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Import validation");
@@ -43,7 +44,7 @@ for (let caseIndex = 0; caseIndex < 250; caseIndex += 1) {
 }
 
 function nextFuzzInt(max: number) {
-  fuzzSeed = (Math.imul(fuzzSeed, 1_664_525) + 1_013_904_223) >>> 0;
+  fuzzSeed = nextSeed(fuzzSeed);
   return fuzzSeed % max;
 }
 

@@ -43,12 +43,9 @@ mock.module("react", () => ({
     }),
 }));
 
-mock.module(
-  new URL("../../../components/ui/TooltipLayer.tsx", import.meta.url).pathname,
-  () => ({ TooltipLayer: () => null }),
-);
-const feature = (path) =>
-  new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
+mock.module("@/components/ui/TooltipLayer.tsx", () => ({
+  TooltipLayer: () => null,
+}));
 const controlledError = new Error("Controlled sample module load failure");
 let rejectLoad;
 let galleryLoads = 0;
@@ -106,15 +103,16 @@ Object.assign(globalThis, {
 });
 
 const { Provider } = await import("jotai");
-const { I18nProvider } = await import(feature("i18n/I18nProvider.tsx"));
-const { messagesByLocale } = await import(feature("i18n/messages.ts"));
-const { GraphCanvasProvider } = await import(
-  feature("canvas/GraphCanvasProvider.tsx")
-);
-const { EditorChrome } = await import(feature("ui/chrome/EditorChrome.tsx"));
-const { editorPanelAtom } = await import(
-  feature("shell/state/editor-atoms.ts")
-);
+const { I18nProvider } =
+  await import("@/features/graph-editor/i18n/I18nProvider.tsx");
+const { messagesByLocale } =
+  await import("@/features/graph-editor/i18n/messages.ts");
+const { GraphCanvasProvider } =
+  await import("@/features/graph-editor/canvas/GraphCanvasProvider.tsx");
+const { EditorChrome } =
+  await import("@/features/graph-editor/ui/chrome/EditorChrome.tsx");
+const { editorPanelAtom } =
+  await import("@/features/graph-editor/shell/state/editor-atoms.ts");
 const store = createStore();
 store.set(editorPanelAtom, "starter");
 const unhandled = [];

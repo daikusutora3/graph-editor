@@ -6,10 +6,8 @@ import * as routing from "@/features/graph-editor/core/layout/edge-routing";
 import * as kernel from "@/features/graph-editor/compute/rust-kernel";
 
 const harness = installHookHarness();
-const feature = (path) =>
-  new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
 let kernelReady = false;
-mock.module(feature("compute/rust-kernel.ts"), () => ({
+mock.module("@/features/graph-editor/compute/rust-kernel.ts", () => ({
   ...kernel,
   getRustKernelReady: () => kernelReady,
   subscribeRustKernel: () => () => {},
@@ -27,14 +25,17 @@ const measuredModel = (model) => ({
     measuredHeight: rootFontSize * 3,
   })),
 });
-mock.module(feature("adapters/browser/node-geometry.ts"), () => ({
-  clearNodeMeasurements: () => clearedMeasurements++,
-  withMeasuredNodeGeometry: (model) => {
-    const measured = measuredModel(model);
-    measurements.push({ source: model, measured });
-    return measured;
-  },
-}));
+mock.module(
+  "@/features/graph-editor/adapters/browser/node-geometry.ts",
+  () => ({
+    clearNodeMeasurements: () => clearedMeasurements++,
+    withMeasuredNodeGeometry: (model) => {
+      const measured = measuredModel(model);
+      measurements.push({ source: model, measured });
+      return measured;
+    },
+  }),
+);
 const realCompute = routing.computeEdgeRouting;
 const realCreateTask = routing.createEdgeRoutingTask;
 let computeDepth = 0;
@@ -52,7 +53,7 @@ let progressReads = 0;
 let cacheKeyCalls = 0,
   provisional = [],
   fallbackTasks = [];
-mock.module(feature("core/layout/edge-routing.ts"), () => ({
+mock.module("@/features/graph-editor/core/layout/edge-routing.ts", () => ({
   ...routing,
   edgeRoutingProgress: (routes) => {
     progressReads++;
@@ -82,7 +83,7 @@ mock.module(feature("core/layout/edge-routing.ts"), () => ({
   },
 }));
 let requests = [];
-mock.module(feature("compute/worker-client.ts"), () => ({
+mock.module("@/features/graph-editor/compute/worker-client.ts", () => ({
   computeRoutingInWorker: (model, options, signal) =>
     new Promise((resolve) =>
       requests.push({ model, options, signal, resolve }),
@@ -144,9 +145,8 @@ Object.assign(globalThis, {
   },
   cancelAnimationFrame: (id) => frames.delete(id),
 });
-const { useEdgeRoutingMeta } = await import(
-  feature("canvas/use-edge-routing-meta.ts")
-);
+const { useEdgeRoutingMeta } =
+  await import("@/features/graph-editor/canvas/use-edge-routing-meta.ts");
 
 function fixture(nodeCount = 3, settings = {}) {
   assert.equal(frames.size, 0);

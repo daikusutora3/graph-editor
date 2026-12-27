@@ -14,6 +14,7 @@ import {
 } from "@/features/graph-editor/layouts/layout-layered";
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-force";
+import { seededRandom } from "@/tests/fixtures/random";
 import { directedTopology } from "../../fixtures/layout-topology";
 import { createMeasurements } from "../measurements";
 import { reportMetrics } from "../report";
@@ -104,11 +105,7 @@ measure("20 random force contracts", () =>
 if (reportMetrics({ iterations, metrics }).changed) process.exitCode = 1;
 
 function randomFixture(seed: number) {
-  let state = seed + 1;
-  const random = () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
+  const random = seededRandom(seed + 1);
   const count = 4 + (seed % 27);
   const graph = directedTopology(
     count,

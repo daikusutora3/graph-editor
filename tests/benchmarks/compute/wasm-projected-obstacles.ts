@@ -9,15 +9,12 @@ import { projectRustEdgeObstacles } from "@/features/graph-editor/compute/wasm-r
 import type { GraphNode } from "@/features/graph-editor/core/graph/model";
 import { nodeGeometryWidth } from "@/features/graph-editor/core/graph/node-size";
 import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing-curves";
+import { seededRandom } from "@/tests/fixtures/random";
 import { median } from "../statistics";
 
 await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
 const edge = { id: "edge", source: "source", target: "target" };
-let seed = 13732;
-function random() {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  return seed / 2 ** 32;
-}
+const random = seededRandom(13732);
 for (const wide of [false, true]) {
   for (const count of [32, 64, 100, 300, 1000]) {
     const source: GraphNode = { id: "source", order: 0, label: "", x: 0, y: 0 };

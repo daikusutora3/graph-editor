@@ -14,11 +14,7 @@ import { resolveGraphEditorShortcut } from "@/features/graph-editor/shell/state/
 import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import { executeCommandAtom } from "@/features/graph-editor/shell/state/history-atoms";
 
-const provider = new URL(
-  "../../../features/graph-editor/i18n/I18nProvider.tsx",
-  import.meta.url,
-).pathname;
-mock.module(provider, () => ({
+mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({ messages: messagesByLocale.en }),
 }));
 const { EdgeNodeHitboxes } =

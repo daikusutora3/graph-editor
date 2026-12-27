@@ -7,7 +7,7 @@ const readOriginalLines = importUtils.readLines;
 const readOriginalTokens = importUtils.splitTokens;
 let lineReads = 0;
 let tokenReads = 0;
-mock.module("../../../features/graph-editor/io/import-utils", () => ({
+mock.module("@/features/graph-editor/io/import-utils", () => ({
   ...importUtils,
   readLines(input) {
     lineReads += 1;

@@ -5,10 +5,8 @@ import {
   installHookHarness,
 } from "@/tests/fixtures/react-hook-harness.mjs";
 
-const feature = (path) =>
-  new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
 const harness = installHookHarness();
-mock.module(feature("i18n/I18nProvider.tsx"), () => ({
+mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({ messages: { common: { close: "Close" } } }),
 }));
 
@@ -87,9 +85,8 @@ Object.assign(globalThis, {
   },
 });
 
-const { EditorPanelShell } = await import(
-  feature("ui/chrome/EditorPanelShell.tsx")
-);
+const { EditorPanelShell } =
+  await import("@/features/graph-editor/ui/chrome/EditorPanelShell.tsx");
 
 function pointerDown(target, stopAtTarget = false) {
   const event = {
@@ -233,9 +230,8 @@ mounted.unmount();
 assert.equal(listeners.length, 0, "Unmount removes the capture listener");
 assert.equal(timers.size, 0, "Unmount cancels delayed focus");
 
-const { useMenuDismissal } = await import(
-  feature("ui/hooks/use-menu-dismissal.ts")
-);
+const { useMenuDismissal } =
+  await import("@/features/graph-editor/ui/hooks/use-menu-dismissal.ts");
 window.addEventListener = document.addEventListener;
 window.removeEventListener = document.removeEventListener;
 const root = { current: new TestElement(body) };
