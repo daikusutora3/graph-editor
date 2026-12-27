@@ -2,7 +2,7 @@ mod geometry;
 
 use crate::nodes::RoutingNodes;
 use crate::numeric::{coordinate_scale, hypot, routing_tolerance};
-use geometry::{minimum_node_distance, sample_lengths, Curve};
+use geometry::{minimum_node_distance, Curve};
 use std::slice;
 
 #[cfg(test)]
@@ -21,8 +21,7 @@ fn seeded_random(mut state: u64) -> impl FnMut() -> f64 {
 fn candidate_nodes<'a>(
     nodes: RoutingNodes<'a>,
     curve: &Curve,
-    source_index: f64,
-    target_index: f64,
+    [source_index, target_index]: [f64; 2],
     reach: f64,
 ) -> impl Iterator<Item = (&'a [f64; 3], f64)> {
     let (source, target) = (curve.source, curve.target);
@@ -41,38 +40,55 @@ fn candidate_nodes<'a>(
         })
 }
 
-/// # Safety
-/// Provide 3 * node_count node values, node_count half-heights, a complete
-/// curve buffer and space for 3 results (collisions, score, work units).
-#[no_mangle]
-pub unsafe extern "C" fn routing_node_shape(
-    nodes_ptr: *const f64,
-    half_heights_ptr: *const f64,
-    curve_ptr: *const f64,
-    output_ptr: *mut f64,
-    node_count: usize,
-    source_index: f64,
-    target_index: f64,
-    sx: f64,
-    sy: f64,
-    tx: f64,
-    ty: f64,
+// The Wasm entry points share a buffer layout. Only scoring takes a trailing clearance.
+macro_rules! export_node_kernel {
+    ($(#[$doc:meta])* $name:ident => $compute:ident $(, $clearance:ident)?) => {
+        $(#[$doc])*
+        ///
+        /// # Safety
+        /// Provide `3 * node_count` node values, `node_count` half-heights, a
+        /// complete curve buffer and space for 3 results.
+        #[no_mangle]
+        pub unsafe extern "C" fn $name(
+            nodes_ptr: *const f64,
+            half_heights_ptr: *const f64,
+            curve_ptr: *const f64,
+            output_ptr: *mut f64,
+            node_count: usize,
+            source_index: f64,
+            target_index: f64,
+            sx: f64,
+            sy: f64,
+            tx: f64,
+            ty: f64,
+            $($clearance: f64,)?
+        ) {
+            let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
+            let curve = Curve::from_raw(curve_ptr, sx, sy, tx, ty);
+            let excluded = [source_index, target_index];
+            let result = $compute(nodes, &curve, excluded $(, $clearance)?);
+            output_ptr.cast::<[f64; 3]>().write(result);
+        }
+    };
+}
+
+export_node_kernel!(
+    /// Writes the collision count, score, and work units.
+    routing_node_shape => score_node_shape, clearance
+);
+
+fn score_node_shape(
+    nodes: RoutingNodes<'_>,
+    curve: &Curve,
+    excluded: [f64; 2],
     clearance: f64,
-) {
-    let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
-    let curve = Curve::from_raw(curve_ptr, sx, sy, tx, ty);
+) -> [f64; 3] {
     let (pieces, _) = curve.subdivide(None);
     let offset = curve.maximum_offset();
     let mut collisions = 0.0;
     let mut penetration = 0.0;
     let mut units = 0.0;
-    for (node, half_height) in candidate_nodes(
-        nodes,
-        &curve,
-        source_index,
-        target_index,
-        offset + clearance + 120.0,
-    ) {
+    for (node, half_height) in candidate_nodes(nodes, curve, excluded, offset + clearance + 120.0) {
         let node_clearance = (clearance + half_height - 24.0).max(0.0);
         units += 1.0;
         let minimum = minimum_node_distance(&pieces, node, half_height, node_clearance);
@@ -82,48 +98,29 @@ pub unsafe extern "C" fn routing_node_shape(
             penetration += overlap * overlap;
         }
     }
-    let points = curve.samples(12);
-    let length: f64 = sample_lengths(&points).sum();
-    let extra = (length - hypot(tx - sx, ty - sy)).max(0.0);
-    let out = slice::from_raw_parts_mut(output_ptr, 3);
-    out[0] = collisions;
-    out[1] = collisions * 1_000_000.0
+    let extra = curve.excess_length(12);
+    let score = collisions * 1_000_000.0
         + penetration * 1_000.0
         + extra * 0.2
         + offset * 0.03
         + curve.weight_count as f64 * 0.4
         + curve.zigzag();
-    out[2] = units;
+    [collisions, score, units]
 }
 
-/// # Safety
-/// Provide 3 * node_count node values, node_count half-heights, a complete
-/// curve buffer and space for 3 results (collisions, work units, fallback flag).
-#[no_mangle]
-pub unsafe extern "C" fn routing_node_collisions(
-    nodes_ptr: *const f64,
-    half_heights_ptr: *const f64,
-    curve_ptr: *const f64,
-    output_ptr: *mut f64,
-    node_count: usize,
-    source_index: f64,
-    target_index: f64,
-    sx: f64,
-    sy: f64,
-    tx: f64,
-    ty: f64,
-) {
-    let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
-    let curve = Curve::from_raw(curve_ptr, sx, sy, tx, ty);
+export_node_kernel!(
+    /// Writes the collision count, work units, and fallback flag.
+    routing_node_collisions => count_node_collisions
+);
+
+fn count_node_collisions(nodes: RoutingNodes<'_>, curve: &Curve, excluded: [f64; 2]) -> [f64; 3] {
     let offset = curve.maximum_offset();
     let coordinate_scale = coordinate_scale(curve.source, curve.target).max(offset);
     let tolerance = routing_tolerance(coordinate_scale);
     let (pieces, mut needs_js) = curve.subdivide(Some(tolerance));
     let mut collisions = 0.0;
     let mut units = 0.0;
-    for (node, half_height) in
-        candidate_nodes(nodes, &curve, source_index, target_index, offset + 48.0)
-    {
+    for (node, half_height) in candidate_nodes(nodes, curve, excluded, offset + 48.0) {
         let node_clearance = half_height + 6.0;
         units += 1.0;
         let node_scale = coordinate_scale
@@ -142,10 +139,8 @@ pub unsafe extern "C" fn routing_node_collisions(
             collisions += 1.0;
         }
     }
-    let out = slice::from_raw_parts_mut(output_ptr, 3);
-    out[0] = collisions;
-    out[1] = units;
-    out[2] = if needs_js && units > 0.0 { 1.0 } else { 0.0 };
+    let fallback = if needs_js && units > 0.0 { 1.0 } else { 0.0 };
+    [collisions, units, fallback]
 }
 
 /// # Safety

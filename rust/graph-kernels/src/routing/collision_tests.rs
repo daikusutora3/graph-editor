@@ -38,36 +38,32 @@ fn run(
     assert_eq!(curve.len(), 2 + curve[0] as usize + curve[1] as usize);
     let [source, target] = endpoints;
     let [from, to] = excluded;
-    let mut output = [0.0; 3];
+    let mut output = [-1.0; 3]; // Zero is a valid result in every slot.
+
+    // Keep the caller's argument order independent of the export definitions.
+    macro_rules! call_kernel {
+        ($kernel:ident $(, $clearance:ident)?) => {
+            $kernel(
+                nodes.as_ptr(),
+                heights.as_ptr(),
+                curve.as_ptr(),
+                output.as_mut_ptr(),
+                heights.len(),
+                from,
+                to,
+                source.x,
+                source.y,
+                target.x,
+                target.y,
+                $($clearance,)?
+            )
+        };
+    }
+
     unsafe {
         match check {
-            Check::Candidate(clearance) => routing_node_shape(
-                nodes.as_ptr(),
-                heights.as_ptr(),
-                curve.as_ptr(),
-                output.as_mut_ptr(),
-                heights.len(),
-                from,
-                to,
-                source.x,
-                source.y,
-                target.x,
-                target.y,
-                clearance,
-            ),
-            Check::Final => routing_node_collisions(
-                nodes.as_ptr(),
-                heights.as_ptr(),
-                curve.as_ptr(),
-                output.as_mut_ptr(),
-                heights.len(),
-                from,
-                to,
-                source.x,
-                source.y,
-                target.x,
-                target.y,
-            ),
+            Check::Candidate(clearance) => call_kernel!(routing_node_shape, clearance),
+            Check::Final => call_kernel!(routing_node_collisions),
         }
     }
     let expected = reference(nodes, heights, curve, endpoints, excluded, check);

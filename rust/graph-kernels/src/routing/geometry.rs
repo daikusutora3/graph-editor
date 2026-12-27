@@ -49,6 +49,7 @@ impl Piece {
 pub(super) struct Curve<'a> {
     pub(super) source: Point,
     pub(super) target: Point,
+    chord_length: f64,
     distances: &'a [f64],
     pub(super) weight_count: usize,
     segments: Vec<Segment>,
@@ -100,6 +101,7 @@ impl<'a> Curve<'a> {
         Self {
             source,
             target,
+            chord_length: length,
             distances,
             weight_count: weights.len(),
             segments,
@@ -133,6 +135,12 @@ impl<'a> Curve<'a> {
             }
         }
         points
+    }
+
+    pub(super) fn excess_length(&self, per_segment: usize) -> f64 {
+        let points = self.samples(per_segment);
+        let length: f64 = sample_lengths(&points).sum();
+        (length - self.chord_length).max(0.0)
     }
 
     // Final routes need a fallback signal near the subdivision threshold.
@@ -227,7 +235,7 @@ fn subdivide_segment(
     ambiguous || first || second
 }
 
-pub(super) fn sample_lengths(points: &[Point]) -> impl Iterator<Item = f64> + '_ {
+fn sample_lengths(points: &[Point]) -> impl Iterator<Item = f64> + '_ {
     points
         .windows(2)
         .map(|pair| hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y))

@@ -116,6 +116,13 @@ try {
     alloc_f64: (length: number) => number;
     free_f64: (pointer: number, length: number) => void;
   };
+  expect(
+    typeof exports.routing_node_shape === "function" &&
+      exports.routing_node_shape.length === 12 &&
+      typeof exports.routing_node_collisions === "function" &&
+      exports.routing_node_collisions.length === 11,
+    "only candidate scoring takes a trailing clearance in the Wasm ABI",
+  );
   const owned = new Map<number, number>();
   let allocations = 0;
   let frees = 0;
