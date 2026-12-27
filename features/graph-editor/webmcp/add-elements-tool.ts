@@ -32,6 +32,7 @@ import { nodeGeometryHeight, nodeGeometryWidth } from "../core/graph/node-size";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  staleRevision,
   fail,
   hasOnly,
   isNodeSelector,
@@ -204,10 +205,7 @@ export function createAddElementsTool({
       if (!nodeInputs.length && !edgeInputs.length)
         return fail("invalid-input", "List at least one node or edge to add.");
       if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before adding elements.",
-        );
+        return staleRevision("adding elements");
       const graph = store.get(graphAtom);
       if (graph.nodes.length + nodeInputs.length > GRAPH_MAX_NODES)
         return fail(

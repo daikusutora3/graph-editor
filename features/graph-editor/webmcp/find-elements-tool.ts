@@ -1,15 +1,14 @@
-import { createToolPage, hasValidPage, MAX_PAGE_SIZE } from "./tool-pages";
+import { createToolPage, hasValidPage, pageFields } from "./tool-pages";
 import type { GraphEdge, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import {
+  staleRevision,
   matchingNodes,
   createNodeResolver,
   edgeSelectorSchema,
   fail,
-  hasOnly,
   isEdgeSelector,
   isNodeSelector,
-  isRecord,
   nodeSelectorSchema,
 } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
@@ -42,44 +41,24 @@ export function createFindElementsTool({
         },
         nodeFilter: nodeFilterSchema,
         edgeFilter: edgeFilterSchema,
-        offset: {
-          type: "integer",
-          minimum: 0,
-          description: "Zero-based offset within matching elements, default 0.",
-        },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: MAX_PAGE_SIZE,
-          description: "Maximum candidates to return, default 10.",
-        },
-        expectedRevision: {
-          type: "string",
-          description:
+        ...pageFields({
+          offset: "Zero-based offset within matching elements, default 0.",
+          limit: "Maximum candidates to return, default 10.",
+          expectedRevision:
             "Revision from an earlier read; prevents mixing results after edits.",
-        },
+        }),
       },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: async (input) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "node",
-          "edge",
-          "nodeFilter",
-          "edgeFilter",
-          "offset",
-          "limit",
-          "expectedRevision",
-        ]) ||
+        !hasValidPage(input, ["node", "edge", "nodeFilter", "edgeFilter"]) ||
         [input.node, input.edge, input.nodeFilter, input.edgeFilter].filter(
           (value) => value !== undefined,
         ).length !== 1 ||
         (input.node !== undefined && !isNodeSelector(input.node)) ||
-        (input.edge !== undefined && !isEdgeSelector(input.edge)) ||
-        !hasValidPage(input)
+        (input.edge !== undefined && !isEdgeSelector(input.edge))
       ) {
         return fail(
           "invalid-input",
@@ -91,33 +70,16 @@ export function createFindElementsTool({
         input.expectedRevision !== undefined &&
         input.expectedRevision !== currentRevision
       ) {
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before continuing.",
-        );
+        return staleRevision("continuing");
       }
       const graph = store.get(graphAtom);
       let matches: GraphNode[] | GraphEdge[];
       let kind: "nodes" | "edges";
       let nonNumericWeights: number | undefined;
-      if (input.nodeFilter !== undefined || input.edgeFilter !== undefined) {
-        const filtered = resolveFilterTargets(
-          graph,
-          input.nodeFilter,
-          input.edgeFilter,
-          true,
-        );
-        if (!filtered.ok) return filtered;
-        nonNumericWeights = filtered.nonNumericWeights;
-        kind = input.nodeFilter !== undefined ? "nodes" : "edges";
-        matches =
-          kind === "nodes"
-            ? graph.nodes.filter((node) => filtered.nodeIds.has(node.id))
-            : graph.edges.filter((edge) => filtered.edgeIds.has(edge.id));
-      } else if (isNodeSelector(input.node)) {
+      if (input.node !== undefined) {
         kind = "nodes";
         matches = matchingNodes(graph.nodes, input.node);
-      } else if (isEdgeSelector(input.edge)) {
+      } else if (input.edge !== undefined) {
         kind = "edges";
         if (typeof input.edge.id === "string") {
           const id = input.edge.id;
@@ -138,37 +100,34 @@ export function createFindElementsTool({
           );
         }
       } else {
-        return fail(
-          "invalid-input",
-          "Provide exactly one valid node or edge selector.",
+        const filtered = resolveFilterTargets(
+          graph,
+          input.nodeFilter,
+          input.edgeFilter,
+          true,
         );
+        if (!filtered.ok) return filtered;
+        nonNumericWeights = filtered.nonNumericWeights;
+        kind = input.nodeFilter !== undefined ? "nodes" : "edges";
+        matches =
+          kind === "nodes"
+            ? graph.nodes.filter((node) => filtered.nodeIds.has(node.id))
+            : graph.edges.filter((edge) => filtered.edgeIds.has(edge.id));
       }
-
-      const offset = input.offset ?? 0;
-      const limit = input.limit ?? MAX_PAGE_SIZE;
-      const page = createToolPage<GraphNode | GraphEdge>(
-        {
+      return createToolPage(input, matches, {
+        metadata: {
           ok: true,
           revision: currentRevision,
           kind,
           matchCount: matches.length,
           ...(input.edgeFilter !== undefined ? { nonNumericWeights } : {}),
         },
-        offset,
-        matches.length,
-      );
-      for (const item of matches.slice(offset, offset + limit)) {
-        if (!page.append(item)) {
-          if (!page.result().items.length) {
-            return fail(
-              "element-too-large",
-              "A matching element exceeds the response limit. Its data was not returned.",
-            );
-          }
-          break;
-        }
-      }
-      return page.result();
+        tooLarge: () =>
+          fail(
+            "element-too-large",
+            "A matching element exceeds the response limit. Its data was not returned.",
+          ),
+      });
     },
   };
 }

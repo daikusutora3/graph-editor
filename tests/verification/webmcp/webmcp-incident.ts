@@ -256,6 +256,23 @@ assert(JSON.stringify(tooLarge).length <= 12_000);
 assert(!JSON.stringify(tooLarge).includes(hugeId));
 assert.deepEqual(store.get(graphAtom), withHugeId);
 
+// Resolve neighbors on demand. A broken edge outside the requested page
+// must not invalidate the previous page or hide a later valid edge.
+store.set(syncExternalGraphAtom, {
+  ...withHugeId,
+  nodes: withHugeId.nodes.slice(0, 2),
+});
+const beforeMissing = await call({ node: { id: "a" }, limit: 1 });
+assert.equal(beforeMissing.items?.[0]?.id, "small");
+assert.equal(beforeMissing.nextOffset, 1);
+assert.equal(
+  (await call({ node: { id: "a" }, offset: 1 })).code,
+  "invalid-graph",
+);
+const afterMissing = await call({ node: { id: "a" }, offset: 2 });
+assert.equal(afterMissing.items?.[0]?.id, "last");
+assert.equal(afterMissing.nextOffset, null);
+
 const fullCapacity: GraphModel = {
   ...createEmptyGraphModel(),
   nodes: graph.nodes.slice(0, 2),

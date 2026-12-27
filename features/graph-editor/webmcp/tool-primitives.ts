@@ -16,6 +16,18 @@ export function fail(code: string, message: string) {
   return { ok: false as const, code, message };
 }
 
+export const expectedRevisionSchema = {
+  type: "string",
+  description: "Current graph revision from a read tool.",
+};
+
+export function staleRevision(action: string) {
+  return fail(
+    "stale-revision",
+    `The graph changed. Read it again before ${action}.`,
+  );
+}
+
 export type NodeSelector =
   { id: string; label?: undefined } | { id?: undefined; label: string };
 
@@ -38,7 +50,8 @@ export function isNodeSelector(value: unknown): value is NodeSelector {
   );
 }
 
-type Resolution<T> = { value: T } | { error: ReturnType<typeof fail> };
+export type ToolFailure = ReturnType<typeof fail>;
+export type Resolution<T> = { value: T } | { error: ToolFailure };
 
 export function matchingNodes(nodes: GraphNode[], selector: NodeSelector) {
   return nodes.filter((node) =>
@@ -46,6 +59,20 @@ export function matchingNodes(nodes: GraphNode[], selector: NodeSelector) {
       ? node.id === selector.id
       : node.label === selector.label,
   );
+}
+
+export function resolveUniqueNode(
+  nodes: GraphNode[],
+  selector: NodeSelector,
+  {
+    ambiguous,
+    missing = "No node matches the selector. Read the graph and try again.",
+  }: { ambiguous: string; missing?: string },
+): Resolution<GraphNode> {
+  const matches = matchingNodes(nodes, selector);
+  if (!matches.length) return { error: fail("node-not-found", missing) };
+  if (matches.length > 1) return { error: fail("ambiguous-node", ambiguous) };
+  return { value: matches[0] };
 }
 
 // Bulk selectors need a single index. Null marks labels shared by several nodes.

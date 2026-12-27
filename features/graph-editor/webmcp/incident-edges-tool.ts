@@ -1,13 +1,11 @@
-import { createToolPage, hasValidPage, MAX_PAGE_SIZE } from "./tool-pages";
-import type { GraphEdge, GraphNode } from "../core/graph/model";
+import { createToolPage, hasValidPage, pageFields } from "./tool-pages";
 import { graphAtom } from "../shell/state/graph-atoms";
 import {
+  staleRevision,
   fail,
-  hasOnly,
   isNodeSelector,
-  isRecord,
   nodeSelectorSchema,
-  matchingNodes,
+  resolveUniqueNode,
 } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
@@ -33,23 +31,12 @@ export function createIncidentEdgesTool({
           description:
             "Directed edges: incoming, outgoing, or both. Defaults to all. For undirected graphs all three mean incident edges.",
         },
-        offset: {
-          type: "integer",
-          minimum: 0,
-          description:
-            "Zero-based offset within matching edges; defaults to 0.",
-        },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: MAX_PAGE_SIZE,
-          description: "Maximum number of edges per page; defaults to 10.",
-        },
-        expectedRevision: {
-          type: "string",
-          description:
+        ...pageFields({
+          offset: "Zero-based offset within matching edges; defaults to 0.",
+          limit: "Maximum number of edges per page; defaults to 10.",
+          expectedRevision:
             "Revision from an earlier graph read; prevents mixing pages after edits.",
-        },
+        }),
       },
       required: ["node"],
       additionalProperties: false,
@@ -57,20 +44,12 @@ export function createIncidentEdgesTool({
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: async (input) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "node",
-          "direction",
-          "offset",
-          "limit",
-          "expectedRevision",
-        ]) ||
+        !hasValidPage(input, ["node", "direction"]) ||
         !isNodeSelector(input.node) ||
         (input.direction !== undefined &&
           input.direction !== "all" &&
           input.direction !== "in" &&
-          input.direction !== "out") ||
-        !hasValidPage(input)
+          input.direction !== "out")
       ) {
         return fail(
           "invalid-input",
@@ -82,24 +61,15 @@ export function createIncidentEdgesTool({
         input.expectedRevision !== undefined &&
         input.expectedRevision !== currentRevision
       ) {
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before continuing.",
-        );
+        return staleRevision("continuing");
       }
       const graph = store.get(graphAtom);
-      const nodes = matchingNodes(graph.nodes, input.node);
-      if (nodes.length === 0)
-        return fail(
-          "node-not-found",
-          "No node matches the selector. Read the graph and try again.",
-        );
-      if (nodes.length > 1)
-        return fail(
-          "ambiguous-node",
+      const matched = resolveUniqueNode(graph.nodes, input.node, {
+        ambiguous:
           "More than one node has this label. Find the candidates and select one by ID.",
-        );
-      const node = nodes[0];
+      });
+      if ("error" in matched) return matched.error;
+      const node = matched.value;
       const direction = input.direction ?? "all";
       const incident = graph.edges.filter((edge) => {
         if (!graph.settings.directed || direction === "all")
@@ -108,19 +78,9 @@ export function createIncidentEdgesTool({
           ? edge.target === node.id
           : edge.source === node.id;
       });
-      const nodeById = new Map<string, GraphNode>(
-        graph.nodes.map((item) => [item.id, item]),
-      );
-      const offset = input.offset ?? 0;
-      const limit = input.limit ?? MAX_PAGE_SIZE;
-      type IncidentEdge = Pick<
-        GraphEdge,
-        "id" | "source" | "target" | "weight" | "label" | "color"
-      > & {
-        neighbor: { id: string; label: string };
-      };
-      const page = createToolPage<IncidentEdge>(
-        {
+      const nodeById = new Map(graph.nodes.map((item) => [item.id, item]));
+      return createToolPage(input, incident, {
+        metadata: {
           ok: true,
           revision: currentRevision,
           directed: graph.settings.directed,
@@ -128,34 +88,32 @@ export function createIncidentEdgesTool({
           direction,
           matchCount: incident.length,
         },
-        offset,
-        incident.length,
-      );
-      for (const edge of incident.slice(offset, offset + limit)) {
-        const neighborId = edge.source === node.id ? edge.target : edge.source;
-        const neighbor = nodeById.get(neighborId);
-        if (!neighbor)
-          return fail("invalid-graph", "An edge refers to a missing node.");
-        if (
-          !page.append({
-            id: edge.id,
-            source: edge.source,
-            target: edge.target,
-            ...(edge.weight === undefined ? {} : { weight: edge.weight }),
-            ...(edge.label === undefined ? {} : { label: edge.label }),
-            ...(edge.color === undefined ? {} : { color: edge.color }),
-            neighbor: { id: neighbor.id, label: neighbor.label },
-          })
-        ) {
-          if (page.result().items.length === 0)
-            return fail(
-              "element-too-large",
-              "A matching edge exceeds the response limit. Its data was not returned.",
-            );
-          break;
-        }
-      }
-      return page.result();
+        tooLarge: () =>
+          fail(
+            "element-too-large",
+            "A matching edge exceeds the response limit. Its data was not returned.",
+          ),
+        project(edge) {
+          const neighborId =
+            edge.source === node.id ? edge.target : edge.source;
+          const neighbor = nodeById.get(neighborId);
+          if (!neighbor)
+            return {
+              error: fail("invalid-graph", "An edge refers to a missing node."),
+            };
+          return {
+            value: {
+              id: edge.id,
+              source: edge.source,
+              target: edge.target,
+              ...(edge.weight === undefined ? {} : { weight: edge.weight }),
+              ...(edge.label === undefined ? {} : { label: edge.label }),
+              ...(edge.color === undefined ? {} : { color: edge.color }),
+              neighbor: { id: neighbor.id, label: neighbor.label },
+            },
+          };
+        },
+      });
     },
   };
 }

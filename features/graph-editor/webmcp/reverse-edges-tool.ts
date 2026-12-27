@@ -5,14 +5,19 @@ import { selectionAtom } from "../shell/state/editor-atoms";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  expectedRevisionSchema,
   createResolver,
   edgeSelectorSchema,
   fail,
   hasOnly,
   isRecord,
 } from "./tool-primitives";
-import { edgeFilterSchema, resolveFilterTargets } from "./element-filters";
-import { editCancelled } from "./tool-execution";
+import { edgeFilterSchema, resolveBatchFilters } from "./element-filters";
+import {
+  batchCommandResult,
+  checkBatchRevisions,
+  editCancelled,
+} from "./tool-execution";
 import {
   hasBatchOptions,
   missingSelectionRevision,
@@ -20,11 +25,8 @@ import {
 } from "./element-input";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
-export function createReverseEdgesTool({
-  store,
-  revision,
-  selectionRevision,
-}: WebMcpToolContext): WebMcpTool {
+export function createReverseEdgesTool(context: WebMcpToolContext): WebMcpTool {
+  const { store } = context;
   return {
     name: "reverse_edges",
     description:
@@ -48,10 +50,7 @@ export function createReverseEdgesTool({
           description:
             "Reverse selected edges; requires expectedSelectionRevision and excludes edges/allEdges.",
         },
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from a read tool.",
-        },
+        expectedRevision: expectedRevisionSchema,
         expectedSelectionRevision: {
           type: "string",
           description:
@@ -87,29 +86,20 @@ export function createReverseEdgesTool({
           "Provide edge selectors, allEdges, or selectedEdges with its selection revision, plus the current graph revision.",
         );
       }
-      if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before reversing edges.",
-        );
-      if (
-        input.expectedSelectionRevision !== undefined &&
-        input.expectedSelectionRevision !== selectionRevision()
-      )
-        return fail(
-          "stale-selection",
-          "The selection changed. Read the current graph summary before reversing selected edges.",
-        );
+      const stale = checkBatchRevisions(
+        input,
+        context,
+        "reversing edges",
+        "reversing selected edges",
+      );
+      if (stale) return stale;
       const graph = store.get(graphAtom);
       if (!graph.settings.directed)
         return fail(
           "undirected-graph",
           "Reversing edges requires a directed graph.",
         );
-      const filtered =
-        input.edgeFilter !== undefined
-          ? resolveFilterTargets(graph, undefined, input.edgeFilter)
-          : undefined;
+      const filtered = resolveBatchFilters(graph, undefined, input.edgeFilter);
       if (filtered && !filtered.ok) return filtered;
       let targetIds: Set<string>;
       if (filtered) targetIds = filtered.edgeIds;
@@ -150,18 +140,12 @@ export function createReverseEdgesTool({
       if (options?.signal.aborted) return editCancelled();
       const result = reversible.length
         ? store.set(executeCommandAtom, reverseEdgesCommand([...movingIds]))
-        : { status: "noop" as const };
-      if (result.status === "rejected")
-        return fail(result.reason, result.message);
-      return {
-        ok: true,
-        status: result.status,
-        revision: revision(),
-        selectionRevision: selectionRevision(),
+        : { status: "noop" as const, graph };
+      return batchCommandResult(context, result, () => ({
         reversedEdges: reversible.length,
         unchangedSelfLoops: loops,
         ...(filtered ? { nonNumericWeights: filtered.nonNumericWeights } : {}),
-      };
+      }));
     },
   };
 }

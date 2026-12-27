@@ -3,16 +3,16 @@ import { nanoid } from "nanoid";
 import { normalizeEdgeWeightInput } from "../core/graph/edit-values";
 import { canUseEdgeEndpoints } from "../core/graph/edge-constraints";
 import { addEdgeCommand } from "../core/graph/graph-intents";
-import type { GraphModel, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  staleRevision,
+  expectedRevisionSchema,
   fail,
   hasOnly,
   isRecord,
   isNodeSelector,
-  type NodeSelector,
-  matchingNodes,
+  resolveUniqueNode,
 } from "./tool-primitives";
 import { isWeight } from "./element-input";
 import { editCancelled } from "./tool-execution";
@@ -29,27 +29,10 @@ const nodeSelectorSchema = {
   additionalProperties: false,
 };
 
-function resolveNode(
-  model: GraphModel,
-  selector: NodeSelector,
-): { node: GraphNode } | { error: ReturnType<typeof fail> } {
-  const matches = matchingNodes(model.nodes, selector);
-  if (matches.length === 0)
-    return {
-      error: fail(
-        "node-not-found",
-        "No node matches the selector. Read the graph and try again.",
-      ),
-    };
-  if (matches.length > 1)
-    return {
-      error: fail(
-        "ambiguous-node",
-        "More than one node has this label. Read the graph and select a node by id.",
-      ),
-    };
-  return { node: matches[0] };
-}
+const endpointErrors = {
+  ambiguous:
+    "More than one node has this label. Read the graph and select a node by id.",
+};
 
 export function createAddEdgeTool({
   store,
@@ -69,10 +52,7 @@ export function createAddEdgeTool({
           description:
             "Weight for a weighted graph; defaults to 1. Numbers and text are accepted.",
         },
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from a read tool.",
-        },
+        expectedRevision: expectedRevisionSchema,
       },
       required: ["source", "target", "expectedRevision"],
       additionalProperties: false,
@@ -93,21 +73,26 @@ export function createAddEdgeTool({
         );
       }
       if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before editing.",
-        );
+        return staleRevision("editing");
       const graph = store.get(graphAtom);
       if (!graph.settings.weighted && input.weight !== undefined)
         return fail(
           "unweighted-graph",
           "The graph is unweighted; a weight cannot be added.",
         );
-      const source = resolveNode(graph, input.source);
+      const source = resolveUniqueNode(
+        graph.nodes,
+        input.source,
+        endpointErrors,
+      );
       if ("error" in source) return source.error;
-      const target = resolveNode(graph, input.target);
+      const target = resolveUniqueNode(
+        graph.nodes,
+        input.target,
+        endpointErrors,
+      );
       if ("error" in target) return target.error;
-      if (!canUseEdgeEndpoints(graph, source.node.id, target.node.id))
+      if (!canUseEdgeEndpoints(graph, source.value.id, target.value.id))
         return fail(
           "edge-not-allowed",
           "This edge is not allowed by the graph's self-loop or multiple-edge settings.",
@@ -118,8 +103,8 @@ export function createAddEdgeTool({
         executeCommandAtom,
         addEdgeCommand({
           id,
-          source: source.node.id,
-          target: target.node.id,
+          source: source.value.id,
+          target: target.value.id,
           weight: graph.settings.weighted
             ? normalizeEdgeWeightInput(String(input.weight ?? 1))
             : undefined,
@@ -132,8 +117,8 @@ export function createAddEdgeTool({
         status: result.status,
         revision: revision(),
         edgeId: id,
-        sourceId: source.node.id,
-        targetId: target.node.id,
+        sourceId: source.value.id,
+        targetId: target.value.id,
       };
     },
   };

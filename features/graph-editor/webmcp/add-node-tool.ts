@@ -13,7 +13,7 @@ import type { GraphModel } from "../core/graph/model";
 import { nodeGeometryHeight, nodeGeometryWidth } from "../core/graph/node-size";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
-import { fail, isRecord, hasOnly } from "./tool-primitives";
+import { staleRevision, fail, isRecord, hasOnly } from "./tool-primitives";
 import { isLabel, isPosition, coordinateSchema } from "./element-input";
 import { editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
@@ -109,10 +109,7 @@ export function createAddNodeTool({
         );
       }
       if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before editing.",
-        );
+        return staleRevision("editing");
       const graph = store.get(graphAtom);
       if (graph.nodes.length >= GRAPH_MAX_NODES)
         return fail("node-limit", "The graph has reached the node limit.");

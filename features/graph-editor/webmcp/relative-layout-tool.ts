@@ -8,6 +8,7 @@ import { selectionAtom } from "../shell/state/editor-atoms";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  expectedRevisionSchema,
   createResolver,
   fail,
   hasOnly,
@@ -15,8 +16,12 @@ import {
   isRecord,
   nodeSelectorSchema,
 } from "./tool-primitives";
-import { nodeFilterSchema, resolveFilterTargets } from "./element-filters";
-import { editCancelled } from "./tool-execution";
+import { nodeFilterSchema, resolveBatchFilters } from "./element-filters";
+import {
+  batchCommandResult,
+  checkBatchRevisions,
+  editCancelled,
+} from "./tool-execution";
 import {
   hasBatchOptions,
   missingSelectionRevision,
@@ -25,11 +30,10 @@ import {
 import { createMoveNodesCommand } from "../core/graph/graph-intents";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
-export function createRelativeLayoutTool({
-  store,
-  revision,
-  selectionRevision,
-}: WebMcpToolContext): WebMcpTool {
+export function createRelativeLayoutTool(
+  context: WebMcpToolContext,
+): WebMcpTool {
+  const { store } = context;
   return {
     name: "arrange_graph_nodes",
     description:
@@ -73,10 +77,7 @@ export function createRelativeLayoutTool({
           type: "number",
           description: "Vertical offset in graph units, positive downwards.",
         },
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from a read tool.",
-        },
+        expectedRevision: expectedRevisionSchema,
         expectedSelectionRevision: {
           type: "string",
           description:
@@ -131,24 +132,15 @@ export function createRelativeLayoutTool({
           "invalid-input",
           "Provide one target group, an operation with its required offsets or reference, and the current revisions.",
         );
-      if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before arranging nodes.",
-        );
-      if (
-        input.expectedSelectionRevision !== undefined &&
-        input.expectedSelectionRevision !== selectionRevision()
-      )
-        return fail(
-          "stale-selection",
-          "The selection changed. Read the current graph summary before arranging selected nodes.",
-        );
+      const stale = checkBatchRevisions(
+        input,
+        context,
+        "arranging nodes",
+        "arranging selected nodes",
+      );
+      if (stale) return stale;
       const graph = store.get(graphAtom);
-      const filtered =
-        input.nodeFilter !== undefined
-          ? resolveFilterTargets(graph, input.nodeFilter, undefined)
-          : undefined;
+      const filtered = resolveBatchFilters(graph, input.nodeFilter, undefined);
       if (filtered && !filtered.ok) return filtered;
       const selectors =
         input.selectedNodes === true
@@ -227,18 +219,12 @@ export function createRelativeLayoutTool({
         executeCommandAtom,
         createMoveNodesCommand("Arrange graph nodes", positions),
       );
-      if (result.status === "rejected")
-        return fail(result.reason, result.message);
-      return {
-        ok: true,
-        status: result.status,
-        revision: revision(),
-        selectionRevision: selectionRevision(),
+      return batchCommandResult(context, result, () => ({
         nodeCount: targets.length,
         ...(coordinate === undefined
           ? {}
           : { alignmentCoordinate: coordinate }),
-      };
+      }));
     },
   };
 }

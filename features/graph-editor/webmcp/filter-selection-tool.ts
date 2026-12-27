@@ -1,6 +1,6 @@
 import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
-import { fail, hasOnly, isRecord } from "./tool-primitives";
+import { staleRevision, fail, hasOnly, isRecord } from "./tool-primitives";
 import {
   edgeFilterSchema,
   nodeFilterSchema,
@@ -53,10 +53,7 @@ export function createFilterSelectionTool({
           "Provide at least one nonempty filter and current graph and selection revisions.",
         );
       if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before selecting.",
-        );
+        return staleRevision("selecting");
       if (input.expectedSelectionRevision !== selectionRevision())
         return fail(
           "stale-selection",

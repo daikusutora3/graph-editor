@@ -1,9 +1,8 @@
-import { createToolPage, hasValidPage, MAX_PAGE_SIZE } from "./tool-pages";
-import type { GraphModel } from "../core/graph/model";
+import { createToolPage, hasValidPage, pageFields } from "./tool-pages";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
 import { historyAtom, futureAtom } from "../shell/state/history-atoms";
-import { fail, hasOnly, isRecord } from "./tool-primitives";
+import { fail } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 import { OUTPUT_LIMIT, graphStorageState } from "./tool-execution";
 
@@ -35,33 +34,21 @@ export function createGraphSummaryTool({
           enum: ["summary", "nodes", "edges"],
           description: "Summary by default; nodes or edges lists elements.",
         },
-        offset: {
-          type: "integer",
-          minimum: 0,
-          description: "Zero-based offset for nodes or edges; defaults to 0.",
-        },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: MAX_PAGE_SIZE,
-          description: "Maximum elements per page; defaults to 10.",
-        },
-        expectedRevision: {
-          type: "string",
-          description:
+        ...pageFields({
+          offset: "Zero-based offset for nodes or edges; defaults to 0.",
+          limit: "Maximum elements per page; defaults to 10.",
+          expectedRevision:
             "Revision from the first page; prevents mixing pages after edits.",
-        },
+        }),
       },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: async (input) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, ["section", "offset", "limit", "expectedRevision"]) ||
+        !hasValidPage(input, ["section"]) ||
         (input.section !== undefined &&
-          !["summary", "nodes", "edges"].includes(input.section as string)) ||
-        !hasValidPage(input)
+          !["summary", "nodes", "edges"].includes(input.section as string))
       ) {
         return fail(
           "invalid-input",
@@ -108,26 +95,18 @@ export function createGraphSummaryTool({
         },
       };
       if (section === "summary") return base;
-      const offset = input.offset ?? 0;
-      const limit = input.limit ?? MAX_PAGE_SIZE;
-      const all = section === "nodes" ? graph.nodes : graph.edges;
-      const page = createToolPage<
-        GraphModel["nodes"][number] | GraphModel["edges"][number]
-      >({ ...base, section }, offset, all.length, OUTPUT_LIMIT);
-      for (const item of all.slice(offset, offset + limit)) {
-        if (!page.append(item)) {
-          if (page.result().items.length === 0)
-            return {
-              ...fail(
-                "output-too-large",
-                "One element exceeds the response limit. Use an explicit full export if its complete contents are needed.",
-              ),
-              revision: revision(),
-            };
-          break;
-        }
-      }
-      return page.result();
+      const elements = section === "nodes" ? graph.nodes : graph.edges;
+      return createToolPage(input, elements, {
+        metadata: { ...base, section },
+        maxChars: OUTPUT_LIMIT,
+        tooLarge: () => ({
+          ...fail(
+            "output-too-large",
+            "One element exceeds the response limit. Use an explicit full export if its complete contents are needed.",
+          ),
+          revision: revision(),
+        }),
+      });
     },
   };
 }

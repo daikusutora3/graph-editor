@@ -2,7 +2,13 @@ import { updateSettingsCommand } from "../core/graph/graph-intents";
 import type { GraphSettings } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
-import { fail, isRecord, hasOnly } from "./tool-primitives";
+import {
+  staleRevision,
+  expectedRevisionSchema,
+  fail,
+  isRecord,
+  hasOnly,
+} from "./tool-primitives";
 import { editCancelled } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
@@ -30,10 +36,7 @@ export function createSettingsTool({
         },
         snapToGrid: { type: "boolean" },
         showNodeLabels: { type: "boolean" },
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from a read tool.",
-        },
+        expectedRevision: expectedRevisionSchema,
       },
       required: ["expectedRevision"],
       additionalProperties: false,
@@ -74,10 +77,7 @@ export function createSettingsTool({
       }
       if (!Object.keys(patch).length) return invalid();
       if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before changing settings.",
-        );
+        return staleRevision("changing settings");
       if (options?.signal.aborted) return editCancelled();
       const before = store.get(graphAtom);
       const result = store.set(

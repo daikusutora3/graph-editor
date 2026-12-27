@@ -1,7 +1,8 @@
 import type { GraphModel } from "../core/graph/model";
 import { getStorageSnapshot } from "../adapters/browser/stored-graph";
 import { getGraphStorageContext } from "../adapters/browser/graph-storage-context";
-import { fail, isRecord } from "./tool-primitives";
+import type { CommandResult } from "../shell/state/history-atoms";
+import { fail, isRecord, staleRevision } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export const OUTPUT_LIMIT = 16_000;
@@ -11,6 +12,38 @@ export function editCancelled() {
     "cancelled",
     "The operation was cancelled before the graph changed.",
   );
+}
+
+export function checkBatchRevisions(
+  input: Record<string, unknown>,
+  { revision, selectionRevision }: WebMcpToolContext,
+  action: string,
+  selectionAction: string,
+) {
+  if (input.expectedRevision !== revision()) return staleRevision(action);
+  if (
+    input.expectedSelectionRevision !== undefined &&
+    input.expectedSelectionRevision !== selectionRevision()
+  )
+    return fail(
+      "stale-selection",
+      `The selection changed. Read the current graph summary before ${selectionAction}.`,
+    );
+}
+
+export function batchCommandResult(
+  { revision, selectionRevision }: WebMcpToolContext,
+  result: CommandResult,
+  details: (after: GraphModel) => Record<string, unknown>,
+) {
+  if (result.status === "rejected") return fail(result.reason, result.message);
+  return {
+    ok: true,
+    status: result.status,
+    revision: revision(),
+    selectionRevision: selectionRevision(),
+    ...details(result.graph),
+  };
 }
 
 // Fitting is best effort. The edit has already committed.

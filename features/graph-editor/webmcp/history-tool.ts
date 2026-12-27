@@ -5,7 +5,7 @@ import {
   redoAtom,
   undoAtom,
 } from "../shell/state/history-atoms";
-import { fail, isRecord, hasOnly } from "./tool-primitives";
+import { staleRevision, fail, isRecord, hasOnly } from "./tool-primitives";
 import { editCancelled } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
@@ -49,10 +49,7 @@ export function createHistoryTool({
         );
       }
       if (input.expectedRevision !== revision()) {
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before changing history.",
-        );
+        return staleRevision("changing history");
       }
       if (options?.signal.aborted) {
         return editCancelled();

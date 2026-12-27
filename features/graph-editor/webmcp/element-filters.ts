@@ -6,7 +6,7 @@ import {
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
-  matchingNodes,
+  resolveUniqueNode,
 } from "./tool-primitives";
 type Decimal = { sign: -1 | 0 | 1; digits: string; order: number };
 
@@ -101,6 +101,17 @@ export const edgeFilterSchema = {
   additionalProperties: false,
 };
 
+// A batch can target explicit IDs or the current selection without a filter.
+// When a filter is present, an empty match must still reject the edit.
+export function resolveBatchFilters(
+  graph: GraphModel,
+  nodeFilter: unknown,
+  edgeFilter: unknown,
+) {
+  if (nodeFilter === undefined && edgeFilter === undefined) return;
+  return resolveFilterTargets(graph, nodeFilter, edgeFilter);
+}
+
 export function resolveFilterTargets(
   graph: GraphModel,
   nf: unknown,
@@ -176,18 +187,13 @@ export function resolveFilterTargets(
     const selector = nodeFilter.neighborOf.node;
     if (!isNodeSelector(selector))
       return fail("invalid-input", "Invalid neighbor selector.");
-    const matches = matchingNodes(graph.nodes, selector);
-    if (matches.length === 0)
-      return fail(
-        "node-not-found",
-        "The neighbor reference did not match a node.",
-      );
-    if (matches.length > 1)
-      return fail(
-        "ambiguous-node",
+    const reference = resolveUniqueNode(graph.nodes, selector, {
+      missing: "The neighbor reference did not match a node.",
+      ambiguous:
         "The neighbor reference matches multiple nodes. Use a node ID.",
-      );
-    const id = matches[0].id;
+    });
+    if ("error" in reference) return reference.error;
+    const id = reference.value.id;
     const direction = nodeFilter.neighborOf.direction ?? "all";
     neighbors = new Set<string>();
     for (const edge of graph.edges) {

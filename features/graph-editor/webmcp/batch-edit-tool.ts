@@ -14,6 +14,7 @@ import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  batchSelectionRevisionSchema,
   isLabel,
   isWeight,
   isPosition,
@@ -25,9 +26,14 @@ import {
   missingSelectionRevision,
   targetModeCount,
 } from "./element-input";
-import { editCancelled } from "./tool-execution";
+import {
+  batchCommandResult,
+  checkBatchRevisions,
+  editCancelled,
+} from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 import {
+  expectedRevisionSchema,
   createResolver,
   edgeSelectorSchema,
   fail,
@@ -40,14 +46,11 @@ import {
 import {
   edgeFilterSchema,
   nodeFilterSchema,
-  resolveFilterTargets,
+  resolveBatchFilters,
 } from "./element-filters";
 
-export function createBatchEditTool({
-  store,
-  revision,
-  selectionRevision,
-}: WebMcpToolContext): WebMcpTool {
+export function createBatchEditTool(context: WebMcpToolContext): WebMcpTool {
+  const { store } = context;
   return {
     name: "update_graph_elements",
     description:
@@ -146,15 +149,8 @@ export function createBatchEditTool({
           description:
             "Target selected edges with edgeColor and/or edgeWeight. Requires expectedSelectionRevision.",
         },
-        expectedSelectionRevision: {
-          type: "string",
-          description:
-            "The selection.revision from get_graph_summary; required for selectedNodes or selectedEdges.",
-        },
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from a read tool.",
-        },
+        expectedSelectionRevision: batchSelectionRevisionSchema,
+        expectedRevision: expectedRevisionSchema,
       },
       required: ["expectedRevision"],
       additionalProperties: false,
@@ -229,19 +225,13 @@ export function createBatchEditTool({
           "Provide valid node or edge updates and the current revision.",
         );
       }
-      if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before editing.",
-        );
-      if (
-        input.expectedSelectionRevision !== undefined &&
-        input.expectedSelectionRevision !== selectionRevision()
-      )
-        return fail(
-          "stale-selection",
-          "The selection changed. Read the current graph summary before editing selected elements.",
-        );
+      const stale = checkBatchRevisions(
+        input,
+        context,
+        "editing",
+        "editing selected elements",
+      );
+      if (stale) return stale;
       const graph = store.get(graphAtom);
       if (input.edgeWeight !== undefined && !graph.settings.weighted)
         return fail(
@@ -249,10 +239,11 @@ export function createBatchEditTool({
           "Switch to a weighted graph before editing weights.",
         );
       const selection = store.get(selectionAtom);
-      const filtered =
-        input.nodeFilter !== undefined || input.edgeFilter !== undefined
-          ? resolveFilterTargets(graph, input.nodeFilter, input.edgeFilter)
-          : undefined;
+      const filtered = resolveBatchFilters(
+        graph,
+        input.nodeFilter,
+        input.edgeFilter,
+      );
       if (filtered && !filtered.ok) return filtered;
       const nodes: unknown[] =
         filtered && input.nodeFilter !== undefined
@@ -395,19 +386,13 @@ export function createBatchEditTool({
         label: "Edit graph elements",
         model,
       });
-      if (result.status === "rejected")
-        return fail(result.reason, result.message);
-      return {
-        ok: true,
-        status: result.status,
-        revision: revision(),
-        selectionRevision: selectionRevision(),
+      return batchCommandResult(context, result, () => ({
         nodeCount: nodePatches.size,
         edgeCount: edgePatches.size,
         ...(filtered && input.edgeFilter !== undefined
           ? { nonNumericWeights: filtered.nonNumericWeights }
           : {}),
-      };
+      }));
     },
   };
 }

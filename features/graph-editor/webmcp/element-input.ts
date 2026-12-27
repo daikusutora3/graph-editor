@@ -52,6 +52,12 @@ export function isWeight(value: unknown): value is string | number {
   );
 }
 
+export const batchSelectionRevisionSchema = {
+  type: "string",
+  description:
+    "The selection.revision from get_graph_summary; required for selectedNodes or selectedEdges.",
+};
+
 export function hasBatchOptions(
   input: Record<string, unknown>,
 ): input is Record<string, unknown> & {

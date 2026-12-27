@@ -4,6 +4,7 @@ import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  expectedRevisionSchema,
   createResolver,
   fail,
   hasOnly,
@@ -15,22 +16,24 @@ import {
 import {
   nodeFilterSchema,
   edgeFilterSchema,
-  resolveFilterTargets,
+  resolveBatchFilters,
 } from "./element-filters";
 import {
+  batchSelectionRevisionSchema,
   hasBatchOptions,
   selectionIsEmpty,
   missingSelectionRevision,
   targetModeCount,
 } from "./element-input";
-import { editCancelled } from "./tool-execution";
+import {
+  batchCommandResult,
+  checkBatchRevisions,
+  editCancelled,
+} from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
-export function createBatchDeleteTool({
-  store,
-  revision,
-  selectionRevision,
-}: WebMcpToolContext): WebMcpTool {
+export function createBatchDeleteTool(context: WebMcpToolContext): WebMcpTool {
+  const { store } = context;
   return {
     name: "delete_graph_elements",
     description:
@@ -71,15 +74,8 @@ export function createBatchDeleteTool({
           description:
             "Delete all currently selected edges; omit edges. Requires expectedSelectionRevision.",
         },
-        expectedSelectionRevision: {
-          type: "string",
-          description:
-            "The selection.revision from get_graph_summary; required for selectedNodes or selectedEdges.",
-        },
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from a read tool.",
-        },
+        expectedSelectionRevision: batchSelectionRevisionSchema,
+        expectedRevision: expectedRevisionSchema,
       },
       required: ["expectedRevision"],
       additionalProperties: false,
@@ -121,25 +117,20 @@ export function createBatchDeleteTool({
           "invalid-input",
           "Provide node and/or edge selectors and the current revision.",
         );
-      if (input.expectedRevision !== revision())
-        return fail(
-          "stale-revision",
-          "The graph changed. Read it again before deleting elements.",
-        );
-      if (
-        input.expectedSelectionRevision !== undefined &&
-        input.expectedSelectionRevision !== selectionRevision()
-      )
-        return fail(
-          "stale-selection",
-          "The selection changed. Read the current graph summary before deleting selected elements.",
-        );
+      const stale = checkBatchRevisions(
+        input,
+        context,
+        "deleting elements",
+        "deleting selected elements",
+      );
+      if (stale) return stale;
       const graph = store.get(graphAtom);
       const selection = store.get(selectionAtom);
-      const filtered =
-        input.nodeFilter !== undefined || input.edgeFilter !== undefined
-          ? resolveFilterTargets(graph, input.nodeFilter, input.edgeFilter)
-          : undefined;
+      const filtered = resolveBatchFilters(
+        graph,
+        input.nodeFilter,
+        input.edgeFilter,
+      );
       if (filtered && !filtered.ok) return filtered;
       const nodes: unknown[] =
         input.selectedNodes === true
@@ -190,17 +181,11 @@ export function createBatchDeleteTool({
           edgeIds: [...edgeIds],
         }),
       );
-      if (result.status === "rejected")
-        return fail(result.reason, result.message);
-      return {
-        ok: true,
-        status: result.status,
-        revision: revision(),
-        selectionRevision: selectionRevision(),
-        deletedNodes: graph.nodes.length - result.graph.nodes.length,
-        deletedEdges: graph.edges.length - result.graph.edges.length,
+      return batchCommandResult(context, result, (after) => ({
+        deletedNodes: graph.nodes.length - after.nodes.length,
+        deletedEdges: graph.edges.length - after.edges.length,
         ...(filtered ? { nonNumericWeights: filtered.nonNumericWeights } : {}),
-      };
+      }));
     },
   };
 }

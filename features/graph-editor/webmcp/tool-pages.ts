@@ -1,14 +1,44 @@
-export const MAX_PAGE_SIZE = 10;
+import {
+  hasOnly,
+  isRecord,
+  type Resolution,
+  type ToolFailure,
+} from "./tool-primitives";
+
+const MAX_PAGE_SIZE = 10;
 const MATCH_PAGE_CHARS = 12_000;
 
-export function hasValidPage(input: Record<string, unknown>): input is Record<
-  string,
-  unknown
-> & {
+type PageInput = {
   offset?: number;
   limit?: number;
   expectedRevision?: string;
-} {
+};
+
+export function pageFields(descriptions: Record<keyof PageInput, string>) {
+  return {
+    offset: { type: "integer", minimum: 0, description: descriptions.offset },
+    limit: {
+      type: "integer",
+      minimum: 1,
+      maximum: MAX_PAGE_SIZE,
+      description: descriptions.limit,
+    },
+    expectedRevision: {
+      type: "string",
+      description: descriptions.expectedRevision,
+    },
+  };
+}
+
+export function hasValidPage(
+  input: unknown,
+  toolKeys: readonly string[],
+): input is Record<string, unknown> & PageInput {
+  if (
+    !isRecord(input) ||
+    !hasOnly(input, [...toolKeys, "offset", "limit", "expectedRevision"])
+  )
+    return false;
   const { offset, limit, expectedRevision } = input;
   return (
     (offset === undefined ||
@@ -24,25 +54,40 @@ export function hasValidPage(input: Record<string, unknown>): input is Record<
   );
 }
 
-export function createToolPage<Item>(
-  metadata: Record<string, unknown>,
-  offset: number,
-  total: number,
-  maxChars = MATCH_PAGE_CHARS,
+export function createToolPage<Items extends readonly object[]>(
+  { offset = 0, limit = MAX_PAGE_SIZE }: PageInput,
+  matches: Items,
+  {
+    metadata,
+    tooLarge,
+    maxChars = MATCH_PAGE_CHARS,
+    project,
+  }: {
+    metadata: Record<string, unknown>;
+    tooLarge: () => ToolFailure;
+    maxChars?: number;
+    project?: (item: Items[number]) => Resolution<object>;
+  },
 ) {
-  const items: Item[] = [];
+  const items: object[] = [];
   const result = () => ({
     ...metadata,
     offset,
-    nextOffset: offset + items.length < total ? offset + items.length : null,
+    nextOffset:
+      offset + items.length < matches.length ? offset + items.length : null,
     items,
   });
-  // Include metadata and the cursor when checking the serialized response.
-  function append(item: Item) {
-    items.push(item);
-    if (JSON.stringify(result()).length <= maxChars) return true;
+  // Only inspect the requested page. Include metadata and the cursor in its budget.
+  const end = Math.min(matches.length, offset + limit);
+  for (let index = offset; index < end; index++) {
+    const item = matches[index];
+    const projected = project?.(item);
+    if (projected && "error" in projected) return projected.error;
+    items.push(projected?.value ?? item);
+    if (JSON.stringify(result()).length <= maxChars) continue;
     items.pop();
-    return false;
+    if (!items.length) return tooLarge();
+    break;
   }
-  return { result, append };
+  return result();
 }
