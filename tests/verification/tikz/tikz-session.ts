@@ -1,4 +1,3 @@
-import { memoryStorage } from "../../fixtures/storage-environment";
 import { createStore } from "jotai/vanilla";
 
 import {
@@ -40,43 +39,34 @@ import {
   typeTikzAtom,
   type TikzCanvas,
 } from "@/features/graph-editor/shell/state/tikz-atoms";
+import {
+  installStorageEnvironment,
+  memoryStorage,
+} from "@/tests/fixtures/storage-environment";
 import { routeGraph } from "@/tests/fixtures/tikz-fixtures";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("TikZ session");
 
-/** An editor with the text open, whose canvas answers at once. */
-function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: {
-      localStorage: memoryStorage(storage),
-      addEventListener: () => {},
-      dispatchEvent: () => true,
-      setTimeout: () => 0,
-      clearTimeout: () => {},
-    },
-  });
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: { addEventListener: () => {} },
-  });
+let restoreStorage = () => {};
+
+/** Start a fresh session or reopen the same storage with a saved graph. */
+async function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
+  restoreStorage();
+  const environment = installStorageEnvironment(
+    { localStorage: memoryStorage(storage) },
+    null,
+  );
+  restoreStorage = environment.restore;
   const store = createStore();
   if (graph) store.set(commitGraphAtom, graph);
   let adopted: { graph: GraphModel; routes: EdgeRoutes } | null = null;
-  let isPressed = false;
-  let release = () => {};
   const canvas: TikzCanvas = {
     routeGraph: (model) => Promise.resolve(routeGraph(model)),
     adoptRoutes: (model, routes) => {
       adopted = { graph: model, routes };
     },
-    whenReleased: () =>
-      isPressed
-        ? new Promise((resolve) => {
-            release = resolve;
-          })
-        : Promise.resolve(),
+    whenReleased: () => Promise.resolve(),
   };
   const editor = {
     store,
@@ -89,13 +79,6 @@ function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
     },
     get session() {
       return store.get(tikzSessionAtom);
-    },
-    press() {
-      isPressed = true;
-    },
-    release() {
-      isPressed = false;
-      release();
     },
     /** What the canvas does once the graph has changed. */
     async sync() {
@@ -144,6 +127,7 @@ function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
     node: (label: string) =>
       store.get(graphAtom).nodes.find((node) => node.label === label),
   };
+  await editor.sync();
   return editor;
 }
 
@@ -155,9 +139,14 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 \end{tikzpicture}
 `;
 
+async function openPicture(storage?: Map<string, string>) {
+  const editor = await openEditor(storage);
+  await editor.edit(() => PICTURE);
+  return editor;
+}
+
 {
-  const editor = openEditor();
-  await editor.sync();
+  const editor = await openEditor();
   expect(
     editor.text.includes("\\begin{tikzpicture}"),
     "an empty graph should offer an empty picture to type into",
@@ -209,9 +198,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // A removed line comes back with its comment, not as a line of the editor.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   await editor.edit((text) =>
     text
       .replace("  \\node (a) at (0,0) {A}; % start\n", "")
@@ -227,9 +214,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // Text that goes back to an earlier version is an undo, not a new change.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   const { graph } = editor;
   await editor.edit((text) => text.replace("  \\draw (a) -- (b);\n", ""));
   expect(editor.graph.edges.length === 0, "the edge should be gone");
@@ -253,9 +238,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // Comments are no change of the graph, and undo does not lose them.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   const b = editor.node("B")!;
   await editor.run(
     createMoveNodesCommand("Move", { [b.id]: { x: b.x + 80, y: b.y } }),
@@ -285,9 +268,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // Text that cannot be read leaves the graph alone and survives drawing.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   const { graph } = editor;
   await editor.edit((text) =>
     text.replace(
@@ -333,8 +314,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // Shapes that the canvas would route differently are kept as they are typed.
-  const editor = openEditor();
-  await editor.sync();
+  const editor = await openEditor();
   await editor.edit(() =>
     PICTURE.replace("(a) -- (b)", "(a) to[bend left=40] (b)"),
   );
@@ -357,9 +337,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // A change that arrives while the canvas is routing starts over.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   editor.type((text) => text.replace("(2,0)", "(4,0)"));
   const originalRouteGraph = editor.canvas.routeGraph;
   editor.canvas.routeGraph = async (model, signal) => {
@@ -394,20 +372,28 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // A drag is not interrupted by text that has just been typed.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   editor.type((text) => text.replace("{B}", "{C}"));
-  editor.press();
+  const waiting = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  editor.canvas.whenReleased = () => {
+    waiting.resolve();
+    return released.promise;
+  };
   const pending = editor.apply();
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await Promise.race([
+    waiting.promise,
+    pending.then(() => {
+      throw new Error("Text application finished without waiting for the drag");
+    }),
+  ]);
   expect(editor.node("C") === undefined, "text should wait for a drag to end");
   const a = editor.node("A")!;
   editor.store.set(
     executeCommandAtom,
     createMoveNodesCommand("Move", { [a.id]: { x: a.x, y: a.y + 80 } }),
   );
-  editor.release();
+  released.resolve();
   await pending;
   await editor.sync();
   await editor.apply();
@@ -420,9 +406,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // A graph from elsewhere gets its own text, and undo brings the old one back.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   editor.type((text) => text.replace("\\end", "  \\draw (a\n\\end"));
   await editor.apply();
   const draft = editor.text;
@@ -457,9 +441,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
   const opened = PICTURE.replace("the two ends", "opened")
     .replace("{A}", "{P}")
     .replace("{B}", "{Q}");
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   editor.type((text) => text.replace("{B}", "{B"));
   await editor.apply();
   const { graph, text } = editor;
@@ -502,9 +484,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // An opened text with a mistake waits in the field.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   const { graph } = editor;
   const broken = "\\node (a) at (0,0) {A}";
   editor.store.set(openTikzTextAtom, broken);
@@ -543,9 +523,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 {
   // Text and drafts survive a reload.
   const storage = new Map<string, string>();
-  const editor = openEditor(storage);
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture(storage);
   editor.type((text) => text.replace("{B}", "{B"));
   await editor.apply();
   storage.set(
@@ -554,11 +532,10 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
   );
   const { text, graph } = editor;
   const id = "later";
-  const reloaded = openEditor(storage, {
+  const reloaded = await openEditor(storage, {
     ...graph,
     nodes: [...graph.nodes, { id, label: "N", x: 0, y: 160, order: 9 }],
   });
-  await reloaded.sync();
   expect(
     reloaded.text.startsWith(text.slice(0, text.indexOf("{B"))) &&
       reloaded.text.includes("{B;") &&
@@ -576,8 +553,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
   );
 
   storage.set("graph-editor-tikz", '{"text":1}');
-  const broken = openEditor(storage, graph);
-  await broken.sync();
+  const broken = await openEditor(storage, graph);
   expect(
     broken.text.includes("{A}") && !broken.text.includes("% start"),
     "unreadable stored text should be written anew",
@@ -586,9 +562,7 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
 
 {
   // A new edge on the canvas appears in the text next to its kind.
-  const editor = openEditor();
-  await editor.sync();
-  await editor.edit(() => PICTURE);
+  const editor = await openPicture();
   await editor.run(addNodeCommand({ id: "n", label: "D", x: 80, y: 160 }));
   await editor.run(
     addEdgeCommand({ id: "e", source: editor.node("B")!.id, target: "n" }),
@@ -604,4 +578,5 @@ const PICTURE = String.raw`\begin{tikzpicture}[every node/.style={circle,draw}]
   );
 }
 
+restoreStorage();
 finish();
