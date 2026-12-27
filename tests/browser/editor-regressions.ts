@@ -7,6 +7,7 @@ import {
   waitForCanvas,
 } from "../fixtures/browser-editor";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
+import { horizontalPair } from "../fixtures/editor-graph";
 
 mkdirSync("/tmp/graph-editor-review", { recursive: true });
 const browser = await chromium.launch();
@@ -17,8 +18,7 @@ const base = process.env.BASE_URL ?? "http://127.0.0.1:3100/en";
 const fixture = {
   ...createEmptyGraphModel(),
   nodes: [
-    { id: "a", label: "0", order: 0, x: 0, y: 0 },
-    { id: "b", label: "1", order: 1, x: 300, y: 0 },
+    ...horizontalPair(300, ["0", "1"]),
     { id: "c", label: "2", order: 2, x: 100, y: 0 },
   ],
   edges: [{ id: "e", source: "a", target: "b" }],

@@ -1,11 +1,10 @@
-import { defaultGraphSettings } from "@/features/graph-editor/core/graph/graph-factory";
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { normalizeDegrees } from "@/features/graph-editor/core/layout/loop-geometry";
 import { computeEdgeRouting } from "@/features/graph-editor/core/layout/edge-routing";
 import { createVerification } from "../assertions";
 import {
   obstructedGraph,
-  graphFixture,
   routeMeta,
   routingSignature,
 } from "../../fixtures/route-examples";
@@ -13,10 +12,11 @@ import {
 const { expect, finish } = createVerification("Route obstacles");
 
 const crossingAtSampleBoundary: GraphModel = {
-  ...graphFixture([
+  ...createEmptyGraphModel(),
+  edges: [
     { id: "ab", source: "a", target: "b" },
     { id: "cd", source: "c", target: "d" },
-  ]),
+  ],
   nodes: [
     { id: "a", label: "A", order: 0, x: -130, y: 0 },
     { id: "b", label: "B", order: 1, x: 130, y: 0 },
@@ -30,16 +30,12 @@ expect(
 );
 
 const obstructedLoopGraph: GraphModel = {
-  ...graphFixture([{ id: "loop", source: "a", target: "a" }]),
+  ...createEmptyGraphModel({ allowSelfLoops: true, autoEdgeRouting: true }),
+  edges: [{ id: "loop", source: "a", target: "a" }],
   nodes: [
     { id: "a", label: "A", order: 0, x: 0, y: 0 },
     { id: "b", label: "B", order: 1, x: 50, y: -50 },
   ],
-  settings: {
-    ...defaultGraphSettings,
-    allowSelfLoops: true,
-    autoEdgeRouting: true,
-  },
 };
 const loopDirection =
   computeEdgeRouting(obstructedLoopGraph).get("loop")?.loopDirectionDeg;
@@ -113,7 +109,7 @@ for (const count of [2, 3, 4, 10]) {
 }
 
 const curvedCrossingGraph: GraphModel = {
-  ...graphFixture([]),
+  ...createEmptyGraphModel({ allowMultiEdges: true }),
   nodes: [
     { id: "a", label: "A", order: 0, x: -100, y: 0 },
     { id: "b", label: "B", order: 1, x: 100, y: 0 },
@@ -212,20 +208,13 @@ expect(
 const curvedLabelGraph: GraphModel = {
   ...curvedCrossingGraph,
   nodes: [
-    { id: "a", label: "A", order: 0, x: -100, y: 0 },
-    { id: "b", label: "B", order: 1, x: 100, y: 0 },
+    ...curvedCrossingGraph.nodes.slice(0, 2),
     { id: "c", label: "C", order: 2, x: -50, y: 0 },
     { id: "d", label: "D", order: 3, x: 50, y: 0 },
   ],
   edges: [
-    {
-      id: "curved",
-      source: "a",
-      target: "b",
-      label: "x",
-      routing: { bowPx: 100 },
-    },
-    { id: "candidate", source: "c", target: "d", label: "y" },
+    { ...curvedCrossingGraph.edges[0]!, label: "x" },
+    { ...curvedCrossingGraph.edges[1]!, label: "y" },
   ],
 };
 expect(

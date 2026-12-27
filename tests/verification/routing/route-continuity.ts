@@ -1,3 +1,4 @@
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { createConfiguredSampleGraph } from "@/tests/fixtures/sample-graph-helper";
 import type {
   GraphEdge,
@@ -13,16 +14,17 @@ import {
 import { createVerification } from "../assertions";
 import {
   baseGraph,
-  graphFixture,
+  parallelGraph,
   routeMeta,
   routingSignature,
 } from "../../fixtures/route-examples";
+import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Route continuity");
 
 const initialRoutes = computeEdgeRouting(baseGraph);
 
-const mixedDirections = graphFixture([
+const mixedDirections = parallelGraph([
   { id: "ba", source: "b", target: "a" },
   ...baseGraph.edges,
 ]);
@@ -106,10 +108,9 @@ expect(
 );
 
 const dragStartGraph: GraphModel = {
-  ...graphFixture([]),
+  ...createEmptyGraphModel({ allowMultiEdges: true }),
   nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 120, y: 0 },
+    ...horizontalPair(120),
     { id: "c", label: "C", order: 2, x: 240, y: 0 },
     { id: "d", label: "D", order: 3, x: 120, y: 96 },
   ],
@@ -200,7 +201,7 @@ expect(
   "node drag preview and committed routing should use the same baseline",
 );
 
-const threeParallel = graphFixture([
+const threeParallel = parallelGraph([
   ...baseGraph.edges,
   { id: "ab-3", source: "a", target: "b" },
 ]);
@@ -214,7 +215,7 @@ expect(
 );
 
 const remainingEdges = [threeParallel.edges[0]!, threeParallel.edges[2]!];
-const remainingRoutes = computeEdgeRouting(graphFixture(remainingEdges), {
+const remainingRoutes = computeEdgeRouting(parallelGraph(remainingEdges), {
   previousMeta: threeRoutes,
 });
 expect(
@@ -224,7 +225,7 @@ expect(
 );
 
 const hexagonWithChords: GraphModel = {
-  ...graphFixture([]),
+  ...createEmptyGraphModel({ allowMultiEdges: true }),
   nodes: [
     [0, -150],
     [130, -75],

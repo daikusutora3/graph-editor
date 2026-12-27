@@ -22,7 +22,10 @@ import {
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 import { createVerification } from "../assertions";
-import { createEditorGraph } from "@/tests/fixtures/editor-graph";
+import {
+  createEditorGraph,
+  horizontalPair,
+} from "@/tests/fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Editor actions and history");
 
@@ -175,8 +178,7 @@ function verifyIndexBaseRelabeling() {
       indexBase: 0,
     },
     nodes: [
-      { id: "a", label: "0", order: 0, x: 0, y: 0 },
-      { id: "b", label: "2", order: 1, x: 120, y: 0 },
+      ...horizontalPair(120, ["0", "2"]),
       { id: "c", label: "1", order: 2, x: 240, y: 0 },
       { id: "name", label: "root", order: 3, x: 360, y: 0 },
     ],

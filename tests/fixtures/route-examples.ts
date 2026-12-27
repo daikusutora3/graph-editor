@@ -1,4 +1,4 @@
-import { defaultGraphSettings } from "@/features/graph-editor/core/graph/graph-factory";
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type {
   GraphEdge,
   GraphModel,
@@ -9,17 +9,18 @@ import type {
   EdgeRoutes,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
+import { horizontalPair } from "./editor-graph";
 
-export const baseGraph = graphFixture([
+export const baseGraph = parallelGraph([
   { id: "ab-1", source: "a", target: "b" },
   { id: "ab-2", source: "a", target: "b" },
 ]);
 
 export const obstructedGraph: GraphModel = {
-  ...graphFixture([{ id: "ab", source: "a", target: "b" }]),
+  ...createEmptyGraphModel(),
+  edges: [{ id: "ab", source: "a", target: "b" }],
   nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 240, y: 0 },
+    ...horizontalPair(240),
     { id: "obstacle-0", label: "O0", order: 2, x: 120, y: 0 },
     { id: "obstacle-1", label: "O1", order: 3, x: 120, y: 45 },
     { id: "obstacle-2", label: "O2", order: 4, x: 120, y: 90 },
@@ -39,15 +40,11 @@ export function canonicalSignature(routes: EdgeRoutes) {
   );
 }
 
-export function graphFixture(edges: GraphEdge[]): GraphModel {
+export function parallelGraph(edges: GraphEdge[]): GraphModel {
   return {
-    version: 1,
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 240, y: 0 },
-    ],
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
+    nodes: horizontalPair(240),
     edges,
-    settings: { ...defaultGraphSettings, allowMultiEdges: true },
   };
 }
 

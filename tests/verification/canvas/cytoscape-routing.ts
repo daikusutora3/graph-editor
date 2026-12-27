@@ -7,6 +7,7 @@ import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
 import { createCy } from "../../fixtures/cytoscape-elements";
+import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Cytoscape routing");
 
@@ -248,8 +249,7 @@ function edgeRoutingFixture(): GraphModel {
       weighted: true,
     }),
     nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 120, y: 0 },
+      ...horizontalPair(120),
       { id: "c", label: "C", order: 2, x: 60, y: 5 },
     ],
     edges: [
@@ -267,10 +267,7 @@ function edgeRoutingFixture(): GraphModel {
 function selfLoopRoutingFixture(): GraphModel {
   return {
     ...createEmptyGraphModel(),
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 120, y: 0 },
-    ],
+    nodes: horizontalPair(120),
     edges: [{ id: "aa", source: "a", target: "a" }],
   };
 }

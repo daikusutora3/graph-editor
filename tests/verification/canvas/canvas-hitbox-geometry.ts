@@ -13,6 +13,7 @@ import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
 import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
 import { canvasGraph } from "../../fixtures/canvas-rendering";
+import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Canvas hitbox geometry");
 
@@ -24,10 +25,7 @@ verifyEqualGeometryAfterPan();
 function verifyCoincidentEdgeHitboxes() {
   const graph: GraphModel = {
     ...createEmptyGraphModel({ allowSelfLoops: true }),
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 0, y: 0 },
-    ],
+    nodes: horizontalPair(0),
     edges: [
       { id: "ab", source: "a", target: "b" },
       { id: "aa", source: "a", target: "a" },

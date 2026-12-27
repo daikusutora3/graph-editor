@@ -15,6 +15,7 @@ import {
 } from "@/features/graph-editor/ui/chrome/EditorToolbar";
 import { AppMenuPanel } from "@/features/graph-editor/ui/panels/AppMenuPanel";
 import { ShortcutsPanel } from "@/features/graph-editor/ui/panels/ShortcutsPanel";
+import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 const elements = (markup: string) =>
   [...markup.matchAll(/<(a|button)\b[^>]*>.*?<\/\1>/g)].map(
@@ -23,10 +24,7 @@ const elements = (markup: string) =>
 const text = (markup: string) => markup.replace(/<[^>]+>/g, "");
 const graph = {
   ...createEmptyGraphModel(),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "", order: 1, x: 100, y: 0 },
-  ],
+  nodes: horizontalPair(100, ["A", ""]),
 };
 
 for (const locale of SUPPORTED_LOCALES) {

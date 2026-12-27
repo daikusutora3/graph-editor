@@ -8,6 +8,7 @@ import {
 } from "@/features/graph-editor/shell/state/graph-atoms";
 import { historyAtom } from "@/features/graph-editor/shell/state/history-atoms";
 import { createWebMcpSession } from "@/tests/fixtures/webmcp-session";
+import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 type Item = {
   id: string;
@@ -229,8 +230,7 @@ const hugeId = `large-${"x".repeat(20_000)}`;
 const withHugeId: GraphModel = {
   ...createEmptyGraphModel(),
   nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 1, y: 0 },
+    ...horizontalPair(1),
     { id: hugeId, label: "Large", order: 2, x: 2, y: 0 },
   ],
   edges: [

@@ -1,5 +1,5 @@
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
-import { defaultGraphSettings } from "@/features/graph-editor/core/graph/graph-factory";
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { estimateNodeWidth } from "@/features/graph-editor/core/graph/node-size";
 import {
@@ -25,7 +25,6 @@ import { createVerification } from "../assertions";
 import {
   finishTask,
   canonicalSignature,
-  graphFixture,
   routingOptions,
 } from "../../fixtures/route-examples";
 
@@ -40,15 +39,13 @@ function verifyLoopGroupGeometry() {
     label = "loop A",
     nodeLabel = "0",
   ): GraphModel => ({
-    ...graphFixture([]),
-    settings: {
-      ...defaultGraphSettings,
+    ...createEmptyGraphModel({
       directed: true,
       allowSelfLoops: true,
       allowMultiEdges: true,
       weighted: false,
       autoEdgeRouting: true,
-    },
+    }),
     nodes: [{ id: "source", label: nodeLabel, order: 0, x: 0, y: 0 }],
     edges: Array.from({ length: count }, (_, index) => ({
       id: `loop${index}`,

@@ -8,6 +8,7 @@ import {
 } from "../fixtures/browser-editor";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
+import { horizontalPair } from "../fixtures/editor-graph";
 
 /* eslint-disable no-await-in-loop -- Mode changes and pointer gestures must settle in order. */
 
@@ -29,10 +30,7 @@ try {
     const errors = collectPageErrors(page);
     const graph = {
       ...createEmptyGraphModel({ autoEdgeRouting: false }),
-      nodes: [
-        { id: "a", label: "A", order: 0, x: 0, y: 0 },
-        { id: "b", label: "B", order: 1, x: 300, y: 0 },
-      ],
+      nodes: horizontalPair(300),
       edges: [{ id: "e", source: "a", target: "b" }],
     };
     await openStoredGraph(

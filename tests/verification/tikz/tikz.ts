@@ -9,6 +9,7 @@ import {
   type GraphExportFormat,
 } from "@/features/graph-editor/io/export-graph";
 import { createVerification } from "../assertions";
+import { horizontalPair } from "../../fixtures/editor-graph";
 
 const { expect, finish } = createVerification("TikZ export");
 const model: GraphModel = {
@@ -87,10 +88,7 @@ expect(
 const straight = exportGraph(
   {
     ...createEmptyGraphModel({ autoEdgeRouting: false }),
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 160, y: 0 },
-    ],
+    nodes: horizontalPair(160),
     edges: [{ id: "ab", source: "a", target: "b" }],
   },
   "tikz",

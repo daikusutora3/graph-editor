@@ -1,7 +1,8 @@
 import { mock } from "bun:test";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory.ts";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import * as collisions from "@/features/graph-editor/core/layout/edge-routing-collisions.ts";
 import { createVerification } from "../assertions";
+import { parallelRoutingFixture } from "../../fixtures/parallel-routing";
 
 const { expect, finish } = createVerification("Routing collision reuse");
 const original = collisions.countCurveNodeCollisions;
@@ -19,29 +20,16 @@ const { createEdgeRoutingTask } =
   await import("@/features/graph-editor/core/layout/edge-routing.ts");
 try {
   for (const reverse of [false, true]) {
-    const graph = {
-      ...createEmptyGraphModel({
-        autoEdgeRouting: true,
-        allowMultiEdges: true,
-      }),
-      nodes: [
-        { id: "a", label: "A", order: 0, x: 0, y: 0 },
-        { id: "b", label: "B", order: 1, x: 300, y: 0 },
-        { id: "c", label: "C", order: 2, x: 150, y: 0 },
-        { id: "d", label: "D", order: 3, x: 80, y: 80 },
-        { id: "e", label: "E", order: 4, x: 220, y: -50 },
-      ],
-      edges: Array.from({ length: 4 }, (_, index) => ({
-        id: `e${index}`,
-        source: reverse && index % 2 ? "b" : "a",
-        target: reverse && index % 2 ? "a" : "b",
-        label: String(index),
-      })),
-    };
+    const graph = parallelRoutingFixture(4);
+    for (const [index, edge] of graph.edges.entries()) {
+      if (!reverse) {
+        edge.source = "a";
+        edge.target = "b";
+      }
+      edge.label = String(index);
+    }
     calls = 0;
-    const task = createEdgeRoutingTask(graph, { mode: "quality" });
-    let step = task.next();
-    while (!step.done) step = task.next();
+    const routes = runTask(createEdgeRoutingTask(graph, { mode: "quality" }));
     expect(
       calls > 0 && calls <= 36,
       "parallel avoidance reuses the initial and winning scores instead of the former 44 collision scans",
@@ -49,7 +37,7 @@ try {
     const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
     const expectedBows = [-180, -124, 112, -12];
     for (const [index, edge] of graph.edges.entries()) {
-      const route = step.value.get(edge.id);
+      const route = routes.get(edge.id);
       const count = original(
         route,
         edge,

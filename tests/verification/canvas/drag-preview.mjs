@@ -3,6 +3,7 @@ import { mock } from "bun:test";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { defaultEdgeRoutingMeta } from "@/features/graph-editor/core/layout/edge-routing";
 import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
+import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 const requests = [];
 mock.module("@/features/graph-editor/compute/worker-client", () => ({
@@ -16,10 +17,7 @@ const { createDragPreview } =
 
 const graph = {
   ...createEmptyGraphModel(),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 200, y: 0 },
-  ],
+  nodes: horizontalPair(200),
   edges: [{ id: "e", source: "a", target: "b" }],
 };
 function route(bowPx) {

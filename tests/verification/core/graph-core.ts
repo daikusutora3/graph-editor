@@ -1,8 +1,5 @@
 import { resolveInlineEditCommit } from "@/features/graph-editor/core/graph/inline-edit-commit";
-import {
-  createEmptyGraphModel,
-  defaultGraphSettings,
-} from "@/features/graph-editor/core/graph/graph-factory";
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   addNodeCommand,
   addEdgeCommand,
@@ -32,6 +29,7 @@ import type {
   GraphModel,
 } from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
+import { horizontalPair } from "../../fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Graph core");
 
@@ -97,10 +95,7 @@ expect(
 
 const constrainedModel: GraphModel = {
   ...createEmptyGraphModel({ directed: true, allowMultiEdges: false }),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 100, y: 0 },
-  ],
+  nodes: horizontalPair(100),
   edges: [{ id: "ab", source: "a", target: "b" }],
 };
 
@@ -175,17 +170,9 @@ expect(
 );
 
 const weightedModel = {
-  version: 1 as const,
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 100, y: 0 },
-  ],
+  ...createEmptyGraphModel({ weighted: true, weightKind: "number" }),
+  nodes: horizontalPair(100),
   edges: [{ id: "ab", source: "a", target: "b", weight: "2" }],
-  settings: {
-    ...defaultGraphSettings,
-    weighted: true,
-    weightKind: "number" as const,
-  },
 };
 
 for (const [input, expected] of [
@@ -303,13 +290,9 @@ expect(
 
 const oneBasedModel = applyIntent(
   {
-    version: 1,
-    nodes: [
-      { id: "a", label: "0", order: 0, x: 0, y: 0 },
-      { id: "b", label: "Custom", order: 1, x: 100, y: 0 },
-    ],
+    ...createEmptyGraphModel({ indexBase: 0 }),
+    nodes: horizontalPair(100, ["0", "Custom"]),
     edges: [{ id: "ab", source: "a", target: "b" }],
-    settings: { ...defaultGraphSettings, indexBase: 0 },
   },
   updateSettingsCommand({ indexBase: 1, weighted: true }),
 );
@@ -322,10 +305,7 @@ expect(
 
 const relabeledAddBase = {
   ...createEmptyGraphModel({ indexBase: 0 }),
-  nodes: [
-    { id: "a", label: "0", order: 0, x: 0, y: 0 },
-    { id: "b", label: "1", order: 1, x: 100, y: 0 },
-  ],
+  nodes: horizontalPair(100, ["0", "1"]),
 };
 const relabeledAddModel = reduceGraphIntent(
   reduceGraphIntent(relabeledAddBase, updateNodeCommand("b", { label: "2" })),
@@ -344,17 +324,15 @@ expect(
 
 const deletedSelectionModel = applyIntent(
   {
-    version: 1,
+    ...createEmptyGraphModel(),
     nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 100, y: 0 },
+      ...horizontalPair(100),
       { id: "c", label: "C", order: 2, x: 200, y: 0 },
     ],
     edges: [
       { id: "ab", source: "a", target: "b" },
       { id: "bc", source: "b", target: "c" },
     ],
-    settings: defaultGraphSettings,
   },
   deleteSelectionCommand({ nodeIds: ["b"], edgeIds: [] }),
 );
@@ -365,15 +343,10 @@ expect(
   "delete-selection should remove selected nodes and dangling incident edges",
 );
 
-const emptyModel: GraphModel = {
-  version: 1,
-  nodes: [],
-  edges: [],
-  settings: defaultGraphSettings,
-};
+const emptyModel = createEmptyGraphModel();
 
 const largeRoutingModel: GraphModel = {
-  version: 1,
+  ...createEmptyGraphModel(),
   nodes: Array.from({ length: 1000 }, (_, index) => ({
     id: `node-${index}`,
     label: `${index}`,
@@ -386,7 +359,6 @@ const largeRoutingModel: GraphModel = {
     source: `node-${index % 1000}`,
     target: `node-${(index + 1) % 1000}`,
   })),
-  settings: defaultGraphSettings,
 };
 
 expect(
@@ -403,10 +375,9 @@ expect(
 );
 
 const multiEdgeModel: GraphModel = {
-  version: 1,
+  ...createEmptyGraphModel(),
   nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 180, y: 0 },
+    ...horizontalPair(180),
     { id: "c", label: "C", order: 2, x: 90, y: 8 },
   ],
   edges: [
@@ -414,7 +385,6 @@ const multiEdgeModel: GraphModel = {
     { id: "ab-2", source: "a", target: "b" },
     { id: "ba-1", source: "b", target: "a" },
   ],
-  settings: defaultGraphSettings,
 };
 const multiEdgeRouting = computeEdgeRouting(multiEdgeModel);
 const canonicalMultiEdgeBows = multiEdgeModel.edges.map((edge) =>
@@ -433,17 +403,13 @@ expect(
 
 for (const edgeCount of [12, 13, 14, 40]) {
   const manyParallelEdges: GraphModel = {
-    version: 1,
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 180, y: 0 },
-    ],
+    ...createEmptyGraphModel(),
+    nodes: horizontalPair(180),
     edges: Array.from({ length: edgeCount }, (_, index) => ({
       id: `ab-${index}`,
       source: "a",
       target: "b",
     })),
-    settings: defaultGraphSettings,
   };
   const bows = manyParallelEdges.edges
     .map((edge) => computeEdgeRouting(manyParallelEdges).get(edge.id)?.bowPx)
@@ -470,10 +436,9 @@ expect(
 );
 
 const mixedDirectedWeightedParallelEdges: GraphModel = {
-  version: 1,
+  ...createEmptyGraphModel({ directed: true, weighted: true }),
   nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 180, y: 0 },
+    ...horizontalPair(180),
     { id: "near", label: "near", order: 2, x: 90, y: 8 },
   ],
   edges: [
@@ -481,7 +446,6 @@ const mixedDirectedWeightedParallelEdges: GraphModel = {
     { id: "ba-heavy", source: "b", target: "a", weight: "200000" },
     { id: "ab-light", source: "a", target: "b", weight: "1" },
   ],
-  settings: { ...defaultGraphSettings, directed: true, weighted: true },
 };
 const mixedDirectedWeightedRouting = computeEdgeRouting(
   mixedDirectedWeightedParallelEdges,
@@ -503,13 +467,12 @@ expect(
 );
 
 const loopRoutingModel: GraphModel = {
-  version: 1,
+  ...createEmptyGraphModel(),
   nodes: [
     { id: "a", label: "A", order: 0, x: 0, y: 0 },
     { id: "near-default-loop", label: "B", order: 1, x: -30, y: -30 },
   ],
   edges: [{ id: "aa", source: "a", target: "a" }],
-  settings: defaultGraphSettings,
 };
 const loopRouting = computeEdgeRouting(loopRoutingModel);
 
@@ -529,15 +492,13 @@ expect(
 );
 
 const adaptiveCurveGraph: GraphModel = {
-  version: 1,
+  ...createEmptyGraphModel(),
   nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 320, y: 0 },
+    ...horizontalPair(320),
     { id: "near-1", label: "C", order: 2, x: 100, y: 0 },
     { id: "near-2", label: "D", order: 3, x: 220, y: 0 },
   ],
   edges: [{ id: "ab", source: "a", target: "b" }],
-  settings: defaultGraphSettings,
 };
 const adaptiveCurve = computeEdgeRouting(adaptiveCurveGraph).get("ab");
 const simpleAdaptiveCurve = computeEdgeRouting(adaptiveCurveGraph, {
@@ -619,10 +580,9 @@ expect(
 );
 
 const incrementalGraph: GraphModel = {
-  version: 1,
+  ...createEmptyGraphModel(),
   nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 200, y: 0 },
+    ...horizontalPair(200),
     { id: "c", label: "C", order: 2, x: 0, y: 160 },
     { id: "d", label: "D", order: 3, x: 200, y: 160 },
   ],
@@ -630,7 +590,6 @@ const incrementalGraph: GraphModel = {
     { id: "ab", source: "a", target: "b" },
     { id: "cd", source: "c", target: "d" },
   ],
-  settings: defaultGraphSettings,
 };
 const previousIncrementalRoutes = computeEdgeRouting(incrementalGraph);
 const incrementalRoutes = computeEdgeRouting(incrementalGraph, {
@@ -646,10 +605,7 @@ expect(
 
 const oversizedRoutingGraph: GraphModel = {
   ...createEmptyGraphModel(),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 200, y: 0 },
-  ],
+  nodes: horizontalPair(200),
   edges: Array.from({ length: 201 }, (_, index) => ({
     id: `edge-${index}`,
     source: "a",

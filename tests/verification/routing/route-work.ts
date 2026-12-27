@@ -1,4 +1,4 @@
-import { defaultGraphSettings } from "@/features/graph-editor/core/graph/graph-factory";
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { estimateNodeWidth } from "@/features/graph-editor/core/graph/node-size";
 import {
@@ -10,7 +10,6 @@ import { createVerification } from "../assertions";
 import {
   finishTask,
   canonicalSignature,
-  graphFixture,
   routingSignature,
 } from "../../fixtures/route-examples";
 import { cycleEdges } from "../../fixtures/cycle-graphs";
@@ -19,8 +18,7 @@ const { expect, finish } = createVerification("Route work");
 
 {
   const graph: GraphModel = {
-    ...graphFixture([]),
-    settings: { ...defaultGraphSettings, weighted: true },
+    ...createEmptyGraphModel({ weighted: true }),
     nodes: Array.from({ length: 21 }, (_, order) => ({
       id: `n${order}`,
       order,
@@ -54,7 +52,7 @@ const { expect, finish } = createVerification("Route work");
 
 {
   const mixedBudget: GraphModel = {
-    ...graphFixture([]),
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
     nodes: Array.from({ length: 50 }, (_, i) => [
       { id: `a${i}`, order: i * 2, label: "", x: 0, y: i * 200 },
       { id: `b${i}`, order: i * 2 + 1, label: "", x: 400, y: i * 200 },
@@ -104,13 +102,11 @@ const { expect, finish } = createVerification("Route work");
 
 {
   const heavy: GraphModel = {
-    ...graphFixture([]),
-    settings: {
-      ...defaultGraphSettings,
+    ...createEmptyGraphModel({
       weighted: true,
       allowMultiEdges: true,
       autoEdgeRouting: true,
-    },
+    }),
     nodes: Array.from({ length: 200 }, (_, order) => ({
       id: `n${order}`,
       label: String(order),
@@ -169,7 +165,7 @@ function verifyRoutingGeometryWork() {
   const label = "長いラベル".repeat(20);
   let labelReads = 0;
   const graph: GraphModel = {
-    ...graphFixture([]),
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
     nodes: Array.from({ length: 30 }, (_, index) => ({
       id: `n${index}`,
       order: index,
@@ -206,7 +202,7 @@ function verifyRoutingGeometryWork() {
 
 function verifyParallelRoutingHistoryWork() {
   const graph: GraphModel = {
-    ...graphFixture([]),
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
     nodes: Array.from({ length: 40 }, (_, index) => ({
       id: `n${index}`,
       label: String(index),

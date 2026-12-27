@@ -47,14 +47,12 @@ import {
   getStorageSnapshot,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { createVerification } from "../assertions";
+import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 const { expect, finish } = createVerification("History and clipboard");
 const graph: GraphModel = {
   ...createEmptyGraphModel(),
-  nodes: [
-    { id: "a", label: "0", order: 0, x: 0, y: 0 },
-    { id: "b", label: "1", order: 1, x: 100, y: 0 },
-  ],
+  nodes: horizontalPair(100, ["0", "1"]),
   edges: [{ id: "ab", source: "a", target: "b", label: "edge" }],
 };
 const nodePatch = {

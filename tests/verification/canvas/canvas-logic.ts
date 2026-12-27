@@ -12,16 +12,14 @@ import { selectionForTarget } from "@/features/graph-editor/shell/state/editor-s
 import { detectBrowserLocale } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { createVerification } from "../assertions";
+import { horizontalPair } from "../../fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Canvas logic");
 
-const base = createEmptyGraphModel();
 const graph: GraphModel = {
-  ...base,
-  settings: { ...base.settings, allowSelfLoops: false, allowMultiEdges: false },
+  ...createEmptyGraphModel({ allowSelfLoops: false, allowMultiEdges: false }),
   nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 100, y: 0 },
+    ...horizontalPair(100),
     { id: "c", label: "C", order: 2, x: 200, y: 0 },
   ],
   edges: [

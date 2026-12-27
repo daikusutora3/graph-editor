@@ -8,6 +8,7 @@ import {
   createWebMcpSession,
   assertSingleHistoryStep,
 } from "@/tests/fixtures/webmcp-session";
+import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 const fixture: GraphModel = {
   ...createEmptyGraphModel({ weighted: true, directed: false }),
@@ -272,10 +273,7 @@ await verifyRejectedBatches(
 {
   const large: GraphModel = {
     ...createEmptyGraphModel(),
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 100, y: 0 },
-    ],
+    nodes: horizontalPair(100),
     edges: Array.from({ length: 5000 }, (_, index) => ({
       id: `e${index}`,
       source: "a",

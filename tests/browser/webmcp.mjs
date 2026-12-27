@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { collectPageErrors } from "../fixtures/browser-editor.ts";
 import { waitForWebMcpTools } from "./webmcp-tools.mjs";
+import { horizontalPair } from "../fixtures/editor-graph.ts";
 
 // An isolated headless browser and the authorized local editor preview only.
 const browser = await chromium.launch({
@@ -35,10 +36,7 @@ try {
   });
   assert.equal(nothingToUndo.code, "history-unavailable");
   const graph = JSON.parse(before.graph);
-  graph.nodes = [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 100, y: 0 },
-  ];
+  graph.nodes = horizontalPair(100);
   graph.edges = [{ id: "ab", source: "a", target: "b" }];
   const replacement = {
     format: "json",

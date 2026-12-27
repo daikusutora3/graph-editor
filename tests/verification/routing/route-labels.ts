@@ -1,3 +1,4 @@
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type {
   GraphEdge,
   GraphModel,
@@ -14,20 +15,20 @@ import {
   createEdgeRoutingTask,
   computeEdgeRouting,
 } from "@/features/graph-editor/core/layout/edge-routing";
+import { horizontalPair } from "../../fixtures/editor-graph";
 import { createVerification } from "../assertions";
 import {
   finishTask,
   canonicalSignature,
-  graphFixture,
   routeMeta,
 } from "../../fixtures/route-examples";
 
 const { expect, finish } = createVerification("Route labels");
 
 for (const origin of [0, 999_999_000]) {
-  const [source, target] = graphFixture([]).nodes;
-  const start = { ...source!, x: origin, y: origin };
-  const end = { ...target!, x: origin + 240, y: origin };
+  const [source, target] = horizontalPair(240);
+  const start = { ...source, x: origin, y: origin };
+  const end = { ...target, x: origin + 240, y: origin };
   const straight = createCurveNodeDistance(start, end, routeMeta(0));
   const curved = createCurveNodeDistance(start, end, routeMeta(160));
   for (const offset of [29.999999, 30, 30.000001, 120]) {
@@ -53,10 +54,9 @@ for (const origin of [0, 999_999_000]) {
 
 {
   const base: GraphModel = {
-    ...graphFixture([]),
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
     nodes: [
-      { id: "a", label: "", order: 0, x: 0, y: 0 },
-      { id: "b", label: "", order: 1, x: 400, y: 0 },
+      ...horizontalPair(400, ["", ""]),
       { id: "c", label: "", order: 2, x: 400, y: 60 },
     ],
     edges: [
@@ -125,7 +125,7 @@ for (const origin of [0, 999_999_000]) {
 
 {
   const labels: GraphModel = {
-    ...graphFixture([]),
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
     nodes: [
       { id: "a", label: "", order: 0, x: -200, y: 0 },
       { id: "b", label: "", order: 1, x: 200, y: 0 },
@@ -191,7 +191,7 @@ for (const origin of [0, 999_999_000]) {
 
 {
   const minimal: GraphModel = {
-    ...graphFixture([]),
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
     nodes: [
       { id: "n0", label: "", order: 0, x: 180, y: 360 },
       { id: "n1", label: "", order: 1, x: 180, y: 450 },
@@ -269,11 +269,8 @@ for (const origin of [0, 999_999_000]) {
 
 {
   const weightedParallel: GraphModel = {
-    ...graphFixture([]),
-    nodes: [
-      { id: "a", label: "", order: 0, x: 0, y: 0 },
-      { id: "b", label: "", order: 1, x: 400, y: 0 },
-    ],
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
+    nodes: horizontalPair(400, ["", ""]),
     edges: [
       { id: "ab1", source: "a", target: "b", label: "1" },
       { id: "ab2", source: "a", target: "b", label: "2" },
@@ -312,11 +309,8 @@ for (const origin of [0, 999_999_000]) {
             label: "2",
           };
           const graph: GraphModel = {
-            ...graphFixture([]),
-            nodes: [
-              { id: "a", label: "", order: 0, x: 0, y: 0 },
-              { id: "b", label: "", order: 1, x: 400, y: 0 },
-            ],
+            ...createEmptyGraphModel({ allowMultiEdges: true }),
+            nodes: horizontalPair(400, ["", ""]),
             edges: manualFirst ? [manual, automatic] : [automatic, manual],
           };
           const routes = computeEdgeRouting(graph, { mode });
@@ -354,11 +348,8 @@ for (const origin of [0, 999_999_000]) {
 
 {
   const horizontal: GraphModel = {
-    ...graphFixture([]),
-    nodes: [
-      { id: "a", order: 0, label: "", x: 0, y: 0 },
-      { id: "b", order: 1, label: "", x: 400, y: 0 },
-    ],
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
+    nodes: horizontalPair(400, ["", ""]),
     edges: ["1", "2"].map((id) => ({
       id,
       source: "a",

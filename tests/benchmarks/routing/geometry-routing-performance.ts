@@ -19,6 +19,7 @@ import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
 import { routingFixture } from "../../fixtures/routing-benchmarks";
 import { timeOperation } from "../measurements";
 import { reportMetrics } from "../report";
+import { horizontalPair } from "../../fixtures/editor-graph";
 
 const ITERATIONS = 15;
 const WARMUPS = 5;
@@ -33,10 +34,7 @@ const metrics: Metric[] = [];
 for (const edgeCount of [100, 500, 1000]) {
   const graph: GraphModel = {
     ...createEmptyGraphModel({ weighted: true, allowMultiEdges: true }),
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 200, y: 0 },
-    ],
+    nodes: horizontalPair(200),
     edges: Array.from({ length: edgeCount }, (_, index) => ({
       id: `e${index}`,
       source: index % 2 ? "a" : "b",

@@ -36,6 +36,7 @@ import {
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 import { createVerification } from "../assertions";
+import { horizontalPair } from "../../fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Chrome subscriptions");
 const store = createStore();
@@ -77,10 +78,7 @@ const unsubscribers = [
 
 const model = {
   ...createEmptyGraphModel(),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 0, y: 0 },
-    { id: "b", label: "B", order: 1, x: 100, y: 0 },
-  ],
+  nodes: horizontalPair(100),
   edges: [{ id: "ab", source: "a", target: "b" }],
 };
 store.set(executeCommandAtom, replaceModelCommand(model));

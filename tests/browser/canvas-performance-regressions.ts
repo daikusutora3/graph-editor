@@ -15,6 +15,7 @@ import {
   edgeControlPathInBoxReference,
   readRangeSelectionPreviewReference,
 } from "../fixtures/range-selection-preview-reference";
+import { horizontalPair } from "../fixtures/editor-graph";
 
 declare global {
   interface Window {
@@ -31,10 +32,7 @@ try {
   const errors = collectPageErrors(page);
   const fixture = {
     ...createEmptyGraphModel(),
-    nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 300, y: 0 },
-    ],
+    nodes: horizontalPair(300),
     edges: [{ id: "e", source: "a", target: "b" }],
   };
   await openStoredGraph(page, base, JSON.stringify(fixture));
@@ -261,8 +259,7 @@ try {
   const rangeGraph = {
     ...createEmptyGraphModel({ allowSelfLoops: true }),
     nodes: [
-      { id: "a", label: "A", order: 0, x: 0, y: 0 },
-      { id: "b", label: "B", order: 1, x: 180, y: 0 },
+      ...horizontalPair(180),
       { id: "c", label: "C", order: 2, x: 90, y: 160 },
       { id: "d", label: "D", order: 3, x: 700, y: 500 },
     ],
