@@ -14,6 +14,7 @@ import {
   previewCurveBounds,
   type PreviewCurvePoints,
 } from "./preview-curve-bounds";
+import { loopCurve, loopSvgPath, svgPoint } from "../../core/view/edge-path";
 import { EDGE_WIDTH, NODE_BORDER_WIDTH } from "../../core/view/graph-paint";
 import { clipPreviewEdgeAtTarget } from "./preview-edge-clip";
 import { previewArrowVertices } from "./preview-arrow";
@@ -22,76 +23,24 @@ function previewNodeWidth(model: GraphModel, node: GraphNode) {
   return model.settings.showNodeLabels ? nodeGeometryWidth(node) : NODE_SIZE_PX;
 }
 
-function createLoopPath(
-  source: { x: number; y: number },
+function previewLoop(
+  source: EdgeCurvePoint,
   radius: number,
   scale: number,
-  routing:
-    | {
-        loopDirectionDeg: number;
-        loopSweepDeg: number;
-        loopStepSizePx?: number;
-      }
-    | undefined,
+  routing?: EdgeRoutingMeta,
 ) {
-  const { start, end, controlA, controlB } = createLoopGeometry(
-    source,
-    radius,
-    scale,
-    routing,
-  );
-  return [
-    `M${round(start.x)} ${round(start.y)}`,
-    `C${round(controlA.x)} ${round(controlA.y)}`,
-    `${round(controlB.x)} ${round(controlB.y)}`,
-    `${round(end.x)} ${round(end.y)}`,
-  ].join(" ");
-}
-
-function createLoopGeometry(
-  source: { x: number; y: number },
-  radius: number,
-  scale: number,
-  routing:
-    | {
-        loopDirectionDeg: number;
-        loopSweepDeg: number;
-        loopStepSizePx?: number;
-      }
-    | undefined,
-) {
-  const direction = (((routing?.loopDirectionDeg ?? -45) - 90) * Math.PI) / 180;
-  const sweep = ((routing?.loopSweepDeg ?? 70) * Math.PI) / 180;
   const stepSize = normalizeLoopStepSize(routing?.loopStepSizePx);
-
   const loopRadius = Math.max(
     radius * 1.5,
     Math.min(radius * 3 * (stepSize / 40), 1.4 * stepSize * scale),
   );
-  const startAngle = direction - sweep / 2;
-  const endAngle = direction + sweep / 2;
-  const start = {
-    x: source.x + Math.cos(startAngle) * radius,
-    y: source.y + Math.sin(startAngle) * radius,
-  };
-  const end = {
-    x: source.x + Math.cos(endAngle) * radius,
-    y: source.y + Math.sin(endAngle) * radius,
-  };
-  const controlA = {
-    x: source.x + Math.cos(startAngle) * loopRadius,
-    y: source.y + Math.sin(startAngle) * loopRadius,
-  };
-  const controlB = {
-    x: source.x + Math.cos(endAngle) * loopRadius,
-    y: source.y + Math.sin(endAngle) * loopRadius,
-  };
-
-  return { start, end, controlA, controlB };
-}
-
-function round(value: number) {
-  return Math.round(value * 100) / 100;
+  return loopCurve(
+    source,
+    radius,
+    loopRadius,
+    routing?.loopDirectionDeg ?? -45,
+    routing?.loopSweepDeg ?? 70,
+  );
 }
 
 export type PreviewGeometryWork = {
@@ -108,7 +57,7 @@ type PreparedPreviewEdge = {
   routing?: EdgeRoutingMeta;
   segments: readonly QuadraticCurveSegment[];
   clippedSegments?: readonly QuadraticCurveSegment[];
-  loop?: ReturnType<typeof createLoopGeometry>;
+  loop?: ReturnType<typeof previewLoop>;
 };
 
 type PreviewBounds = {
@@ -155,7 +104,7 @@ export function preparePreviewGeometry(
       segments: [],
     };
     if (edge.source === edge.target) {
-      prepared.loop = createLoopGeometry(source, radius, 1, routing);
+      prepared.loop = previewLoop(source, radius, 1, routing);
       if (work) work.loopBuilds++;
     } else {
       prepared.segments = edgeCurveSegments(source, target, {
@@ -237,19 +186,9 @@ export function createPreparedPreviewEdgePath(
   const transform = (point: EdgeCurvePoint) => toPoint(point.x, point.y);
   const source = transform(prepared.source);
   if (prepared.loop) {
-    if (!editorLike)
-      return createLoopPath(source, radius, scale, prepared.routing);
-    const { start, end, controlA, controlB } = prepared.loop;
-    const a = transform(start),
-      b = transform(controlA),
-      c = transform(controlB),
-      d = transform(end);
-    return [
-      `M${round(a.x)} ${round(a.y)}`,
-      `C${round(b.x)} ${round(b.y)}`,
-      `${round(c.x)} ${round(c.y)}`,
-      `${round(d.x)} ${round(d.y)}`,
-    ].join(" ");
+    return editorLike
+      ? loopSvgPath(prepared.loop, transform)
+      : loopSvgPath(previewLoop(source, radius, scale, prepared.routing));
   }
   let segments = prepared.clippedSegments ?? prepared.segments;
   if (directed && !editorLike) {
@@ -270,16 +209,14 @@ export function createPreparedPreviewEdgePath(
   }
   if (!directed && segments.length === 0) {
     const target = transform(prepared.target);
-    return `M${round(source.x)} ${round(source.y)}L${round(target.x)} ${round(target.y)}`;
+    return `M${svgPoint(source)}L${svgPoint(target)}`;
   }
-  const parts = [`M${round(source.x)} ${round(source.y)}`];
+  const parts = [`M${svgPoint(source)}`];
   for (const segment of segments) {
     const control =
       directed && !editorLike ? segment.control : transform(segment.control);
     const end = directed && !editorLike ? segment.end : transform(segment.end);
-    parts.push(
-      `Q${round(control.x)} ${round(control.y)} ${round(end.x)} ${round(end.y)}`,
-    );
+    parts.push(`Q${svgPoint(control)} ${svgPoint(end)}`);
   }
   return parts.join("");
 }

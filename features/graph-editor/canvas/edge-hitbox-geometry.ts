@@ -6,6 +6,7 @@ import {
   edgeCurveSvgPath,
   quadraticControlThroughPoint,
 } from "../core/layout/edge-route-geometry";
+import { loopCurve, loopSvgPath, svgPoint } from "../core/view/edge-path";
 import type { RenderedPoint } from "./graph-canvas-types";
 
 export type EdgeBend = {
@@ -104,45 +105,15 @@ export function createEdgeHitboxPath(edge: EdgeLabelHitbox) {
 function createLoopHitboxPath(edge: EdgeLabelHitbox) {
   if (edge.loopPoints?.length === 5) {
     const [start, controlA, midpoint, controlB, end] = edge.loopPoints;
-    return [
-      `M${round(start!.x)} ${round(start!.y)}`,
-      `Q${round(controlA!.x)} ${round(controlA!.y)}`,
-      `${round(midpoint!.x)} ${round(midpoint!.y)}`,
-      `Q${round(controlB!.x)} ${round(controlB!.y)}`,
-      `${round(end!.x)} ${round(end!.y)}`,
-    ].join(" ");
+    return `M${svgPoint(start!)} Q${svgPoint(controlA!)} ${svgPoint(midpoint!)} Q${svgPoint(controlB!)} ${svgPoint(end!)}`;
   }
-  const direction = ((edge.loopDirectionDeg - 90) * Math.PI) / 180;
-  const sweep = (edge.loopSweepDeg * Math.PI) / 180;
-  const nodeRadius = edge.nodeHeight / 2;
-  const loopRadius = 1.4 * (edge.loopStepSizePx ?? 40);
-  const startAngle = direction - sweep / 2;
-  const endAngle = direction + sweep / 2;
-  const start = {
-    x: edge.sourceX + Math.cos(startAngle) * nodeRadius,
-    y: edge.sourceY + Math.sin(startAngle) * nodeRadius,
-  };
-  const end = {
-    x: edge.sourceX + Math.cos(endAngle) * nodeRadius,
-    y: edge.sourceY + Math.sin(endAngle) * nodeRadius,
-  };
-  const controlA = {
-    x: edge.sourceX + Math.cos(startAngle) * loopRadius,
-    y: edge.sourceY + Math.sin(startAngle) * loopRadius,
-  };
-  const controlB = {
-    x: edge.sourceX + Math.cos(endAngle) * loopRadius,
-    y: edge.sourceY + Math.sin(endAngle) * loopRadius,
-  };
-
-  return [
-    `M${round(start.x)} ${round(start.y)}`,
-    `C${round(controlA.x)} ${round(controlA.y)}`,
-    `${round(controlB.x)} ${round(controlB.y)}`,
-    `${round(end.x)} ${round(end.y)}`,
-  ].join(" ");
-}
-
-function round(value: number) {
-  return Math.round(value * 100) / 100;
+  return loopSvgPath(
+    loopCurve(
+      { x: edge.sourceX, y: edge.sourceY },
+      edge.nodeHeight / 2,
+      1.4 * (edge.loopStepSizePx ?? 40),
+      edge.loopDirectionDeg,
+      edge.loopSweepDeg,
+    ),
+  );
 }
