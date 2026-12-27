@@ -4,6 +4,7 @@ import { restoreRoutingInteractionNodes } from "@/features/graph-editor/compute/
 import type { ComputeJob } from "@/features/graph-editor/compute/worker-protocol";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { cycleEdges } from "../../fixtures/cycle-graphs";
 import { previousRoutingMeta } from "../../fixtures/routing-benchmarks";
 import { runAlternatingPair } from "../measurements";
 import { printReport } from "../report";
@@ -32,10 +33,8 @@ for (const [nodeCount, edgeCount, movedCount] of [
       x: (order % 32) * 96,
       y: Math.floor(order / 32) * 96,
     })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % nodeCount}`,
-      target: `n${(index + 1) % nodeCount}`,
+    edges: cycleEdges(nodeCount, edgeCount).map((edge, index) => ({
+      ...edge,
       weight: `${index % 10}`,
     })),
   };

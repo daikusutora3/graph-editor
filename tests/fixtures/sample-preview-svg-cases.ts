@@ -1,5 +1,6 @@
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
+import { cycleEdges } from "./cycle-graphs";
 
 export function samplePreviewSvgCases() {
   const cases: Array<{
@@ -93,10 +94,8 @@ export function samplePreviewSvgCases() {
       x: index * 100,
       y: (index % 2) * 60,
     })),
-    edges: Array.from({ length: 259 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index}`,
-      target: `n${index + 1}`,
+    edges: cycleEdges(260, 259).map((edge) => ({
+      ...edge,
       routing: { bowPx: 50, bowT: 0.5 },
     })),
   };

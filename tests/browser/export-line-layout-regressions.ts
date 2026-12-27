@@ -8,6 +8,7 @@ import {
   openStoredGraph,
   readClipboard,
 } from "../fixtures/browser-editor";
+import { cycleEdges } from "../fixtures/cycle-graphs";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import {
@@ -30,10 +31,8 @@ const seedModel: GraphModel = {
     x: (index % 40) * 40,
     y: Math.floor(index / 40) * 40,
   })),
-  edges: Array.from({ length: 5_000 }, (_, index) => ({
-    id: `e${index}`,
-    source: `n${index % 1_000}`,
-    target: `n${(index + 1) % 1_000}`,
+  edges: cycleEdges(1_000, 5_000).map((edge) => ({
+    ...edge,
     weight: "字".repeat(256),
   })),
 };

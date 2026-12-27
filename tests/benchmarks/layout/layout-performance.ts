@@ -3,8 +3,7 @@ import { createMeasurements } from "../measurements";
 import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { layoutPath } from "../../fixtures/layout-topology";
 import {
   createManualLayoutCommand,
   createManualLayoutTask,
@@ -31,7 +30,11 @@ for (const [name, nodeCount, longLabels, kind] of [
   ["bfs 1000 long labels", 1000, true, "bfs"],
   ["dag 1000 long labels", 1000, true, "dagLayer"],
 ] as const) {
-  const graph = fixture(nodeCount, longLabels);
+  const graph = layoutPath(nodeCount);
+  graph.settings.directed = true;
+  if (longLabels) {
+    for (const node of graph.nodes) node.label = "長いラベル".repeat(20);
+  }
   measure(name, () => command(graph, kind));
 
   if (!reference)
@@ -40,21 +43,3 @@ for (const [name, nodeCount, longLabels, kind] of [
 
 if (reportMetrics({ iterations, sliceMs: SLICE_MS, metrics }).changed)
   process.exitCode = 1;
-
-function fixture(nodeCount: number, longLabels: boolean): GraphModel {
-  return {
-    ...createEmptyGraphModel({ directed: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: longLabels ? "長いラベル".repeat(20) : String(index),
-      x: index * 20,
-      y: 0,
-    })),
-    edges: Array.from({ length: nodeCount - 1 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index}`,
-      target: `n${index + 1}`,
-    })),
-  };
-}

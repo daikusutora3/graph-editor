@@ -7,6 +7,7 @@ import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { computeOverlapsInWorker } from "@/features/graph-editor/compute/worker-client";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { cycleEdges } from "../../fixtures/cycle-graphs";
 import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
 import { fileIdentity } from "../../fixtures/signatures";
 import {
@@ -73,10 +74,8 @@ try {
         x: overlapping && order < 2 ? 0 : (order % 32) * 400,
         y: overlapping && order < 2 ? 0 : Math.floor(order / 32) * 128,
       })),
-      edges: Array.from({ length: edgeCount }, (_, index) => ({
-        id: `e${index}`,
-        source: `n${index % 1000}`,
-        target: `n${(index + 1) % 1000}`,
+      edges: cycleEdges(1000, edgeCount).map((edge, index) => ({
+        ...edge,
         label: `edge ${index}`,
         weight: `${index % 100}`,
       })),
