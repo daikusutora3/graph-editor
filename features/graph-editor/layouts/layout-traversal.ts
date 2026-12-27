@@ -5,6 +5,7 @@ import {
   orderedNodeIds,
   orderIndex,
   prioritizeRoot,
+  visitBreadthFirst,
 } from "../core/graph/graph-analysis";
 import {
   circleRadiusForSpacing,
@@ -13,32 +14,6 @@ import {
   packPositionGroups,
 } from "./layout-geometry";
 import { groupByRank, positionColumns } from "./layout-layered";
-
-// Discover each child once. Node order breaks ties between neighbors, so
-// moving an edge in the input does not change the chosen parent.
-function visitBreadthFirst(
-  root: NodeId,
-  adjacency: ReadonlyMap<NodeId, ReadonlySet<NodeId>>,
-  order: ReadonlyMap<NodeId, number>,
-  visited: Set<NodeId>,
-  visit: (nodeId: NodeId, depth: number, parent: NodeId | null) => void,
-) {
-  const queue = [{ nodeId: root, depth: 0 }];
-  visited.add(root);
-  visit(root, 0, null);
-  for (let head = 0; head < queue.length; head++) {
-    const { nodeId, depth } = queue[head]!;
-    const neighbors = [...(adjacency.get(nodeId) ?? [])].sort(
-      (a, b) => order.get(a)! - order.get(b)!,
-    );
-    for (const neighbor of neighbors) {
-      if (visited.has(neighbor)) continue;
-      visited.add(neighbor);
-      visit(neighbor, depth + 1, nodeId);
-      queue.push({ nodeId: neighbor, depth: depth + 1 });
-    }
-  }
-}
 
 export function layoutBfs(model: GraphModel, rootNodeId?: NodeId) {
   const nodeIds = orderedNodeIds(model);

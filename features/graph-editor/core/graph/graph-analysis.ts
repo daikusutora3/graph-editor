@@ -32,6 +32,37 @@ export function graphAdjacency(model: GraphModel, directed: boolean) {
   return adjacency;
 }
 
+// Visit each child once. Node order breaks ties so reordering edges does
+// not change the chosen parent or the order of nodes in a component.
+export function visitBreadthFirst(
+  root: NodeId,
+  adjacency: ReadonlyMap<NodeId, ReadonlySet<NodeId>>,
+  order: ReadonlyMap<NodeId, number>,
+  visited: Set<NodeId>,
+  visit?: (nodeId: NodeId, depth: number, parent: NodeId | null) => void,
+) {
+  const queue = [root];
+  visited.add(root);
+  visit?.(root, 0, null);
+  let head = 0;
+  for (let depth = 1; head < queue.length; depth++) {
+    const levelEnd = queue.length;
+    while (head < levelEnd) {
+      const current = queue[head++]!;
+      const neighbors = [...(adjacency.get(current) ?? [])].sort(
+        (a, b) => order.get(a)! - order.get(b)!,
+      );
+      for (const neighbor of neighbors) {
+        if (visited.has(neighbor)) continue;
+        visited.add(neighbor);
+        visit?.(neighbor, depth, current);
+        queue.push(neighbor);
+      }
+    }
+  }
+  return queue;
+}
+
 export function connectedComponents(
   model: GraphModel,
   adjacency = graphAdjacency(model, false),
@@ -40,30 +71,19 @@ export function connectedComponents(
   const order = orderIndex(nodeIds);
   const visited = new Set<NodeId>();
   const components: NodeId[][] = [];
-
   for (const start of nodeIds) {
-    if (visited.has(start)) continue;
-
-    const queue = [start];
-    visited.add(start);
-
-    for (let head = 0; head < queue.length; head += 1) {
-      const current = queue[head]!;
-      const neighbors = [...(adjacency.get(current) ?? [])].sort(
-        (a, b) => order.get(a)! - order.get(b)!,
-      );
-
-      for (const neighbor of neighbors) {
-        if (visited.has(neighbor)) continue;
-        visited.add(neighbor);
-        queue.push(neighbor);
-      }
-    }
-
-    components.push(queue);
+    if (!visited.has(start))
+      components.push(visitBreadthFirst(start, adjacency, order, visited));
   }
-
   return components;
+}
+
+export function indexComponents(components: NodeId[][]) {
+  const byNode = new Map<NodeId, number>();
+  components.forEach((component, index) => {
+    for (const node of component) byNode.set(node, index);
+  });
+  return byNode;
 }
 
 export function stronglyConnectedComponents(model: GraphModel) {
@@ -184,70 +204,70 @@ export function isBipartite(model: GraphModel) {
   return bipartiteColoring(model) !== null;
 }
 
-export function isForest(model: GraphModel) {
-  const parent = new Map(model.nodes.map((node) => [node.id, node.id]));
-
-  const find = (nodeId: NodeId): NodeId => {
-    const currentParent = parent.get(nodeId);
-
-    if (!currentParent || currentParent === nodeId) {
-      return nodeId;
+// Join two valid vertex indices. A failed union closes an undirected cycle.
+export function createUnionFind(nodeCount: number) {
+  const parents = Array.from({ length: nodeCount }, (_, index) => index);
+  function find(node: number) {
+    while (parents[node] !== node) {
+      parents[node] = parents[parents[node]!]!;
+      node = parents[node]!;
     }
-
-    const root = find(currentParent);
-    parent.set(nodeId, root);
-    return root;
-  };
-
-  for (const edge of model.edges) {
-    if (!parent.has(edge.source) || !parent.has(edge.target)) continue;
-    if (edge.source === edge.target) return false;
-
-    const sourceRoot = find(edge.source);
-    const targetRoot = find(edge.target);
-
-    if (sourceRoot === targetRoot) {
-      return false;
-    }
-
-    parent.set(sourceRoot, targetRoot);
+    return node;
   }
+  return function union(left: number, right: number) {
+    const a = find(left);
+    const b = find(right);
+    if (a === b) return false;
+    parents[a] = b;
+    return true;
+  };
+}
 
+export function isForest(model: GraphModel) {
+  const indices = orderIndex(model.nodes.map((node) => node.id));
+  const union = createUnionFind(model.nodes.length);
+  for (const edge of model.edges) {
+    const source = indices.get(edge.source);
+    const target = indices.get(edge.target);
+    if (source === undefined || target === undefined) continue;
+    if (!union(source, target)) return false;
+  }
   return true;
 }
 
-export function isDirectedAcyclic(model: GraphModel) {
-  if (!model.settings.directed) return false;
-
-  const nodeIds = model.nodes.map((node) => node.id);
-  const outgoing = new Map<NodeId, Set<NodeId>>(
-    nodeIds.map((nodeId) => [nodeId, new Set<NodeId>()]),
-  );
-  const indegree = new Map<NodeId, number>(
-    nodeIds.map((nodeId) => [nodeId, 0]),
-  );
-
-  for (const edge of model.edges) {
-    if (!outgoing.has(edge.source) || !outgoing.has(edge.target)) continue;
-    if (edge.source === edge.target) return false;
-    if (outgoing.get(edge.source)!.has(edge.target)) continue;
-
-    outgoing.get(edge.source)!.add(edge.target);
-    indegree.set(edge.target, indegree.get(edge.target)! + 1);
+// Kahn's algorithm leaves only vertices on or downstream of a cycle in pending.
+export function visitTopologicalEdges<T>(
+  outgoing: ReadonlyMap<T, ReadonlySet<T>>,
+  visit?: (from: T, to: T) => void,
+) {
+  const pending = new Map<T, number>();
+  for (const targets of outgoing.values()) {
+    for (const target of targets) {
+      pending.set(target, (pending.get(target) ?? 0) + 1);
+    }
   }
+  const queue: T[] = [];
+  for (const id of outgoing.keys()) if (!pending.has(id)) queue.push(id);
 
-  const queue = nodeIds.filter((nodeId) => indegree.get(nodeId) === 0);
-
-  for (let head = 0; head < queue.length; head += 1) {
+  for (let head = 0; head < queue.length; head++) {
     const current = queue[head]!;
-
-    for (const neighbor of outgoing.get(current) ?? []) {
-      indegree.set(neighbor, indegree.get(neighbor)! - 1);
-      if (indegree.get(neighbor) === 0) {
-        queue.push(neighbor);
+    for (const next of outgoing.get(current)!) {
+      visit?.(current, next);
+      const remaining = pending.get(next)! - 1;
+      if (remaining === 0) {
+        pending.delete(next);
+        queue.push(next);
+      } else {
+        pending.set(next, remaining);
       }
     }
   }
+  return pending;
+}
 
-  return queue.length === nodeIds.length;
+export function isDirectedAcyclic(model: GraphModel) {
+  return (
+    model.settings.directed &&
+    visitTopologicalEdges(graphAdjacency(model, true)).size === 0
+  );
 }

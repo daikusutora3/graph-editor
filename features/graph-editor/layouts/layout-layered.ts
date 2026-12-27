@@ -2,10 +2,12 @@ import type { GraphModel, NodeId } from "../core/graph/model";
 import {
   bipartiteColoring,
   connectedComponents,
+  indexComponents,
   graphAdjacency,
   orderedNodeIds,
   orderIndex,
   stronglyConnectedComponents,
+  visitTopologicalEdges,
 } from "../core/graph/graph-analysis";
 import {
   layoutCircle,
@@ -16,30 +18,14 @@ import {
 } from "./layout-geometry";
 import { layoutGrid } from "./layout-basic";
 
-// Longest-path ranks for a DAG, including the DAG of strongly connected
-// components. Nonzero indegrees left at the end identify any cyclic residue.
-function topologicalRanks<T>(
-  outgoing: ReadonlyMap<T, ReadonlySet<T>>,
-  indegree: Map<T, number>,
-) {
+// Longest paths determine the horizontal layers for DAGs and condensed SCCs.
+function topologicalRanks<T>(outgoing: ReadonlyMap<T, ReadonlySet<T>>) {
   const rank = new Map<T, number>();
-  const queue: T[] = [];
-  for (const [id, count] of indegree) {
-    rank.set(id, 0);
-    if (count === 0) queue.push(id);
-  }
-  for (let head = 0; head < queue.length; head += 1) {
-    const current = queue[head]!;
-
-    for (const next of outgoing.get(current) ?? []) {
-      rank.set(next, Math.max(rank.get(next)!, rank.get(current)! + 1));
-      indegree.set(next, indegree.get(next)! - 1);
-      if (indegree.get(next) === 0) {
-        queue.push(next);
-      }
-    }
-  }
-  return rank;
+  for (const id of outgoing.keys()) rank.set(id, 0);
+  const pending = visitTopologicalEdges(outgoing, (current, next) => {
+    rank.set(next, Math.max(rank.get(next)!, rank.get(current)! + 1));
+  });
+  return { rank, pending };
 }
 
 function layoutComponents(model: GraphModel) {
@@ -58,46 +44,28 @@ export function layoutScc(model: GraphModel) {
   }
 
   const components = stronglyConnectedComponents(model);
-  const componentIndexByNode = new Map<NodeId, number>();
+  const componentIndexByNode = indexComponents(components);
   const order = orderIndex(orderedNodeIds(model));
   const outgoing = new Map<number, Set<number>>(
     components.map((_, index) => [index, new Set<number>()]),
   );
-  const indegree = new Map<number, number>(
-    components.map((_, index) => [index, 0]),
-  );
-
-  components.forEach((component, componentIndex) => {
-    for (const nodeId of component) {
-      componentIndexByNode.set(nodeId, componentIndex);
-    }
-  });
-
   for (const edge of model.edges) {
     const sourceIndex = componentIndexByNode.get(edge.source);
     const targetIndex = componentIndexByNode.get(edge.target);
     if (sourceIndex === undefined || targetIndex === undefined) continue;
     if (sourceIndex === targetIndex) continue;
-    if (outgoing.get(sourceIndex)!.has(targetIndex)) continue;
 
     outgoing.get(sourceIndex)!.add(targetIndex);
-    indegree.set(targetIndex, indegree.get(targetIndex)! + 1);
   }
 
-  const rank = topologicalRanks(outgoing, indegree);
-
-  const maxRank = Math.max(0, ...rank.values());
-  const columns = Array.from({ length: maxRank + 1 }, () => [] as number[]);
+  const { rank } = topologicalRanks(outgoing);
+  const columns = groupByRank([...outgoing.keys()], rank);
   const componentLayouts = components.map((component) =>
     layoutCircle(
       [...component].sort((a, b) => order.get(a)! - order.get(b)!),
       component.length <= 1 ? 0 : Math.max(44, component.length * 18),
     ),
   );
-  components.forEach((_, index) => {
-    columns[rank.get(index) ?? 0].push(index);
-  });
-
   return packPositionColumns(
     columns.map((column) =>
       column.map((componentIndex) => componentLayouts[componentIndex]),
@@ -135,32 +103,22 @@ export function layoutBipartite(model: GraphModel) {
 export function layoutDag(model: GraphModel) {
   const nodeIds = orderedNodeIds(model);
   const order = orderIndex(nodeIds);
-  const adjacency = new Map<NodeId, Set<NodeId>>(
-    nodeIds.map((nodeId) => [nodeId, new Set<NodeId>()]),
-  );
+  const adjacency = graphAdjacency(model, true);
   const reverse = new Map<NodeId, Set<NodeId>>(
     nodeIds.map((nodeId) => [nodeId, new Set<NodeId>()]),
   );
-  const indegree = new Map<NodeId, number>(
-    nodeIds.map((nodeId) => [nodeId, 0]),
-  );
-
-  for (const edge of model.edges) {
-    if (!adjacency.has(edge.source) || !adjacency.has(edge.target)) continue;
-    if (edge.source === edge.target) continue;
-    if (adjacency.get(edge.source)!.has(edge.target)) continue;
-
-    adjacency.get(edge.source)!.add(edge.target);
-    reverse.get(edge.target)!.add(edge.source);
-    indegree.set(edge.target, indegree.get(edge.target)! + 1);
+  for (const [source, targets] of adjacency) {
+    // The layout ignores loops, even though they disqualify a graph as a DAG.
+    targets.delete(source);
+    for (const target of targets) reverse.get(target)!.add(source);
   }
 
-  const rank = topologicalRanks(adjacency, indegree);
+  const { rank, pending } = topologicalRanks(adjacency);
   const fallbackStart = Math.max(0, ...rank.values()) + 1;
   let fallbackIndex = 0;
 
   for (const nodeId of nodeIds) {
-    if (indegree.get(nodeId) === 0) continue;
+    if (!pending.has(nodeId)) continue;
     rank.set(nodeId, fallbackStart + Math.floor(fallbackIndex / 4));
     fallbackIndex += 1;
   }
@@ -181,9 +139,9 @@ function currentPositions(model: GraphModel) {
   ) as Record<NodeId, { x: number; y: number }>;
 }
 
-export function groupByRank(nodeIds: NodeId[], rank: Map<NodeId, number>) {
+export function groupByRank<T>(nodeIds: T[], rank: Map<T, number>) {
   const maxRank = Math.max(0, ...rank.values());
-  const columns = Array.from({ length: maxRank + 1 }, () => [] as NodeId[]);
+  const columns = Array.from({ length: maxRank + 1 }, (): T[] => []);
 
   for (const nodeId of nodeIds) {
     columns[rank.get(nodeId) ?? 0].push(nodeId);

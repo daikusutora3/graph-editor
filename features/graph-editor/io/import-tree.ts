@@ -1,3 +1,4 @@
+import { createUnionFind } from "../core/graph/graph-analysis";
 import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { createEdge, createEmptyGraphModel } from "../core/graph/graph-factory";
 import type { ImportSource } from "./import-source";
@@ -72,15 +73,7 @@ export function readTreeInput(
 // All formats supply N-1 edges. In a parent list each non-root node also
 // has exactly one incoming edge, so the same cycle check proves rootedness.
 function isTree(edges: TreeEdge[], nodeCount: number) {
-  const parents = Array.from({ length: nodeCount }, (_, index) => index);
-  function find(node: number) {
-    while (parents[node] !== node) {
-      parents[node] = parents[parents[node]!]!;
-      node = parents[node]!;
-    }
-    return node;
-  }
-
+  const union = createUnionFind(nodeCount);
   for (const { source, target } of edges) {
     if (
       !Number.isInteger(source) ||
@@ -91,10 +84,7 @@ function isTree(edges: TreeEdge[], nodeCount: number) {
       target >= nodeCount
     )
       return false;
-    const left = find(source);
-    const right = find(target);
-    if (left === right) return false;
-    parents[left] = right;
+    if (!union(source, target)) return false;
   }
   return true;
 }

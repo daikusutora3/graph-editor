@@ -3,6 +3,7 @@ import { stableHypot } from "../compute/numeric";
 import type { GraphModel, NodeId } from "../core/graph/model";
 import {
   connectedComponents,
+  indexComponents,
   orderedNodeIds,
   orderIndex,
 } from "../core/graph/graph-analysis";
@@ -51,11 +52,7 @@ export function* createForceLayoutTask(
     const edgesByComponent = components.map(
       () => [] as Array<readonly [NodeId, NodeId]>,
     );
-    const componentByNode = new Map<NodeId, number>();
-    components.forEach((component, index) => {
-      for (const nodeId of component) componentByNode.set(nodeId, index);
-    });
-
+    const componentByNode = indexComponents(components);
     for (const edge of validEdges) {
       edgesByComponent[componentByNode.get(edge[0])!]!.push(edge);
     }
