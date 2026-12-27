@@ -1,4 +1,5 @@
 import type { Core, EdgeSingular } from "cytoscape";
+import { isRenderedPoint } from "../adapters/cytoscape/cytoscape-coordinates";
 import { decodeCytoscapeId } from "../adapters/cytoscape/cytoscape-ids";
 
 import type { RangeSelectionFilter, RenderedPoint } from "../core/view/types";
@@ -15,25 +16,29 @@ export type RangeSelectionViewport = {
   pan: RenderedPoint;
 };
 
+const nodeBodyBounds = {
+  includeNodes: true,
+  includeEdges: false,
+  includeLabels: false,
+  includeOverlays: false,
+  includeUnderlays: false,
+};
+
+export function emptyRangeSelectionPreview() {
+  return { nodeIds: new Set<string>(), edgeIds: new Set<string>() };
+}
+
 export function readRangeSelectionPreview(
   cy: Pick<Core, "nodes" | "edges" | "zoom" | "pan">,
   box: RangeSelectionBox,
   filter: RangeSelectionFilter,
 ) {
-  const nodeIds = new Set<string>();
-  const edgeIds = new Set<string>();
+  const preview = emptyRangeSelectionPreview();
 
   if (filter !== "edges")
     cy.nodes().forEach((node) => {
-      const nodeBox = node.renderedBoundingBox({
-        includeNodes: true,
-        includeEdges: false,
-        includeLabels: false,
-        includeOverlays: false,
-        includeUnderlays: false,
-      });
-
-      if (boxContains(box, nodeBox)) nodeIds.add(decodeCytoscapeId(node.id()));
+      if (boxContains(box, node.renderedBoundingBox(nodeBodyBounds)))
+        preview.nodeIds.add(decodeCytoscapeId(node.id()));
     });
 
   if (filter !== "nodes") {
@@ -41,11 +46,11 @@ export function readRangeSelectionPreview(
     const viewport = { zoom: cy.zoom(), pan: { x: pan.x, y: pan.y } };
     cy.edges().forEach((edge) => {
       if (edgeControlPathInBox(box, edge, viewport))
-        edgeIds.add(decodeCytoscapeId(edge.id()));
+        preview.edgeIds.add(decodeCytoscapeId(edge.id()));
     });
   }
 
-  return { nodeIds, edgeIds };
+  return preview;
 }
 
 function boxContains(a: RangeSelectionBox, b: RangeSelectionBox) {
@@ -94,19 +99,6 @@ function readRenderedEdgePoints(
   } catch {
     return [];
   }
-}
-
-function isRenderedPoint(point: unknown): point is RenderedPoint {
-  return (
-    typeof point === "object" &&
-    point !== null &&
-    "x" in point &&
-    "y" in point &&
-    typeof point.x === "number" &&
-    typeof point.y === "number" &&
-    Number.isFinite(point.x) &&
-    Number.isFinite(point.y)
-  );
 }
 
 function pointInBox(box: RangeSelectionBox, point: RenderedPoint) {

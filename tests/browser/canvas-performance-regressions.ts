@@ -303,68 +303,10 @@ try {
     await rangePage.waitForTimeout(100);
     const rangePreview = await rangeCanvas.evaluate(({ cy }, activeFilter) => {
       const box = { x1: 330, y1: 200, x2: 800, y2: 650 };
-      const original = window.frozenRangePreview(cy, box, activeFilter);
-      const inside = (point: { x: number; y: number }) =>
-        point.x >= box.x1 &&
-        point.x <= box.x2 &&
-        point.y >= box.y1 &&
-        point.y <= box.y2;
-      const expectedNodes =
-        activeFilter === "edges"
-          ? []
-          : cy
-              .nodes()
-              .filter((node) => {
-                const bounds = node.renderedBoundingBox({
-                  includeNodes: true,
-                  includeEdges: false,
-                  includeLabels: false,
-                  includeOverlays: false,
-                  includeUnderlays: false,
-                });
-                return (
-                  bounds.x1 >= box.x1 &&
-                  bounds.y1 >= box.y1 &&
-                  bounds.x2 <= box.x2 &&
-                  bounds.y2 <= box.y2
-                );
-              })
-              .map((node) => node.id());
-      const expectedEdges =
-        activeFilter === "nodes"
-          ? []
-          : cy
-              .edges()
-              .filter((edge) => {
-                const read = (
-                  method: "renderedControlPoints" | "renderedSegmentPoints",
-                ) => {
-                  try {
-                    return edge[method]() ?? [];
-                  } catch {
-                    return [];
-                  }
-                };
-                return [
-                  edge.renderedSourceEndpoint(),
-                  edge.renderedTargetEndpoint(),
-                  ...read("renderedControlPoints"),
-                  ...read("renderedSegmentPoints"),
-                ]
-                  .filter(
-                    (point) =>
-                      point &&
-                      Number.isFinite(point.x) &&
-                      Number.isFinite(point.y),
-                  )
-                  .every(inside);
-              })
-              .map((edge) => edge.id());
+      const expected = window.frozenRangePreview(cy, box, activeFilter);
       return {
-        originalNodes: [...original.nodeIds].toSorted(),
-        originalEdges: [...original.edgeIds].toSorted(),
-        expectedNodes: expectedNodes.toSorted(),
-        expectedEdges: expectedEdges.toSorted(),
+        expectedNodes: [...expected.nodeIds].toSorted(),
+        expectedEdges: [...expected.edgeIds].toSorted(),
         actualNodes: cy
           .nodes(".range-preview")
           .map((node) => node.id())
@@ -387,20 +329,14 @@ try {
     );
     assert.deepEqual(
       rangePreview.actualNodes,
-      rangePreview.originalNodes,
-      `${filter} preview retains the frozen original node containment`,
+      filter === "edges" ? [] : ["a", "b", "c"],
+      `${filter} preview includes only fully enclosed nodes`,
     );
     assert.deepEqual(
       rangePreview.actualEdges,
-      rangePreview.originalEdges,
-      `${filter} preview retains the frozen original control-point containment`,
+      filter === "nodes" ? [] : ["loop", "straight"],
+      `${filter} preview excludes the remote edge and the curve outside the box`,
     );
-    if (filter !== "nodes") {
-      assert.ok(rangePreview.actualEdges.includes("straight"));
-      assert.ok(rangePreview.actualEdges.includes("loop"));
-      assert.ok(!rangePreview.actualEdges.includes("curve"));
-      assert.ok(!rangePreview.actualEdges.includes("remote"));
-    }
     await rangePage.mouse.up();
     if (keys[1]) await rangePage.keyboard.up(keys[1]);
     await rangePage.keyboard.up(keys[0]);
@@ -424,7 +360,6 @@ try {
     );
     assert.deepEqual(
       committed.edges,
-
       filter === "nodes" ? [] : ["curve", "loop", "straight"],
       `${filter} range release completes native edge selection and filtering`,
     );

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { withCytoscapeBatch } from "../adapters/cytoscape/cytoscape-batch";
 import type { RangeSelectionFilter, RenderedPoint } from "../core/view/types";
 import {
+  emptyRangeSelectionPreview,
   readRangeSelectionPreview,
   type RangeSelectionBox,
 } from "./range-selection-preview-geometry";
@@ -21,8 +22,7 @@ type RangePreviewSession = {
   start: RenderedPoint;
   current: RenderedPoint;
   frame: number;
-  nodeIds: Set<string>;
-  edgeIds: Set<string>;
+  preview: ReturnType<typeof readRangeSelectionPreview>;
   filter: RangeSelectionFilter;
   stopListeners: () => void;
 };
@@ -73,16 +73,12 @@ export function useRangeSelectionPreview({
     session.frame = 0;
 
     const box = renderedBoxFromPoints(session.start, session.current);
-    const { nodeIds: nextNodeIds, edgeIds: nextEdgeIds } =
-      readRangeSelectionPreview(cy, box, session.filter);
-
+    const next = readRangeSelectionPreview(cy, box, session.filter);
     withCytoscapeBatch(cy, () => {
-      applyPreviewClassDiff(cy, session.nodeIds, nextNodeIds);
-      applyPreviewClassDiff(cy, session.edgeIds, nextEdgeIds);
+      applyPreviewClassDiff(cy, session.preview.nodeIds, next.nodeIds);
+      applyPreviewClassDiff(cy, session.preview.edgeIds, next.edgeIds);
     });
-
-    session.nodeIds = nextNodeIds;
-    session.edgeIds = nextEdgeIds;
+    session.preview = next;
   }, [cyRef]);
 
   const schedulePreview = useCallback(() => {
@@ -159,8 +155,7 @@ export function useRangeSelectionPreview({
         start: point,
         current: point,
         frame: 0,
-        nodeIds: new Set(),
-        edgeIds: new Set(),
+        preview: emptyRangeSelectionPreview(),
         stopListeners,
       };
 

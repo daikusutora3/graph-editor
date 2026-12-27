@@ -3,6 +3,12 @@ import type {
   NodeHitbox,
 } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
 
+import {
+  sameNodeHitbox,
+  sameEdgeLabelGeometry,
+} from "../../features/graph-editor/adapters/cytoscape/hitbox-reconciliation";
+
+// The previous pipeline scanned every entry. It did not compare endpoint names.
 export function reconcileNodeHitboxes(
   current: NodeHitbox[],
   next: NodeHitbox[],
@@ -14,7 +20,7 @@ export function reconcileEdgeLabelHitboxes(
   current: EdgeLabelHitbox[],
   next: EdgeLabelHitbox[],
 ) {
-  return reconcileHitboxes(current, next, sameEdgeLabelHitbox);
+  return reconcileHitboxes(current, next, sameEdgeLabelGeometry);
 }
 
 function reconcileHitboxes<T extends { id: string }>(
@@ -36,69 +42,4 @@ function reconcileHitboxes<T extends { id: string }>(
     return item;
   });
   return changed ? reconciled : current;
-}
-
-function sameNodeHitbox(a: NodeHitbox, b: NodeHitbox) {
-  return (
-    a.id === b.id &&
-    a.label === b.label &&
-    a.x === b.x &&
-    a.y === b.y &&
-    a.width === b.width &&
-    a.height === b.height
-  );
-}
-
-function sameEdgeLabelHitbox(a: EdgeLabelHitbox, b: EdgeLabelHitbox) {
-  return (
-    a.id === b.id &&
-    a.isLoop === b.isLoop &&
-    a.label === b.label &&
-    a.sourceX === b.sourceX &&
-    a.sourceY === b.sourceY &&
-    a.targetX === b.targetX &&
-    a.targetY === b.targetY &&
-    a.sourceWidth === b.sourceWidth &&
-    a.targetWidth === b.targetWidth &&
-    a.nodeHeight === b.nodeHeight &&
-    a.x === b.x &&
-    a.y === b.y &&
-    a.bowPx === b.bowPx &&
-    a.labelWidth === b.labelWidth &&
-    a.labelHeight === b.labelHeight &&
-    a.loopDirectionDeg === b.loopDirectionDeg &&
-    a.loopSweepDeg === b.loopSweepDeg &&
-    a.loopStepSizePx === b.loopStepSizePx &&
-    samePoints(a.loopPoints, b.loopPoints) &&
-    sameNumbers(a.controlPointDistancesPx, b.controlPointDistancesPx) &&
-    sameNumbers(a.controlPointWeights, b.controlPointWeights)
-  );
-}
-
-function samePoints(
-  a: EdgeLabelHitbox["loopPoints"],
-  b: EdgeLabelHitbox["loopPoints"],
-) {
-  return (
-    a === b ||
-    (a !== undefined &&
-      b !== undefined &&
-      a.length === b.length &&
-      a.every(
-        (point, index) => point.x === b[index]!.x && point.y === b[index]!.y,
-      ))
-  );
-}
-
-function sameNumbers(
-  a: readonly number[] | undefined,
-  b: readonly number[] | undefined,
-) {
-  return (
-    a === b ||
-    (a !== undefined &&
-      b !== undefined &&
-      a.length === b.length &&
-      a.every((value, index) => value === b[index]))
-  );
 }

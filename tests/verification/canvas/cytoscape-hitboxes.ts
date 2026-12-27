@@ -133,6 +133,13 @@ function verifyHitboxReconciliation() {
     reordered[0] === secondNode && reordered[1] === node,
     "reordering hitboxes should retain references by ID",
   );
+  const patched = nodeSnapshot.replace([movedNode]);
+  expect(
+    patched[0] === secondNode &&
+      patched[1] === movedNode &&
+      reordered[1] === node,
+    "a partial update follows the new order without mutating the previous snapshot",
+  );
   expect(
     nodeSnapshot.reset([{ ...secondNode }])[0] === secondNode,
     "deleting a hitbox should retain the surviving reference",

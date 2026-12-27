@@ -5,6 +5,7 @@ import type { EdgeId, GraphModel, NodeId } from "../../core/graph/model";
 import type { RenderedPoint } from "../../core/view/types";
 import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
 import type { InlineEditTarget } from "../../core/graph/inline-edit-commit";
+import { isRenderedPoint } from "./cytoscape-coordinates";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
 
 export type NodeHitbox = {
@@ -99,15 +100,25 @@ export function edgeLabelHitArea({
   );
 }
 
+function nodeLabelsById(graph: GraphModel) {
+  return new Map(graph.nodes.map((node) => [node.id, node.label]));
+}
+
+export function indexHitboxModel(graph: GraphModel) {
+  return {
+    graph,
+    labels: nodeLabelsById(graph),
+    edges: new Map(graph.edges.map((edge) => [edge.id, edge])),
+  };
+}
+
 export function readNodeHitboxes(
   cy: Core,
   graph: GraphModel,
-  options?: { ids: ReadonlySet<NodeId>; labels: ReadonlyMap<NodeId, string> },
+  options?: { ids?: ReadonlySet<NodeId>; labels: ReadonlyMap<NodeId, string> },
 ): NodeHitbox[] {
-  const labels =
-    options?.labels ??
-    new Map(graph.nodes.map((node) => [node.id, node.label]));
-  const nodes = options
+  const labels = options?.labels ?? nodeLabelsById(graph);
+  const nodes = options?.ids
     ? [...options.ids]
         .map((id) => getCytoscapeElement(cy, id))
         .filter((node) => node.isNode() && !node.removed())
@@ -132,17 +143,14 @@ export function readEdgeLabelHitboxes(
   cy: Core,
   graph: GraphModel,
   options?: {
-    ids: ReadonlySet<EdgeId>;
+    ids?: ReadonlySet<EdgeId>;
     edges: ReadonlyMap<EdgeId, GraphModel["edges"][number]>;
     labels?: ReadonlyMap<NodeId, string>;
   },
 ): EdgeLabelHitbox[] {
-  const edges =
-    options?.edges ?? new Map(graph.edges.map((edge) => [edge.id, edge]));
-  const nodeLabels =
-    options?.labels ??
-    new Map(graph.nodes.map((node) => [node.id, node.label]));
-  const collection = options
+  const { edges, labels: nodeLabels = nodeLabelsById(graph) } =
+    options ?? indexHitboxModel(graph);
+  const collection = options?.ids
     ? [...options.ids]
         .map((id) => getCytoscapeElement(cy, id))
         .filter((edge) => edge.isEdge() && !edge.removed())
@@ -244,16 +252,7 @@ function readRenderedLoopPoints(edge: EdgeSingular) {
   const end = edge.renderedTargetEndpoint?.();
   const loopMidpoint = edge.renderedMidpoint?.();
   const points = [start, controls[0], loopMidpoint, controls[1], end];
-  if (
-    !points.every(
-      (point): point is RenderedPoint =>
-        point !== undefined &&
-        Number.isFinite(point.x) &&
-        Number.isFinite(point.y),
-    )
-  )
-    return undefined;
-  return points;
+  return points.every(isRenderedPoint) ? points : undefined;
 }
 
 function readNumericArrayEdgeData(
@@ -343,18 +342,8 @@ export function readRenderedEdgeLabelPosition(cy: Core | null, edgeId: EdgeId) {
 }
 
 function readEdgeRenderedLabelPosition(edge: EdgeSingular): RenderedPoint {
-  const midpointProvider = edge as EdgeSingular & {
-    renderedMidpoint?: () => Position;
-  };
-  const renderedMidpoint = midpointProvider.renderedMidpoint?.();
-
-  if (
-    renderedMidpoint &&
-    Number.isFinite(renderedMidpoint.x) &&
-    Number.isFinite(renderedMidpoint.y)
-  ) {
-    return renderedMidpoint;
-  }
+  const renderedMidpoint = edge.renderedMidpoint?.();
+  if (isRenderedPoint(renderedMidpoint)) return renderedMidpoint;
 
   const source = edge.source().renderedPosition();
   const target = edge.target().renderedPosition();

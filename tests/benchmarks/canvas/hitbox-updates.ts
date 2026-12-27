@@ -17,6 +17,7 @@ import { withDocumentNodeOrder } from "../../fixtures/cycle-graphs";
 import {
   createHitboxCanvas,
   hitboxBenchmarkCases,
+  readFullHitboxes,
 } from "../../fixtures/canvas-rendering";
 import { runAlternatingPair } from "../measurements";
 import { printReport } from "../report";
@@ -110,6 +111,10 @@ for (const {
         if (movedNodeCount) {
           assert.equal(after.nodes[0]!.x, iteration % 2 ? 24 : -24);
         }
+        // The pipelines share field comparisons. Also verify the final timed
+        // result against uncached geometry after the timers have stopped.
+        if (iteration === iterations - 1)
+          assert.deepEqual(after, readFullHitboxes(optimized.cy, graph));
       }
       results.push({
         nodeCount,

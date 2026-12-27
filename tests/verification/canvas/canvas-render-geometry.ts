@@ -170,21 +170,14 @@ function verifyParallelGeometryExpansion() {
       prototype.parallelEdges = original;
     }
   };
-  const refreshReference = (changed: CollectionReturnValue) => {
-    const affected = changed
-      .cy()
-      .collection(changed)
-      .filter((element) => !element.removed());
-    affected.merge(affected.nodes().connectedEdges());
-    affected.merge(affected.edges().parallelEdges());
-    const geometry = affected as unknown as {
+  const compare = (message: string) => {
+    // A full refresh does not depend on which neighbours the incremental path found.
+    const all = reference.elements() as unknown as {
       updateStyle(): void;
       boundingBox(options: { useCache: false }): void;
     };
-    geometry.updateStyle();
-    geometry.boundingBox({ useCache: false });
-  };
-  const compare = (message: string) => {
+    all.updateStyle();
+    all.boundingBox({ useCache: false });
     expect(
       JSON.stringify(readFullHitboxes(current, graph)) ===
         JSON.stringify(readFullHitboxes(reference, graph)),
@@ -199,7 +192,6 @@ function verifyParallelGeometryExpansion() {
         refresh(current.getElementById("a")) === 203 && expanded[0] === 2,
         "moving a node expands one reversed-edge group and one loop group, regardless of sibling count",
       );
-      refreshReference(reference.getElementById("a"));
       compare(`move ${pass}`);
     }
     for (const cy of [current, reference])
@@ -211,7 +203,6 @@ function verifyParallelGeometryExpansion() {
       refresh(current.getElementById("parallel0")) === 200 && expanded[0] === 1,
       "a single reversed-edge change still refreshes every sibling exactly once",
     );
-    refreshReference(reference.getElementById("parallel0"));
     compare("reversed route change");
 
     graph = {
@@ -222,10 +213,7 @@ function verifyParallelGeometryExpansion() {
       syncCytoscapeElements(current, calculationElements(graph))
         .changedElements,
     );
-    refreshReference(
-      syncCytoscapeElements(reference, calculationElements(graph))
-        .changedElements,
-    );
+    syncCytoscapeElements(reference, calculationElements(graph));
     compare("self-loop removal");
     graph = {
       ...graph,
@@ -241,10 +229,7 @@ function verifyParallelGeometryExpansion() {
       ) === 2 && expanded[0] === 1,
       "adding a self-loop expands only its current loop group",
     );
-    refreshReference(
-      syncCytoscapeElements(reference, calculationElements(graph))
-        .changedElements,
-    );
+    syncCytoscapeElements(reference, calculationElements(graph));
     compare("self-loop addition");
     graph = {
       ...graph,
@@ -254,10 +239,7 @@ function verifyParallelGeometryExpansion() {
       syncCytoscapeElements(current, calculationElements(graph))
         .changedElements,
     );
-    refreshReference(
-      syncCytoscapeElements(reference, calculationElements(graph))
-        .changedElements,
-    );
+    syncCytoscapeElements(reference, calculationElements(graph));
     compare("parallel removal");
     expect(
       refresh(current.collection()) === 0,

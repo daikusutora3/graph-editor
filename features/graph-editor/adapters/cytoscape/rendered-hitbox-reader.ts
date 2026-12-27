@@ -3,6 +3,7 @@ import type { GraphModel } from "../../core/graph/model";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
 import {
   edgeHitboxLabel,
+  indexHitboxModel,
   readEdgeLabelHitboxes,
   readNodeHitboxes,
   type EdgeLabelHitbox,
@@ -13,17 +14,16 @@ import {
   createEdgeLabelHitboxSnapshot,
 } from "./hitbox-reconciliation";
 
+type HitboxIndex = ReturnType<typeof indexHitboxModel>;
+
 export function createRenderedHitboxReader(cy: Core) {
-  let model: GraphModel | undefined;
+  // Invalidate the frame to reread all geometry while retaining matching snapshot entries.
+  let previousFrame:
+    { index: HitboxIndex; zoom: number; x: number; y: number } | undefined;
   let nodes: NodeHitbox[] = [];
   let edges: EdgeLabelHitbox[] | null = null;
   const nodeSnapshot = createNodeHitboxSnapshot();
   const edgeSnapshot = createEdgeLabelHitboxSnapshot();
-  let labels = new Map<string, string>();
-  let modelEdges = new Map<string, GraphModel["edges"][number]>();
-  let full = true;
-  let zoom = NaN;
-  let pan = { x: NaN, y: NaN };
   const dirtyNodes = new Set<string>();
   const dirtyEdges = new Set<string>();
 
@@ -48,10 +48,10 @@ export function createRenderedHitboxReader(cy: Core) {
       event.type === "remove" ||
       event.target === cy
     ) {
-      full = true;
+      previousFrame = undefined;
       return;
     }
-    if (full) return;
+    if (!previousFrame) return;
     const element = event.target;
     if (element.isNode()) dirtyNode(decodeCytoscapeId(element.id()), element);
     else dirtyEdge(decodeCytoscapeId(element.id()), element);
@@ -59,70 +59,73 @@ export function createRenderedHitboxReader(cy: Core) {
   const events = "position data style add remove";
   cy.on(events, invalidate);
 
+  function markModelChanges(previous: HitboxIndex, next: HitboxIndex) {
+    const { labels, edges: modelEdges } = previous;
+    const { graph } = next;
+    if (
+      next.labels.size !== labels.size ||
+      next.edges.size !== modelEdges.size ||
+      graph.nodes.some((node) => !labels.has(node.id)) ||
+      graph.edges.some((edge) => !modelEdges.has(edge.id))
+    ) {
+      previousFrame = undefined;
+      return;
+    }
+    for (const [id, label] of next.labels)
+      if (labels.get(id) !== label) dirtyNode(id);
+    for (const edge of graph.edges) {
+      const before = modelEdges.get(edge.id)!;
+      if (
+        before.source !== edge.source ||
+        before.target !== edge.target ||
+        edgeHitboxLabel(before, previous.graph.settings.weighted) !==
+          edgeHitboxLabel(edge, graph.settings.weighted)
+      )
+        dirtyEdge(edge.id);
+    }
+  }
+
   return {
     read(graph: GraphModel, includeEdges: boolean) {
-      const currentPan = cy.pan();
-      const currentZoom = cy.zoom();
-      if (model !== graph) {
-        const nextLabels = new Map(
-          graph.nodes.map((node) => [node.id, node.label]),
-        );
-        const nextEdges = new Map(graph.edges.map((edge) => [edge.id, edge]));
+      const { x, y } = cy.pan();
+      const zoom = cy.zoom();
+      if (
+        previousFrame &&
+        (zoom !== previousFrame.zoom ||
+          x !== previousFrame.x ||
+          y !== previousFrame.y)
+      )
+        previousFrame = undefined;
+      const index =
+        previousFrame?.index.graph === graph
+          ? previousFrame.index
+          : indexHitboxModel(graph);
+      if (previousFrame && index !== previousFrame.index)
+        markModelChanges(previousFrame.index, index);
 
-        full ||=
-          nextLabels.size !== labels.size ||
-          nextEdges.size !== modelEdges.size ||
-          graph.nodes.some((node) => !labels.has(node.id)) ||
-          graph.edges.some((edge) => !modelEdges.has(edge.id));
-        if (!full) {
-          for (const node of graph.nodes)
-            if (labels.get(node.id) !== node.label) dirtyNode(node.id);
-          for (const edge of graph.edges) {
-            const previous = modelEdges.get(edge.id)!;
-            if (
-              previous.source !== edge.source ||
-              previous.target !== edge.target ||
-              edgeHitboxLabel(previous, model!.settings.weighted) !==
-                edgeHitboxLabel(edge, graph.settings.weighted)
-            )
-              dirtyEdge(edge.id);
-          }
-        }
-        labels = nextLabels;
-        modelEdges = nextEdges;
-      }
-      const reset =
-        full ||
-        zoom !== currentZoom ||
-        pan.x !== currentPan.x ||
-        pan.y !== currentPan.y;
-      if (reset) {
-        nodes = nodeSnapshot.reset(readNodeHitboxes(cy, graph));
-        edges = includeEdges
-          ? edgeSnapshot.reset(readEdgeLabelHitboxes(cy, graph))
-          : null;
-      } else {
-        if (dirtyNodes.size)
-          nodes = nodeSnapshot.replace(
-            readNodeHitboxes(cy, graph, { ids: dirtyNodes, labels }),
-          );
-        if (includeEdges) {
-          if (edges === null)
-            edges = edgeSnapshot.reset(readEdgeLabelHitboxes(cy, graph));
-          else if (dirtyEdges.size)
-            edges = edgeSnapshot.replace(
-              readEdgeLabelHitboxes(cy, graph, {
-                ids: dirtyEdges,
-                edges: modelEdges,
-                labels,
-              }),
-            );
-        } else edges = null;
-      }
-      model = graph;
-      zoom = currentZoom;
-      pan = { x: currentPan.x, y: currentPan.y };
-      full = false;
+      if (!previousFrame)
+        nodes = nodeSnapshot.reset(readNodeHitboxes(cy, graph, index));
+      else if (dirtyNodes.size)
+        nodes = nodeSnapshot.replace(
+          readNodeHitboxes(cy, graph, {
+            ids: dirtyNodes,
+            labels: index.labels,
+          }),
+        );
+
+      if (!includeEdges) edges = null;
+      else if (!previousFrame || edges === null)
+        edges = edgeSnapshot.reset(readEdgeLabelHitboxes(cy, graph, index));
+      else if (dirtyEdges.size)
+        edges = edgeSnapshot.replace(
+          readEdgeLabelHitboxes(cy, graph, {
+            ids: dirtyEdges,
+            edges: index.edges,
+            labels: index.labels,
+          }),
+        );
+
+      previousFrame = { index, zoom, x, y };
       dirtyNodes.clear();
       dirtyEdges.clear();
       return { nodes, edges };

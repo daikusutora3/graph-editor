@@ -4,6 +4,17 @@ const LOCAL_COORDINATE_LIMIT = 1_000_000;
 const ZERO_ORIGIN: Readonly<Position> = { x: 0, y: 0 };
 const origins = new WeakMap<Core, Readonly<Position>>();
 
+export function isRenderedPoint(value: unknown): value is Position {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "x" in value &&
+    "y" in value &&
+    Number.isFinite(value.x) &&
+    Number.isFinite(value.y)
+  );
+}
+
 export function readCytoscapeCoordinateOrigin(cy: Core): Readonly<Position> {
   return origins.get(cy) ?? ZERO_ORIGIN;
 }

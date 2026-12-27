@@ -5,7 +5,12 @@ export function createNodeHitboxSnapshot() {
 }
 
 export function createEdgeLabelHitboxSnapshot() {
-  return createHitboxSnapshot(sameEdgeLabelHitbox);
+  return createHitboxSnapshot<EdgeLabelHitbox>(
+    (a, b) =>
+      a.sourceLabel === b.sourceLabel &&
+      a.targetLabel === b.targetLabel &&
+      sameEdgeLabelGeometry(a, b),
+  );
 }
 
 function createHitboxSnapshot<T extends { id: string }>(
@@ -13,52 +18,46 @@ function createHitboxSnapshot<T extends { id: string }>(
 ) {
   let snapshot: T[] = [];
   let indexes = new Map<string, number>();
-  return {
-    reset(next: T[]) {
-      snapshot = reconcileHitboxes(snapshot, next, same);
-      indexes = new Map(snapshot.map((entry, index) => [entry.id, index]));
-      return snapshot;
-    },
-    replace(replacements: T[]) {
-      let next = snapshot;
-      for (const replacement of replacements) {
-        const index = indexes.get(replacement.id);
-        if (index === undefined) continue;
-        const previous = snapshot[index]!;
-        if (previous === replacement || same(previous, replacement)) continue;
-        if (next === snapshot) next = snapshot.slice();
-        next[index] = replacement;
-      }
-      snapshot = next;
-      return snapshot;
-    },
-  };
-}
+  function matches(previous: T, next: T) {
+    return previous === next || same(previous, next);
+  }
 
-function reconcileHitboxes<T extends { id: string }>(
-  current: T[],
-  next: T[],
-  same: (a: T, b: T) => boolean,
-) {
-  if (current === next) return current;
-  let changed = current.length !== next.length;
-  let currentById: Map<string, T> | undefined;
-  const reconciled = next.map((item, index) => {
-    let previous: T | undefined = current[index];
-    if (previous?.id !== item.id) {
-      currentById ??= new Map(current.map((hitbox) => [hitbox.id, hitbox]));
-      previous = currentById.get(item.id);
-      changed = true;
+  function replace(replacements: T[]) {
+    let next = snapshot;
+    for (const replacement of replacements) {
+      const index = indexes.get(replacement.id);
+      if (index === undefined || matches(snapshot[index]!, replacement))
+        continue;
+      if (next === snapshot) next = snapshot.slice();
+      next[index] = replacement;
     }
-    if (previous && (previous === item || same(previous, item)))
-      return previous;
-    changed = true;
-    return item;
-  });
-  return changed ? reconciled : current;
+    snapshot = next;
+    return snapshot;
+  }
+
+  function reset(next: T[]) {
+    if (next === snapshot) return snapshot;
+    if (
+      next.length === snapshot.length &&
+      next.every((entry, index) => entry.id === snapshot[index]!.id)
+    )
+      return replace(next);
+
+    // Resolve reordered entries against the old index before publishing the new one.
+    snapshot = next.map((entry) => {
+      const index = indexes.get(entry.id);
+      if (index === undefined) return entry;
+      const previous = snapshot[index]!;
+      return matches(previous, entry) ? previous : entry;
+    });
+    indexes = new Map(snapshot.map((entry, index) => [entry.id, index]));
+    return snapshot;
+  }
+
+  return { reset, replace };
 }
 
-function sameNodeHitbox(a: NodeHitbox, b: NodeHitbox) {
+export function sameNodeHitbox(a: NodeHitbox, b: NodeHitbox) {
   return (
     a.id === b.id &&
     a.label === b.label &&
@@ -69,13 +68,11 @@ function sameNodeHitbox(a: NodeHitbox, b: NodeHitbox) {
   );
 }
 
-function sameEdgeLabelHitbox(a: EdgeLabelHitbox, b: EdgeLabelHitbox) {
+export function sameEdgeLabelGeometry(a: EdgeLabelHitbox, b: EdgeLabelHitbox) {
   return (
     a.id === b.id &&
     a.isLoop === b.isLoop &&
     a.label === b.label &&
-    a.sourceLabel === b.sourceLabel &&
-    a.targetLabel === b.targetLabel &&
     a.sourceX === b.sourceX &&
     a.sourceY === b.sourceY &&
     a.targetX === b.targetX &&
