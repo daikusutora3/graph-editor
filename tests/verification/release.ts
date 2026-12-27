@@ -8,8 +8,7 @@ import {
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { createElement, Fragment } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { escaped, pageText } from "../fixtures/markup";
 
 import { RUST_KERNEL_URL } from "../../features/graph-editor/compute/kernel-asset";
 
@@ -52,16 +51,8 @@ const articleRoutes = SUPPORTED_LOCALES.flatMap((locale) => [
   articleIndexPaths[locale],
   ...getArticles(locale).map((article) => articlePaths(article.slug)[locale]),
 ]);
-const escaped = (text: string) =>
-  renderToStaticMarkup(createElement(Fragment, null, text));
-
 function readText(path: string) {
   return readFileSync(join(root, path), "utf8");
-}
-
-/** Spaces beside numbers do not break on the page; the reader sees the same text. */
-function pageText(html: string) {
-  return html.replaceAll("\u00a0", " ");
 }
 
 function expectFile(path: string) {

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { readingCopy } from "@/features/content/shared/reading-copy";
-import { createElement, Fragment } from "react";
+import { createElement } from "react";
+import {
+  attribute,
+  escaped,
+  pageText,
+  readingPageMarkup,
+} from "@/tests/fixtures/markup";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
@@ -28,11 +34,6 @@ const supportedFormats: readonly ImportFormat[] = [
   "tikz",
 ];
 const legacySections = ["import", "draw", "layouts", "export", "shortcuts"];
-const escaped = (text: string) =>
-  renderToStaticMarkup(createElement(Fragment, null, text));
-const attribute = (tag: string, name: string) =>
-  tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
-
 for (const locale of SUPPORTED_LOCALES) {
   const copy = guideCopy[locale];
   const exampleCopy = guideExampleCopy[locale];
@@ -53,59 +54,33 @@ for (const locale of SUPPORTED_LOCALES) {
     `${locale}: each example has a translated description`,
   );
 
-  const html = renderToStaticMarkup(createElement(GuidePage, { locale }));
-
-  // Spaces beside numbers do not break; the reader sees the same text.
-  const markup = html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
-    .replaceAll("\u00a0", " ");
-  const tags = [...markup.matchAll(/<[a-z][^>]*>/gi)].map((match) => match[0]);
-  const ids = tags.flatMap((tag) => {
-    const id = attribute(tag, "id");
-    return id ? [id] : [];
-  });
-  const idSet = new Set(ids);
-  assert.equal(idSet.size, ids.length, `${locale}: HTML IDs are unique`);
-  assert.equal(
-    tags.filter((tag) => /^<h1\b/.test(tag)).length,
-    1,
-    `${locale}: the guide has one primary heading`,
+  const { markup, tags, ids, data } = readingPageMarkup(
+    renderToStaticMarkup(createElement(GuidePage, { locale })),
+    `${locale} guide`,
   );
   for (const tag of tags) {
     const href = attribute(tag, "href");
     if (href?.startsWith("#")) {
-      assert(
-        idSet.has(href.slice(1)),
-        `${locale}: internal link ${href} reaches existing content`,
-      );
-      const destination = tags.find(
-        (target) => attribute(target, "id") === href.slice(1),
-      );
+      const destination = ids.get(href.slice(1));
       assert(
         href === "#guide-top" ||
           (destination && attribute(destination, "tabindex") === "-1"),
         `${locale}: internal link ${href} moves keyboard focus to its content`,
       );
     }
-    for (const id of (attribute(tag, "aria-labelledby") ?? "")
-      .split(/\s+/)
-      .filter(Boolean)) {
-      assert(idSet.has(id), `${locale}: accessible heading ${id} exists`);
-    }
   }
   for (const id of ["guide-content", "guide-top", "guide-start", "guide-faq"]) {
-    assert(idSet.has(id), `${locale}: ${id} navigation target exists`);
+    assert(ids.has(id), `${locale}: ${id} navigation target exists`);
   }
   for (const section of copy.sections) {
     assert(
-      idSet.has(`guide-${section.id}`) &&
-        markup.includes(escaped(section.title)),
+      ids.has(`guide-${section.id}`) && markup.includes(escaped(section.title)),
       `${locale}: topic ${section.id} is rendered and reachable`,
     );
   }
   for (const [index, section] of legacySections.entries()) {
     assert(
-      idSet.has(`guide-section-${index}`) && idSet.has(`guide-${section}`),
+      ids.has(`guide-section-${index}`) && ids.has(`guide-${section}`),
       `${locale}: the old link for ${section} remains valid`,
     );
   }
@@ -233,7 +208,7 @@ for (const locale of SUPPORTED_LOCALES) {
   assert.equal(branches.length, copy.sections.length + 1);
   for (const [index, button] of branches.entries()) {
     const group = attribute(button, "aria-controls");
-    assert(group && idSet.has(group));
+    assert(group && ids.has(group));
     assert.equal(attribute(button, "aria-expanded"), String(index === 0));
     const childList: string | undefined = contents
       .split(`<ol id="${group}"`)[1]
@@ -277,7 +252,7 @@ for (const locale of SUPPORTED_LOCALES) {
   ] of formatTable.entries()) {
     const format = supportedFormats[index]!;
     assert(
-      note && markup.includes(escaped(note).replaceAll("\u00a0", " ")),
+      note && markup.includes(pageText(escaped(note))),
       "the format includes the editor’s instructions",
     );
     assert.equal(
@@ -303,17 +278,10 @@ for (const locale of SUPPORTED_LOCALES) {
     );
   }
 
-  const json = html.match(
-    /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/,
-  )?.[1];
-  assert(json, `${locale}: guide structured data is present`);
-  const data: {
-    "@type": string;
-    headline?: string;
-    url?: string;
-    inLanguage?: string;
-    mainEntity?: unknown;
-  }[] = JSON.parse(json);
+  assert(
+    Array.isArray(data),
+    `${locale}: the guide includes an article and FAQ`,
+  );
   const article = data.find((entry) => entry["@type"] === "TechArticle");
   assert.equal(article?.url, getAppPathUrl(appGuidePaths[locale]));
   assert.equal(article?.headline, copy.heading);

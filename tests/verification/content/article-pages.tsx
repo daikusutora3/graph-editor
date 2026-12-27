@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readingCopy } from "@/features/content/shared/reading-copy";
 import { readFileSync } from "node:fs";
-import { Fragment } from "react";
+import { attribute, escaped, readingPageMarkup } from "@/tests/fixtures/markup";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import JapaneseArticle, {
@@ -55,70 +55,13 @@ for (const slug of articleSlugs) {
 }
 const sitemapEntries = sitemap();
 // Editor, guide, and article index in three languages, plus each article.
-const expectedSitemapEntries = 9 + 3 * articleSlugs.length;
+const expectedSitemapEntries =
+  SUPPORTED_LOCALES.length * (3 + articleSlugs.length);
 assert.equal(sitemapEntries.length, expectedSitemapEntries);
 assert.equal(
   new Set(sitemapEntries.map((entry) => entry.url)).size,
   expectedSitemapEntries,
 );
-const escaped = (text: string) =>
-  renderToStaticMarkup(<Fragment>{text}</Fragment>);
-const attribute = (tag: string, name: string) =>
-  tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
-
-function markupContract(html: string, context: string) {
-  // Spaces beside numbers do not break; the reader sees the same text.
-  const markup = html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
-    .replaceAll("\u00a0", " ");
-  const tags = [...markup.matchAll(/<[a-z][^>]*>/gi)].map((match) => match[0]);
-  const ids = tags.flatMap((tag) => {
-    const id = attribute(tag, "id");
-    return id ? [id] : [];
-  });
-  const idSet = new Set(ids);
-  assert.equal(idSet.size, ids.length, `${context}: markup IDs are unique`);
-  assert.equal(tags.filter((tag) => /^<h1\b/.test(tag)).length, 1);
-  for (const tag of tags) {
-    const href = attribute(tag, "href");
-    if (href?.startsWith("#")) {
-      assert(idSet.has(href.slice(1)), `${context}: ${href} reaches a heading`);
-    }
-    for (const id of (attribute(tag, "aria-labelledby") ?? "")
-      .split(/\s+/)
-      .filter(Boolean)) {
-      assert(idSet.has(id), `${context}: accessible heading ${id} exists`);
-    }
-    if (/^<a\b/.test(tag)) {
-      assert(
-        // Only the link that marks the current page or section may be blue.
-        !/(?<!aria-\[current\]:)text-(?:(?:blue|indigo|cyan|sky)-|\[var\(--accent[^)]*\)\])/.test(
-          attribute(tag, "class") ?? "",
-        ),
-        `${context}: links use neutral reading colors`,
-      );
-    }
-  }
-  assert(
-    tags.some(
-      (tag) =>
-        /^<main\b/.test(tag) && attribute(tag, "data-reading") !== undefined,
-    ),
-    `${context}: the reading style scope is present`,
-  );
-  const json = html.match(
-    /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/,
-  )?.[1];
-  assert(json, `${context}: server-rendered structured data is present`);
-  return {
-    markup,
-    tags,
-    ids: idSet,
-    data: JSON.parse(json) as
-      Record<string, unknown> | Record<string, unknown>[],
-  };
-}
-
 assert.deepEqual(
   japaneseArticleParams(),
   articleSlugs.map((slug) => ({ slug })),
@@ -151,12 +94,13 @@ for (const locale of SUPPORTED_LOCALES) {
       getAppPathUrl(articleIndexPaths[language]),
     );
   }
-  const index = markupContract(
+  const index = readingPageMarkup(
     renderToStaticMarkup(<ArticleIndexPage locale={locale} />),
     `${locale} index`,
   );
-  const guide = markupContractForGuide(
+  const guide = readingPageMarkup(
     renderToStaticMarkup(<GuidePage locale={locale} />),
+    `${locale} guide`,
   );
   assert(index.markup.includes(escaped(copy.heading)));
   assert(index.markup.includes(escaped(copy.indexIntro)));
@@ -175,23 +119,21 @@ for (const locale of SUPPORTED_LOCALES) {
     articleSlugs.length,
   );
   for (const article of articles) {
+    const paths = articlePaths(article.slug);
     const context = `${locale} ${article.slug}`;
     const sitemapArticle = sitemapEntries.find(
-      (entry) =>
-        entry.url === getAppPathUrl(articlePaths(article.slug)[locale]),
+      (entry) => entry.url === getAppPathUrl(paths[locale]),
     );
     assert(sitemapArticle);
     for (const language of SUPPORTED_LOCALES) {
       assert.equal(
         sitemapArticle.alternates?.languages?.[language],
-        getAppPathUrl(articlePaths(article.slug)[language]),
+        getAppPathUrl(paths[language]),
       );
     }
     assert(index.markup.includes(escaped(article.title)));
-    assert(
-      index.markup.includes(`href="${articlePaths(article.slug)[locale]}"`),
-    );
-    const view = markupContract(
+    assert(index.markup.includes(`href="${paths[locale]}"`));
+    const view = readingPageMarkup(
       renderToStaticMarkup(<ArticlePage locale={locale} article={article} />),
       context,
     );
@@ -286,7 +228,7 @@ for (const locale of SUPPORTED_LOCALES) {
     );
     for (const language of SUPPORTED_LOCALES) {
       assert(
-        view.markup.includes(`href="${articlePaths(article.slug)[language]}"`),
+        view.markup.includes(`href="${paths[language]}"`),
         `${context}: language switching keeps the same article`,
       );
     }
@@ -306,29 +248,17 @@ for (const locale of SUPPORTED_LOCALES) {
     const structuredArticle = view.data.find(
       (entry) => entry["@type"] === "TechArticle",
     );
-    assert.equal(
-      structuredArticle?.url,
-      getAppPathUrl(articlePaths(article.slug)[locale]),
-    );
+    assert.equal(structuredArticle?.url, getAppPathUrl(paths[locale]));
     assert.equal(structuredArticle?.headline, article.title);
     assert.equal(structuredArticle?.inLanguage, locale);
     const metadata = createArticleMetadata(locale, article);
     assert.equal(metadata.description, article.description);
-    assert.equal(metadata.openGraph?.url, articlePaths(article.slug)[locale]);
-    assert.equal(
-      metadata.alternates?.canonical,
-      articlePaths(article.slug)[locale],
-    );
+    assert.equal(metadata.openGraph?.url, paths[locale]);
+    assert.equal(metadata.alternates?.canonical, paths[locale]);
     for (const language of SUPPORTED_LOCALES) {
-      assert.equal(
-        metadata.alternates?.languages?.[language],
-        articlePaths(article.slug)[language],
-      );
+      assert.equal(metadata.alternates?.languages?.[language], paths[language]);
     }
-    assert.equal(
-      metadata.alternates?.languages?.["x-default"],
-      articlePaths(article.slug)["ja"],
-    );
+    assert.equal(metadata.alternates?.languages?.["x-default"], paths.ja);
   }
 }
 
@@ -344,7 +274,7 @@ await Promise.all(
       japaneseArticleMetadata(props),
       JapaneseArticle(props),
     ]);
-    assert.equal(metadata.alternates?.canonical, articlePaths(slug)["ja"]);
+    assert.equal(metadata.alternates?.canonical, articlePaths(slug).ja);
     assert(renderToStaticMarkup(page).includes(`href="${appLocalePaths.ja}"`));
   }),
 );
@@ -384,17 +314,6 @@ await Promise.all(
   }),
 );
 
-function markupContractForGuide(html: string) {
-  const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
-  const ids = new Set(
-    [...markup.matchAll(/<[a-z][^>]*>/gi)].flatMap(([tag]) => {
-      const id = attribute(tag, "id");
-      return id ? [id] : [];
-    }),
-  );
-  return { ids };
-}
-
 console.log(
-  `Articles: ${3 * (articleSlugs.length + 1)} localized static pages, SSR content, reachable guide links, accessible examples and metadata passed`,
+  `Articles: ${SUPPORTED_LOCALES.length * (articleSlugs.length + 1)} localized static pages, SSR content, reachable guide links, accessible examples and metadata passed`,
 );

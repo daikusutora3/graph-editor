@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { attribute, openingTags } from "@/tests/fixtures/markup";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { OptionToggle, Slider } from "@/components/ui/controls";
@@ -13,16 +14,6 @@ import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { LayoutsPanel } from "@/features/graph-editor/ui/panels/LayoutsPanel";
-
-function openingTags(markup: string, tag: string) {
-  return [...markup.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "g"))].map(
-    (match) => match[0],
-  );
-}
-
-function attribute(tag: string, name: string) {
-  return tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
-}
 
 function referencedText(markup: string, id: string | undefined) {
   assert(id, "accessible text references have an ID");

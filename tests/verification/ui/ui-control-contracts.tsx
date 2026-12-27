@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { attribute, openingTags } from "@/tests/fixtures/markup";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -11,16 +12,6 @@ import {
   Segment,
   TextInput,
 } from "@/components/ui/controls";
-
-function openingTags(markup: string, tag: string) {
-  return [...markup.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "g"))].map(
-    (match) => match[0],
-  );
-}
-
-function attribute(tag: string, name: string) {
-  return tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
-}
 
 function textContent(markup: string) {
   return markup.replace(/<[^>]*>/g, "");
