@@ -10,6 +10,7 @@ import {
   splitTokens,
 } from "@/features/graph-editor/io/import-utils";
 
+import { matrix, sparsePathMatrix } from "../../fixtures/import-inputs";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { createVerification } from "../assertions";
 
@@ -81,18 +82,6 @@ function signature(result: NumericImportMatrix | null) {
   ]);
 }
 
-function matrix(
-  size: number,
-  cell: (source: number, target: number) => string,
-  separator = " ",
-) {
-  return Array.from({ length: size }, (_, source) =>
-    Array.from({ length: size }, (_cell, target) => cell(source, target)).join(
-      separator,
-    ),
-  ).join("\n");
-}
-
 let fixtures = 0;
 let fastPaths = 0;
 function check(name: string, input: string, fast: boolean) {
@@ -131,13 +120,7 @@ function check(name: string, input: string, fast: boolean) {
 }
 
 for (const size of [2, 3, 127, 128, 200, 700]) {
-  check(
-    `symmetric sparse ${size}`,
-    matrix(size, (source, target) =>
-      Math.abs(source - target) === 1 ? "1" : "0",
-    ),
-    size >= 128,
-  );
+  check(`symmetric sparse ${size}`, sparsePathMatrix(size), size >= 128);
 }
 check(
   "all-zero",

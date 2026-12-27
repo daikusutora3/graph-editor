@@ -16,7 +16,7 @@ import {
 } from "../../features/graph-editor/adapters/browser/stored-graph";
 import { GRAPH_STORAGE_KEY } from "../../features/graph-editor/adapters/browser/graph-storage-context";
 import { GraphCanvasProvider } from "../../features/graph-editor/canvas/GraphCanvasProvider";
-import { lineCycleGraph } from "../fixtures/cycle-graphs";
+import { jsonImportGraph } from "../fixtures/import-inputs";
 import { serializeGraphModel } from "../../features/graph-editor/core/graph/graph-json";
 import {
   I18nProvider,
@@ -46,11 +46,7 @@ export async function verifyDormantWork() {
   document.body.append(host);
   const root = createRoot(host);
   const store = createStore();
-  const validModel = lineCycleGraph(1000, 5000, {
-    spacing: 20,
-    label: "頂点".repeat(40),
-    edgeLabel: "辺".repeat(80),
-  });
+  const validModel = jsonImportGraph(1000, 5000);
   const validInput = serializeGraphModel(validModel);
   const invalidInput = validInput.slice(0, -1);
   const copy = integrityCopy.en;

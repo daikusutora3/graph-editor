@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { createMeasurements } from "../../benchmarks/measurements";
+import { assertSameWork } from "../../benchmarks/report";
 import {
+  compareTimings,
   median,
   nearestRank,
   upperMedian,
   upperPercentile,
 } from "../../benchmarks/statistics";
+import {
+  lineCycleGraph,
+  withDocumentNodeOrder,
+} from "../../fixtures/cycle-graphs";
 import { outputSignature, sha256 } from "../../fixtures/signatures";
 
 // A change in rank convention would shift the baseline even with identical timings.
@@ -17,6 +23,18 @@ assert.equal(nearestRank(timings, 0.95), 19);
 assert.equal(upperPercentile(timings, 0.95), 20);
 assert.equal(timings[0], 20);
 assert.throws(() => median([]), /at least one timing sample/);
+assert.deepEqual(compareTimings({ before: [], after: [1, 2] }), { afterMs: 2 });
+assert.deepEqual(compareTimings({ before: [4, 2], after: [1, 2] }), {
+  beforeMs: 4,
+  afterMs: 2,
+  speedup: 2,
+});
+
+const work = { signature: "positions", steps: 2, kernels: { force_layout: 1 } };
+assertSameWork(structuredClone(work), work);
+for (const change of [{ signature: "other" }, { steps: 3 }, { kernels: {} }]) {
+  assert.throws(() => assertSameWork({ ...work, ...change }, work));
+}
 
 const routes = new Map([
   ["b", 1],
@@ -28,6 +46,16 @@ assert.notEqual(
   outputSignature(new Map([...routes].reverse())),
 );
 assert.notEqual(outputSignature("text"), sha256("text"));
+
+// The history baseline signs the serialized document, including field order.
+const generated = lineCycleGraph(1, 0);
+const savedGraph = withDocumentNodeOrder(generated);
+assert.equal(
+  JSON.stringify(savedGraph.nodes[0]),
+  '{"id":"n0","label":"0","order":0,"x":0,"y":0}',
+);
+assert.deepEqual(savedGraph, generated);
+assert.notEqual(outputSignature(savedGraph), outputSignature(generated));
 
 const { measure, measureSliced, metrics } = createMeasurements(2, 1);
 const calls: string[] = [];

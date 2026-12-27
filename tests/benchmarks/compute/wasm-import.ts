@@ -4,6 +4,12 @@ import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-k
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import type { ImportOptions } from "@/features/graph-editor/io/import-utils";
 
+import {
+  matrix,
+  sparsePathMatrix,
+  weightedDirectedMatrix,
+  largeEdgeList,
+} from "../../fixtures/import-inputs";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
@@ -20,24 +26,11 @@ const baseline: typeof evaluateGraphInput | undefined = root
 await loadTestKernel();
 
 const fixtures: { name: string; input: string; options?: ImportOptions }[] = [];
-for (const size of [32, 127, 128, 300, 700]) {
-  const input = matrix(size, (source, target) =>
-    Math.abs(source - target) === 1 ? "1" : "0",
-  );
-  fixtures.push({ name: `sparse ${size} auto`, input });
-  fixtures.push({
-    name: `sparse ${size} explicit`,
-    input,
-    options: { format: "adjacency-matrix" },
-  });
-}
 for (const [name, input] of [
-  [
-    "weighted directed 700",
-    matrix(700, (source, target) =>
-      target > source && target <= source + 5 ? "2" : "0",
-    ),
-  ],
+  ...[32, 127, 128, 300, 700].map(
+    (size) => [`sparse ${size}`, sparsePathMatrix(size)] as const,
+  ),
+  ["weighted directed 700", weightedDirectedMatrix(700)],
   ["empty 700", matrix(700, () => "0")],
   ["over edge limit 128", matrix(128, () => "1")],
   [
@@ -62,10 +55,7 @@ for (const [name, input] of [
 }
 fixtures.push({
   name: "edge list 1000/5000 auto",
-  input: `1000 5000\n${Array.from(
-    { length: 5000 },
-    (_, index) => `${index % 1000} ${(index * 71 + 1) % 1000}`,
-  ).join("\n")}`,
+  input: largeEdgeList(),
 });
 
 for (const { name, input, options = {} } of fixtures) {
@@ -103,15 +93,4 @@ for (const { name, input, options = {} } of fixtures) {
       signature: expected,
     }),
   );
-}
-
-function matrix(
-  size: number,
-  cell: (source: number, target: number) => string,
-) {
-  return Array.from({ length: size }, (_, source) =>
-    Array.from({ length: size }, (_cell, target) => cell(source, target)).join(
-      " ",
-    ),
-  ).join("\n");
 }

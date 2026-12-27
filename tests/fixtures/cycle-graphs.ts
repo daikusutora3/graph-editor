@@ -81,3 +81,26 @@ export function lineCycleGraph(
     edges: cycleEdges(nodeCount, edgeCount, edgeLabel),
   };
 }
+
+// Some saved baselines use the document field order, others use the generated
+// order. The sequence is part of the JSON text and its benchmark signature.
+export function withDocumentNodeOrder(graph: GraphModel): GraphModel {
+  return {
+    ...graph,
+    nodes: graph.nodes.map(({ id, label, order, ...rest }) => ({
+      id,
+      label,
+      order,
+      ...rest,
+    })),
+  };
+}
+
+export function* limitGraphs() {
+  for (const [name, label] of [
+    ["limits short labels", "node"],
+    ["limits long labels", "長".repeat(256)],
+  ] as const) {
+    yield { name, graph: lineCycleGraph(1000, 5000, { spacing: 80, label }) };
+  }
+}

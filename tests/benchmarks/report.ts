@@ -1,4 +1,6 @@
+import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
+import type { RustKernelCalls } from "@/features/graph-editor/compute/rust-kernel";
 import { argument } from "./cli";
 
 type Result = { name: string; medianMs: number; signature: string };
@@ -9,7 +11,28 @@ type Report<T> =
   | { metrics: T[]; iterations: number; sliceMs?: number; warmups?: number };
 
 function readMetrics<T>(report: Report<T>) {
-  return Array.isArray(report) ? report : report.metrics;
+  const metrics = Array.isArray(report) ? report : report?.metrics;
+  if (!Array.isArray(metrics))
+    throw new Error("Expected an array of benchmark metrics");
+  return metrics;
+}
+
+export function readBaseline<T>(): T[] | undefined {
+  const path = argument("--baseline");
+  if (!path) return undefined;
+  return readMetrics<T>(JSON.parse(readFileSync(path, "utf8")));
+}
+
+export type TaskWork = {
+  steps: number;
+  signature: string;
+  kernels: RustKernelCalls;
+};
+
+export function assertSameWork(current: TaskWork, before: TaskWork) {
+  assert.equal(current.signature, before.signature, "before/after output");
+  assert.equal(current.steps, before.steps, "before/after generator steps");
+  assert.deepEqual(current.kernels, before.kernels, "before/after Rust calls");
 }
 
 export function saveReport(report: unknown, output = argument("--output")) {
@@ -31,14 +54,11 @@ export function reportMetrics<T extends Result>(
     speedup: before.medianMs / current.medianMs,
   }),
 ) {
-  const path = argument("--baseline");
-  const previous = path
-    ? readMetrics<T>(JSON.parse(readFileSync(path, "utf8")))
-    : [];
-  const byName = new Map(previous.map((metric) => [metric.name, metric]));
+  const previous = readBaseline<T>();
+  const byName = new Map(previous?.map((metric) => [metric.name, metric]));
   const metrics = readMetrics(report);
   let changed = false;
-  let missing = previous.length !== metrics.length;
+  let missing = previous?.length !== metrics.length;
 
   for (const metric of metrics) {
     const before = byName.get(metric.name);
@@ -60,5 +80,5 @@ export function reportMetrics<T extends Result>(
   }
 
   saveReport(report);
-  return { changed, missing: !!path && missing };
+  return { changed, missing: !!previous && missing };
 }

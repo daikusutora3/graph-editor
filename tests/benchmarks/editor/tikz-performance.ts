@@ -1,23 +1,15 @@
-import { readFileSync } from "node:fs";
-
 import { runTaskSlice } from "@/features/graph-editor/compute/run-in-slices";
-import { gridCycleGraph, gridLoopGraph } from "../../fixtures/cycle-graphs";
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
 import { exportGraph } from "@/features/graph-editor/io/export-graph";
 import { createTikzExportTask } from "@/features/graph-editor/io/export-tikz";
+
+import { gridCycleGraph, gridLoopGraph } from "../../fixtures/cycle-graphs";
 import { sha256 } from "../../fixtures/signatures";
-import { argument } from "../cli";
-import { saveReport } from "../report";
+import { readBaseline, saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const results = [];
-const baselinePath = argument("--baseline");
-const baseline = baselinePath
-  ? (JSON.parse(readFileSync(baselinePath, "utf8")) as Array<{
-      name: string;
-      signature: string;
-    }>)
-  : null;
+const baseline = readBaseline<{ name: string; signature: string }>();
 for (const [name, count, loops, longLabels] of [
   ["small", 20, false, false],
   ["limits", 1000, false, false],

@@ -1,10 +1,18 @@
-import { createMeasurements } from "../measurements";
-import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { lineCycleGraph } from "../../fixtures/cycle-graphs";
+
 import { evaluateGraphInput as currentEvaluate } from "@/features/graph-editor/io/import-graph";
 import type { ImportOptions } from "@/features/graph-editor/io/import-utils";
+
+import { createMeasurements } from "../measurements";
+import { reportMetrics } from "../report";
+import {
+  jsonImportGraph,
+  matrix,
+  sparsePathMatrix,
+  weightedDirectedMatrix,
+  largeEdgeList,
+} from "../../fixtures/import-inputs";
 import { argument } from "../cli";
 
 const reference = argument("--reference");
@@ -17,26 +25,18 @@ for (const [name, nodeCount, edgeCount] of [
   ["small JSON", 20, 30],
   ["limits JSON", 1000, 5000],
 ] as const) {
-  const model = lineCycleGraph(nodeCount, edgeCount, {
-    spacing: 20,
-    label: "頂点".repeat(40),
-    edgeLabel: "辺".repeat(80),
-  });
+  const model = jsonImportGraph(nodeCount, edgeCount);
   measure(name, JSON.stringify(model));
 }
 
 for (const size of [100, 300, 700]) {
-  const input = matrix(size, (source, target) =>
-    Math.abs(source - target) === 1 ? "1" : "0",
-  );
+  const input = sparsePathMatrix(size);
   measure(`sparse matrix ${size} automatic`, input);
   measure(`sparse matrix ${size} explicit`, input, {
     format: "adjacency-matrix",
   });
 }
-const weighted = matrix(700, (source, target) =>
-  target > source && target <= source + 5 ? "2" : "0",
-);
+const weighted = weightedDirectedMatrix(700);
 measure("weighted directed matrix 700 automatic", weighted);
 measure("weighted directed matrix 700 explicit", weighted, {
   format: "adjacency-matrix",
@@ -49,13 +49,7 @@ measure(
   "over-edge-limit matrix 100 automatic",
   matrix(100, () => "1"),
 );
-measure(
-  "edge list 1000/5000 automatic",
-  `1000 5000\n${Array.from(
-    { length: 5000 },
-    (_, index) => `${index % 1000} ${(index * 71 + 1) % 1000}`,
-  ).join("\n")}`,
-);
+measure("edge list 1000/5000 automatic", largeEdgeList());
 measure(
   "adjacency list 1000/5000 automatic",
   Array.from(
@@ -107,15 +101,4 @@ if (changed || missing)
 
 function measure(name: string, input: string, options: ImportOptions = {}) {
   measureOperation(name, () => evaluate(input, options));
-}
-
-function matrix(
-  size: number,
-  cell: (source: number, target: number) => string,
-) {
-  return Array.from({ length: size }, (_, source) =>
-    Array.from({ length: size }, (_unusedTarget, target) =>
-      cell(source, target),
-    ).join(" "),
-  ).join("\n");
 }

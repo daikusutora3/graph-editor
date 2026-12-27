@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { kernelFile } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
-import { upperMedian } from "../statistics";
+import { compareTimings } from "../statistics";
 import { readCheckoutKernel } from "./checkout";
 
 type Kernel = WebAssembly.Exports & {
@@ -15,7 +15,7 @@ type Kernel = WebAssembly.Exports & {
   routing_node_shape: (...args: number[]) => void;
   routing_node_collisions: (...args: number[]) => void;
 };
-type Backend = { name: string; kernel: Kernel };
+type Backend = { name: "before" | "after"; kernel: Kernel };
 const backends: Backend[] = [];
 const root = optionalPath("--baseline-root");
 if (root) {
@@ -85,7 +85,7 @@ for (const nodeCount of [150, 1000]) {
         "routing_node_shape",
         "routing_node_collisions",
       ] as const) {
-        const samples = new Map<string, number[]>();
+        const samples = { before: [] as number[], after: [] as number[] };
         let expectedSignature: string | undefined;
         for (let pass = 0; pass < 16; pass++) {
           for (let slot = 0; slot < prepared.length; slot++) {
@@ -126,27 +126,15 @@ for (const nodeCount of [150, 1000]) {
               throw new Error(
                 `${operation}/${nodeCount}/${wide}: output mismatch`,
               );
-            if (pass >= 5) {
-              const times = samples.get(backend.name) ?? [];
-              times.push(elapsedPerCandidate);
-              samples.set(backend.name, times);
-            }
+            if (pass >= 5) samples[backend.name].push(elapsedPerCandidate);
           }
         }
-        const before = samples.get("before");
-        const after = upperMedian(samples.get("after")!);
         console.log(
           JSON.stringify({
             operation,
             nodes: nodeCount,
             shape: wide ? "wide capsules" : "circles",
-            ...(before
-              ? {
-                  beforeMs: upperMedian(before),
-                  speedup: upperMedian(before) / after,
-                }
-              : {}),
-            afterMs: after,
+            ...compareTimings(samples),
             sameOutput: true,
             signature: expectedSignature,
           }),

@@ -1,17 +1,22 @@
-import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
-import { createMeasurements } from "../measurements";
-import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { createStore } from "jotai/vanilla";
 
-import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import { updateNodeCommand } from "@/features/graph-editor/core/graph/graph-intents";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
   graphAtom,
   syncExternalGraphAtom,
 } from "@/features/graph-editor/shell/state/graph-atoms";
+
+import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
+import { createMeasurements } from "../measurements";
+import { reportMetrics } from "../report";
+import {
+  lineCycleGraph,
+  limitGraphs,
+  withDocumentNodeOrder,
+} from "../../fixtures/cycle-graphs";
 import { argument } from "../cli";
 
 const originalDir = argument("--original-dir");
@@ -33,13 +38,9 @@ const { restore } = installStorageEnvironment(
   async () => {},
 );
 try {
-  for (const [name, label] of [
-    ["limits short labels", "node"],
-    ["limits long labels", "長".repeat(256)],
-  ] as const) {
-    const graph = lineCycleGraph(1000, 5000, { spacing: 80, label });
+  for (const { name, graph } of limitGraphs()) {
     const store = createStore();
-    store.set(syncExternalGraphAtom, graph);
+    store.set(syncExternalGraphAtom, withDocumentNodeOrder(graph));
     store.set(history.executeCommandAtom, updateNodeCommand("n0", { x: 17 }));
     measure(
       `${name} undo with pending save`,
@@ -61,7 +62,9 @@ try {
       (restored) => verifyRestoredGraph(restored, 17),
     );
   }
-  const dense = lineCycleGraph(500, 2500, { spacing: 80, label: "node" });
+  const dense = withDocumentNodeOrder(
+    lineCycleGraph(500, 2500, { spacing: 80, label: "node" }),
+  );
   const sparse = {
     ...dense,
     nodes: dense.nodes.map((node, index) => ({ ...node, order: index * 2 })),

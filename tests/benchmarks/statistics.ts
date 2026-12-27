@@ -28,3 +28,16 @@ export function median(values: readonly number[]) {
     ? sorted[middle]!
     : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
+
+export function compareTimings({
+  before,
+  after,
+}: {
+  before: number[];
+  after: number[];
+}) {
+  const afterMs = upperMedian(after);
+  if (before.length === 0) return { afterMs };
+  const beforeMs = upperMedian(before);
+  return { beforeMs, speedup: beforeMs / afterMs, afterMs };
+}

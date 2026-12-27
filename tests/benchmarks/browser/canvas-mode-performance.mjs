@@ -10,8 +10,13 @@ import { gridCycleGraph } from "../../fixtures/cycle-graphs.ts";
 
 /* eslint-disable no-await-in-loop -- Each actual interaction must settle before the next measurement. */
 
-const fixture = gridCycleGraph(1000, 5000);
-fixture.settings.autoEdgeRouting = false;
+const { version, settings, nodes, edges } = gridCycleGraph(1000, 5000);
+const fixture = {
+  version,
+  settings: { ...settings, autoEdgeRouting: false },
+  nodes,
+  edges,
+};
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
 });

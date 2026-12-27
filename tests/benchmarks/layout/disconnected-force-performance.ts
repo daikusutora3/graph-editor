@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -13,29 +12,28 @@ import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { disconnectedForceFixture } from "../../fixtures/disconnected-force";
 import { argument } from "../cli";
-import { saveReport } from "../report";
+import {
+  assertSameWork,
+  readBaseline,
+  saveReport,
+  type TaskWork,
+} from "../report";
 import { upperMedian } from "../statistics";
 
 const PASSES = 9;
 const WARMUPS = 2;
 const RUNS_PER_PASS = 10;
-type Metric = {
+type Metric = TaskWork & {
   nodeCount: number;
   edgeCount: number;
   medianMs: number;
-  steps: number;
-  signature: string;
-  kernels: RustKernelCalls;
 };
 const modulePath = argument("--module");
 const createTask: typeof createForceLayoutTask = modulePath
   ? (await import(pathToFileURL(resolve(modulePath)).href))
       .createForceLayoutTask
   : createForceLayoutTask;
-const baselinePath = argument("--baseline");
-const baseline = baselinePath
-  ? (JSON.parse(readFileSync(baselinePath, "utf8")) as { metrics: Metric[] })
-  : undefined;
+const baseline = readBaseline<Metric>();
 await loadTestKernel();
 const metrics: Metric[] = [];
 for (const nodeCount of [100, 300]) {
@@ -79,12 +77,8 @@ for (const nodeCount of [100, 300]) {
     signature: [...signatures][0]!,
     kernels,
   };
-  const before = baseline?.metrics.find((item) => item.nodeCount === nodeCount);
-  if (before) {
-    assert.equal(metric.signature, before.signature, "before/after positions");
-    assert.equal(metric.steps, before.steps, "before/after scheduling");
-    assert.deepEqual(metric.kernels, before.kernels, "before/after Rust work");
-  }
+  const before = baseline?.find((item) => item.nodeCount === nodeCount);
+  if (before) assertSameWork(metric, before);
   metrics.push(metric);
   console.log(
     JSON.stringify({

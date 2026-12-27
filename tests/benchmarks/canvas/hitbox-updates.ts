@@ -1,25 +1,33 @@
 import assert from "node:assert/strict";
 import type { Core } from "cytoscape";
+
+import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
+import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
+import type {
+  NodeHitbox,
+  EdgeLabelHitbox,
+} from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
+
 import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
 import { createRenderedHitboxReader as createReferenceReader } from "../../fixtures/rendered-hitbox-reader-reference";
 import {
   reconcileNodeHitboxes,
   reconcileEdgeLabelHitboxes,
 } from "../../fixtures/hitbox-reconciliation-reference";
-import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
-import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
+import { withDocumentNodeOrder } from "../../fixtures/cycle-graphs";
 import { hitboxBenchmarkCases } from "../../fixtures/canvas-rendering";
-import type {
-  NodeHitbox,
-  EdgeLabelHitbox,
-} from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
 import { printReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const iterations = 60;
 const warmup = 10;
 const results = [];
-for (const { nodeCount, edgeCount, graph } of hitboxBenchmarkCases()) {
+for (const {
+  nodeCount,
+  edgeCount,
+  graph: generated,
+} of hitboxBenchmarkCases()) {
+  const graph = withDocumentNodeOrder(generated);
   for (const scenario of [
     "idle",
     "unrelated-data",

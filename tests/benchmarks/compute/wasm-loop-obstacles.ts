@@ -7,10 +7,13 @@ import type { GraphNode } from "@/features/graph-editor/core/graph/model";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
-import { upperMedian } from "../statistics";
+import { compareTimings } from "../statistics";
 import { initializeCheckout } from "./checkout";
 
-type Backend = { name: string; score: typeof scoreRustLoopObstacles };
+type Backend = {
+  name: "before" | "after";
+  score: typeof scoreRustLoopObstacles;
+};
 const backends: Backend[] = [];
 const root = optionalPath("--baseline-root");
 if (root) {
@@ -53,7 +56,7 @@ for (const [count, wide, pill, radius] of [
     : bounds;
   const activePoints = pill ? points : directionPoints;
   const clearance = pill ? 30 : 42;
-  const samples = new Map<string, number[]>();
+  const samples = { before: [] as number[], after: [] as number[] };
   let signature: string | undefined;
   for (let pass = 0; pass < 16; pass++) {
     for (let slot = 0; slot < backends.length; slot++) {
@@ -87,28 +90,16 @@ for (const [count, wide, pill, radius] of [
         )!.length;
       const elapsed = (performance.now() - started) / 80;
       if (sum === 0) throw new Error("No loop outputs were consumed");
-      if (pass >= 5) {
-        const times = samples.get(backend.name) ?? [];
-        times.push(elapsed);
-        samples.set(backend.name, times);
-      }
+      if (pass >= 5) samples[backend.name].push(elapsed);
     }
   }
-  const before = samples.get("before");
-  const after = upperMedian(samples.get("after")!);
   console.log(
     JSON.stringify({
       count,
       wide,
       pill,
       radius,
-      ...(before
-        ? {
-            beforeMs: upperMedian(before),
-            speedup: upperMedian(before) / after,
-          }
-        : {}),
-      afterMs: after,
+      ...compareTimings(samples),
       signature,
     }),
   );
