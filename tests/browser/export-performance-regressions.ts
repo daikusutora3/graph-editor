@@ -2,6 +2,13 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
+import {
+  captureClipboard,
+  collectPageErrors,
+  openStoredGraph,
+  readClipboard,
+  waitForCanvas,
+} from "../fixtures/browser-editor";
 import { gridLoopGraph } from "../fixtures/cycle-graphs";
 import {
   parseGraphModelJson,
@@ -19,33 +26,28 @@ try {
     viewport: { width: 1440, height: 1000 },
   });
   page.setDefaultTimeout(20000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript((raw) => {
-    localStorage.setItem("graph-editor-graph", raw);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: async (text: string) => {
-          (window as unknown as { copiedExport: string }).copiedExport = text;
-        },
-      },
-    });
-  }, serializeGraphModel(model));
-  await page.goto(process.env.BASE_URL ?? "http://127.0.0.1:3314/en");
-  await page.locator('[data-canvas-ready="true"]').waitFor();
-  await page.waitForTimeout(2000);
-  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const errors = collectPageErrors(page);
+  await captureClipboard(page);
+  await openStoredGraph(
+    page,
+    process.env.BASE_URL ?? "http://127.0.0.1:3314/en",
+    serializeGraphModel(model),
+  );
+  const openExport = async () => {
+    await page.waitForTimeout(2000);
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+  };
+  const reloadExport = async () => {
+    await page.reload();
+    await waitForCanvas(page);
+    await openExport();
+  };
+  await openExport();
   const format = page.getByRole("combobox", { name: "Export format" });
   const output = page.locator("pre[aria-label^='Exported']");
   const gaps: number[] = [];
   for (let run = 0; run < 5; run++) {
-    if (run > 0) {
-      await page.reload();
-      await page.locator('[data-canvas-ready="true"]').waitFor();
-      await page.waitForTimeout(2000);
-      await page.getByRole("button", { name: "Export", exact: true }).click();
-    }
+    if (run > 0) await reloadExport();
     await format.selectOption("edge-list");
     await page.waitForTimeout(100);
     await page.evaluate(() => {
@@ -98,10 +100,7 @@ try {
       JSON.stringify(report, null, 2),
     );
   if (!measureOnly) {
-    await page.reload();
-    await page.locator('[data-canvas-ready="true"]').waitFor();
-    await page.waitForTimeout(2000);
-    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await reloadExport();
 
     await format.selectOption("edge-list");
     await format.selectOption("tikz");
@@ -112,12 +111,7 @@ try {
       "latest JSON output after pending TikZ cancellation",
     );
     await page.getByRole("button", { name: "Copy", exact: true }).click();
-    assert.equal(
-      await page.evaluate(
-        () => (window as unknown as { copiedExport: string }).copiedExport,
-      ),
-      serializeGraphModel(model),
-    );
+    assert.equal(await readClipboard(page), serializeGraphModel(model));
     const downloadEvent = page.waitForEvent("download");
     await page
       .getByRole("button", { name: "Save as .json", exact: true })

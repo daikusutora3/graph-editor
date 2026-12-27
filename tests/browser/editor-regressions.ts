@@ -1,14 +1,18 @@
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import {
+  canvasHandle,
+  collectPageErrors,
+  waitForCanvas,
+} from "../fixtures/browser-editor";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 
 mkdirSync("/tmp/graph-editor-review", { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 page.setDefaultTimeout(8000);
-const errors: string[] = [];
-page.on("pageerror", (error) => errors.push(error.message));
+const errors = collectPageErrors(page);
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3100/en";
 const fixture = {
   ...createEmptyGraphModel(),
@@ -36,13 +40,26 @@ await page.addInitScript((raw) => {
     return Reflect.apply(appendChild, this, [child]);
   };
 }, JSON.stringify(fixture));
-const ready = () => page.locator('[data-canvas-ready="true"]').waitFor();
 const button = (name: string) =>
   page.getByRole("button", { name, exact: true });
 const saved = () =>
   page.evaluate(() => localStorage.getItem("graph-editor-graph"));
 async function settle() {
   await page.waitForTimeout(450);
+}
+const savedGraph = async () => JSON.parse((await saved())!);
+async function undo() {
+  await button("Undo").click();
+  await settle();
+}
+async function applyFixture() {
+  await button("Load a graph").click();
+  await settle();
+  await page.locator("select").selectOption("json");
+  await page.locator("textarea").fill(JSON.stringify(fixture));
+  await button("Apply to graph").click();
+  await waitForCanvas(page);
+  await settle();
 }
 try {
   await page.goto(base);
@@ -64,7 +81,7 @@ try {
     (window as unknown as { allowCanvas: boolean }).allowCanvas = true;
   });
   await retry.click();
-  await ready();
+  await waitForCanvas(page);
   assert.equal(await button("Undo").isDisabled(), true);
   assert.equal(
     await page.getByRole("button", { name: /^Select node / }).count(),
@@ -85,10 +102,9 @@ try {
   await page.evaluate(() =>
     (window as unknown as { retryCanvas: () => void }).retryCanvas(),
   );
-  await ready();
+  await waitForCanvas(page);
   assert.equal(await saved(), beforeRetry, "display retry preserves graph");
-  await button("Undo").click();
-  await settle();
+  await undo();
   assert.equal(
     await page.getByRole("button", { name: /^Select node / }).count(),
     3,
@@ -97,13 +113,7 @@ try {
 
   console.log("Recovery and undo passed");
 
-  await button("Load a graph").click();
-  await settle();
-  await page.locator("select").selectOption("json");
-  await page.locator("textarea").fill(JSON.stringify(fixture));
-  await button("Apply to graph").click();
-  await ready();
-  await settle();
+  await applyFixture();
   assert.equal(
     await button("Undo").isDisabled(),
     true,
@@ -113,13 +123,7 @@ try {
   const zoomedOut = await page
     .getByRole("button", { name: /^Reset zoom/ })
     .innerText();
-  await button("Load a graph").click();
-  await settle();
-  await page.locator("select").selectOption("json");
-  await page.locator("textarea").fill(JSON.stringify(fixture));
-  await button("Apply to graph").click();
-  await ready();
-  await settle();
+  await applyFixture();
   assert.notEqual(
     await page.getByRole("button", { name: /^Reset zoom/ }).innerText(),
     zoomedOut,
@@ -140,8 +144,7 @@ try {
     "same layout does not alter the stored graph",
   );
   await button("Layout").click();
-  await button("Undo").click();
-  await settle();
+  await undo();
   assert.equal(
     await button("Undo").isDisabled(),
     true,
@@ -164,27 +167,16 @@ try {
   await page.mouse.up();
   await settle();
   assert.notEqual(
-    JSON.parse((await saved())!).nodes[0].x,
+    (await savedGraph()).nodes[0].x,
     0,
     "node dragging reconnects after retry",
   );
-  await button("Undo").click();
-  await settle();
-  assert.equal(JSON.parse((await saved())!).nodes[0].x, 0);
+  await undo();
+  assert.equal((await savedGraph()).nodes[0].x, 0);
 
-  const displayed = await page.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as unknown as {
-      _cyreg: {
-        cy: {
-          getElementById: (id: string) => { data: (key: string) => number[] };
-        };
-      };
-    };
-
-    // eslint-disable-next-line no-underscore-dangle
-    const edge = container._cyreg.cy.getElementById("e");
+  const canvas = await canvasHandle(page);
+  const displayed = await canvas.evaluate(({ cy }) => {
+    const edge = cy.getElementById("e");
     return {
       bowPx: edge.data("controlPointDistances")[0]!,
       bowT: edge.data("controlPointWeights")[0]!,
@@ -194,17 +186,16 @@ try {
   await button("Select edge 0–1").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Bend right", exact: true }).click();
   await settle();
-  const bent = JSON.parse((await saved())!).edges[0].routing;
+  const bent = (await savedGraph()).edges[0].routing;
   assert.equal(bent.bowPx, displayed.bowPx + 48);
   assert.equal(
     bent.bowT,
     displayed.bowT,
     "menu keeps the displayed bend position",
   );
-  await button("Undo").click();
-  await settle();
+  await undo();
   assert.equal(
-    JSON.parse((await saved())!).edges[0].routing,
+    (await savedGraph()).edges[0].routing,
     undefined,
     "one undo removes the manual override",
   );
@@ -219,53 +210,45 @@ try {
   await page.mouse.up();
   await page.keyboard.up("Shift");
   await settle();
-  const selected = await page.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as unknown as {
-      _cyreg: { cy: { $: (query: string) => { length: number } } };
-    };
-    // eslint-disable-next-line no-underscore-dangle
-    return container._cyreg.cy.$("node:selected").length;
+  const selected = await canvas.evaluate(({ cy }) => {
+    return cy.$("node:selected").length;
   });
   assert.equal(selected, 3, "range selection reconnects after retry");
 
   await button("Select node 0").dblclick();
   const nodeInput = page.getByRole("textbox", { name: "Edit node label" });
-  assert.deepEqual(
-    await nodeInput.evaluate((element) => {
+  const inputSelection = () =>
+    nodeInput.evaluate((element) => {
       const input = element as HTMLInputElement;
       return [input.value, input.selectionStart, input.selectionEnd];
-    }),
+    });
+  assert.deepEqual(
+    await inputSelection(),
     ["0", 0, 1],
     "the existing label is selected before the first input can arrive",
   );
   await nodeInput.fill("更新🧭");
   await nodeInput.pressSequentially(" ABC");
   assert.deepEqual(
-    await nodeInput.evaluate((element) => {
-      const input = element as HTMLInputElement;
-      return [input.value, input.selectionStart, input.selectionEnd];
-    }),
+    await inputSelection(),
     ["更新🧭 ABC", "更新🧭 ABC".length, "更新🧭 ABC".length],
     "rerenders preserve newly typed text and the caret",
   );
   await nodeInput.press("Enter");
   await settle();
-  assert.equal(JSON.parse((await saved())!).nodes[0].label, "更新🧭 ABC");
+  assert.equal((await savedGraph()).nodes[0].label, "更新🧭 ABC");
   await button("Select node 更新🧭 ABC").click();
-  const beforeNudge = JSON.parse((await saved())!).nodes[0].x;
+  const beforeNudge = (await savedGraph()).nodes[0].x;
   await page.keyboard.press("ArrowRight");
   await settle();
   assert.notEqual(
-    JSON.parse((await saved())!).nodes[0].x,
+    (await savedGraph()).nodes[0].x,
     beforeNudge,
     "a memoized hitbox selects the current node for keyboard movement",
   );
-  await button("Undo").click();
-  await settle();
-  assert.equal(JSON.parse((await saved())!).nodes[0].x, beforeNudge);
-  assert.equal(JSON.parse((await saved())!).nodes[0].label, "更新🧭 ABC");
+  await undo();
+  assert.equal((await savedGraph()).nodes[0].x, beforeNudge);
+  assert.equal((await savedGraph()).nodes[0].label, "更新🧭 ABC");
   await button("Zoom out").click();
   await settle();
   await button("Select edge 更新🧭 ABC–1").dblclick();
@@ -273,26 +256,23 @@ try {
   await edgeInput.fill("最新の辺");
   await edgeInput.press("Enter");
   await settle();
-  assert.equal(JSON.parse((await saved())!).edges[0].label, "最新の辺");
-  await button("Undo").click();
-  await settle();
-  assert.equal(JSON.parse((await saved())!).edges[0].label, undefined);
-  await button("Undo").click();
-  await settle();
-  assert.equal(JSON.parse((await saved())!).nodes[0].label, "0");
+  assert.equal((await savedGraph()).edges[0].label, "最新の辺");
+  await undo();
+  assert.equal((await savedGraph()).edges[0].label, undefined);
+  await undo();
+  assert.equal((await savedGraph()).nodes[0].label, "0");
   await button("Select node 0").dblclick();
   await nodeInput.fill("cancelled");
   await nodeInput.press("Escape");
   await settle();
-  assert.equal(JSON.parse((await saved())!).nodes[0].label, "0");
+  assert.equal((await savedGraph()).nodes[0].label, "0");
   await button("Select node 0").dblclick();
   await nodeInput.pressSequentially("Reopened");
   await nodeInput.press("Enter");
   await settle();
-  assert.equal(JSON.parse((await saved())!).nodes[0].label, "Reopened");
-  await button("Undo").click();
-  await settle();
-  assert.equal(JSON.parse((await saved())!).nodes[0].label, "0");
+  assert.equal((await savedGraph()).nodes[0].label, "Reopened");
+  await undo();
+  assert.equal((await savedGraph()).nodes[0].label, "0");
   await page.screenshot({ path: "/tmp/graph-editor-review/regressions.png" });
   assert.deepEqual(errors, []);
   console.log(

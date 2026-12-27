@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, devices, type Page } from "playwright";
+import { collectPageErrors, waitForCanvas } from "../fixtures/browser-editor";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
 import type { Locale } from "@/lib/locale";
 
@@ -65,11 +66,11 @@ try {
           );
           const page = await context.newPage();
           page.setDefaultTimeout(10_000);
-          page.on("pageerror", (error) => errors.push(error.message));
+          collectPageErrors(page, errors);
           await page.goto(
             locale === "ja" ? base : `${base}/${locale.toLowerCase()}`,
           );
-          await page.locator('[data-canvas-ready="true"]').waitFor();
+          await waitForCanvas(page);
           const appOpener = page.locator('[data-editor-panel-trigger="app"]');
           await appOpener.click();
           const appMenu = page.locator('[data-editor-panel="app"]');
@@ -393,7 +394,7 @@ try {
       colorScheme: theme,
     });
     const page = await context.newPage();
-    page.on("pageerror", (error) => errors.push(error.message));
+    collectPageErrors(page, errors);
     await page.goto(base);
     await page
       .getByRole("button", { name: "cycle のサンプルを入力", exact: true })

@@ -1,6 +1,7 @@
 /* oxlint-disable no-await-in-loop */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { collectPageErrors, waitForCanvas } from "../fixtures/browser-editor";
 import { sampleGraphGroups } from "../../features/graph-editor/samples/registry";
 import { getSampleParameters } from "../../features/graph-editor/samples/sample-parameters";
 
@@ -10,12 +11,11 @@ const context = await browser.newContext({
   viewport: { width: 375, height: 900 },
 });
 const page = await context.newPage();
-const errors: string[] = [];
 const samples = sampleGraphGroups.flatMap((group) => group.samples);
-page.on("pageerror", (error) => errors.push(error.message));
+const errors = collectPageErrors(page);
 try {
   await page.goto(`${base}/en`);
-  await page.locator('[data-canvas-ready="true"]').waitFor();
+  await waitForCanvas(page);
   for (const sample of samples) {
     await page
       .getByRole("button", { name: "Load a graph", exact: true })

@@ -2,6 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium, type Page, type ViewportSize } from "playwright";
+import {
+  captureClipboard,
+  collectPageErrors,
+  openStoredGraph,
+  readClipboard,
+} from "../fixtures/browser-editor";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import {
@@ -45,18 +51,8 @@ async function openGraph(
   graph: GraphModel,
   canvasUnavailable = false,
 ) {
-  await page.addInitScript((text) => {
-    localStorage.setItem("graph-editor-graph", text);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: async (value: string) =>
-          Object.assign(globalThis, { copiedLineExport: value }),
-      },
-    });
-  }, serializeGraphModel(graph));
-  await page.goto(base);
-  await page.locator('[data-canvas-ready="true"]').waitFor();
+  await captureClipboard(page);
+  await openStoredGraph(page, base, serializeGraphModel(graph));
   await page.getByRole("button", { name: "Export", exact: true }).click();
   if (canvasUnavailable) {
     await page.evaluate(() => {
@@ -87,8 +83,7 @@ async function verifyLarge(name: string, viewport: ViewportSize) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   const output = page.locator("pre[aria-label^='Exported']");
   const format = page.getByRole("combobox", { name: "Export format" });
   const waitReady = () =>
@@ -215,14 +210,7 @@ async function verifyLarge(name: string, viewport: ViewportSize) {
     }
 
     await page.getByRole("button", { name: "Copy", exact: true }).click();
-    assert.equal(
-      await page.evaluate(
-        () =>
-          (globalThis as typeof globalThis & { copiedLineExport: string })
-            .copiedLineExport,
-      ),
-      raw,
-    );
+    assert.equal(await readClipboard(page), raw);
     const downloaded = page.waitForEvent("download");
     await page
       .getByRole("button", { name: "Save as .json", exact: true })

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import type { Core } from "cytoscape";
 import { chromium } from "playwright";
+import {
+  canvasHandle,
+  collectPageErrors,
+  openStoredGraph,
+} from "../../fixtures/browser-editor";
 
 import { gridCycleGraph } from "../../fixtures/cycle-graphs";
 import { printReport } from "../report";
@@ -18,20 +22,15 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 1000 },
     });
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.addInitScript((raw) => {
-      localStorage.setItem("graph-editor-graph", raw);
-    }, JSON.stringify(graph));
-    await page.goto(process.env.BASE_URL ?? "http://127.0.0.1:3123/en");
-    await page.locator('[data-canvas-ready="true"]').waitFor();
+    const errors = collectPageErrors(page);
+    await openStoredGraph(
+      page,
+      process.env.BASE_URL ?? "http://127.0.0.1:3123/en",
+      JSON.stringify(graph),
+    );
     await page.waitForTimeout(500);
-    const metrics = await page.evaluate(async () => {
-      const container = [...document.querySelectorAll("div")].find(
-        (element) => "_cyreg" in element,
-      ) as HTMLDivElement & { _cyreg: { cy: Core } };
-      // eslint-disable-next-line no-underscore-dangle
-      const cy = container._cyreg.cy;
+    const canvas = await canvasHandle(page);
+    const metrics = await canvas.evaluate(async ({ cy }) => {
       const frames: number[] = [];
       const tasks: number[] = [];
       let active = true;

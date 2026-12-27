@@ -1,6 +1,7 @@
 /* oxlint-disable no-await-in-loop */
 import assert from "node:assert/strict";
 import { chromium, type ViewportSize } from "playwright";
+import { collectPageErrors, openStoredGraph } from "../fixtures/browser-editor";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import { serializeGraphModel } from "../../features/graph-editor/core/graph/graph-json";
@@ -34,15 +35,14 @@ const browser = await chromium.launch({
 async function verifyRendering(name: string, viewport: ViewportSize) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   page.setDefaultTimeout(20_000);
   try {
-    await page.addInitScript((text) => {
-      localStorage.setItem("graph-editor-graph", text);
-    }, raw);
-    await page.goto(process.env.BASE_URL ?? "http://127.0.0.1:3314/en");
-    await page.locator('[data-canvas-ready="true"]').waitFor();
+    await openStoredGraph(
+      page,
+      process.env.BASE_URL ?? "http://127.0.0.1:3314/en",
+      raw,
+    );
     await page.getByRole("button", { name: "Export", exact: true }).click();
     await page
       .getByRole("combobox", { name: "Export format" })

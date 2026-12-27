@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { chromium, type ViewportSize } from "playwright";
+import {
+  collectPageErrors,
+  starterPanel,
+  waitForCanvas,
+} from "../fixtures/browser-editor";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
@@ -51,14 +56,10 @@ async function verifyPreview(viewport: ViewportSize, lifecycle: boolean) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
-  const panel = page.locator('[data-editor-panel="starter"]');
-  const input = panel.locator('textarea[name="graph-input"]');
-  const format = panel.getByRole("combobox", { name: "Format", exact: true });
-  const preview = panel.locator('[aria-label="Preview"]');
+  const { panel, input, format, preview } = starterPanel(page);
   const waitNodes = (count: number) =>
     page.waitForFunction(
       (expected) =>
@@ -69,7 +70,7 @@ async function verifyPreview(viewport: ViewportSize, lifecycle: boolean) {
     );
   try {
     await page.goto(base);
-    await page.locator('[data-canvas-ready="true"]').waitFor();
+    await waitForCanvas(page);
     await button("Load a graph").click();
     await input.waitFor();
     await format.selectOption("json");

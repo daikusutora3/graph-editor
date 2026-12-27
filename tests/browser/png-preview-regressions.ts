@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Core } from "cytoscape";
-import { chromium, type Page, type ViewportSize } from "playwright";
+import { chromium, type ViewportSize } from "playwright";
+import {
+  canvasHandle,
+  collectPageErrors,
+  openStoredGraph,
+} from "../fixtures/browser-editor";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 
@@ -24,33 +29,10 @@ const graph = {
   })),
 };
 
-async function changeZoom(page: Page, zoom: number) {
-  await page.evaluate((value) => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as HTMLDivElement & { _cyreg: { cy: Core } };
-    // eslint-disable-next-line no-underscore-dangle
-    container._cyreg.cy.zoom(value);
-  }, zoom);
-}
-
-async function changePan(page: Page) {
-  await page.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as HTMLDivElement & { _cyreg: { cy: Core } };
-    // eslint-disable-next-line no-underscore-dangle
-    const cy = container._cyreg.cy;
-    const pan = cy.pan();
-    cy.pan({ x: pan.x + 80, y: pan.y + 40 });
-  });
-}
-
 async function verify(viewport: ViewportSize) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   const panel = page.locator('[data-editor-panel="png"]');
   const image = panel.getByRole("img", { name: "Preview of the PNG export" });
   const count = () =>
@@ -85,6 +67,12 @@ async function verify(viewport: ViewportSize) {
         value.toString(16).padStart(2, "0"),
       ).join("");
     });
+  async function savedPngHash() {
+    const downloaded = page.waitForEvent("download");
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    const file = await (await downloaded).path();
+    return createHash("sha256").update(readFileSync(file!)).digest("hex");
+  }
   try {
     await page.addInitScript(() => {
       const matchMedia = window.matchMedia.bind(window);
@@ -111,17 +99,41 @@ async function verify(viewport: ViewportSize) {
         },
       });
     });
-    await page.addInitScript((raw) => {
-      localStorage.setItem("graph-editor-graph", raw);
-    }, JSON.stringify(graph));
-    await page.goto(base);
-    await page.locator('[data-canvas-ready="true"]').waitFor();
-    await page.evaluate(() => {
-      const container = [...document.querySelectorAll("div")].find(
-        (element) => "_cyreg" in element,
-      ) as HTMLDivElement & { _cyreg: { cy: Core } };
-      // eslint-disable-next-line no-underscore-dangle
-      const cy = container._cyreg.cy;
+    await openStoredGraph(page, base, JSON.stringify(graph));
+    const canvas = await canvasHandle(page);
+    async function changeZoom(zoom: number) {
+      await canvas.evaluate(({ cy }, value) => {
+        cy.zoom(value);
+      }, zoom);
+    }
+
+    async function changePan() {
+      await canvas.evaluate(({ cy }) => {
+        const pan = cy.pan();
+        cy.pan({ x: pan.x + 80, y: pan.y + 40 });
+      });
+    }
+
+    async function expectZoomRefresh(zoom: number, message?: string) {
+      const url = await image.getAttribute("src");
+      const exportsBefore = await count();
+      const hash = await imageHash();
+      await changeZoom(zoom);
+      await waitFresh(url);
+      assert.equal(await count(), exportsBefore + 1);
+      assert.notEqual(await imageHash(), hash, message);
+    }
+
+    async function expectPanReuse(message: string) {
+      const url = await image.getAttribute("src");
+      const exportsBefore = await count();
+      await changePan();
+      await page.waitForTimeout(350);
+      assert.equal(await count(), exportsBefore, message);
+      assert.equal(await image.getAttribute("src"), url);
+    }
+
+    await canvas.evaluate(({ cy }) => {
       const png = cy.png.bind(cy);
       const createUrl = URL.createObjectURL.bind(URL);
       const blobs = new Map<string, Blob>();
@@ -146,12 +158,12 @@ async function verify(viewport: ViewportSize) {
     const fullHash = await imageHash();
     assert.equal(await count(), 1, "opening full PNG creates one preview");
     for (const zoom of [0.2, 0.5, 1, 1.5]) {
-      await changeZoom(page, zoom);
+      await changeZoom(zoom);
       await page.waitForTimeout(350);
       assert.equal(await count(), 1, "full PNG does not depend on zoom");
       assert.equal(await image.getAttribute("src"), fullUrl);
     }
-    await changePan(page);
+    await changePan();
     await page.waitForTimeout(350);
     assert.equal(await count(), 1, "full PNG does not depend on pan");
     assert.equal(await image.getAttribute("src"), fullUrl);
@@ -168,19 +180,12 @@ async function verify(viewport: ViewportSize) {
       assert.equal(await count(), 1);
       assert.equal(await image.getAttribute("src"), fullUrl);
     }
-    const downloadPromise = page.waitForEvent("download");
-    await panel.getByRole("button", { name: "Save", exact: true }).click();
-    const download = await downloadPromise;
-    const downloaded = readFileSync((await download.path())!);
-    assert.equal(
-      createHash("sha256").update(downloaded).digest("hex"),
-      fullHash,
-    );
+    assert.equal(await savedPngHash(), fullHash);
     assert.equal(await count(), 2, "saving still exports the current graph");
 
     await panel.getByRole("button", { name: "Close", exact: true }).click();
     await panel.waitFor({ state: "detached" });
-    await changeZoom(page, 0.2);
+    await changeZoom(0.2);
     await page.getByRole("button", { name: "PNG image", exact: true }).click();
     await image.waitFor();
     await page.waitForTimeout(350);
@@ -197,7 +202,7 @@ async function verify(viewport: ViewportSize) {
     const width = await image.evaluate(
       (element) => (element as HTMLImageElement).naturalWidth,
     );
-    await changeZoom(page, 0.4);
+    await changeZoom(0.4);
     await waitFresh(previous);
     assert.equal(await count(), previousCount + 1);
     assert.ok(
@@ -206,45 +211,22 @@ async function verify(viewport: ViewportSize) {
       )) > width,
       "natural PNG follows current zoom",
     );
-    previous = await image.getAttribute("src");
-    previousCount = await count();
-    const naturalHash = await imageHash();
-    await changeZoom(page, 0.404);
-    await waitFresh(previous);
-    assert.equal(await count(), previousCount + 1);
-    assert.notEqual(
-      await imageHash(),
-      naturalHash,
+    await expectZoomRefresh(
+      0.404,
       "natural PNG follows zoom changes within the same rounded percentage",
     );
-    const naturalDownloadPromise = page.waitForEvent("download");
-    await panel.getByRole("button", { name: "Save", exact: true }).click();
-    const naturalDownload = await naturalDownloadPromise;
     assert.equal(
-      createHash("sha256")
-        .update(readFileSync((await naturalDownload.path())!))
-        .digest("hex"),
+      await savedPngHash(),
       await imageHash(),
       "natural PNG preview matches the saved PNG after fractional zoom",
     );
-    previous = await image.getAttribute("src");
-    previousCount = await count();
-    await changePan(page);
-    await page.waitForTimeout(350);
-    assert.equal(await count(), previousCount, "natural PNG ignores pan");
-    assert.equal(await image.getAttribute("src"), previous);
+    await expectPanReuse("natural PNG ignores pan");
     previous = await image.getAttribute("src");
     await panel
       .getByRole("radio", { name: "Image size: Fixed canvas" })
       .click();
     await waitFresh(previous);
-    previous = await image.getAttribute("src");
-    previousCount = await count();
-    const fixedHash = await imageHash();
-    await changeZoom(page, 0.6);
-    await waitFresh(previous);
-    assert.equal(await count(), previousCount + 1);
-    assert.notEqual(await imageHash(), fixedHash);
+    await expectZoomRefresh(0.6);
     assert.deepEqual(
       await image.evaluate((element) => ({
         width: (element as HTMLImageElement).naturalWidth,
@@ -252,62 +234,32 @@ async function verify(viewport: ViewportSize) {
       })),
       { width: 1920, height: 1080 },
     );
-    previous = await image.getAttribute("src");
-    previousCount = await count();
-    const beforeFractionalFixedHash = await imageHash();
-    await changeZoom(page, 0.604);
-    await waitFresh(previous);
-    assert.equal(await count(), previousCount + 1);
-    assert.notEqual(
-      await imageHash(),
-      beforeFractionalFixedHash,
+    await expectZoomRefresh(
+      0.604,
       "fixed canvas follows zoom changes within the same rounded percentage",
     );
-    previous = await image.getAttribute("src");
-    previousCount = await count();
-    await changePan(page);
-    await page.waitForTimeout(350);
-    assert.equal(await count(), previousCount, "fixed canvas ignores pan");
-    assert.equal(await image.getAttribute("src"), previous);
+    await expectPanReuse("fixed canvas ignores pan");
 
     previous = await image.getAttribute("src");
     await panel.getByRole("radio", { name: "Scope: Viewport" }).click();
     await waitFresh(previous);
-    previous = await image.getAttribute("src");
-    previousCount = await count();
-    const viewportHash = await imageHash();
-    await changeZoom(page, 0.3);
-    await waitFresh(previous);
-    assert.equal(await count(), previousCount + 1);
-    assert.notEqual(await imageHash(), viewportHash);
+    await expectZoomRefresh(0.3);
 
-    previous = await image.getAttribute("src");
-    previousCount = await count();
-    const beforeFractionalViewportHash = await imageHash();
-    await changeZoom(page, 0.304);
-    await waitFresh(previous);
-    assert.equal(await count(), previousCount + 1);
-    assert.notEqual(
-      await imageHash(),
-      beforeFractionalViewportHash,
+    await expectZoomRefresh(
+      0.304,
       "viewport PNG follows zoom changes within the same rounded percentage",
     );
 
     previous = await image.getAttribute("src");
     previousCount = await count();
     const beforePanHash = await imageHash();
-    await changePan(page);
+    await changePan();
     await waitFresh(previous);
     assert.equal(await count(), previousCount + 1);
     const pannedHash = await imageHash();
     assert.notEqual(pannedHash, beforePanHash, "viewport PNG follows pan");
-    const viewportDownloadPromise = page.waitForEvent("download");
-    await panel.getByRole("button", { name: "Save", exact: true }).click();
-    const viewportDownload = await viewportDownloadPromise;
     assert.equal(
-      createHash("sha256")
-        .update(readFileSync((await viewportDownload.path())!))
-        .digest("hex"),
+      await savedPngHash(),
       pannedHash,
       "the viewport preview matches the saved PNG after panning",
     );
@@ -352,18 +304,13 @@ async function verify(viewport: ViewportSize) {
     assert.equal(await page.evaluate(() => devicePixelRatio), 2);
     assert.equal(await count(), previousCount, "fixed-size full ignores DPR");
     assert.equal(await image.getAttribute("src"), previous);
-    const fullDprDownloadPromise = page.waitForEvent("download");
-    await panel.getByRole("button", { name: "Save", exact: true }).click();
-    const fullDprDownload = await fullDprDownloadPromise;
     assert.equal(
-      createHash("sha256")
-        .update(readFileSync((await fullDprDownload.path())!))
-        .digest("hex"),
+      await savedPngHash(),
       beforeDisplayScaleFullHash,
       "full PNG remains identical at a different display density",
     );
     await changeDisplayScale(1);
-    await changeZoom(page, 0.25);
+    await changeZoom(0.25);
     await page.waitForTimeout(350);
 
     for (const name of [
@@ -382,13 +329,8 @@ async function verify(viewport: ViewportSize) {
       assert.equal(await count(), previousCount + 1);
       const afterDprHash = await imageHash();
       assert.notEqual(afterDprHash, beforeDprHash, `${name} follows DPR`);
-      const dprDownloadPromise = page.waitForEvent("download");
-      await panel.getByRole("button", { name: "Save", exact: true }).click();
-      const dprDownload = await dprDownloadPromise;
       assert.equal(
-        createHash("sha256")
-          .update(readFileSync((await dprDownload.path())!))
-          .digest("hex"),
+        await savedPngHash(),
         afterDprHash,
         `${name} preview matches the saved PNG at a different display density`,
       );

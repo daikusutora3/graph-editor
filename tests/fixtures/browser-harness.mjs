@@ -1,6 +1,7 @@
 import { build } from "bun";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { collectPageErrors } from "./browser-editor.ts";
 
 // The isolated harnesses run a single self-contained script on a blank page.
 export async function runBrowserHarness(entry, run, options = {}) {
@@ -19,8 +20,7 @@ export async function runBrowserHarness(entry, run, options = {}) {
   });
   try {
     const page = await browser.newPage();
-    const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    const errors = collectPageErrors(page);
     await page.addScriptTag({ content: await bundle.text() });
     const report = await run(page);
     if (errors.length) throw new Error(errors.join("\n"));

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, firefox, webkit, type Page } from "playwright";
+import { collectPageErrors, waitForCanvas } from "../fixtures/browser-editor";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
 import type { Locale } from "@/lib/locale";
 
@@ -53,11 +54,11 @@ try {
         viewport: { width, height: 900 },
       });
       const page = await context.newPage();
-      page.on("pageerror", (error) => errors.push(error.message));
+      collectPageErrors(page, errors);
       await page.goto(
         locale === "ja" ? base : `${base}/${locale.toLowerCase()}`,
       );
-      await page.locator('[data-canvas-ready="true"]').waitFor();
+      await waitForCanvas(page);
       await fits(page, '[data-editor-chrome-control="true"]', 900);
       const load = page.getByRole("button", {
         name: m.chrome.openStarter,

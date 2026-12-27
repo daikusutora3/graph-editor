@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import {
+  canvasHandle,
+  collectPageErrors,
+  openStoredGraph,
+} from "../../fixtures/browser-editor.ts";
 import { printReport } from "../report.ts";
 import { gridCycleGraph } from "../../fixtures/cycle-graphs.ts";
 
@@ -134,14 +139,12 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 1000 },
     });
-    const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.addInitScript(
-      (raw) => localStorage.setItem("graph-editor-graph", raw),
+    const errors = collectPageErrors(page);
+    await openStoredGraph(
+      page,
+      process.env.BASE_URL ?? "http://127.0.0.1:3335/en",
       JSON.stringify(fixture),
     );
-    await page.goto(process.env.BASE_URL ?? "http://127.0.0.1:3335/en");
-    await page.locator('[data-canvas-ready="true"]').waitFor();
     await settleMode(page, "select");
     await page.waitForTimeout(500);
     const initialCounts = await page.evaluate(() => ({
@@ -166,37 +169,31 @@ try {
     for (const key of ["e", "v", "e", "v", "e", "v"])
       await page.keyboard.press(key);
     await settleMode(page, "select");
+    const readFocus = () =>
+      page.evaluate(() => ({
+        label: document.activeElement?.getAttribute("aria-label"),
+        connected: document.activeElement?.isConnected,
+        ring: getComputedStyle(document.activeElement).boxShadow,
+      }));
     await page.locator(".ge-select-node-hitbox").first().focus();
     await page.keyboard.press("Tab");
-    const selectFocus = await page.evaluate(() => ({
-      label: document.activeElement?.getAttribute("aria-label"),
-      connected: document.activeElement?.isConnected,
-      ring: getComputedStyle(document.activeElement).boxShadow,
-    }));
+    const selectFocus = await readFocus();
     assert.equal(selectFocus.label, "Select node 1");
     assert.ok(selectFocus.connected && selectFocus.ring.includes("3px"));
     await page.keyboard.press("e");
     await settleMode(page, "edge");
     await page.locator('[data-edge-node-hitbox="true"]').first().focus();
     await page.keyboard.press("Tab");
-    const edgeFocus = await page.evaluate(() => ({
-      label: document.activeElement?.getAttribute("aria-label"),
-      connected: document.activeElement?.isConnected,
-      ring: getComputedStyle(document.activeElement).boxShadow,
-    }));
+    const edgeFocus = await readFocus();
     assert.ok(edgeFocus.connected && edgeFocus.ring.includes("3px"));
     await page.keyboard.press("v");
     await settleMode(page, "select");
-    const finalCounts = await page.evaluate(() => {
+    const canvas = await canvasHandle(page);
+    const finalCounts = await canvas.evaluate(({ cy }) => {
       const firstEdgeButton = document.querySelector(".ge-select-edge-hitbox");
-      const container = [...document.querySelectorAll("div")].find(
-        (element) => "_cyreg" in element,
-      );
       return {
-        // eslint-disable-next-line no-underscore-dangle
-        nodes: container._cyreg.cy.nodes().length,
-        // eslint-disable-next-line no-underscore-dangle
-        edges: container._cyreg.cy.edges().length,
+        nodes: cy.nodes().length,
+        edges: cy.edges().length,
         nodeButtons: document.querySelectorAll(".ge-select-node-hitbox").length,
         edgeButtons: document.querySelectorAll(".ge-select-edge-hitbox").length,
         paths:

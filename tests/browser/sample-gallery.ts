@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Page } from "playwright";
+import { collectPageErrors } from "../fixtures/browser-editor";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3310";
@@ -14,7 +15,7 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 page.setDefaultTimeout(10_000);
-page.on("pageerror", (error) => errors.push(error.message));
+collectPageErrors(page, errors);
 const card = (kind: string) => page.locator(`[data-sample-kind="${kind}"]`);
 const search = page.getByRole("searchbox");
 const stats = (kind: string) => card(kind).locator("[data-sample-stats]");
@@ -419,7 +420,7 @@ try {
         });
         const mobilePage: Page = await mobile.newPage();
         mobilePage.setDefaultTimeout(10_000);
-        mobilePage.on("pageerror", (error) => errors.push(error.message));
+        collectPageErrors(mobilePage, errors);
         await mobilePage.addInitScript(
           (value) => localStorage.setItem("graph-editor-theme", value),
           theme,

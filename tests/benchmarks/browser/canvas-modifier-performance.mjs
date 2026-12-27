@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import {
+  canvasHandle,
+  collectPageErrors,
+  openStoredGraph,
+} from "../../fixtures/browser-editor.ts";
 
 import { gridCycleGraph } from "../../fixtures/cycle-graphs.ts";
 import { printReport } from "../report.ts";
@@ -16,20 +21,14 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 1000 },
     });
-    const errors = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.addInitScript(
-      (raw) => localStorage.setItem("graph-editor-graph", raw),
+    const errors = collectPageErrors(page);
+    await openStoredGraph(
+      page,
+      process.env.BASE_URL ?? "http://127.0.0.1:3123/en",
       JSON.stringify(fixture),
     );
-    await page.goto(process.env.BASE_URL ?? "http://127.0.0.1:3123/en");
-    await page.locator('[data-canvas-ready="true"]').waitFor();
-    await page.evaluate(() => {
-      const container = [...document.querySelectorAll("div")].find(
-        (element) => "_cyreg" in element,
-      );
-      // eslint-disable-next-line no-underscore-dangle
-      const cy = container._cyreg.cy;
+    const canvas = await canvasHandle(page);
+    await canvas.evaluate(({ cy }) => {
       cy.zoom(1);
       cy.pan({ x: 200, y: 250 });
     });

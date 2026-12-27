@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { collectPageErrors } from "../fixtures/browser-editor.ts";
 import { waitForWebMcpTools } from "./webmcp-tools.mjs";
 
 // An isolated headless browser and the authorized local editor preview only.
@@ -9,12 +10,16 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage();
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   await page.goto("http://127.0.0.1:3323/en");
   await page.waitForFunction(() => !!document.modelContext);
   await waitForWebMcpTools(page);
   const call = (name, input) => page.webmcp.callTool(name, input);
+  const readGraph = async () => {
+    const result = await call("get_graph", {});
+    assert.equal(result.ok, true);
+    return JSON.parse(result.graph);
+  };
   const before = await call("get_graph", {});
   assert.equal(before.ok, true);
   const emptyHistory = await call("get_graph_summary", {});
@@ -78,7 +83,7 @@ try {
     expectedRevision: selectedB.revision,
   });
   assert.equal(layoutB.ok, true);
-  const graphLayoutB = JSON.parse((await call("get_graph", {})).graph);
+  const graphLayoutB = await readGraph();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Select node Start" }).click();
   const selectedA = await call("get_graph_summary", {});
@@ -88,10 +93,7 @@ try {
     expectedRevision: selectedA.revision,
   });
   assert.equal(layoutA.ok, true);
-  assert.deepEqual(
-    JSON.parse((await call("get_graph", {})).graph),
-    graphLayoutB,
-  );
+  assert.deepEqual(await readGraph(), graphLayoutB);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   const afterTreeUndo = await call("get_graph", {});
   const added = await call("add_edge", {
@@ -171,19 +173,23 @@ try {
   assert.equal(beforeUndo.nodes.length, 3);
   assert.equal(beforeUndo.edges.length, 2);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  const withoutNode = JSON.parse((await call("get_graph", {})).graph);
+  const withoutNode = await readGraph();
   assert.equal(withoutNode.nodes.length, 2);
   assert.deepEqual(withoutNode.edges, beforeUndo.edges);
 
   const beforeEdgeEdit = await call("get_graph", {});
   const weightedBeforeEdit = JSON.parse(beforeEdgeEdit.graph);
+  const undoToWeightedGraph = async () => {
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    assert.deepEqual(await readGraph(), weightedBeforeEdit);
+  };
   const edgeId = weightedBeforeEdit.edges[0].id;
   const edgeUpdate = await call("update_graph_elements", {
     edges: [{ edge: { id: edgeId }, weight: 12, label: "cost", color: "blue" }],
     expectedRevision: beforeEdgeEdit.revision,
   });
   assert.equal(edgeUpdate.ok, true);
-  const editedGraph = JSON.parse((await call("get_graph", {})).graph);
+  const editedGraph = await readGraph();
   assert.equal(editedGraph.edges[0].weight, "12");
   assert.equal(editedGraph.edges[0].label, "cost");
   assert.equal(editedGraph.edges[0].color, "blue");
@@ -194,11 +200,7 @@ try {
     expectedRevision: beforeEdgeEdit.revision,
   });
   assert.equal(staleEdgeUpdate.code, "stale-revision");
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  assert.deepEqual(
-    JSON.parse((await call("get_graph", {})).graph),
-    weightedBeforeEdit,
-  );
+  await undoToWeightedGraph();
 
   // User-initiated edits use the same history as WebMCP edits.
   const beforeUserEdit = await call("get_graph", {});
@@ -214,17 +216,14 @@ try {
     expectedRevision: beforeUserEdit.revision,
   });
   assert.equal(staleHistory.code, "stale-revision");
-  const userGraph = JSON.parse((await call("get_graph", {})).graph);
+  const userGraph = await readGraph();
   assert.equal(userGraph.nodes.length, weightedBeforeEdit.nodes.length + 1);
   const toolUndo = await call("edit_history", {
     action: "undo",
     expectedRevision: userEditSummary.revision,
   });
   assert.equal(toolUndo.ok, true);
-  assert.deepEqual(
-    JSON.parse((await call("get_graph", {})).graph),
-    weightedBeforeEdit,
-  );
+  assert.deepEqual(await readGraph(), weightedBeforeEdit);
   const undoneSummary = await call("get_graph_summary", {});
   assert.equal(undoneSummary.history.canRedo, true);
   assert.equal(undoneSummary.history.redoLabel, "Add node");
@@ -233,7 +232,7 @@ try {
     expectedRevision: undoneSummary.revision,
   });
   assert.equal(toolRedo.ok, true);
-  assert.deepEqual(JSON.parse((await call("get_graph", {})).graph), userGraph);
+  assert.deepEqual(await readGraph(), userGraph);
   const noRedo = await call("edit_history", {
     action: "redo",
     expectedRevision: toolRedo.revision,
@@ -251,7 +250,7 @@ try {
     expectedRevision: beforeSettings.revision,
   });
   assert.equal(settings.ok, true);
-  const settingsGraph = JSON.parse((await call("get_graph", {})).graph);
+  const settingsGraph = await readGraph();
   assert.equal(settingsGraph.settings.weighted, false);
   assert.deepEqual(settingsGraph.edges, weightedBeforeEdit.edges);
   const unweightedEdit = await call("update_graph_elements", {
@@ -270,14 +269,10 @@ try {
   assert.equal(deleted.ok, true);
   assert.equal(deleted.deletedNodes, 1);
   assert.equal(deleted.deletedEdges, 2);
-  const afterDelete = JSON.parse((await call("get_graph", {})).graph);
+  const afterDelete = await readGraph();
   assert.equal(afterDelete.nodes.length, 1);
   assert.equal(afterDelete.edges.length, 0);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  assert.deepEqual(
-    JSON.parse((await call("get_graph", {})).graph),
-    weightedBeforeEdit,
-  );
+  await undoToWeightedGraph();
   const beforeBatch = await call("get_graph_summary", {});
   const batch = await call("update_graph_elements", {
     nodes: [
@@ -292,15 +287,11 @@ try {
   assert.equal(batch.edgeCount, 1);
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("button", { name: "Select node Start" }).waitFor();
-  const batchGraph = JSON.parse((await call("get_graph", {})).graph);
+  const batchGraph = await readGraph();
   assert.equal(batchGraph.nodes[0].color, "red");
   assert.equal(batchGraph.nodes[1].color, "blue");
   assert.equal(batchGraph.edges[0].weight, "8");
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  assert.deepEqual(
-    JSON.parse((await call("get_graph", {})).graph),
-    weightedBeforeEdit,
-  );
+  await undoToWeightedGraph();
   const incident = await call("get_incident_edges", {
     node: { label: "1" },
     direction: "out",
@@ -318,11 +309,7 @@ try {
   assert.equal(addedGraph.edgeCount, 1);
   assert(["pending", "saved"].includes(addedGraph.storage.status));
   await page.getByRole("button", { name: "Select node 3" }).waitFor();
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  assert.deepEqual(
-    JSON.parse((await call("get_graph", {})).graph),
-    weightedBeforeEdit,
-  );
+  await undoToWeightedGraph();
   const beforeMove = await call("get_graph_summary", {});
   const move = await call("update_graph_elements", {
     nodes: [
@@ -332,14 +319,10 @@ try {
     expectedRevision: beforeMove.revision,
   });
   assert.equal(move.ok, true);
-  const moved = JSON.parse((await call("get_graph", {})).graph);
+  const moved = await readGraph();
   assert.equal(moved.nodes[0].x, 10);
   assert.equal(moved.nodes[1].y, 220);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  assert.deepEqual(
-    JSON.parse((await call("get_graph", {})).graph),
-    weightedBeforeEdit,
-  );
+  await undoToWeightedGraph();
   const beforeReverse = await call("get_graph_summary", {});
   const reversed = await call("reverse_edges", {
     allEdges: true,
@@ -347,11 +330,7 @@ try {
   });
   assert.equal(reversed.ok, true);
   assert.equal(reversed.reversedEdges, 2);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  assert.deepEqual(
-    JSON.parse((await call("get_graph", {})).graph),
-    weightedBeforeEdit,
-  );
+  await undoToWeightedGraph();
   assert.deepEqual(errors, []);
   console.log(
     `Native WebMCP verification passed (Chromium ${browser.version()})`,

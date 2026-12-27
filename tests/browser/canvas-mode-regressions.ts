@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import type { Core } from "cytoscape";
 import { chromium } from "playwright";
+import {
+  canvasHandle,
+  collectPageErrors,
+  openStoredGraph,
+} from "../fixtures/browser-editor";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 
@@ -21,8 +26,7 @@ const browser = await chromium.launch();
 try {
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 1000 } });
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
+    const errors = collectPageErrors(page);
     const graph = {
       ...createEmptyGraphModel({ autoEdgeRouting: false }),
       nodes: [
@@ -31,17 +35,14 @@ try {
       ],
       edges: [{ id: "e", source: "a", target: "b" }],
     };
-    await page.addInitScript((raw) => {
-      localStorage.setItem("graph-editor-graph", raw);
-    }, JSON.stringify(graph));
-    await page.goto(process.env.BASE_URL ?? "http://127.0.0.1:3335/en");
-    await page.locator('[data-canvas-ready="true"]').waitFor();
-    await page.evaluate(() => {
-      const container = [...document.querySelectorAll("div")].find(
-        (element) => "_cyreg" in element,
-      ) as HTMLDivElement & { _cyreg: { cy: Core } };
-      // eslint-disable-next-line no-underscore-dangle
-      window.modeTestCy = container._cyreg.cy;
+    await openStoredGraph(
+      page,
+      process.env.BASE_URL ?? "http://127.0.0.1:3335/en",
+      JSON.stringify(graph),
+    );
+    const canvas = await canvasHandle(page);
+    await canvas.evaluate(({ cy }) => {
+      window.modeTestCy = cy;
       window.modeTestNode = document.querySelector<HTMLButtonElement>(
         'button[aria-label="Select node A"]',
       )!;
@@ -190,9 +191,14 @@ try {
       "setting and clearing a draft only changes the actual source node",
     );
 
-    const beforeMove = await page.evaluate(() => ({
-      ...window.modeTestCy.getElementById("a").position(),
-    }));
+    const nodePosition = () =>
+      canvas.evaluate(({ cy }) => ({ ...cy.getElementById("a").position() }));
+    const beforeMove = await nodePosition();
+    const waitForOriginalPosition = () =>
+      page.waitForFunction((position) => {
+        const current = window.modeTestCy.getElementById("a").position();
+        return current.x === position.x && current.y === position.y;
+      }, beforeMove);
     const nodeBounds = await page
       .getByRole("button", { name: "Select node A", exact: true })
       .boundingBox();
@@ -204,28 +210,15 @@ try {
     await page.mouse.move(nodePoint.x, nodePoint.y);
     await page.mouse.down();
     await page.mouse.move(nodePoint.x + 40, nodePoint.y + 40, { steps: 4 });
-    assert.notDeepEqual(
-      await page.evaluate(() => ({
-        ...window.modeTestCy.getElementById("a").position(),
-      })),
-      beforeMove,
-    );
+    assert.notDeepEqual(await nodePosition(), beforeMove);
     await page.keyboard.press("e");
-    await page.waitForFunction((position) => {
-      const current = window.modeTestCy.getElementById("a").position();
-      return current.x === position.x && current.y === position.y;
-    }, beforeMove);
+    await waitForOriginalPosition();
     await page.mouse.up();
     await page.keyboard.press("v");
     await page
       .getByRole("button", { name: "Select node A", exact: true })
       .waitFor();
-    assert.deepEqual(
-      await page.evaluate(() => ({
-        ...window.modeTestCy.getElementById("a").position(),
-      })),
-      beforeMove,
-    );
+    assert.deepEqual(await nodePosition(), beforeMove);
 
     const edgeBounds = await page
       .locator(".ge-select-edge-hitbox")
@@ -235,23 +228,20 @@ try {
       x: edgeBounds.x + edgeBounds.width / 2,
       y: edgeBounds.y + edgeBounds.height / 2,
     };
-    const originalBow = await page.evaluate(() =>
-      window.modeTestCy.getElementById("e").data("bow"),
-    );
+    const edgeBow = () =>
+      canvas.evaluate(({ cy }) => cy.getElementById("e").data("bow"));
+    const originalBow = await edgeBow();
+    const waitForOriginalBow = () =>
+      page.waitForFunction(
+        (bow) => window.modeTestCy.getElementById("e").data("bow") === bow,
+        originalBow,
+      );
     await page.mouse.move(edgePoint.x, edgePoint.y);
     await page.mouse.down();
     await page.mouse.move(edgePoint.x + 10, edgePoint.y + 70, { steps: 4 });
-    assert.notEqual(
-      await page.evaluate(() =>
-        window.modeTestCy.getElementById("e").data("bow"),
-      ),
-      originalBow,
-    );
+    assert.notEqual(await edgeBow(), originalBow);
     await page.keyboard.press("e");
-    await page.waitForFunction(
-      (bow) => window.modeTestCy.getElementById("e").data("bow") === bow,
-      originalBow,
-    );
+    await waitForOriginalBow();
     await page.mouse.up();
     await page.keyboard.press("v");
     await page.locator(".ge-select-edge-hitbox").click();
@@ -295,9 +285,7 @@ try {
       await page.mouse.move(point.x, point.y);
       await page.mouse.down();
       await page.mouse.move(point.x + 25, point.y + 30, { steps: 3 });
-      const preview = await page.evaluate(() => ({
-        ...window.modeTestCy.getElementById("a").position(),
-      }));
+      const preview = await nodePosition();
       await page.keyboard.down(modifier);
       await page.waitForFunction(() =>
         document.querySelector(".ge-select-node-hitbox")?.closest("[inert]"),
@@ -311,10 +299,7 @@ try {
         return current.x === position.x && current.y === position.y;
       }, preview);
       await page.getByRole("button", { name: "Undo", exact: true }).click();
-      await page.waitForFunction((position) => {
-        const current = window.modeTestCy.getElementById("a").position();
-        return current.x === position.x && current.y === position.y;
-      }, beforeMove);
+      await waitForOriginalPosition();
       await page.waitForTimeout(150);
 
       const stroke = await page.evaluate(() => {
@@ -330,9 +315,7 @@ try {
       await page.mouse.move(stroke.x, stroke.y);
       await page.mouse.down();
       await page.mouse.move(stroke.x + 10, stroke.y + 50, { steps: 3 });
-      const previewBow = await page.evaluate(() =>
-        window.modeTestCy.getElementById("e").data("bow"),
-      );
+      const previewBow = await edgeBow();
       assert.notEqual(previewBow, originalBow);
       await page.keyboard.down(modifier);
       await page.waitForFunction(() =>
@@ -348,10 +331,7 @@ try {
         previewBow,
       );
       await page.getByRole("button", { name: "Undo", exact: true }).click();
-      await page.waitForFunction(
-        (bow) => window.modeTestCy.getElementById("e").data("bow") === bow,
-        originalBow,
-      );
+      await waitForOriginalBow();
       await page.waitForTimeout(150);
       await page.locator(".ge-select-edge-hitbox").click();
       await page.locator(".ge-select-edge-hitbox").click();

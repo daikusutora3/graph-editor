@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import type { Core } from "cytoscape";
 import { chromium } from "playwright";
+import {
+  canvasHandle,
+  collectPageErrors,
+  openStoredGraph,
+  waitForCanvas,
+} from "../fixtures/browser-editor";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import { gridCycleGraph } from "../fixtures/cycle-graphs";
@@ -16,13 +22,13 @@ declare global {
   }
 }
 
+const base = process.env.BASE_URL ?? "http://127.0.0.1:3123/en";
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   const fixture = {
     ...createEmptyGraphModel(),
     nodes: [
@@ -31,28 +37,15 @@ try {
     ],
     edges: [{ id: "e", source: "a", target: "b" }],
   };
-  await page.addInitScript((raw) => {
-    localStorage.setItem("graph-editor-graph", raw);
-  }, JSON.stringify(fixture));
-  await page.goto(process.env.BASE_URL ?? "http://127.0.0.1:3123/en");
-  await page.locator('[data-canvas-ready="true"]').waitFor();
+  await openStoredGraph(page, base, JSON.stringify(fixture));
 
-  await page.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as HTMLDivElement & { _cyreg: { cy: Core } };
-    // eslint-disable-next-line no-underscore-dangle
-    const cy = container._cyreg.cy;
+  const canvas = await canvasHandle(page);
+  await canvas.evaluate(({ cy }) => {
     cy.zoom(1);
     cy.pan({ x: -2000, y: 300 });
   });
   await page.waitForTimeout(250);
-  const target = await page.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as HTMLDivElement & { _cyreg: { cy: Core } };
-    // eslint-disable-next-line no-underscore-dangle
-    const cy = container._cyreg.cy;
+  const target = await canvas.evaluate(({ cy, container }) => {
     cy.pan({ x: 400, y: 300 });
     const rect = container.getBoundingClientRect();
     return { x: rect.left + 475, y: rect.top + 300 };
@@ -103,20 +96,11 @@ try {
     await page.setViewportSize({ width, height: 1000 });
     await page.waitForTimeout(250);
     for (const zoom of [0.04, 0.35, 1.5]) {
-      await page.evaluate((nextZoom) => {
-        const container = [...document.querySelectorAll("div")].find(
-          (element) => "_cyreg" in element,
-        ) as HTMLDivElement & { _cyreg: { cy: Core } };
-        // eslint-disable-next-line no-underscore-dangle
-        container._cyreg.cy.zoom(nextZoom);
+      await canvas.evaluate(({ cy }, nextZoom) => {
+        cy.zoom(nextZoom);
       }, zoom);
       await page.waitForTimeout(100);
-      const geometry = await page.evaluate(() => {
-        const container = [...document.querySelectorAll("div")].find(
-          (element) => "_cyreg" in element,
-        ) as HTMLDivElement & { _cyreg: { cy: Core } };
-        // eslint-disable-next-line no-underscore-dangle
-        const cy = container._cyreg.cy;
+      const geometry = await canvas.evaluate(({ cy, container }) => {
         const offset = container.getBoundingClientRect();
         const node = cy.getElementById("a");
         const position = node.renderedPosition();
@@ -159,12 +143,7 @@ try {
   }
   /* eslint-enable no-await-in-loop */
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as HTMLDivElement & { _cyreg: { cy: Core } };
-    // eslint-disable-next-line no-underscore-dangle
-    const cy = container._cyreg.cy;
+  await canvas.evaluate(({ cy }) => {
     cy.zoom(1);
     cy.pan({ x: 400, y: 300 });
   });
@@ -201,12 +180,7 @@ try {
       "2 1\n0 1 1",
   );
   await page.keyboard.press("Escape");
-  await page.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as HTMLDivElement & { _cyreg: { cy: Core } };
-    // eslint-disable-next-line no-underscore-dangle
-    const cy = container._cyreg.cy;
+  await canvas.evaluate(({ cy }) => {
     const png = cy.png.bind(cy);
     let count = 0;
     cy.png = ((options: Parameters<Core["png"]>[0]) => {
@@ -283,8 +257,7 @@ try {
   await rangePage.addInitScript({
     content: `const edgeControlPathInBoxReference = ${edgeControlPathInBoxReference.toString()}; window.frozenRangePreview = ${readRangeSelectionPreviewReference.toString()};`,
   });
-  const rangeErrors: string[] = [];
-  rangePage.on("pageerror", (error) => rangeErrors.push(error.message));
+  const rangeErrors = collectPageErrors(rangePage);
   const rangeGraph = {
     ...createEmptyGraphModel({ allowSelfLoops: true }),
     nodes: [
@@ -305,17 +278,9 @@ try {
       { id: "remote", source: "c", target: "d" },
     ],
   };
-  await rangePage.addInitScript((raw) => {
-    localStorage.setItem("graph-editor-graph", raw);
-  }, serializeGraphModel(rangeGraph));
-  await rangePage.goto(process.env.BASE_URL ?? "http://127.0.0.1:3123/en");
-  await rangePage.locator('[data-canvas-ready="true"]').waitFor();
-  const rangeRect = await rangePage.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as HTMLDivElement & { _cyreg: { cy: Core } };
-    // eslint-disable-next-line no-underscore-dangle
-    const cy = container._cyreg.cy;
+  await openStoredGraph(rangePage, base, serializeGraphModel(rangeGraph));
+  const rangeCanvas = await canvasHandle(rangePage);
+  const rangeRect = await rangeCanvas.evaluate(({ cy, container }) => {
     if (cy.nodes().length !== 4 || cy.edges().length !== 4)
       throw new Error(
         "Range selection fixture must load all four nodes and edges",
@@ -338,12 +303,7 @@ try {
       steps: 6,
     });
     await rangePage.waitForTimeout(100);
-    const rangePreview = await rangePage.evaluate((activeFilter) => {
-      const container = [...document.querySelectorAll("div")].find(
-        (element) => "_cyreg" in element,
-      ) as HTMLDivElement & { _cyreg: { cy: Core } };
-      // eslint-disable-next-line no-underscore-dangle
-      const cy = container._cyreg.cy;
+    const rangePreview = await rangeCanvas.evaluate(({ cy }, activeFilter) => {
       const box = { x1: 330, y1: 200, x2: 800, y2: 650 };
       const original = window.frozenRangePreview(cy, box, activeFilter);
       const inside = (point: { x: number; y: number }) =>
@@ -447,12 +407,7 @@ try {
     if (keys[1]) await rangePage.keyboard.up(keys[1]);
     await rangePage.keyboard.up(keys[0]);
     await rangePage.waitForTimeout(50);
-    const committed = await rangePage.evaluate(() => {
-      const container = [...document.querySelectorAll("div")].find(
-        (element) => "_cyreg" in element,
-      ) as HTMLDivElement & { _cyreg: { cy: Core } };
-      // eslint-disable-next-line no-underscore-dangle
-      const cy = container._cyreg.cy;
+    const committed = await rangeCanvas.evaluate(({ cy }) => {
       return {
         nodes: cy
           .nodes(":selected")
@@ -476,12 +431,8 @@ try {
       `${filter} range release completes native edge selection and filtering`,
     );
     assert.equal(
-      await rangePage.evaluate(() => {
-        const container = [...document.querySelectorAll("div")].find(
-          (element) => "_cyreg" in element,
-        ) as HTMLDivElement & { _cyreg: { cy: Core } };
-        // eslint-disable-next-line no-underscore-dangle
-        return container._cyreg.cy.elements(".range-preview").length;
+      await rangeCanvas.evaluate(({ cy }) => {
+        return cy.elements(".range-preview").length;
       }),
       0,
       "range preview clears on pointer release",
@@ -499,26 +450,21 @@ try {
   const largePage = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
-  const largeErrors: string[] = [];
-  largePage.on("pageerror", (error) => largeErrors.push(error.message));
+  const largeErrors = collectPageErrors(largePage);
   const largeGraph = gridCycleGraph(1000, 5000);
   await largePage.addInitScript((raw) => {
     if (localStorage.getItem("graph-editor-graph") === null) {
       localStorage.setItem("graph-editor-graph", raw);
     }
   }, JSON.stringify(largeGraph));
-  await largePage.goto(process.env.BASE_URL ?? "http://127.0.0.1:3123/en");
-  await largePage.locator('[data-canvas-ready="true"]').waitFor();
+  await largePage.goto(base);
+  await waitForCanvas(largePage);
   assert.equal(
     await largePage.locator('button[aria-label^="Select node "]').count(),
     1000,
   );
-  await largePage.evaluate(() => {
-    const container = [...document.querySelectorAll("div")].find(
-      (element) => "_cyreg" in element,
-    ) as HTMLDivElement & { _cyreg: { cy: Core } };
-    // eslint-disable-next-line no-underscore-dangle
-    const cy = container._cyreg.cy;
+  const largeCanvas = await canvasHandle(largePage);
+  await largeCanvas.evaluate(({ cy }) => {
     cy.zoom(1);
     cy.pan({ x: 200, y: 250 });
   });
@@ -610,14 +556,11 @@ try {
     movedX,
   );
   await largePage.reload();
-  await largePage.locator('[data-canvas-ready="true"]').waitFor();
+  await waitForCanvas(largePage);
+  const restoredCanvas = await canvasHandle(largePage);
   assert.equal(
-    await largePage.evaluate(() => {
-      const container = [...document.querySelectorAll("div")].find(
-        (element) => "_cyreg" in element,
-      ) as HTMLDivElement & { _cyreg: { cy: Core } };
-      // eslint-disable-next-line no-underscore-dangle
-      return container._cyreg.cy.getElementById("n0").position().x;
+    await restoredCanvas.evaluate(({ cy }) => {
+      return cy.getElementById("n0").position().x;
     }),
     movedX,
     "the saved move is rendered after reopening",
