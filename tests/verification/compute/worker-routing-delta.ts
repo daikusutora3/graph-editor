@@ -3,7 +3,6 @@ import {
   computeOverlapsInWorker,
   computeRoutingInWorker,
 } from "@/features/graph-editor/compute/worker-client";
-import type { ComputeRequest } from "@/features/graph-editor/compute/worker-protocol";
 import type { EdgeRoutes } from "@/features/graph-editor/core/layout/edge-routing";
 import {
   restoreRoutingDelta,
@@ -11,10 +10,7 @@ import {
 } from "@/features/graph-editor/compute/routing-result";
 import { routeMeta } from "@/tests/fixtures/route-examples";
 import { model } from "@/tests/fixtures/worker-model";
-import {
-  runWorkerCases,
-  type FakeWorker,
-} from "@/tests/fixtures/worker-client-harness";
+import { runWorkerCases } from "@/tests/fixtures/worker-client-harness";
 
 await runWorkerCases(
   import.meta.url,
@@ -47,15 +43,13 @@ await runWorkerCases(
         signal,
         interaction,
       );
-    const requestFor = (transport: FakeWorker) =>
-      transport.messages.at(-1)! as Extract<ComputeRequest, { id: number }>;
     if (scenario !== "routing-delta") {
       const malformed =
         scenario === "routing-delta-error"
           ? submit(firstBaseline)
           : computeLayoutInWorker(model, "force");
       const active = workers[0]!;
-      const malformedRequest = requestFor(active);
+      const malformedRequest = active.request();
       const other = computeOverlapsInWorker(model);
       active.emit({
         id: malformedRequest.id,
@@ -87,9 +81,9 @@ await runWorkerCases(
 
     const first = submit(firstBaseline);
     const active = workers[0]!;
-    const firstRequest = requestFor(active);
+    const firstRequest = active.request();
     const second = submit(secondBaseline);
-    const secondRequest = requestFor(active);
+    const secondRequest = active.request();
     firstBaseline.clear();
     firstBaseline.set("ab", routeMeta(999));
     secondBaseline.set("bc", routeMeta(999));
@@ -124,11 +118,11 @@ await runWorkerCases(
 
     const controller = new AbortController();
     const cancelled = submit(firstSnapshot, controller.signal);
-    const cancelledRequest = requestFor(active);
+    const cancelledRequest = active.request();
     controller.abort();
     performance.clearMarks();
     const replacement = submit(secondSnapshot);
-    const replacementRequest = requestFor(active);
+    const replacementRequest = active.request();
     active.emit({
       id: cancelledRequest.id,
       routingDelta: new Map([["missing", null]]),

@@ -7,6 +7,10 @@ import type {
 } from "@/features/graph-editor/compute/worker-protocol";
 import type { RustKernelCalls } from "@/features/graph-editor/compute/rust-kernel";
 import type { RoutingDelta } from "@/features/graph-editor/compute/routing-result";
+import { computeOverlapsInWorker } from "@/features/graph-editor/compute/worker-client";
+import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
+import { model } from "./worker-model";
+import { stubProperties } from "./stub-properties";
 import { createVerification } from "@/tests/verification/assertions";
 
 // Each scenario changes global browser objects and the client singleton.
@@ -23,7 +27,12 @@ export async function runWorkerCases<Case extends string>(
   if (childCase) {
     const scenario = scenarios.find((name) => name === childCase);
     if (!scenario) throw new Error(`Unknown Worker scenario: ${childCase}`);
-    await verify({ scenario, ...installWorker(scenario, expect) });
+    const host = installWorker(expect, scenario);
+    try {
+      await verify({ scenario, ...host });
+    } finally {
+      host.restore();
+    }
   } else {
     for (const scenario of scenarios) {
       const result = spawnSync("bun", [fileURLToPath(url), scenario], {
@@ -39,17 +48,12 @@ export async function runWorkerCases<Case extends string>(
   finish();
 }
 
-export type FakeWorker = ReturnType<typeof installWorker>["workers"][number];
-
-function installWorker(
-  scenario: string,
+export function installWorker(
   expect: ReturnType<typeof createVerification>["expect"],
+  scenario?: string,
 ) {
   const clock = { now: 0 };
-  Object.defineProperty(performance, "now", {
-    configurable: true,
-    value: () => clock.now,
-  });
+  const restoreClock = stubProperties(performance, { now: () => clock.now });
   const events = new EventTarget();
   const pagehideListeners = new Set<EventListenerOrEventListenerObject>();
   const fakeWindow = {
@@ -72,21 +76,8 @@ function installWorker(
     setTimeout,
     clearTimeout,
   };
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: fakeWindow,
-  });
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: Object.assign(new EventTarget(), {
-      documentElement: {},
-      createElement: () => ({ getContext: () => null }),
-    }),
-  });
-  Object.defineProperty(globalThis, "getComputedStyle", {
-    configurable: true,
-    value: () => ({ getPropertyValue: () => "" }),
-  });
+  const faults = { construction: false, send: false };
+  const stats = { maxLive: 0 };
   const workers: FakeWorker[] = [];
   class FakeWorker {
     name: string | undefined;
@@ -96,7 +87,10 @@ function installWorker(
     onmessageerror: (() => void) | null = null;
     terminated = false;
     throwOnCancel = false;
+    throwOnTerminate = false;
     constructor(url: URL, options: WorkerOptions) {
+      if (faults.construction)
+        throw new Error("temporary construction failure");
       if (scenario === "constructor")
         throw new DOMException("worker construction denied", "SecurityError");
       expect(
@@ -105,9 +99,14 @@ function installWorker(
         "client creates the bundled module Worker",
       );
       workers.push(this);
+      stats.maxLive = Math.max(
+        stats.maxLive,
+        workers.filter((worker) => !worker.terminated).length,
+      );
       this.name = options.name;
     }
     postMessage(request: ComputeRequest) {
+      if (faults.send) throw new Error("temporary send failure");
       if (scenario === "send-error")
         throw new DOMException("message not cloneable", "DataCloneError");
       if (
@@ -119,6 +118,13 @@ function installWorker(
     }
     terminate() {
       this.terminated = true;
+      if (this.throwOnTerminate) throw new Error("host disposal failure");
+    }
+    request(index = -1) {
+      const request = this.messages.at(index);
+      if (!request || !("id" in request))
+        throw new Error("Missing submitted job");
+      return request;
     }
     emit(
       response:
@@ -136,10 +142,46 @@ function installWorker(
       } as MessageEvent<ComputeResponse>);
     }
   }
-  Object.defineProperty(globalThis, "Worker", {
-    configurable: true,
-    value: FakeWorker,
+  const restoreGlobals = stubProperties(globalThis, {
+    window: fakeWindow,
+    document: Object.assign(new EventTarget(), {
+      documentElement: {},
+      createElement: () => ({ getContext: () => null }),
+    }),
+    getComputedStyle: () => ({ getPropertyValue: () => "" }),
+    Worker: FakeWorker,
   });
-
-  return { events, pagehideListeners, workers, clock, expect };
+  function heavyWorker() {
+    const active = workers.findLast(
+      (worker) => worker.name === "graph-compute-heavy" && !worker.terminated,
+    );
+    if (!active) throw new Error("Missing active heavy Worker");
+    return active;
+  }
+  async function expectOverlapRecovery(workerCount: number, message: string) {
+    const pending = computeOverlapsInWorker(model);
+    const replacement = heavyWorker();
+    replacement.emit({
+      id: replacement.request().id,
+      result: resolveNodeOverlaps(model),
+    });
+    expect((await pending) !== null && workers.length === workerCount, message);
+    return replacement;
+  }
+  function restore() {
+    restoreGlobals();
+    restoreClock();
+  }
+  return {
+    events,
+    pagehideListeners,
+    workers,
+    clock,
+    expect,
+    faults,
+    stats,
+    expectOverlapRecovery,
+    heavyWorker,
+    restore,
+  };
 }

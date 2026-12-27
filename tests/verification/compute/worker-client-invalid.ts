@@ -3,7 +3,6 @@ import {
   computeOverlapsInWorker,
   computeRoutingInWorker,
 } from "@/features/graph-editor/compute/worker-client";
-import type { ComputeRequest } from "@/features/graph-editor/compute/worker-protocol";
 import { createManualLayoutCommand } from "@/features/graph-editor/layouts/manual-layouts";
 import { routeMeta } from "@/tests/fixtures/route-examples";
 import { bounded } from "@/tests/fixtures/real-compute-workers";
@@ -109,10 +108,7 @@ await runWorkerCases(
               );
       const other = computeOverlapsInWorker(model);
       const active = workers[0]!;
-      const request = active.messages[0]! as Extract<
-        ComputeRequest,
-        { id: number }
-      >;
+      const request = active.request(0);
       active.emitRaw({
         id: request.id,
         ...("delta" in invalid
@@ -155,10 +151,7 @@ await runWorkerCases(
     );
     const second = computeOverlapsInWorker(model);
     const active = workers[0]!;
-    const request = active.messages[0]! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const request = active.request(0);
     const malformed =
       scenario === "response-null"
         ? null

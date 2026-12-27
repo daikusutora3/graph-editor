@@ -4,7 +4,6 @@ import {
   computeOverlapsInWorker,
   computeRoutingInWorker,
 } from "@/features/graph-editor/compute/worker-client";
-import type { ComputeRequest } from "@/features/graph-editor/compute/worker-protocol";
 import { uninstallStorageFlushListeners } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { createMoveNodesCommand } from "@/features/graph-editor/core/graph/graph-intents";
@@ -23,22 +22,25 @@ import {
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 import { model } from "@/tests/fixtures/worker-model";
-import {
-  runWorkerCases,
-  type FakeWorker,
-} from "@/tests/fixtures/worker-client-harness";
+import { runWorkerCases } from "@/tests/fixtures/worker-client-harness";
 
 await runWorkerCases(
   import.meta.url,
   ["normal", "response-error", "event-error", "event-message-error"],
-  async ({ scenario, expect, workers, events, pagehideListeners, clock }) => {
+  async ({
+    scenario,
+    expect,
+    workers,
+    heavyWorker,
+    events,
+    pagehideListeners,
+    clock,
+    expectOverlapRecovery,
+  }) => {
     const first = computeLayoutInWorker(model, "force");
     const second = computeOverlapsInWorker(model);
     const active = workers[0]!;
-    const firstRequest = active.messages[0]! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const firstRequest = active.request(0);
     if (
       scenario === "response-error" ||
       scenario === "event-error" ||
@@ -69,28 +71,15 @@ await runWorkerCases(
           "permanent ABI failures are not retried after the cooldown",
         );
       } else {
-        const retry = computeOverlapsInWorker(model);
-        const replacement = workers.at(-1)!;
-        const request = replacement.messages.at(-1)! as Extract<
-          ComputeRequest,
-          { id: number }
-        >;
-        replacement.emit({
-          id: request.id,
-          result: resolveNodeOverlaps(model),
-        });
-        expect(
-          (await retry) !== null && workers.length === 2,
+        await expectOverlapRecovery(
+          2,
           "Worker event errors recover after the cooldown",
         );
         events.dispatchEvent(new Event("pagehide"));
       }
       return;
     }
-    const secondRequest = active.messages[1]! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const secondRequest = active.request(1);
     const expectedOverlap = resolveNodeOverlaps(model);
     active.emit({ id: secondRequest.id, result: expectedOverlap });
     active.emit({
@@ -119,10 +108,7 @@ await runWorkerCases(
     );
     const jsOnly = computeLayoutInWorker(model, "line");
     const interactive = workers.at(-1)!;
-    const jsOnlyRequest = interactive.messages.at(-1)! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const jsOnlyRequest = interactive.request();
     interactive.emit({
       id: jsOnlyRequest.id,
       result: createManualLayoutCommand(model, "line"),
@@ -156,10 +142,7 @@ await runWorkerCases(
       undefined,
       controller.signal,
     );
-    const cancelledRequest = active.messages.at(-1)! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const cancelledRequest = active.request();
     controller.abort();
     expect(
       (await cancelled) === null && active.terminated,
@@ -188,10 +171,7 @@ await runWorkerCases(
       undefined,
       { previousNodes: [model.nodes[0]!], movedNodeIds: new Set(["a"]) },
     );
-    const routedRequest = interactive.messages.at(-1)! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const routedRequest = interactive.request();
     active.emit({
       id: cancelledRequest.id,
       result: createManualLayoutCommand(model, "force"),
@@ -224,18 +204,9 @@ await runWorkerCases(
       computeRoutingInWorker(empty, {}),
     ];
     const emptyHeavy = workers.at(-1)!;
-    const emptyGridRequest = interactive.messages.at(-2)! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
-    const emptyOverlapRequest = emptyHeavy.messages.at(-1)! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
-    const emptyRoutingRequest = interactive.messages.at(-1)! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const emptyGridRequest = interactive.request(-2);
+    const emptyOverlapRequest = emptyHeavy.request();
+    const emptyRoutingRequest = interactive.request();
     interactive.emit({
       id: emptyGridRequest.id,
       result: createManualLayoutCommand(empty, "grid"),
@@ -254,7 +225,7 @@ await runWorkerCases(
       "result validation accepts empty position maps and routing Maps for an empty graph",
     );
 
-    await verifyEditor(emptyHeavy);
+    await verifyEditor();
     const hidden = computeLayoutInWorker(model, "force");
     events.dispatchEvent(new Event("pagehide"));
     expect(
@@ -265,10 +236,7 @@ await runWorkerCases(
     const beforeResume = workers.length;
     const resumed = computeOverlapsInWorker(model);
     const replacement = workers.at(-1)!;
-    const replacementRequest = replacement.messages.at(-1)! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const replacementRequest = replacement.request();
 
     active.emit({
       id: replacementRequest.id,
@@ -288,10 +256,7 @@ await runWorkerCases(
       "returning to the page can recreate a usable Worker",
     );
     const afterStaleEvent = computeOverlapsInWorker(model);
-    const afterStaleRequest = replacement.messages.at(-1)! as Extract<
-      ComputeRequest,
-      { id: number }
-    >;
+    const afterStaleRequest = replacement.request();
     replacement.emit({ id: afterStaleRequest.id, result: expectedOverlap });
     expect(
       JSON.stringify(await afterStaleEvent) ===
@@ -304,7 +269,7 @@ await runWorkerCases(
     );
     events.dispatchEvent(new Event("pagehide"));
 
-    async function verifyEditor(transport: FakeWorker) {
+    async function verifyEditor() {
       const store = createStore();
       const input = {
         ...model,
@@ -319,7 +284,7 @@ await runWorkerCases(
         store.get(layoutPendingAtom) && request.job.kind === "layout",
         "editor displays pending state while the Worker computes force layout",
       );
-      transport.emit({
+      request.worker.emit({
         id: request.id,
         result: createManualLayoutCommand(request.job.model, "force"),
       });
@@ -341,7 +306,7 @@ await runWorkerCases(
       const spread = store.set(applyManualLayoutAtom, "spread");
       const overlapRequest = latestJob();
       const overlap = resolveNodeOverlaps(overlapRequest.job.model);
-      transport.emit({ id: overlapRequest.id, result: overlap });
+      overlapRequest.worker.emit({ id: overlapRequest.id, result: overlap });
       const spreadResult = await spread;
       expect(
         spreadResult.status === "applied" &&
@@ -354,7 +319,7 @@ await runWorkerCases(
       store.set(syncExternalGraphAtom, store.get(graphAtom));
       const unchanged = store.get(graphAtom);
       const history = store.get(historyAtom);
-      transport.emit({
+      staleRequest.worker.emit({
         id: staleRequest.id,
         result: createMoveNodesCommand("stale", { a: { x: 999, y: 999 } }),
       });
@@ -378,7 +343,7 @@ await runWorkerCases(
         (await older).status === "rejected" && store.get(layoutPendingAtom),
         "older cancellation cannot clear newer pending state",
       );
-      transport.emit({
+      newerRequest.worker.emit({
         id: newerRequest.id,
         result: createManualLayoutCommand(newerRequest.job.model, "force"),
       });
@@ -390,14 +355,8 @@ await runWorkerCases(
       store.set(syncExternalGraphAtom, input);
       uninstallStorageFlushListeners();
       function latestJob() {
-        transport = workers.findLast(
-          (candidate) =>
-            !candidate.terminated && candidate.name === "graph-compute-heavy",
-        )!;
-        return transport.messages.at(-1)! as Extract<
-          ComputeRequest,
-          { id: number }
-        >;
+        const worker = heavyWorker();
+        return { worker, ...worker.request() };
       }
     }
   },

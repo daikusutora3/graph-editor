@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/require-post-message-target-origin -- Dedicated Workers have no targetOrigin. */
 /* eslint-disable no-await-in-loop -- Each invalid-input case verifies that no host state was allocated. */
 import {
   computeLayoutInWorker,
@@ -6,11 +5,8 @@ import {
   computeRoutingInWorker,
 } from "@/features/graph-editor/compute/worker-client";
 import { hasComputeJobCoordinates } from "@/features/graph-editor/compute/worker-input";
-import type {
-  ComputeRequest,
-  ComputeResponse,
-  ComputeValue,
-} from "@/features/graph-editor/compute/worker-protocol";
+import { installWorker } from "@/tests/fixtures/worker-client-harness";
+import { stubProperties } from "@/tests/fixtures/stub-properties";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { GRAPH_MAX_ABS_COORDINATE } from "@/features/graph-editor/core/graph/graph-coordinates";
 import { createVerification } from "../assertions";
@@ -20,84 +16,26 @@ const model = {
   ...createEmptyGraphModel(),
   nodes: [{ id: "a", label: "A", order: 0, x: 0, y: 0 }],
 };
-let now = 0;
-Object.defineProperty(performance, "now", {
-  configurable: true,
-  value: () => now,
-});
-const events = new EventTarget();
-const listeners = new Set<EventListenerOrEventListenerObject>();
-globalThis.window = {
-  addEventListener(type: string, listener: EventListenerOrEventListenerObject) {
-    if (type === "pagehide") listeners.add(listener);
-    events.addEventListener(type, listener);
-  },
-  removeEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject,
-  ) {
-    if (type === "pagehide") listeners.delete(listener);
-    events.removeEventListener(type, listener);
-  },
-} as unknown as Window & typeof globalThis;
+const {
+  clock,
+  events,
+  pagehideListeners: listeners,
+  workers,
+  heavyWorker,
+  stats,
+  faults,
+  restore,
+} = installWorker(expect);
 const timers = new Map<number, () => void>();
 let timerId = 0;
-const nativeSetTimeout = globalThis.setTimeout;
-const nativeClearTimeout = globalThis.clearTimeout;
-Object.defineProperty(globalThis, "setTimeout", {
-  configurable: true,
-  value: (callback: () => void) => {
+const restoreTimers = stubProperties(globalThis, {
+  setTimeout(callback: () => void) {
     const id = ++timerId;
     timers.set(id, callback);
     return id;
   },
+  clearTimeout: (id: number) => timers.delete(id),
 });
-Object.defineProperty(globalThis, "clearTimeout", {
-  configurable: true,
-  value: (id: number) => timers.delete(id),
-});
-const workers: FakeWorker[] = [];
-let constructorFailure = false;
-let sendFailure = false;
-let maxLive = 0;
-class FakeWorker {
-  name: string | undefined;
-  messages: ComputeRequest[] = [];
-  onmessage: ((event: MessageEvent<ComputeResponse>) => void) | null = null;
-  onerror: (() => void) | null = null;
-  onmessageerror: (() => void) | null = null;
-  terminated = false;
-  throwOnTerminate = false;
-  constructor(_url: URL, options: WorkerOptions) {
-    if (constructorFailure) throw new Error("temporary construction failure");
-    this.name = options.name;
-    workers.push(this);
-    maxLive = Math.max(
-      maxLive,
-      workers.filter((worker) => !worker.terminated).length,
-    );
-  }
-  postMessage(request: ComputeRequest) {
-    if (sendFailure) throw new Error("temporary send failure");
-    this.messages.push(structuredClone(request));
-  }
-  terminate() {
-    this.terminated = true;
-    if (this.throwOnTerminate) throw new Error("host disposal failure");
-  }
-  reply(id: number, result: ComputeValue) {
-    this.onmessage?.({
-      data: structuredClone({ id, result, kernels: {} }),
-    } as MessageEvent<ComputeResponse>);
-  }
-  request(index = this.messages.length - 1) {
-    const request = this.messages[index];
-    if (!request || !("id" in request))
-      throw new Error("Missing submitted job");
-    return request;
-  }
-}
-globalThis.Worker = FakeWorker as unknown as typeof Worker;
 
 function trackedAbort() {
   const controller = new AbortController();
@@ -141,11 +79,6 @@ const overlap = {
 };
 function dispose() {
   events.dispatchEvent(new Event("pagehide"));
-}
-function heavy() {
-  return workers.findLast(
-    (worker) => worker.name === "graph-compute-heavy" && !worker.terminated,
-  )!;
 }
 function interactive() {
   return workers.findLast(
@@ -230,7 +163,7 @@ try {
   });
   const retained = computeOverlapsInWorker(retainedModel, b.controller.signal);
   const routing = computeRoutingInWorker(model, {});
-  const original = heavy();
+  const original = heavyWorker();
   const light = interactive();
   const retainedId = original.request().id;
   const originalTimers = new Set(timers.keys());
@@ -255,7 +188,7 @@ try {
     (await first) === null && original.terminated && a.attached.size === 0,
     "aborting an in-flight heavy job releases its owner and listeners immediately",
   );
-  const replacement = heavy();
+  const replacement = heavyWorker();
   expect(
     replacement !== original &&
       replacement.request().id === retainedId &&
@@ -266,20 +199,20 @@ try {
       b.attached.size === 1,
     "parallel heavy jobs replay with their original input snapshot, IDs, deadlines and abort listener",
   );
-  original.reply(retainedId, overlap);
+  original.emit({ id: retainedId, result: overlap });
   original.onerror?.();
   original.onmessageerror?.();
-  light.reply(retainedId, overlap);
+  light.emit({ id: retainedId, result: overlap });
   expect(
     !replacement.terminated && timers.size === 2,
     "late old-owner replies/errors and cross-lane replies cannot settle or fail replacement work",
   );
-  light.reply(light.request().id, new Map());
+  light.emit({ id: light.request().id, result: new Map() });
   expect(
     (await routing) instanceof Map && !replacement.terminated,
     "interactive completion does not wait for replayed heavy work",
   );
-  replacement.reply(retainedId, overlap);
+  replacement.emit({ id: retainedId, result: overlap });
   expect(
     JSON.stringify(await retained) === JSON.stringify(overlap) &&
       b.attached.size === 0 &&
@@ -288,7 +221,7 @@ try {
   );
   const beforeWarm = workers.length;
   const warm = computeLayoutInWorker(model, "force");
-  replacement.reply(replacement.request().id, layout);
+  replacement.emit({ id: replacement.request().id, result: layout });
   expect(
     JSON.stringify(await warm) === JSON.stringify(layout) &&
       workers.length === beforeWarm,
@@ -302,13 +235,11 @@ try {
   const concurrentId = replacement.request().id;
   const concurrentRouting = computeRoutingInWorker(model, {});
   const concurrentRoutingId = light.request().id;
-  replacement.onmessage?.({
-    data: {
-      id: badId,
-      error: "Unsupported result coordinates",
-      failure: "input",
-    },
-  } as MessageEvent<ComputeResponse>);
+  replacement.emit({
+    id: badId,
+    error: "Unsupported result coordinates",
+    failure: "input",
+  });
   expect(
     (await badInput) === null &&
       inputAbort.attached.size === 0 &&
@@ -317,8 +248,8 @@ try {
       !light.terminated,
     "input-dependent failure completes only its job and cleans its timer/listener without stopping healthy lanes",
   );
-  replacement.reply(concurrentId, layout);
-  light.reply(concurrentRoutingId, new Map());
+  replacement.emit({ id: concurrentId, result: layout });
+  light.emit({ id: concurrentRoutingId, result: new Map() });
   expect(
     (await concurrentLayout) !== null &&
       (await concurrentRouting) instanceof Map &&
@@ -327,20 +258,18 @@ try {
   );
   for (let attempt = 0; attempt < 3; attempt++) {
     const unsupported = computeOverlapsInWorker(model);
-    replacement.onmessage?.({
-      data: {
-        id: replacement.request().id,
-        error: "Unsupported graph coordinates",
-        failure: "input",
-      },
-    } as MessageEvent<ComputeResponse>);
+    replacement.emit({
+      id: replacement.request().id,
+      error: "Unsupported graph coordinates",
+      failure: "input",
+    });
     expect(
       (await unsupported) === null && workers.length === beforeWarm,
       "repeated unsupported input does not consume the retry budget or allocate replacement Workers",
     );
   }
   const afterInputFailure = computeOverlapsInWorker(model);
-  replacement.reply(replacement.request().id, overlap);
+  replacement.emit({ id: replacement.request().id, result: overlap });
   expect(
     (await afterInputFailure) !== null && workers.length === beforeWarm,
     "normal work immediately reuses the warm owner after input failure",
@@ -357,7 +286,7 @@ try {
   const fourth = computeOverlapsInWorker(model, d.controller.signal);
   c.controller.abort();
   expect((await third) === null, "an initializing heavy job can be cancelled");
-  const replayed = heavy();
+  const replayed = heavyWorker();
   d.controller.abort();
   expect(
     (await fourth) === null &&
@@ -382,10 +311,10 @@ try {
       lightAbort.attached.size === 0,
     "light abort preserves the warm lane and sends cooperative cancellation",
   );
-  light.reply(cancelledRoutingId, new Map());
+  light.emit({ id: cancelledRoutingId, result: new Map() });
   const newHeavy = computeLayoutInWorker(model, "force");
   const newLight = computeRoutingInWorker(model, {});
-  const disposingHeavy = heavy();
+  const disposingHeavy = heavyWorker();
   disposingHeavy.throwOnTerminate = true;
   dispose();
   expect(
@@ -397,7 +326,7 @@ try {
     "pagehide settles both lanes even when host termination throws",
   );
   expect(
-    maxLive === 2,
+    stats.maxLive === 2,
     "cancellation replacement never retains more than two Workers",
   );
 
@@ -414,9 +343,9 @@ try {
     failedReplayAbort.controller.signal,
   );
   const failedLight = computeRoutingInWorker(model, {});
-  constructorFailure = true;
+  faults.construction = true;
   failA.controller.abort();
-  constructorFailure = false;
+  faults.construction = false;
   expect(
     (await interrupted) === null &&
       (await failedReplay) === null &&
@@ -430,9 +359,10 @@ try {
     (await computeLayoutInWorker(model, "force")) === null,
     "transport failure retains the retry cooldown",
   );
-  now += 1000;
+  clock.now += 1000;
   const recovery = computeLayoutInWorker(model, "force");
-  heavy().reply(heavy().request().id, layout);
+  const recoveredWorker = heavyWorker();
+  recoveredWorker.emit({ id: recoveredWorker.request().id, result: layout });
   expect(
     (await recovery) !== null,
     "a cancellation replacement failure can recover without permanently disabling Workers",
@@ -459,7 +389,7 @@ try {
       workers.every((worker) => worker.terminated),
     "replay keeps the original timeout and expires the replacement safely",
   );
-  now += 1000;
+  clock.now += 1000;
   const finalA = trackedAbort();
   const finalCancelled = computeLayoutInWorker(
     model,
@@ -469,9 +399,9 @@ try {
   );
   const finalRetained = computeOverlapsInWorker(model);
   const finalLight = computeRoutingInWorker(model, {});
-  sendFailure = true;
+  faults.send = true;
   finalA.controller.abort();
-  sendFailure = false;
+  faults.send = false;
   expect(
     (await finalCancelled) === null &&
       (await finalRetained) === null &&
@@ -482,7 +412,7 @@ try {
   );
 } finally {
   dispose();
-  globalThis.setTimeout = nativeSetTimeout;
-  globalThis.clearTimeout = nativeClearTimeout;
+  restoreTimers();
+  restore();
 }
 finish();

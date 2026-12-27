@@ -2,7 +2,6 @@ import {
   computeLayoutInWorker,
   computeOverlapsInWorker,
 } from "@/features/graph-editor/compute/worker-client";
-import type { ComputeRequest } from "@/features/graph-editor/compute/worker-protocol";
 import { createManualLayoutCommand } from "@/features/graph-editor/layouts/manual-layouts";
 import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
 import { bounded } from "@/tests/fixtures/real-compute-workers";
@@ -23,7 +22,15 @@ await runWorkerCases(
     "diagnostic-clear-error",
     "cleanup-error",
   ],
-  async ({ scenario, expect, workers, events, pagehideListeners, clock }) => {
+  async ({
+    scenario,
+    expect,
+    workers,
+    events,
+    pagehideListeners,
+    clock,
+    expectOverlapRecovery,
+  }) => {
     if (scenario.startsWith("diagnostic-")) {
       const originalMark = performance.mark.bind(performance);
       const originalClear = performance.clearMarks.bind(performance);
@@ -38,14 +45,8 @@ await runWorkerCases(
       const first = computeLayoutInWorker(model, "force");
       const second = computeOverlapsInWorker(model);
       const active = workers[0]!;
-      const firstRequest = active.messages[0]! as Extract<
-        ComputeRequest,
-        { id: number }
-      >;
-      const secondRequest = active.messages[1]! as Extract<
-        ComputeRequest,
-        { id: number }
-      >;
+      const firstRequest = active.request(0);
+      const secondRequest = active.request(1);
       const command = createManualLayoutCommand(model, "force");
       try {
         active.emit({
@@ -84,18 +85,8 @@ await runWorkerCases(
         "a later transport fault still falls back",
       );
       clock.now = 1000;
-      const recovered = computeOverlapsInWorker(model);
-      const replacement = workers.at(-1)!;
-      const request = replacement.messages.at(-1)! as Extract<
-        ComputeRequest,
-        { id: number }
-      >;
-      replacement.emit({
-        id: request.id,
-        result: resolveNodeOverlaps(model),
-      });
-      expect(
-        (await recovered) !== null && workers.length === 2,
+      await expectOverlapRecovery(
+        2,
         "instrumentation faults do not disable recovery after an actual transport fault",
       );
       events.dispatchEvent(new Event("pagehide"));
@@ -170,15 +161,8 @@ await runWorkerCases(
         globalThis.setTimeout = originalSetTimeout;
       }
       clock.now = 1000;
-      const retried = computeOverlapsInWorker(model);
-      const replacement = workers.at(-1)!;
-      const request = replacement.messages.at(-1)! as Extract<
-        ComputeRequest,
-        { id: number }
-      >;
-      replacement.emit({ id: request.id, result: resolveNodeOverlaps(model) });
-      expect(
-        (await retried) !== null && workers.length === 2,
+      await expectOverlapRecovery(
+        2,
         "a timed-out Worker can recover after its cooldown",
       );
       events.dispatchEvent(new Event("pagehide"));
@@ -194,10 +178,7 @@ await runWorkerCases(
         const failed = computeLayoutInWorker(model, "force");
         const active = workers.at(-1)!;
         if (scenario !== "transient-send") {
-          const request = active.messages.at(-1)! as Extract<
-            ComputeRequest,
-            { id: number }
-          >;
+          const request = active.request();
           active.emit({
             id: request.id,
             error: "temporary download failure",
@@ -227,15 +208,8 @@ await runWorkerCases(
         );
         return;
       }
-      const retried = computeOverlapsInWorker(model);
-      const replacement = workers.at(-1)!;
-      const request = replacement.messages.at(-1)! as Extract<
-        ComputeRequest,
-        { id: number }
-      >;
-      replacement.emit({ id: request.id, result: resolveNodeOverlaps(model) });
-      expect(
-        (await retried) !== null && workers.length === 2,
+      const replacement = await expectOverlapRecovery(
+        2,
         "a later request restores a successful Worker after the cooldown",
       );
 
@@ -246,15 +220,8 @@ await runWorkerCases(
         "a later transport fault also settles work",
       );
       clock.now += 1000;
-      const recovered = computeOverlapsInWorker(model);
-      const third = workers.at(-1)!;
-      const thirdRequest = third.messages.at(-1)! as Extract<
-        ComputeRequest,
-        { id: number }
-      >;
-      third.emit({ id: thirdRequest.id, result: resolveNodeOverlaps(model) });
-      expect(
-        (await recovered) !== null && workers.length === 3,
+      await expectOverlapRecovery(
+        3,
         "successful recovery resets the cooldown and consecutive-failure count",
       );
       events.dispatchEvent(new Event("pagehide"));
