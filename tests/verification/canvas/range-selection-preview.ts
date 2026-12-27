@@ -10,6 +10,7 @@ import {
 import { seededRandom } from "@/tests/fixtures/random";
 import {
   edgeControlPathInBoxReference,
+  pannedViewports,
   readRangeSelectionPreviewReference,
 } from "@/tests/fixtures/range-selection-preview-reference";
 
@@ -160,11 +161,7 @@ for (const box of boxes)
       edgeControlPathInBoxReference(box, fakeEdge(example)),
       `${example.name} must preserve containment in ${JSON.stringify(box)}`,
     );
-for (const viewport of [
-  { zoom: 0.1, pan: { x: 100, y: -50 } },
-  { zoom: 1.5, pan: { x: -100, y: 50 } },
-  { zoom: 2, pan: { x: 0, y: 0 } },
-])
+for (const viewport of [...pannedViewports, { zoom: 2, pan: { x: 0, y: 0 } }])
   for (const box of boxes)
     for (const example of examples)
       assert.equal(

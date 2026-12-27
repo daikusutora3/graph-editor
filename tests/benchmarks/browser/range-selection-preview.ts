@@ -1,8 +1,3 @@
-import cytoscape from "cytoscape";
-
-import { createGraphCanvasStylesheet } from "@/features/graph-editor/adapters/cytoscape/cytoscape-styles";
-import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
-import { readCanvasPalette } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
 import {
   readRangeSelectionPreview,
   type RangeSelectionBox,
@@ -10,14 +5,14 @@ import {
 import { indexedEdge } from "../../fixtures/indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { gridNodes } from "../../fixtures/cycle-graphs";
-import { readRangeSelectionPreviewReference } from "../../fixtures/range-selection-preview-reference";
+import {
+  pannedViewports,
+  readRangeSelectionPreviewReference,
+} from "../../fixtures/range-selection-preview-reference";
+import { waitForCanvasPaint, withBenchmarkCanvas } from "./benchmark-canvas";
 import { median } from "../statistics";
 
 export async function runRangeSelectionPreviewBenchmark() {
-  const host = document.createElement("div");
-  host.style.width = "1200px";
-  host.style.height = "800px";
-  document.body.append(host);
   const graph = {
     ...createEmptyGraphModel({ allowMultiEdges: true, allowSelfLoops: true }),
     nodes: gridNodes(1000),
@@ -29,13 +24,7 @@ export async function runRangeSelectionPreviewBenchmark() {
       return edge;
     }),
   };
-  const cy = cytoscape({
-    container: host,
-    elements: graphModelToCytoscapeElements(graph),
-    style: createGraphCanvasStylesheet(readCanvasPalette()),
-    layout: { name: "preset", fit: false },
-  });
-  try {
+  return withBenchmarkCanvas(graph, async (cy) => {
     cy.edges().slice(1, 5).style({
       "curve-style": "segments",
       "segment-distances": "40",
@@ -45,21 +34,20 @@ export async function runRangeSelectionPreviewBenchmark() {
       small: { x1: 0, y1: 0, x2: 200, y2: 200 },
       enclosing: { x1: -1000, y1: -1000, x2: 5000, y2: 5000 },
     };
+    const filters = ["all", "nodes", "edges"] as const;
+    const signature = (result: ReturnType<typeof readRangeSelectionPreview>) =>
+      JSON.stringify([[...result.nodeIds], [...result.edgeIds]]);
     for (const viewport of [
-      { zoom: 0.1, pan: { x: 100, y: -50 } },
-      { zoom: 1.5, pan: { x: -100, y: 50 } },
+      ...pannedViewports,
       { zoom: 0.75, pan: { x: 200, y: 150 } },
     ]) {
       cy.zoom(viewport.zoom);
       cy.pan(viewport.pan);
       for (const box of Object.values(boxes))
-        for (const filter of ["all", "nodes", "edges"] as const) {
+        for (const filter of filters) {
           const before = readRangeSelectionPreviewReference(cy, box, filter);
           const after = readRangeSelectionPreview(cy, box, filter);
-          if (
-            JSON.stringify([[...before.nodeIds], [...before.edgeIds]]) !==
-            JSON.stringify([[...after.nodeIds], [...after.edgeIds]])
-          )
+          if (signature(before) !== signature(after))
             throw new Error(
               `Viewport ${JSON.stringify(viewport)} changed ${filter} preview ids`,
             );
@@ -67,17 +55,12 @@ export async function runRangeSelectionPreviewBenchmark() {
     }
     cy.zoom(1);
     cy.pan({ x: 0, y: 0 });
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
+    await waitForCanvasPaint();
     const metrics = [];
     for (const [name, box] of Object.entries(boxes)) {
-      for (const filter of ["all", "nodes", "edges"] as const) {
+      for (const filter of filters) {
         const before: number[] = [];
         const after: number[] = [];
-        const signature = (
-          result: ReturnType<typeof readRangeSelectionPreview>,
-        ) => JSON.stringify([[...result.nodeIds], [...result.edgeIds]]);
         const expected = signature(
           readRangeSelectionPreviewReference(cy, box, filter),
         );
@@ -165,10 +148,7 @@ export async function runRangeSelectionPreviewBenchmark() {
       viewportEquivalenceVerified: true,
       metrics,
     };
-  } finally {
-    cy.destroy();
-    host.remove();
-  }
+  });
 }
 
 Object.assign(globalThis, { runRangeSelectionPreviewBenchmark });

@@ -2,6 +2,11 @@ import type { Core, EdgeSingular } from "cytoscape";
 import type { RangeSelectionFilter } from "../../features/graph-editor/core/view/types";
 import type { RangeSelectionBox } from "../../features/graph-editor/canvas/range-selection-preview-geometry";
 
+export const pannedViewports = [
+  { zoom: 0.1, pan: { x: 100, y: -50 } },
+  { zoom: 1.5, pan: { x: -100, y: 50 } },
+] as const;
+
 export function readRangeSelectionPreviewReference(
   cy: Pick<Core, "nodes" | "edges">,
   box: RangeSelectionBox,

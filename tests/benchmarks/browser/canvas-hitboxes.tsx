@@ -1,7 +1,6 @@
 import { Profiler } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import cytoscape from "cytoscape";
 
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { SelectEdgeHitboxes } from "@/features/graph-editor/canvas/GraphCanvasEdgeHitboxes";
@@ -18,10 +17,8 @@ import {
   createEdgeLabelHitboxSnapshot,
   createNodeHitboxSnapshot,
 } from "@/features/graph-editor/adapters/cytoscape/hitbox-reconciliation";
-import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
-import { createGraphCanvasStylesheet } from "@/features/graph-editor/adapters/cytoscape/cytoscape-styles";
-import { readCanvasPalette } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
 import { gridCycleGraph } from "../../fixtures/cycle-graphs";
+import { waitForCanvasPaint, withBenchmarkCanvas } from "./benchmark-canvas";
 import { median } from "../statistics";
 
 export function runCanvasHitboxBenchmark(nodeCount = 1_000, edgeCount = 5_000) {
@@ -229,67 +226,55 @@ export async function runCanvasHitboxReadBenchmark(
   nodeCount = 1_000,
   edgeCount = 5_000,
 ) {
-  const host = document.createElement("div");
-  host.style.width = "1200px";
-  host.style.height = "800px";
-  document.body.append(host);
   const graph = gridCycleGraph(nodeCount, edgeCount);
-  const cy = cytoscape({
-    container: host,
-    elements: graphModelToCytoscapeElements(graph),
-    style: createGraphCanvasStylesheet(readCanvasPalette()),
-    layout: { name: "preset", fit: false },
-  });
-  await new Promise<void>((resolve) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-  );
-  const nodeSnapshot = createNodeHitboxSnapshot();
-  const edgeSnapshot = createEdgeLabelHitboxSnapshot();
-  let currentNodes = nodeSnapshot.reset(readNodeHitboxes(cy, graph));
-  let currentEdges = edgeSnapshot.reset(readEdgeLabelHitboxes(cy, graph));
-  const reads: number[] = [];
-  const reconciliations: number[] = [];
-  const preservedNodes: number[] = [];
-  const preservedEdges: number[] = [];
-  for (let index = 0; index < 25; index += 1) {
-    cy.getElementById("n0").position({ x: index % 2, y: 0 });
-    const start = performance.now();
-    const nextNodes = readNodeHitboxes(cy, graph);
-    const nextEdges = readEdgeLabelHitboxes(cy, graph);
-    const readTime = performance.now() - start;
-    const reconcileStart = performance.now();
-    const reconciledNodes = nodeSnapshot.reset(nextNodes);
-    const reconciledEdges = edgeSnapshot.reset(nextEdges);
-    const reconcileTime = performance.now() - reconcileStart;
-    if (index >= 5) {
-      reads.push(readTime);
-      reconciliations.push(reconcileTime);
-      preservedNodes.push(
-        reconciledNodes.filter(
-          (node, nodeIndex) => node === currentNodes[nodeIndex],
-        ).length,
-      );
-      preservedEdges.push(
-        reconciledEdges.filter(
-          (edge, edgeIndex) => edge === currentEdges[edgeIndex],
-        ).length,
-      );
+  return withBenchmarkCanvas(graph, async (cy) => {
+    await waitForCanvasPaint();
+    const nodeSnapshot = createNodeHitboxSnapshot();
+    const edgeSnapshot = createEdgeLabelHitboxSnapshot();
+    let currentNodes = nodeSnapshot.reset(readNodeHitboxes(cy, graph));
+    let currentEdges = edgeSnapshot.reset(readEdgeLabelHitboxes(cy, graph));
+    const reads: number[] = [];
+    const reconciliations: number[] = [];
+    const preservedNodes: number[] = [];
+    const preservedEdges: number[] = [];
+    for (let index = 0; index < 25; index += 1) {
+      cy.getElementById("n0").position({ x: index % 2, y: 0 });
+      const start = performance.now();
+      const nextNodes = readNodeHitboxes(cy, graph);
+      const nextEdges = readEdgeLabelHitboxes(cy, graph);
+      const readTime = performance.now() - start;
+      const reconcileStart = performance.now();
+      const reconciledNodes = nodeSnapshot.reset(nextNodes);
+      const reconciledEdges = edgeSnapshot.reset(nextEdges);
+      const reconcileTime = performance.now() - reconcileStart;
+      if (index >= 5) {
+        reads.push(readTime);
+        reconciliations.push(reconcileTime);
+        preservedNodes.push(
+          reconciledNodes.filter(
+            (node, nodeIndex) => node === currentNodes[nodeIndex],
+          ).length,
+        );
+        preservedEdges.push(
+          reconciledEdges.filter(
+            (edge, edgeIndex) => edge === currentEdges[edgeIndex],
+          ).length,
+        );
+      }
+      currentNodes = reconciledNodes;
+      currentEdges = reconciledEdges;
     }
-    currentNodes = reconciledNodes;
-    currentEdges = reconciledEdges;
-  }
-  cy.destroy();
-  host.remove();
-  return {
-    nodeCount,
-    edgeCount,
-    readMedianMs: median(reads),
-    readMaxMs: Math.max(...reads),
-    reconciliationMedianMs: median(reconciliations),
-    reconciliationMaxMs: Math.max(...reconciliations),
-    preservedNodeCount: Math.min(...preservedNodes),
-    preservedEdgeCount: Math.min(...preservedEdges),
-  };
+    return {
+      nodeCount,
+      edgeCount,
+      readMedianMs: median(reads),
+      readMaxMs: Math.max(...reads),
+      reconciliationMedianMs: median(reconciliations),
+      reconciliationMaxMs: Math.max(...reconciliations),
+      preservedNodeCount: Math.min(...preservedNodes),
+      preservedEdgeCount: Math.min(...preservedEdges),
+    };
+  });
 }
 
 Object.assign(globalThis, {
