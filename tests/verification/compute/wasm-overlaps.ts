@@ -19,6 +19,7 @@ import {
   overlapVerificationFixtures,
 } from "@/tests/fixtures/overlaps";
 import { createVerification } from "../assertions";
+import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, finish } = createVerification("Wasm overlaps");
 const negativeTies = Array.from({ length: 20 }, (_, index) =>
@@ -117,14 +118,13 @@ for (const [index, [name, graph]] of fixtures.entries()) {
     }
   }
   const task = createOverlapTask(graph);
-  let step = task.next();
+  const step = task.next();
   expect(
     !step.done,
     `${name}: the resumable API retains a scheduling boundary`,
   );
-  while (!step.done) step = task.next();
   expect(
-    JSON.stringify(step.value) === JSON.stringify(actual),
+    !step.done && JSON.stringify(finishTask(task)) === JSON.stringify(actual),
     `${name}: resumable Rust and synchronous Rust agree`,
   );
   const repeated = resolveNodeOverlaps({

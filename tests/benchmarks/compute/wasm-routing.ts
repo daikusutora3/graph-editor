@@ -15,7 +15,6 @@ import {
   edgeCurveMidpoint,
   type EdgeCurveGeometry,
 } from "@/features/graph-editor/core/layout/edge-route-geometry";
-import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import { scoreLoopDirectionTask } from "@/features/graph-editor/core/layout/loop-direction";
 import {
   scoreCurveLabelOverlap,
@@ -23,7 +22,11 @@ import {
 } from "@/features/graph-editor/core/layout/edge-routing-scoring";
 
 import { kernelFile } from "../../fixtures/wasm-kernel";
-import { routingOptions } from "../../fixtures/route-examples";
+import {
+  loopObstacles,
+  qualityRouteSignature,
+  routingOptions,
+} from "../../fixtures/route-examples";
 import { mixedRoutingGraph } from "../../fixtures/routing-benchmarks";
 import { median } from "../statistics";
 
@@ -78,12 +81,7 @@ const scenarios = [
   {
     name: "complete quality routing, 40 nodes / 55 edges",
     repeats: 2,
-    run: () => {
-      const task = createEdgeRoutingTask(smaller, { mode: "quality" });
-      let step = task.next();
-      while (!step.done) step = task.next();
-      return JSON.stringify([...step.value]);
-    },
+    run: () => qualityRouteSignature(smaller),
   },
 ];
 for (const [count, controlCount] of [
@@ -147,13 +145,7 @@ for (const [count, controlCount] of [
   });
 }
 for (const count of [300, 1000]) {
-  const loopNodes = Array.from({ length: count }, (_, index) => ({
-    id: `loop-obstacle${index}`,
-    order: index,
-    label: "1",
-    x: source.x + Math.cos(index * 0.37) * 51,
-    y: source.y + Math.sin(index * 0.37) * 51,
-  }));
+  const loopNodes = loopObstacles(source, count, "loop-obstacle");
   scenarios.push({
     name: `loop direction, ${count} nearby annulus obstacles`,
     repeats: 60,

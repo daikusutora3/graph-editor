@@ -10,6 +10,7 @@ import {
 } from "@/features/graph-editor/layouts/manual-layouts";
 import { createNodeClearanceTask } from "@/features/graph-editor/layouts/layout-geometry";
 import { createVerification } from "../assertions";
+import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, fail, finish } = createVerification("Layout");
 const kinds = layoutKinds;
@@ -306,10 +307,9 @@ const clearanceTask = createNodeClearanceTask(
   clearancePositions,
   clearanceNodes,
 );
-let clearanceStep = clearanceTask.next();
-while (!clearanceStep.done) clearanceStep = clearanceTask.next();
 expect(
-  JSON.stringify(clearanceStep.value) === JSON.stringify(expectedClearance),
+  JSON.stringify(finishTask(clearanceTask)) ===
+    JSON.stringify(expectedClearance),
   "resuming wide-label clearance retains the synchronous output",
 );
 expect(

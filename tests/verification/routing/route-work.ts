@@ -8,11 +8,11 @@ import {
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { createVerification } from "../assertions";
 import {
-  finishTask,
   canonicalSignature,
   routingSignature,
 } from "../../fixtures/route-examples";
 import { cycleEdges } from "../../fixtures/cycle-graphs";
+import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, finish } = createVerification("Route work");
 

@@ -16,6 +16,7 @@ import {
 } from "@/tests/fixtures/overlap-coordinate-goldens";
 import { overlapVerificationFixtures } from "@/tests/fixtures/overlaps";
 import { createVerification } from "../assertions";
+import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, finish } = createVerification("Overlap");
 
@@ -134,11 +135,9 @@ function verifyCoordinates(name: string, graph: GraphModel) {
     `${name}: resolving twice does not move nodes again`,
   );
 
-  const task = createOverlapTask(graph);
-  let step = task.next();
-  while (!step.done) step = task.next();
+  const resumed = finishTask(createOverlapTask(graph));
   expect(
-    JSON.stringify(step.value) === JSON.stringify(result),
+    JSON.stringify(resumed) === JSON.stringify(result),
     `${name}: resumable and synchronous calculations agree`,
   );
   return result;

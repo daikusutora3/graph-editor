@@ -17,11 +17,8 @@ import {
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { horizontalPair } from "../../fixtures/editor-graph";
 import { createVerification } from "../assertions";
-import {
-  finishTask,
-  canonicalSignature,
-  routeMeta,
-} from "../../fixtures/route-examples";
+import { canonicalSignature, routeMeta } from "../../fixtures/route-examples";
+import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, finish } = createVerification("Route labels");
 

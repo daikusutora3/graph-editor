@@ -21,6 +21,7 @@ import {
   cancelScheduledStoredGraphWrite,
   uninstallStorageFlushListeners,
 } from "../../features/graph-editor/adapters/browser/stored-graph";
+import { finishTask } from "../fixtures/finish-task";
 
 const tasks: {
   graph: GraphModel;
@@ -209,11 +210,9 @@ export async function verifyExportLifecycle() {
       "tikz",
     ] as const) {
       const before = JSON.stringify(graphA);
-      const task = createGraphExportTask(graphA, format);
-      let step = task.next();
-      while (!step.done) step = task.next();
+      const result = finishTask(createGraphExportTask(graphA, format));
       assert(
-        step.value === exportGraph(graphA, format) &&
+        result === exportGraph(graphA, format) &&
           JSON.stringify(graphA) === before,
         `${format} task preserves synchronous output and model`,
       );

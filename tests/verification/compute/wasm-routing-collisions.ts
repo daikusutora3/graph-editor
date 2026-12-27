@@ -9,12 +9,12 @@ import {
   countCurveNodeCollisions,
   shouldUseRustCurveNodeCollisions,
 } from "@/features/graph-editor/core/layout/edge-routing-collisions";
-import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { GRAPH_MAX_ABS_COORDINATE } from "@/features/graph-editor/core/graph/graph-coordinates";
 
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { seededRandom } from "@/tests/fixtures/random";
+import { qualityRouteSignature } from "../../fixtures/route-examples";
 import { collisionFixture } from "@/tests/fixtures/routing-collisions";
 import { createVerification } from "../assertions";
 
@@ -341,15 +341,11 @@ const model = {
     ...(index === 2 ? { routing: { bowPx: 96 } } : {}),
   })),
 };
-function route() {
-  const task = createEdgeRoutingTask(model, { mode: "quality" });
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return JSON.stringify([...step.value]);
-}
-const expectedRoutes = withRustKernelSuppressed(route);
+const expectedRoutes = withRustKernelSuppressed(() =>
+  qualityRouteSignature(model),
+);
 expect(
-  route() === expectedRoutes,
+  qualityRouteSignature(model) === expectedRoutes,
   "parallel/manual final routes and statuses match the reference",
 );
 expect(

@@ -21,7 +21,6 @@ import type {
   GraphNode,
 } from "@/features/graph-editor/core/graph/model";
 import type { EdgeCurveGeometry } from "@/features/graph-editor/core/layout/edge-route-geometry";
-import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import {
   createLoopDirectionTask,
   scoreLoopDirectionTask,
@@ -37,7 +36,11 @@ import {
 
 import { kernelFile } from "../../fixtures/wasm-kernel";
 import { seededRandom } from "@/tests/fixtures/random";
-import { routingOptions } from "../../fixtures/route-examples";
+import {
+  loopObstacles,
+  qualityRouteSignature,
+  routingOptions,
+} from "../../fixtures/route-examples";
 import { createVerification } from "../assertions";
 import { selectSuites } from "../suites";
 
@@ -208,13 +211,7 @@ const loops = {
   })),
 };
 routeModels.push(loops);
-function completeRoutes(graph: GraphModel) {
-  const task = createEdgeRoutingTask(graph, { mode: "quality" });
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return JSON.stringify([...step.value]);
-}
-const referenceRoutes = routeModels.map(completeRoutes);
+const referenceRoutes = routeModels.map(qualityRouteSignature);
 function loopScore(nodes: GraphNode[]) {
   const opts = routingOptions();
   const score = runTask(scoreLoopDirectionTask(23, source, nodes, opts));
@@ -230,13 +227,7 @@ function loopScore(nodes: GraphNode[]) {
   return { score, units, direction: step.value, trace };
 }
 const loopReference = loopScore(model.nodes);
-const denseLoopNodes = Array.from({ length: 180 }, (_, index) => ({
-  id: `dense-loop${index}`,
-  order: index,
-  label: "1",
-  x: source.x + Math.cos(index * 0.37) * 51,
-  y: source.y + Math.sin(index * 0.37) * 51,
-}));
+const denseLoopNodes = loopObstacles(source, 180, "dense-loop");
 const denseLoopReference = loopScore(denseLoopNodes);
 
 await initializeRustKernelFromBytes(bytes);
@@ -268,7 +259,7 @@ for (const [index, curve] of curves.entries()) {
 }
 for (const [index, graph] of routeModels.entries())
   expect(
-    completeRoutes(graph) === referenceRoutes[index],
+    qualityRouteSignature(graph) === referenceRoutes[index],
     `complete routing choices must match for ${sampleKinds[index] ?? "loops"}`,
   );
 const loopActual = loopScore(model.nodes);
@@ -646,9 +637,9 @@ expect(
   "strict loop fixture is a valid JSON graph",
 );
 const expectedThresholdRoutes = withRustKernelSuppressed(() =>
-  completeRoutes(thresholdLoopModel),
+  qualityRouteSignature(thresholdLoopModel),
 );
-const actualThresholdRoutes = completeRoutes(thresholdLoopModel);
+const actualThresholdRoutes = qualityRouteSignature(thresholdLoopModel);
 expect(
   actualThresholdRoutes === expectedThresholdRoutes,
   "standard product routing retains JS loop statuses at the strict threshold",

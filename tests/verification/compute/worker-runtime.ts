@@ -206,13 +206,14 @@ async function verifyRealWorker(failFirst: boolean | "abi") {
       job: { kind: "routing", model, options: routingOptions },
     } satisfies ComputeRequest);
     const routing = await responseFor(4);
-    const task = createEdgeRoutingTask(model, routingOptions);
-    let step = task.next();
-    while (!step.done) step = task.next();
+    const expectedRoutes = runTask(
+      createEdgeRoutingTask(model, routingOptions),
+    );
     expect(
       "result" in routing &&
         routing.result instanceof Map &&
-        JSON.stringify([...routing.result]) === JSON.stringify([...step.value]),
+        JSON.stringify([...routing.result]) ===
+          JSON.stringify([...expectedRoutes]),
       "real Worker round trips routing Maps and Sets through structured clone",
     );
     const dragGraph: GraphModel = {

@@ -10,6 +10,7 @@ import {
 } from "@/features/graph-editor/io/export-graph";
 import { createVerification } from "../assertions";
 import { horizontalPair } from "../../fixtures/editor-graph";
+import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, finish } = createVerification("TikZ export");
 const model: GraphModel = {
@@ -312,8 +313,5 @@ for (const exportText of [
 finish();
 
 function runExportTask(graph: GraphModel, format: GraphExportFormat) {
-  const task = createGraphExportTask(graph, format);
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
+  return finishTask(createGraphExportTask(graph, format));
 }

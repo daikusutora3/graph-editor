@@ -1,12 +1,14 @@
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type {
   GraphEdge,
+  GraphNode,
   GraphModel,
 } from "@/features/graph-editor/core/graph/model";
-import type {
+import {
   createEdgeRoutingTask,
-  EdgeRoutingMeta,
-  EdgeRoutes,
+  type EdgeRoutingMeta,
+  type EdgeRoutes,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
 import { horizontalPair } from "./editor-graph";
@@ -27,13 +29,26 @@ export const obstructedGraph: GraphModel = {
   ],
 };
 
-export function finishTask(task: ReturnType<typeof createEdgeRoutingTask>) {
-  let step = task.next();
-  let steps = 0;
-  while (!step.done && steps++ < 100_000) step = task.next();
-  if (!step.done) throw new Error("Routing task did not finish");
-  return step.value;
+// Keep the full map order and all route metadata for backend comparisons.
+export function qualityRouteSignature(graph: GraphModel) {
+  const routes = runTask(createEdgeRoutingTask(graph, { mode: "quality" }));
+  return JSON.stringify([...routes]);
 }
+
+export function loopObstacles(
+  source: GraphNode,
+  count: number,
+  idPrefix: string,
+): GraphNode[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: idPrefix + index,
+    order: index,
+    label: "1",
+    x: source.x + Math.cos(index * 0.37) * 51,
+    y: source.y + Math.sin(index * 0.37) * 51,
+  }));
+}
+
 export function canonicalSignature(routes: EdgeRoutes) {
   return JSON.stringify(
     [...routes].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),

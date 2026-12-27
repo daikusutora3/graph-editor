@@ -23,10 +23,10 @@ import {
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { createVerification } from "../assertions";
 import {
-  finishTask,
   canonicalSignature,
   routingOptions,
 } from "../../fixtures/route-examples";
+import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, finish } = createVerification("Route loops");
 
@@ -334,14 +334,13 @@ function verifyLoopRoutingWork() {
         "pruned loop routing should match exhaustive scoring for dense, boundary, translated, and pill-label obstacles",
       );
       const task = createLoopDirectionTask(source, nodes, options);
-      let step = task.next();
+      const step = task.next();
       expect(
         !step.done,
         "loop direction scoring should yield between candidates",
       );
-      while (!step.done) step = task.next();
       expect(
-        step.value === exhaustive.direction,
+        !step.done && finishTask(task) === exhaustive.direction,
         "resuming loop scoring should retain the exhaustive direction",
       );
     }
