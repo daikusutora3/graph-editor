@@ -1,8 +1,9 @@
 /* eslint-disable no-await-in-loop -- Each trial waits for actual Rust entry, cancels it, then measures its successor. */
-import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { outputSignature } from "./signatures";
 import { bounded, installRealComputeWorkers } from "./real-compute-workers";
 
 export async function benchmarkWorkerCancellation({
@@ -124,9 +125,7 @@ export async function benchmarkWorkerCancellation({
       normal = {
         firstAfterCancellationMs,
         warmMs,
-        outputSha256: createHash("sha256")
-          .update(JSON.stringify(first))
-          .digest("hex"),
+        outputSha256: outputSignature(first),
       };
     }
     const idle = host.counts();

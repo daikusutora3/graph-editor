@@ -1,11 +1,12 @@
 /* oxlint-disable no-await-in-loop -- Each measurement depends on a single loaded backend. */
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { initializeRustKernelFromBytes } from "@/features/graph-editor/compute/rust-kernel";
 import { scoreRustLoopObstacles } from "@/features/graph-editor/compute/wasm-routing";
 import type { GraphNode } from "@/features/graph-editor/core/graph/model";
+import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { upperMedian } from "../statistics";
 import { initializeCheckout } from "./checkout";
@@ -71,9 +72,7 @@ for (const [count, wide, pill, radius] of [
         throw new Error(
           "Benchmark fixture must select the Rust kernel without a threshold tie",
         );
-      const hash = createHash("sha256")
-        .update(JSON.stringify([...output]))
-        .digest("hex");
+      const hash = outputSignature([...output]);
       signature ??= hash;
       if (hash !== signature)
         throw new Error(

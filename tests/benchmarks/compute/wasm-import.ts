@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   initializeRustKernelFromBytes,
@@ -8,6 +8,7 @@ import {
 } from "@/features/graph-editor/compute/rust-kernel";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import type { ImportOptions } from "@/features/graph-editor/io/import-utils";
+import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { median } from "../statistics";
 
@@ -85,9 +86,7 @@ for (const { name, input, options = {} } of fixtures) {
       const started = performance.now();
       const result = paths[index]!();
       const elapsed = performance.now() - started;
-      const signature = createHash("sha256")
-        .update(JSON.stringify(result))
-        .digest("hex");
+      const signature = outputSignature(result);
       expected ??= signature;
       if (signature !== expected)
         throw new Error(`${name}: output differs for path ${index}`);

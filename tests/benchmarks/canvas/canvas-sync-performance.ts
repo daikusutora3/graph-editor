@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-
 import type { ElementDefinition } from "cytoscape";
 
 import { syncCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
@@ -12,7 +10,11 @@ import { withCytoscapeBatch } from "@/features/graph-editor/adapters/cytoscape/c
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { defaultEdgeRoutingMeta } from "@/features/graph-editor/core/layout/edge-routing";
-import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
+import { outputSignature } from "../../fixtures/signatures";
+import {
+  createCalculationCanvas,
+  elementSyncCounts,
+} from "../../fixtures/calculation-canvas";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";
 
@@ -69,21 +71,11 @@ for (const [name, graph] of [
           );
           refreshCytoscapeGeometry(result.changedElements);
           const elapsed = performance.now() - start;
-          const currentSignature = createHash("sha256")
-            .update(
-              JSON.stringify({
-                counts: {
-                  added: result.added,
-                  recreated: result.recreated,
-                  removed: result.removed,
-                  skipped: result.skipped,
-                  updated: result.updated,
-                },
-                elements: cy.elements().jsons(),
-                bounds: cy.elements().boundingBox(),
-              }),
-            )
-            .digest("hex");
+          const currentSignature = outputSignature({
+            counts: elementSyncCounts(result),
+            elements: cy.elements().jsons(),
+            bounds: cy.elements().boundingBox(),
+          });
           signature ??= currentSignature;
           assert.equal(
             currentSignature,

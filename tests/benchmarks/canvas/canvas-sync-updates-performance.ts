@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import { withCytoscapeBatch } from "@/features/graph-editor/adapters/cytoscape/cytoscape-batch";
@@ -15,7 +14,12 @@ import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cyt
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { defaultEdgeRoutingMeta } from "@/features/graph-editor/core/layout/edge-routing";
-import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
+import { hashFile, outputSignature } from "../../fixtures/signatures";
+import {
+  createCalculationCanvas,
+  elementSyncCounts,
+} from "../../fixtures/calculation-canvas";
+import { nearestRank } from "../statistics";
 import { argument } from "../cli";
 
 const referencePath = argument("--reference");
@@ -198,34 +202,22 @@ for (const [nodeCount, edgeCount] of singleEdits || bulkEdits
             assert.deepEqual(nodeHitboxes, readNodeHitboxes(cy, next));
             assert.deepEqual(edgeHitboxes, readEdgeLabelHitboxes(cy, next));
           }
-          const currentSignature = createHash("sha256")
-            .update(
-              JSON.stringify({
-                counts: {
-                  added: result.added,
-                  recreated: result.recreated,
-                  removed: result.removed,
-                  skipped: result.skipped,
-                  updated: result.updated,
-                },
-                changedIds: result.changedElements.map((element) =>
-                  element.id(),
-                ),
-                elements: cy.elements().jsons(),
-                bounds: cy.elements().boundingBox(),
-                edges: cy
-                  .edges()
-                  .map((edge) => [
-                    edge.midpoint(),
-                    edge.sourceEndpoint(),
-                    edge.targetEndpoint(),
-                  ]),
-                pan: cy.pan(),
-                nodeHitboxes,
-                edgeHitboxes,
-              }),
-            )
-            .digest("hex");
+          const currentSignature = outputSignature({
+            counts: elementSyncCounts(result),
+            changedIds: result.changedElements.map((element) => element.id()),
+            elements: cy.elements().jsons(),
+            bounds: cy.elements().boundingBox(),
+            edges: cy
+              .edges()
+              .map((edge) => [
+                edge.midpoint(),
+                edge.sourceEndpoint(),
+                edge.targetEndpoint(),
+              ]),
+            pan: cy.pan(),
+            nodeHitboxes,
+            edgeHitboxes,
+          });
           signature ??= currentSignature;
           assert.equal(
             currentSignature,
@@ -267,8 +259,10 @@ for (const [nodeCount, edgeCount] of singleEdits || bulkEdits
           style: Number(changed),
         });
     }
-    const currentMs = median(timings.current);
-    const referenceMs = reference ? median(timings.reference) : undefined;
+    const currentMs = nearestRank(timings.current, 0.5);
+    const referenceMs = reference
+      ? nearestRank(timings.reference, 0.5)
+      : undefined;
     const report = {
       nodeCount,
       edgeCount,
@@ -286,17 +280,17 @@ for (const [nodeCount, edgeCount] of singleEdits || bulkEdits
         : undefined,
       currentMedianMs: currentMs,
       referenceMedianMs: referenceMs,
-      currentP95Ms: percentile(timings.current, 0.95),
+      currentP95Ms: nearestRank(timings.current, 0.95),
       referenceP95Ms: reference
-        ? percentile(timings.reference, 0.95)
+        ? nearestRank(timings.reference, 0.95)
         : undefined,
-      currentSyncMedianMs: median(syncTimings.current),
+      currentSyncMedianMs: nearestRank(syncTimings.current, 0.5),
       referenceSyncMedianMs: reference
-        ? median(syncTimings.reference)
+        ? nearestRank(syncTimings.reference, 0.5)
         : undefined,
-      currentSyncP95Ms: percentile(syncTimings.current, 0.95),
+      currentSyncP95Ms: nearestRank(syncTimings.current, 0.95),
       referenceSyncP95Ms: reference
-        ? percentile(syncTimings.reference, 0.95)
+        ? nearestRank(syncTimings.reference, 0.95)
         : undefined,
       speedup: referenceMs === undefined ? undefined : referenceMs / currentMs,
       syncEvents: eventsByVersion,
@@ -372,18 +366,4 @@ function fixture(
       };
     }),
   };
-}
-
-function median(values: number[]) {
-  return percentile(values, 0.5);
-}
-
-function percentile(values: number[], fraction: number) {
-  return values.toSorted((a, b) => a - b)[
-    Math.ceil(values.length * fraction) - 1
-  ]!;
-}
-
-function hashFile(path: string) {
-  return createHash("sha256").update(readFileSync(path)).digest("hex");
 }

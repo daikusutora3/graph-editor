@@ -1,10 +1,12 @@
-import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+
+import { runTaskSlice } from "@/features/graph-editor/compute/run-in-slices";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { exportGraph } from "@/features/graph-editor/io/export-graph";
 import { createTikzExportTask } from "@/features/graph-editor/io/export-tikz";
+import { sha256 } from "../../fixtures/signatures";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";
 
@@ -46,14 +48,12 @@ for (const [name, count, loops, longLabels] of [
     const expected = exportGraph(model, "tikz");
     const elapsed = performance.now() - start;
     if (pass > 0) times.push(elapsed);
-    signature = createHash("sha256").update(expected).digest("hex");
+    signature = sha256(expected);
     const task = createTikzExportTask(model);
     let total = 0;
     while (true) {
       const sliceStart = performance.now();
-      let step = task.next();
-      while (!step.done && performance.now() - sliceStart < 4)
-        step = task.next();
+      const step = runTaskSlice(task, sliceStart);
       const duration = performance.now() - sliceStart;
       total += duration;
       if (pass > 0) slices.push(duration);

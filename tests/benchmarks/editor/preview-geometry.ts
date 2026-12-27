@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { computeEdgeRouting } from "@/features/graph-editor/core/layout/edge-routing";
 import * as previewGeometry from "@/features/graph-editor/ui/samples/preview-geometry";
+import { outputSignature } from "../../fixtures/signatures";
 import { upperMedian } from "../statistics";
 
 const moduleArgument = process.argv.find((argument) =>
@@ -85,9 +85,7 @@ for (const nodeCount of [20, 250, 1_000]) {
         directed,
         variant: editorLike ? "editor" : "gallery",
         medianMs: upperMedian(durations),
-        outputSha256: createHash("sha256")
-          .update(JSON.stringify(actual))
-          .digest("hex"),
+        outputSha256: outputSignature(actual),
       });
     }
   }

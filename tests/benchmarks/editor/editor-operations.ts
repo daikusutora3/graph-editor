@@ -1,3 +1,4 @@
+import { runTaskSlice } from "@/features/graph-editor/compute/run-in-slices";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { prepareGraphTransaction } from "@/features/graph-editor/core/graph/graph-transaction";
 import { updateNodeCommand } from "@/features/graph-editor/core/graph/graph-intents";
@@ -60,8 +61,7 @@ for (const [name, count, edgeCount, dense, long] of [
     const times: number[] = [];
     while (true) {
       const start = performance.now();
-      let step = task.next();
-      while (!step.done && performance.now() - start < 4) step = task.next();
+      const step = runTaskSlice(task, start);
       times.push(performance.now() - start);
       if (step.done) break;
     }

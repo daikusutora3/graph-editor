@@ -1,12 +1,13 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { initializeRustKernelFromBytes } from "@/features/graph-editor/compute/rust-kernel";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { upperMedian } from "../statistics";
 import { initializeCheckout } from "./checkout";
@@ -43,16 +44,14 @@ function measureRouting(backend: Backend, model: GraphModel) {
     const sliceStarted = performance.now();
     step = task.next();
     steps++;
-    while (!step.done && performance.now() - sliceStarted < 4) {
+    while (!step.done && performance.now() - sliceStarted < SLICE_MS) {
       step = task.next();
       steps++;
     }
     maximumSlice = Math.max(maximumSlice, performance.now() - sliceStarted);
   } while (!step.done);
   const elapsed = performance.now() - started;
-  const signature = createHash("sha256")
-    .update(JSON.stringify([...step.value]))
-    .digest("hex");
+  const signature = outputSignature(step.value);
   return { elapsed, maximumSlice, signature, steps };
 }
 

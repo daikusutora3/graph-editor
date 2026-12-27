@@ -16,6 +16,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
   harness: [
     "toolchain.ts",
     "verification-runner.ts",
+    "benchmark-results.ts",
     "architecture.mjs",
     "documentation.mjs",
     "ui-review-report.mjs",

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   initializeRustKernelFromBytes,
@@ -12,6 +12,7 @@ import {
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+import { fileIdentity, outputSignature } from "../../fixtures/signatures";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";
 
@@ -28,14 +29,10 @@ const reference: typeof createEdgeRoutingTask | undefined = referencePath
       .createEdgeRoutingTask
   : undefined;
 await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
-const identity = (path: string) => ({
-  path,
-  sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
-});
 const provenance = {
   environment: `Bun ${process.versions.bun}; CPU routing tasks with one shared Rust kernel; excludes browser scheduling and paint`,
-  ...(referencePath ? { reference: identity(resolve(referencePath)) } : {}),
-  current: identity(
+  ...(referencePath ? { reference: fileIdentity(resolve(referencePath)) } : {}),
+  current: fileIdentity(
     modulePath
       ? resolve(modulePath)
       : fileURLToPath(
@@ -45,7 +42,7 @@ const provenance = {
           ),
         ),
   ),
-  scoring: identity(
+  scoring: fileIdentity(
     fileURLToPath(
       new URL(
         "../../../features/graph-editor/core/layout/edge-routing-scoring.ts",
@@ -53,7 +50,7 @@ const provenance = {
       ),
     ),
   ),
-  snapshot: identity(
+  snapshot: fileIdentity(
     fileURLToPath(
       new URL(
         "../../../features/graph-editor/compute/wasm-routing.ts",
@@ -61,7 +58,7 @@ const provenance = {
       ),
     ),
   ),
-  wasm: identity(
+  wasm: fileIdentity(
     fileURLToPath(
       new URL(`../../../public${RUST_KERNEL_URL}`, import.meta.url),
     ),
@@ -126,9 +123,7 @@ for (const [name, nodeCount, edgeCount, labels, parallel, sparse] of [
       const measured = {
         steps,
         kernels,
-        signature: createHash("sha256")
-          .update(JSON.stringify(routes))
-          .digest("hex"),
+        signature: outputSignature(routes),
       };
       samples.push(measured);
       sample = measured;

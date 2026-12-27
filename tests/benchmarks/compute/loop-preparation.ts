@@ -1,13 +1,14 @@
 /* oxlint-disable no-await-in-loop -- Versions load their own kernel instances before isolated timing. */
-import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { initializeRustKernelFromBytes } from "@/features/graph-editor/compute/rust-kernel";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+import { outputSignature } from "../../fixtures/signatures";
 import { argument, optionalPath } from "../cli";
 import { upperMedian } from "../statistics";
 import { initializeCheckout } from "./checkout";
@@ -72,17 +73,14 @@ for (const { count, obstacles, labels } of workloads) {
         do {
           step = task.next();
           steps++;
-        } while (!step.done && performance.now() - sliceStarted < 4);
+        } while (!step.done && performance.now() - sliceStarted < SLICE_MS);
         maxSlice = Math.max(maxSlice, performance.now() - sliceStarted);
       }
       const elapsed = performance.now() - started;
-      const routeHash = createHash("sha256")
-        .update(JSON.stringify([...step.value]))
-        .digest("hex");
+      const routeHash = outputSignature(step.value);
 
-      const signature = routeHash;
-      expected ??= signature;
-      if (signature !== expected)
+      expected ??= routeHash;
+      if (routeHash !== expected)
         throw new Error(
           `loops ${count}/${obstacles}/${labels}: ordered outputs differ`,
         );

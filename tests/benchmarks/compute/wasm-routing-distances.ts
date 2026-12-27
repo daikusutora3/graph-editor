@@ -1,8 +1,8 @@
 /* oxlint-disable no-await-in-loop -- Independent Wasm instances isolate the alternating timings. */
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
+import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { upperMedian } from "../statistics";
 import { readCheckoutKernel } from "./checkout";
@@ -124,9 +124,7 @@ for (const nodeCount of [150, 1000]) {
                 ),
               ]);
             }
-            const signature = createHash("sha256")
-              .update(JSON.stringify(outputs))
-              .digest("hex");
+            const signature = outputSignature(outputs);
             expectedSignature ??= signature;
             if (signature !== expectedSignature)
               throw new Error(

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   setSelectionColorsCommand,
@@ -13,6 +13,8 @@ import * as currentJson from "@/features/graph-editor/core/graph/graph-json";
 import * as currentTransaction from "@/features/graph-editor/core/graph/graph-transaction";
 import * as currentPatch from "@/features/graph-editor/core/graph/graph-patch";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { sha256 } from "../../fixtures/signatures";
+import { upperMedian, upperPercentile } from "../statistics";
 import { argument } from "../cli";
 
 const root = argument("--reference-root");
@@ -124,18 +126,18 @@ for (const [name, count, edgeCount, label, styled] of [
         run(reference, before);
       }
     }
-    const baselineMedianMs = median(before),
-      candidateMedianMs = median(after);
+    const baselineMedianMs = upperMedian(before),
+      candidateMedianMs = upperMedian(after);
     report.push({
       name,
       operation,
       baselineMedianMs,
       candidateMedianMs,
       speedup: baselineMedianMs / candidateMedianMs,
-      baselineP95Ms: percentile(before, 0.95),
-      candidateP95Ms: percentile(after, 0.95),
+      baselineP95Ms: upperPercentile(before, 0.95),
+      candidateP95Ms: upperPercentile(after, 0.95),
       samples: after.length,
-      signature: createHash("sha256").update(expected).digest("hex"),
+      signature: sha256(expected),
       sameOutput: true,
     });
   }
@@ -143,12 +145,3 @@ for (const [name, count, edgeCount, label, styled] of [
 console.log(JSON.stringify(report, null, 2));
 const output = argument("--output");
 if (output) writeFileSync(output, JSON.stringify(report, null, 2));
-function median(values: number[]) {
-  return percentile(values, 0.5);
-}
-function percentile(values: number[], fraction: number) {
-  const sorted = values.toSorted((a, b) => a - b);
-  return sorted[
-    Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))
-  ]!;
-}

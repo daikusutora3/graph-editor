@@ -1,11 +1,10 @@
-import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 /* eslint-disable no-await-in-loop -- Each cycle owns its requests and cleanup before the next low-duty interval. */
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readdirSync, renameSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import {
@@ -25,6 +24,7 @@ import {
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
 import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
+import { hashFile, outputSignature } from "../../fixtures/signatures";
 import {
   bounded,
   installRealComputeWorkers,
@@ -66,13 +66,14 @@ const sourceFiles = [
   ...moduleSources("../../../features/graph-editor/layouts/"),
   "../../fixtures/real-compute-workers.ts",
   "./worker-lifecycle-soak.ts",
+  "../../fixtures/signatures.ts",
   `../../../public${RUST_KERNEL_URL}`,
 ].map((sourceRelative) => {
   const path = fileURLToPath(new URL(sourceRelative, import.meta.url));
   return {
     absolutePath: path,
     path: relativePath(path),
-    sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
+    sha256: hashFile(path),
   };
 });
 let heapStats: (() => Record<string, unknown>) | undefined;
@@ -109,9 +110,9 @@ try {
   );
   const force = forceFixture();
   for (const [variant, expected] of overlapExpected.entries())
-    referenceHashes.set(`overlap${variant}`, signature(expected));
+    referenceHashes.set(`overlap${variant}`, outputSignature(expected));
   for (const [variant, fixture] of routingFixtures.entries())
-    referenceHashes.set(`routing${variant}`, signature(fixture.expected));
+    referenceHashes.set(`routing${variant}`, outputSignature(fixture.expected));
   report();
 
   while (
@@ -135,10 +136,10 @@ try {
       await bounded(entered, "1000-node force Rust ABI entry");
 
       overlap = timed("replayed overlap", computeOverlapsInWorker(source));
-      const sourceBeforeMutation = signature(source);
+      const sourceBeforeMutation = outputSignature(source);
       assert.equal(
         sourceBeforeMutation,
-        signature(overlapFixtures[variant]),
+        outputSignature(overlapFixtures[variant]),
         "submission does not mutate source topology",
       );
       mutateCallerSource(source);
@@ -159,8 +160,8 @@ try {
     } else {
       overlap = timed("overlap", computeOverlapsInWorker(source));
       assert.equal(
-        signature(source),
-        signature(overlapFixtures[variant]),
+        outputSignature(source),
+        outputSignature(overlapFixtures[variant]),
         "overlap projection leaves caller graph intact",
       );
       mutateCallerSource(source);
@@ -332,7 +333,7 @@ function verify(actual: unknown, expected: unknown, name: string) {
     `${name}: complete pure-reference output and order`,
   );
   assert.equal(
-    signature(actual),
+    outputSignature(actual),
     referenceHashes.get(name),
     `${name}: stable exact result hash`,
   );
@@ -523,17 +524,9 @@ function forceFixture(): GraphModel {
   };
 }
 
-function signature(value: unknown) {
-  return createHash("sha256")
-    .update(JSON.stringify(value instanceof Map ? [...value] : value))
-    .digest("hex");
-}
-
 function sourceChanges() {
   return sourceFiles.flatMap((source) => {
-    const sha256 = createHash("sha256")
-      .update(readFileSync(source.absolutePath))
-      .digest("hex");
+    const sha256 = hashFile(source.absolutePath);
     return sha256 === source.sha256
       ? []
       : [

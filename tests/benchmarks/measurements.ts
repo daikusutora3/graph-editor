@@ -1,12 +1,6 @@
-import { createHash } from "node:crypto";
 import { runTaskSlice } from "@/features/graph-editor/compute/run-in-slices";
+import { outputSignature } from "../fixtures/signatures";
 import { upperMedian } from "./statistics";
-
-export function outputSignature(value: unknown) {
-  return createHash("sha256")
-    .update(JSON.stringify(value instanceof Map ? [...value] : value))
-    .digest("hex");
-}
 
 type Timing = {
   name: string;

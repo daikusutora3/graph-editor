@@ -1,4 +1,5 @@
 import cytoscape, { type Core, type Css, type EventHandler } from "cytoscape";
+import type { syncCytoscapeElements } from "../../features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
 import { graphModelToCytoscapeElements } from "../../features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import {
   defaultEdgeRoutingMeta,
@@ -16,6 +17,16 @@ type GeometryCollection = {
   cleanStyle: () => void;
   dirtyBoundingBoxCache: () => void;
 };
+
+export function elementSyncCounts({
+  added,
+  recreated,
+  removed,
+  skipped,
+  updated,
+}: ReturnType<typeof syncCytoscapeElements>) {
+  return { added, recreated, removed, skipped, updated };
+}
 
 export function createCalculationCanvas(
   graph: GraphModel,

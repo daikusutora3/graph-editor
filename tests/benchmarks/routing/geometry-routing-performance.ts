@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
+
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
-import { outputSignature, timeOperation } from "../measurements";
-import { reportMetrics } from "../report";
-import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import {
   readEdgeLabelHitboxes,
@@ -18,6 +16,10 @@ import {
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+import { outputSignature } from "../../fixtures/signatures";
+import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
+import { timeOperation } from "../measurements";
+import { reportMetrics } from "../report";
 
 const ITERATIONS = 15;
 const WARMUPS = 5;

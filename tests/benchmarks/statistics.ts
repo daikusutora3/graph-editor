@@ -3,9 +3,22 @@ function orderedSamples(values: readonly number[]) {
   return values.toSorted((a, b) => a - b);
 }
 
-// Keep comparisons with saved runs that selected the higher middle sample.
+// Saved reports differ when sample count × fraction is an integer.
+// Canvas updates use nearest rank. Serialization uses the next sample.
+export function nearestRank(values: readonly number[], fraction: number) {
+  return orderedSamples(values)[Math.ceil(values.length * fraction) - 1]!;
+}
+
+export function upperPercentile(values: readonly number[], fraction: number) {
+  const index = Math.min(
+    values.length - 1,
+    Math.floor(values.length * fraction),
+  );
+  return orderedSamples(values)[index]!;
+}
+
 export function upperMedian(values: readonly number[]) {
-  return orderedSamples(values)[Math.floor(values.length / 2)]!;
+  return upperPercentile(values, 0.5);
 }
 
 export function median(values: readonly number[]) {

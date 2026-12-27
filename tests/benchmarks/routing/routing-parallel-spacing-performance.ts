@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import {
-  manualParallelRoutingFixture,
-  parallelRoutingFixture,
-} from "../../fixtures/parallel-routing";
+
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   initializeRustKernelFromBytes,
@@ -14,6 +10,11 @@ import {
   type RustKernelCalls,
 } from "@/features/graph-editor/compute/rust-kernel";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+import { outputSignature } from "../../fixtures/signatures";
+import {
+  manualParallelRoutingFixture,
+  parallelRoutingFixture,
+} from "../../fixtures/parallel-routing";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";
 
@@ -73,11 +74,7 @@ for (const edgeCount of [100, 200]) {
       maxSteps.push(maxStep);
     }
     stepCounts.add(steps);
-    signatures.add(
-      createHash("sha256")
-        .update(JSON.stringify([...step.value]))
-        .digest("hex"),
-    );
+    signatures.add(outputSignature(step.value));
   }
   assert.equal(signatures.size, 1, "each pass must produce identical routes");
   assert.equal(

@@ -1,15 +1,15 @@
-import { upperMedian } from "../statistics";
-import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
-import { outputSignature } from "../measurements";
-import { reportMetrics } from "../report";
-import { createCytoscapeRoutingTask } from "@/tests/fixtures/cytoscape-routing";
 import { pathToFileURL } from "node:url";
 import cytoscape from "cytoscape";
 
+import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
 import { computeCytoscapeEdgeRoutingMeta } from "@/features/graph-editor/adapters/cytoscape/cytoscape-routing";
 import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { outputSignature } from "../../fixtures/signatures";
+import { createCytoscapeRoutingTask } from "@/tests/fixtures/cytoscape-routing";
+import { upperMedian } from "../statistics";
+import { reportMetrics } from "../report";
 import { argument } from "../cli";
 
 const ITERATIONS = 5;

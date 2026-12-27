@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
@@ -13,9 +12,9 @@ import type {
 import { createLoopGroupRoutingTask } from "@/features/graph-editor/core/layout/edge-routing-loops";
 import { loopHitsNode } from "@/features/graph-editor/core/layout/loop-geometry";
 import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
-import { createVerification } from "../assertions";
-
+import { outputSignature } from "../../fixtures/signatures";
 import referenceContracts from "@/tests/fixtures/loop-placement-contracts.json";
+import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Loop preparation");
 const obstacle = {
@@ -164,7 +163,7 @@ function compare(
   );
   const actual = drain(graph, mutate, cacheLabels);
   expect(
-    hash(actual) === referenceContracts[fixtures],
+    outputSignature(actual) === referenceContracts[fixtures],
     `${context}: original ordered routes and complete work/yield trace`,
   );
   expect(
@@ -188,9 +187,6 @@ function compare(
   fixtures++;
 }
 
-function hash(value: unknown) {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
-}
 function drain(
   graph: ReturnType<typeof fixture>,
   mutate?: "width" | "label",

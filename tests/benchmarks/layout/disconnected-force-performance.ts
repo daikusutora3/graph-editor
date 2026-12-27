@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   initializeRustKernelFromBytes,
@@ -10,6 +10,7 @@ import {
   type RustKernelCalls,
 } from "@/features/graph-editor/compute/rust-kernel";
 import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-force";
+import { outputSignature } from "../../fixtures/signatures";
 import { disconnectedForceFixture } from "../../fixtures/disconnected-force";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";
@@ -55,11 +56,7 @@ for (const nodeCount of [100, 300]) {
     const elapsed = (performance.now() - started) / RUNS_PER_PASS;
     if (pass >= WARMUPS) times.push(elapsed);
     stepCounts.add(result!.steps);
-    signatures.add(
-      createHash("sha256")
-        .update(JSON.stringify(result!.positions))
-        .digest("hex"),
-    );
+    signatures.add(outputSignature(result!.positions));
   }
   assert.equal(
     JSON.stringify(graph),

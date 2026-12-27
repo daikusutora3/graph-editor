@@ -1,14 +1,15 @@
 /* oxlint-disable no-await-in-loop -- Every measurement owns the same warm Worker lane until its reply. */
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { computeOverlapsInWorker } from "@/features/graph-editor/compute/worker-client";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
+import { fileIdentity } from "../../fixtures/signatures";
 import {
   bounded,
   installRealComputeWorkers,
@@ -40,21 +41,17 @@ const workerFile = fileURLToPath(
 const wasmFile = fileURLToPath(
   new URL(`../../../public${RUST_KERNEL_URL}`, import.meta.url),
 );
-const identity = (path: string) => ({
-  path,
-  sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
-});
 const provenance = {
   environment: `Bun ${process.versions.bun}; real native Workers, production client/Worker and checked-in Wasm; excludes browser scheduling and paint`,
-  reference: identity(referenceFile),
-  current: identity(currentFile),
-  worker: identity(workerFile),
-  harness: identity(
+  reference: fileIdentity(referenceFile),
+  current: fileIdentity(currentFile),
+  worker: fileIdentity(workerFile),
+  harness: fileIdentity(
     fileURLToPath(
       new URL("../../fixtures/real-compute-workers.ts", import.meta.url),
     ),
   ),
-  wasm: identity(wasmFile),
+  wasm: fileIdentity(wasmFile),
 };
 console.log(JSON.stringify(provenance));
 const runtime = installRealComputeWorkers();

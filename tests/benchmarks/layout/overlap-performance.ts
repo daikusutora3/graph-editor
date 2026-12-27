@@ -1,20 +1,23 @@
-import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 
+import {
+  runTaskSlice,
+  SLICE_MS,
+} from "@/features/graph-editor/compute/run-in-slices";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import * as current from "@/features/graph-editor/layouts/resolve-node-overlaps";
+import { outputSignature } from "../../fixtures/signatures";
 import { overlapGraph, overlapNode } from "../../fixtures/overlaps";
 import { argument } from "../cli";
-import { upperMedian } from "../statistics";
+import { timeOperation } from "../measurements";
 
 const referencePath = argument("--reference");
 const reference = referencePath
   ? ((await import(pathToFileURL(referencePath).href)) as typeof current)
   : undefined;
 const iterations = 5;
-const sliceMs = 4;
 const gridNodes = Array.from({ length: 1000 }, (_, index) =>
   overlapNode(index, (index % 32) * 128, Math.floor(index / 32) * 104),
 );
@@ -82,24 +85,20 @@ const outputPath = argument("--output");
 if (outputPath)
   writeFileSync(
     outputPath,
-    JSON.stringify({ iterations, sliceMs, metrics }, null, 2),
+    JSON.stringify({ iterations, sliceMs: SLICE_MS, metrics }, null, 2),
   );
 
 function measure(module: typeof current, model: GraphModel) {
-  const durations = [];
-  let result;
-  for (let iteration = 0; iteration < iterations; iteration++) {
-    const started = performance.now();
-    result = module.resolveNodeOverlaps(model);
-    durations.push(performance.now() - started);
-  }
+  const { result, medianMs, maxMs } = timeOperation(
+    () => module.resolveNodeOverlaps(model),
+    iterations,
+    0,
+  );
   let maxSliceMs = 0;
   const task = module.createOverlapTask(model);
   while (true) {
     const started = performance.now();
-    let step = task.next();
-    while (!step.done && performance.now() - started < sliceMs)
-      step = task.next();
+    const step = runTaskSlice(task, started);
     maxSliceMs = Math.max(maxSliceMs, performance.now() - started);
     if (step.done) {
       if (JSON.stringify(step.value) !== JSON.stringify(result))
@@ -108,11 +107,9 @@ function measure(module: typeof current, model: GraphModel) {
     }
   }
   return {
-    medianMs: upperMedian(durations),
-    maxMs: Math.max(...durations),
+    medianMs,
+    maxMs,
     maxSliceMs,
-    signature: createHash("sha256")
-      .update(JSON.stringify(result))
-      .digest("hex"),
+    signature: outputSignature(result),
   };
 }
