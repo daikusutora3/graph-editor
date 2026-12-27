@@ -1,8 +1,8 @@
 import type { Core, EventObject } from "cytoscape";
 import type { GraphModel } from "../../core/graph/model";
+import { edgeDisplayLabel } from "../../core/graph/selectors";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
 import {
-  edgeHitboxLabel,
   indexHitboxModel,
   readEdgeLabelHitboxes,
   readNodeHitboxes,
@@ -78,8 +78,8 @@ export function createRenderedHitboxReader(cy: Core) {
       if (
         before.source !== edge.source ||
         before.target !== edge.target ||
-        edgeHitboxLabel(before, previous.graph.settings.weighted) !==
-          edgeHitboxLabel(edge, graph.settings.weighted)
+        edgeDisplayLabel(before, previous.graph.settings.weighted) !==
+          edgeDisplayLabel(edge, graph.settings.weighted)
       )
         dirtyEdge(edge.id);
     }

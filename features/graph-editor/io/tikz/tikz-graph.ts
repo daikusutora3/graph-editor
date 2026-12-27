@@ -5,6 +5,7 @@ import type {
   GraphModel,
   GraphNode,
 } from "../../core/graph/model";
+import { edgeDisplayLabel } from "../../core/graph/selectors";
 import type { TikzFrame, TikzPoint } from "./tikz-coordinates";
 import {
   sameBend,
@@ -178,7 +179,7 @@ export function shownNodeLabel(node: GraphNode, model: GraphModel) {
 }
 
 export function shownEdgeLabel(edge: GraphEdge, weighted: boolean) {
-  return normalizeLabel(edge.label ?? (weighted ? (edge.weight ?? "1") : ""));
+  return normalizeLabel(edgeDisplayLabel(edge, weighted));
 }
 
 export function shownNodeColor(node: GraphNode): GraphColor | undefined {

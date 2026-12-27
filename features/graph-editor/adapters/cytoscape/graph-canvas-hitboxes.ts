@@ -2,6 +2,7 @@ import type { Core, EdgeSingular, NodeSingular, Position } from "cytoscape";
 
 import type { EdgeId, GraphModel, NodeId } from "../../core/graph/model";
 
+import { edgeDisplayLabel } from "../../core/graph/selectors";
 import type { RenderedPoint } from "../../core/view/types";
 import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
 import type { InlineEditTarget } from "../../core/graph/inline-edit-commit";
@@ -187,7 +188,7 @@ export function readEdgeLabelHitboxes(
     }
 
     const position = readEdgeRenderedLabelPosition(edge);
-    const label = edgeHitboxLabel(graphEdge, graph.settings.weighted);
+    const label = edgeDisplayLabel(graphEdge, graph.settings.weighted);
     const labelBounds = label
       ? edge.renderedBoundingBox({
           includeNodes: false,
@@ -357,13 +358,6 @@ function readEdgeRenderedLabelPosition(edge: EdgeSingular): RenderedPoint {
 
 function readSize(value: number | undefined) {
   return value !== undefined && Number.isFinite(value) ? Math.max(0, value) : 0;
-}
-
-export function edgeHitboxLabel(
-  edge: GraphModel["edges"][number],
-  weighted: boolean,
-) {
-  return edge.label ?? (weighted ? (edge.weight ?? "1") : "");
 }
 
 function midpoint(a: RenderedPoint, b: RenderedPoint): RenderedPoint {

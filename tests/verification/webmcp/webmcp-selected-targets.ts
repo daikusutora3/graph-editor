@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
+import { createFullSelection } from "@/features/graph-editor/shell/state/editor-selection";
 import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import { undoAtom } from "@/features/graph-editor/shell/state/history-atoms";
 import {
@@ -333,10 +334,7 @@ const graph = largeWebMcpGraph();
     summary: readSummary,
   } = await createWebMcpSession(graph);
   const before = structuredClone(store.get(graphAtom));
-  store.set(selectionAtom, {
-    nodeIds: before.nodes.map((node) => node.id),
-    edgeIds: before.edges.map((edge) => edge.id),
-  });
+  store.set(selectionAtom, createFullSelection(before));
   const summary = await readSummary();
   const { selection } = summary;
   assert.equal(selection.nodeCount, 1_000);

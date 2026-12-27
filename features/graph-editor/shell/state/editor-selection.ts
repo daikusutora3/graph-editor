@@ -5,6 +5,13 @@ export function createEmptySelection(): SelectionState {
   return { nodeIds: [], edgeIds: [] };
 }
 
+export function createFullSelection(graph: GraphModel): SelectionState {
+  return {
+    nodeIds: graph.nodes.map((node) => node.id),
+    edgeIds: graph.edges.map((edge) => edge.id),
+  };
+}
+
 export function singleSelectionTarget({
   nodeIds,
   edgeIds,

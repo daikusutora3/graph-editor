@@ -5,7 +5,8 @@ import {
   type EdgeRoutingOptions,
   EDGE_PAIR_SCORING_WORK_LIMIT,
 } from "./edge-routing-shared";
-import type { GraphEdge, GraphModel } from "../graph/model";
+import type { GraphModel } from "../graph/model";
+import { edgeDisplayLabel } from "../graph/selectors";
 import { nodeGeometryWidth, nodeGeometryHeight } from "../graph/node-size";
 
 const LOOP_DIRECTION_DEG = -45;
@@ -124,17 +125,13 @@ export function createEdgeRoutingCacheKey(
   const edgeSignature = model.edges
     .map(
       (edge) =>
-        `${JSON.stringify([edge.id, edge.source, edge.target, routingLabel(edge, model.settings.weighted), null])}:${edge.routing?.bowPx ?? ""}:${edge.routing?.bowT ?? ""}:${
+        `${JSON.stringify([edge.id, edge.source, edge.target, edgeDisplayLabel(edge, model.settings.weighted), null])}:${edge.routing?.bowPx ?? ""}:${edge.routing?.bowT ?? ""}:${
           edge.routing?.loopDirectionDeg ?? ""
         }:${edge.routing?.loopSweepDeg ?? ""}`,
     )
     .join("|");
 
   return `${optionSignature}:${nodeSignature}:${edgeSignature}`;
-}
-
-function routingLabel(edge: GraphEdge, weighted: boolean) {
-  return edge.label ?? (weighted ? (edge.weight ?? "1") : "");
 }
 
 export function routingDisplayModel(model: GraphModel): GraphModel {
@@ -149,7 +146,7 @@ export function routingDisplayModel(model: GraphModel): GraphModel {
         })),
     edges: model.edges.map((edge) => ({
       ...edge,
-      label: routingLabel(edge, model.settings.weighted),
+      label: edgeDisplayLabel(edge, model.settings.weighted),
       weight: undefined,
     })),
   };

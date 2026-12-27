@@ -1,3 +1,4 @@
+import { getNodeByOrder } from "@/features/graph-editor/core/graph/selectors";
 import {
   createSampleGraph,
   sampleGraphKinds,
@@ -11,10 +12,7 @@ import {
   isDirectedAcyclic,
 } from "@/features/graph-editor/core/graph/graph-analysis";
 import { createVerification } from "../assertions";
-import {
-  createDefaultSample,
-  nodesByOrder,
-} from "@/tests/fixtures/sample-graph-helper";
+import { createDefaultSample } from "@/tests/fixtures/sample-graph-helper";
 import {
   verifyModelIntegrity,
   countBridges,
@@ -177,7 +175,7 @@ for (const kind of sampleGraphKinds) {
 }
 
 function orderedLabels(model: GraphModel): string[] {
-  return nodesByOrder(model).map((node) => node.label);
+  return getNodeByOrder(model).map((node) => node.label);
 }
 
 finish(`Sample verification passed (${sampleGraphKinds.length} kinds)`);

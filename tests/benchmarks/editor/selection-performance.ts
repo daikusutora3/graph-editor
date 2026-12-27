@@ -14,7 +14,10 @@ import {
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
-import { pruneSelectionForGraph } from "@/features/graph-editor/shell/state/editor-selection";
+import {
+  createFullSelection,
+  pruneSelectionForGraph,
+} from "@/features/graph-editor/shell/state/editor-selection";
 import {
   graphAtom,
   syncExternalGraphAtom,
@@ -26,10 +29,7 @@ import {
 
 const graph = lineCycleGraph(GRAPH_MAX_NODES, GRAPH_MAX_EDGES);
 graph.settings.directed = true;
-const selection = {
-  nodeIds: graph.nodes.map((node) => node.id),
-  edgeIds: graph.edges.map((edge) => edge.id),
-};
+const selection = createFullSelection(graph);
 const noOp = () => {};
 
 const reduced = {

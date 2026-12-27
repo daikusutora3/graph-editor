@@ -1,9 +1,9 @@
 import { createSampleGraph } from "@/features/graph-editor/samples/sample-graphs";
+import { createConfiguredSampleGraph } from "@/tests/fixtures/sample-graph-helper";
 import {
-  createConfiguredSampleGraph,
-  nodesByOrder,
-} from "@/tests/fixtures/sample-graph-helper";
-import { isBipartite } from "@/features/graph-editor/core/graph/graph-analysis";
+  isBipartite,
+  orderedNodeIds,
+} from "@/features/graph-editor/core/graph/graph-analysis";
 import { createVerification } from "../assertions";
 import {
   verifyModelIntegrity,
@@ -155,7 +155,7 @@ function verifySizedSampleGraphs() {
     { columns: 8, moveX: 3, moveY: 4, rows: 8 },
     { indexBase: 0 },
   );
-  const knightIds = nodesByOrder(arbitraryKnight).map((node) => node.id);
+  const knightIds = orderedNodeIds(arbitraryKnight);
   const firstKnightTargets = new Set(
     arbitraryKnight.edges
       .filter((edge) => edge.source === knightIds[0])

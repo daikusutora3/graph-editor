@@ -1,3 +1,4 @@
+import { getNodeByOrder } from "@/features/graph-editor/core/graph/selectors";
 import {
   sampleGraphKinds,
   type SampleGraphKind,
@@ -9,10 +10,7 @@ import type {
   GraphNode,
 } from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
-import {
-  createDefaultSample,
-  nodesByOrder,
-} from "@/tests/fixtures/sample-graph-helper";
+import { createDefaultSample } from "@/tests/fixtures/sample-graph-helper";
 
 const { fail, finish } = createVerification("Sample geometry");
 
@@ -23,7 +21,7 @@ for (const kind of sampleGraphKinds) {
 
   const fixed = fixedSamplePoints[kind];
   if (fixed) {
-    const nodes = nodesByOrder(model);
+    const nodes = getNodeByOrder(model);
     if (
       fixed.length !== nodes.length ||
       nodes.some((node, i) => fixed[i]?.x !== node.x || fixed[i]?.y !== node.y)
@@ -70,7 +68,7 @@ function verifyNamedSampleGeometry(
 ) {
   const houseX = sampleModels.get("houseX");
   if (houseX) {
-    const nodes = nodesByOrder(houseX);
+    const nodes = getNodeByOrder(houseX);
 
     if (!(
       nodes[4].y < nodes[2].y &&
@@ -86,7 +84,7 @@ function verifyNamedSampleGeometry(
 
   const octahedral = sampleModels.get("octahedral");
   if (octahedral) {
-    const nodes = nodesByOrder(octahedral);
+    const nodes = getNodeByOrder(octahedral);
 
     if (!hasRotationalSymmetry(nodes, 120, 2)) {
       fail("octahedral sample should keep its rotationally balanced layout");
@@ -228,7 +226,7 @@ function verifyPlatonicEmbeddings(
     ["icosahedral", 120],
   ] as const) {
     const model = sampleModels.get(kind)!;
-    const nodes = nodesByOrder(model);
+    const nodes = getNodeByOrder(model);
     const edgeKeys = new Set(
       model.edges.map((e) => [e.source, e.target].sort().join("|")),
     );

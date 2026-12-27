@@ -9,6 +9,7 @@ import { createCy, graphFixture } from "../../fixtures/cytoscape-elements";
 const { expect, finish } = createVerification("Cytoscape elements");
 
 verifyElementMapping();
+verifyEdgeLabels();
 verifyNodeLabelVisibility();
 verifyNodeMappingDoesNotUseIsolatedState();
 verifyDiffSyncPreservesTransientClasses();
@@ -53,6 +54,29 @@ function verifyElementMapping() {
       Array.isArray(edgeAb.data.controlPointWeights),
     "edge routing should map control-point arrays into Cytoscape data",
   );
+}
+
+function verifyEdgeLabels() {
+  const graph = graphFixture();
+  for (const [weighted, label, weight, expected] of [
+    [true, undefined, undefined, "1"],
+    [true, "", "7", ""],
+    [true, "name", "7", "name"],
+    [false, undefined, "7", ""],
+    [false, "name", "7", "name"],
+  ] as const) {
+    graph.settings.weighted = weighted;
+    const edge = graph.edges[0]!;
+    edge.label = label;
+    edge.weight = weight;
+    const data = graphModelToCytoscapeElements(graph).find(
+      (element) => element.group === "edges",
+    )?.data;
+    expect(
+      data?.label === expected,
+      `edge label for weighted=${weighted}, label=${JSON.stringify(label)}, weight=${weight}`,
+    );
+  }
 }
 
 function verifyNodeLabelVisibility() {

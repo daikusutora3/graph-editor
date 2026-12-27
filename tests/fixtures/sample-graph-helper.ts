@@ -30,7 +30,3 @@ export function createDefaultSample(kind: SampleGraphKind) {
     indexBase: 0,
   });
 }
-
-export function nodesByOrder(model: GraphModel) {
-  return [...model.nodes].sort((a, b) => a.order - b.order);
-}

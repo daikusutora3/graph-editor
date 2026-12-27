@@ -11,6 +11,7 @@ import {
 import * as currentJson from "@/features/graph-editor/core/graph/graph-json";
 import * as currentTransaction from "@/features/graph-editor/core/graph/graph-transaction";
 import * as currentPatch from "@/features/graph-editor/core/graph/graph-patch";
+import { createFullSelection } from "@/features/graph-editor/shell/state/editor-selection";
 import { sha256 } from "../../fixtures/signatures";
 import { upperMedian, upperPercentile } from "../statistics";
 import { argument } from "../cli";
@@ -56,8 +57,7 @@ for (const [name, count, edgeCount, label, styled] of [
   const command = updateNodeCommand("n0", { x: 17 });
   const edgeCommand = updateEdgeCommand("e0", { label: "changed" });
   const colorCommand = setSelectionColorsCommand({
-    nodeIds: graph.nodes.map((node) => node.id),
-    edgeIds: graph.edges.map((edge) => edge.id),
+    ...createFullSelection(graph),
     nodeColor: "green",
     edgeColor: "green",
   });

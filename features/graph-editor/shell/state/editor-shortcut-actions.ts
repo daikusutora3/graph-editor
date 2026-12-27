@@ -16,6 +16,7 @@ import {
   graphPasteCountAtom,
   selectionAtom,
 } from "./editor-atoms";
+import { createFullSelection } from "./editor-selection";
 import { graphAtom } from "./graph-atoms";
 import { deleteSelectionAtom, executeCommandAtom } from "./history-atoms";
 
@@ -24,10 +25,7 @@ export const selectAllGraphAtom = atom(null, (get, set) => {
 
   set(editorModeAtom, "select");
   set(edgeDraftAtom, null);
-  set(selectionAtom, {
-    nodeIds: graph.nodes.map((node) => node.id),
-    edgeIds: graph.edges.map((edge) => edge.id),
-  });
+  set(selectionAtom, createFullSelection(graph));
 });
 
 export const copyGraphSelectionAtom = atom(null, (get, set) => {

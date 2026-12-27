@@ -14,6 +14,7 @@ import type {
   GraphIntent,
   GraphModel,
 } from "@/features/graph-editor/core/graph/model";
+import { createFullSelection } from "@/features/graph-editor/shell/state/editor-selection";
 import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import {
   commandErrorAtom,
@@ -184,10 +185,7 @@ assert(rejected.store.get(commandErrorAtom));
 
 const large = lineCycleGraph(1000, 5000);
 large.settings.autoEdgeRouting = false;
-const largeSelection = {
-  nodeIds: large.nodes.map((node) => node.id),
-  edgeIds: large.edges.map((edge) => edge.id),
-};
+const largeSelection = createFullSelection(large);
 const previous = harness(large);
 const optimized = harness(large);
 const previousCounts = countSerialization(() => {

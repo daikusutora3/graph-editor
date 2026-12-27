@@ -15,6 +15,7 @@ import type {
   GraphNode,
   NodeId,
 } from "../../core/graph/model";
+import { edgeDisplayLabel } from "../../core/graph/selectors";
 import { computeCytoscapeEdgeRoutingMeta } from "./cytoscape-routing";
 
 type CytoscapeNodeData = {
@@ -113,7 +114,7 @@ function edgeToCytoscapeElement(
       id: encodeCytoscapeId(edge.id),
       source: encodeCytoscapeId(edge.source),
       target: encodeCytoscapeId(edge.target),
-      label: edge.label ?? (weighted ? (edge.weight ?? "1") : ""),
+      label: edgeDisplayLabel(edge, weighted),
       weight: edge.weight,
       color: edge.color ?? "paper",
       bow: edge.routing?.bowPx ?? routingMeta.bowPx,
