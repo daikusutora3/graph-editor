@@ -1,7 +1,8 @@
+import { upperMedian } from "../statistics";
+import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
+import { outputSignature } from "../measurements";
+import { reportMetrics } from "../report";
 import { createCytoscapeRoutingTask } from "@/tests/fixtures/cytoscape-routing";
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import cytoscape from "cytoscape";
 
@@ -10,10 +11,8 @@ import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { argument } from "../cli";
-import { upperMedian } from "../statistics";
 
 const ITERATIONS = 5;
-const SLICE_MS = 4;
 type Metric = {
   name: string;
   firstStepMedianMs: number;
@@ -96,9 +95,7 @@ for (const longLabels of [false, true]) {
         total += elapsed;
         if (iteration > 0) slices.push(elapsed);
         if (step.done) {
-          signature = createHash("sha256")
-            .update(JSON.stringify([...step.value]))
-            .digest("hex");
+          signature = outputSignature(step.value);
           break;
         }
       }
@@ -116,27 +113,7 @@ for (const longLabels of [false, true]) {
   }
 }
 
-const baselinePath = argument("--baseline");
-const baseline = baselinePath
-  ? (JSON.parse(readFileSync(baselinePath, "utf8")) as Metric[])
-  : [];
-for (const metric of metrics) {
-  const before = baseline.find((item) => item.name === metric.name);
-  console.log(
-    JSON.stringify({
-      ...metric,
-      ...(before
-        ? {
-            previousMedianMs: before.medianMs,
-            speedup: before.medianMs / metric.medianMs,
-            sameOutput: before.signature === metric.signature,
-          }
-        : {}),
-    }),
-  );
-}
-const outputPath = argument("--output");
-if (outputPath) writeFileSync(outputPath, JSON.stringify(metrics, null, 2));
+reportMetrics(metrics);
 
 function fixture(longLabels: boolean): GraphModel {
   return {

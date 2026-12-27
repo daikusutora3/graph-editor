@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-
+import { createMeasurements } from "../measurements";
+import { reportMetrics } from "../report";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   parseGraphModelJson,
@@ -10,18 +9,9 @@ import { updateNodeCommand } from "@/features/graph-editor/core/graph/graph-inte
 import { isGraphText } from "@/features/graph-editor/core/graph/graph-limits";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { prepareGraphTransaction } from "@/features/graph-editor/core/graph/graph-transaction";
-import { argument } from "../cli";
-import { upperMedian } from "../statistics";
 
-const ITERATIONS = 15;
-type Metric = {
-  name: string;
-  medianMs: number;
-  maxMs: number;
-  signature: string;
-};
-type Report = { iterations: number; metrics: Metric[] };
-const report: Report = { iterations: ITERATIONS, metrics: [] };
+const iterations = 15;
+const { measure, metrics } = createMeasurements(iterations, 5);
 
 for (const [name, text, count] of [
   ["short labels", "123", 10_000],
@@ -63,46 +53,4 @@ for (const [name, label] of [
   );
 }
 
-const baselinePath = argument("--baseline");
-const baseline = baselinePath
-  ? (JSON.parse(readFileSync(baselinePath, "utf8")) as Report)
-  : undefined;
-const baselineByName = new Map(
-  baseline?.metrics.map((metric) => [metric.name, metric]),
-);
-for (const metric of report.metrics) {
-  const before = baselineByName.get(metric.name);
-  console.log(
-    JSON.stringify({
-      ...metric,
-      ...(before
-        ? {
-            previousMedianMs: before.medianMs,
-            speedup: before.medianMs / metric.medianMs,
-            sameOutput: before.signature === metric.signature,
-          }
-        : {}),
-    }),
-  );
-}
-const outputPath = argument("--output");
-if (outputPath) writeFileSync(outputPath, JSON.stringify(report, null, 2));
-
-function measure(name: string, run: () => unknown) {
-  for (let i = 0; i < 5; i += 1) run();
-  const times: number[] = [];
-  let result: unknown;
-  for (let iteration = 0; iteration < ITERATIONS; iteration += 1) {
-    const start = performance.now();
-    result = run();
-    times.push(performance.now() - start);
-  }
-  report.metrics.push({
-    name,
-    medianMs: upperMedian(times),
-    maxMs: Math.max(...times),
-    signature: createHash("sha256")
-      .update(JSON.stringify(result))
-      .digest("hex"),
-  });
-}
+reportMetrics({ iterations, metrics });

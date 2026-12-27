@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { createMeasurements } from "../measurements";
+import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { createStore } from "jotai/vanilla";
@@ -16,7 +16,6 @@ import {
   uninstallStorageFlushListeners,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { argument } from "../cli";
-import { upperMedian } from "../statistics";
 
 const originalDir = argument("--original-dir");
 const history = (await import(
@@ -29,14 +28,7 @@ const clipboard = (await import(
     ? pathToFileURL(resolve(originalDir, "clipboard.ts")).href
     : "../../../features/graph-editor/io/clipboard"
 )) as typeof import("@/features/graph-editor/io/clipboard");
-const iterations = 15;
-type Metric = {
-  name: string;
-  medianMs: number;
-  maxMs: number;
-  signature: string;
-};
-const metrics: Metric[] = [];
+const { measure, metrics } = createMeasurements(15, 5);
 const originals = Object.fromEntries(
   ["window", "document", "navigator"].map((name) => [
     name,
@@ -102,14 +94,12 @@ try {
   ] as const) {
     measure(
       `${name} paste 500 nodes / 2500 edges`,
-      () => {
-        const pasted = clipboard.createPasteGraphCommand(
+      () =>
+        clipboard.createPasteGraphCommand(
           graph,
           { nodes: dense.nodes, edges: dense.edges, indexBase: 0 },
           2,
-        );
-        return pasted;
-      },
+        ),
       undefined,
       (result) => {
         if (!result || result.command.type !== "put-graph-elements")
@@ -159,39 +149,8 @@ try {
     else Reflect.deleteProperty(globalThis, name);
   }
 }
-const baselinePath = argument("--baseline");
-const baseline = baselinePath
-  ? (JSON.parse(readFileSync(baselinePath, "utf8")) as Metric[])
-  : [];
-for (const metric of metrics) {
-  const before = baseline.find((candidate) => candidate.name === metric.name);
-  console.log(
-    JSON.stringify({
-      ...metric,
-      ...(before
-        ? {
-            previousMedianMs: before.medianMs,
-            speedup: before.medianMs / metric.medianMs,
-            sameOutput: before.signature === metric.signature,
-          }
-        : {}),
-    }),
-  );
-}
-const output = argument("--output");
-if (output) writeFileSync(output, JSON.stringify(metrics, null, 2));
-if (
-  baselinePath &&
-  (baseline.length !== metrics.length ||
-    metrics.some(
-      (metric) =>
-        !baseline.some(
-          (before) =>
-            before.name === metric.name &&
-            before.signature === metric.signature,
-        ),
-    ))
-)
+const { changed, missing } = reportMetrics(metrics);
+if (changed || missing)
   throw new Error("History or clipboard output differs from the baseline");
 
 function fixture(
@@ -226,31 +185,4 @@ function verifyRestoredGraph(graph: GraphModel, x: number) {
       "History changed element counts or failed to restore the edit",
     );
   return graph;
-}
-function measure<T>(
-  name: string,
-  run: () => T,
-  cleanup?: () => void,
-  canonicalize: (value: T) => unknown = (value) => value,
-) {
-  for (let warmup = 0; warmup < 5; warmup += 1) {
-    run();
-    cleanup?.();
-  }
-  const times: number[] = [];
-  let result!: T;
-  for (let iteration = 0; iteration < iterations; iteration += 1) {
-    const started = performance.now();
-    result = run();
-    times.push(performance.now() - started);
-    cleanup?.();
-  }
-  metrics.push({
-    name,
-    medianMs: upperMedian(times),
-    maxMs: Math.max(...times),
-    signature: createHash("sha256")
-      .update(JSON.stringify(canonicalize(result)))
-      .digest("hex"),
-  });
 }

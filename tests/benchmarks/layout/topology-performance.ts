@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { performance } from "node:perf_hooks";
+import { createMeasurements } from "../measurements";
+import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
@@ -19,7 +18,6 @@ import {
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-force";
 import { argument } from "../cli";
-import { upperMedian } from "../statistics";
 
 const currentLayouts = {
   layoutBfs,
@@ -39,14 +37,7 @@ const layouts: typeof currentLayouts = referenceDir
   ? await import(pathToFileURL(`${referenceDir}/layout-algorithms.ts`).href)
   : currentLayouts;
 const iterations = 7;
-type Metric = {
-  name: string;
-  medianMs: number;
-  maxMs: number;
-  signature: string;
-};
-type Report = { iterations: number; metrics: Metric[] };
-const report: Report = { iterations, metrics: [] };
+const { measure, metrics } = createMeasurements(iterations);
 const isolated = fixture(1000, []);
 const denseDag = fixture(
   1000,
@@ -107,50 +98,7 @@ measure("20 random force contracts", () =>
   randomized.slice(0, 20).map((graph) => layouts.layoutForce(graph)),
 );
 
-const baselinePath = argument("--baseline");
-const baseline: Report | undefined = baselinePath
-  ? JSON.parse(readFileSync(baselinePath, "utf8"))
-  : undefined;
-const previousByName = new Map(
-  baseline?.metrics.map((metric) => [metric.name, metric]),
-);
-for (const metric of report.metrics) {
-  const previous = previousByName.get(metric.name);
-  console.log(
-    JSON.stringify({
-      ...metric,
-      ...(previous
-        ? {
-            previousMedianMs: previous.medianMs,
-            speedup: previous.medianMs / metric.medianMs,
-            sameOutput: previous.signature === metric.signature,
-          }
-        : {}),
-    }),
-  );
-  if (previous && previous.signature !== metric.signature) process.exitCode = 1;
-}
-const outputPath = argument("--output");
-if (outputPath) writeFileSync(outputPath, JSON.stringify(report, null, 2));
-
-function measure(name: string, run: () => unknown) {
-  run();
-  const times: number[] = [];
-  let result: unknown;
-  for (let iteration = 0; iteration < iterations; iteration++) {
-    const start = performance.now();
-    result = run();
-    times.push(performance.now() - start);
-  }
-  report.metrics.push({
-    name,
-    medianMs: upperMedian(times),
-    maxMs: Math.max(...times),
-    signature: createHash("sha256")
-      .update(JSON.stringify(result))
-      .digest("hex"),
-  });
-}
+if (reportMetrics({ iterations, metrics }).changed) process.exitCode = 1;
 
 function fixture(count: number, edges: number[][]): GraphModel {
   return {

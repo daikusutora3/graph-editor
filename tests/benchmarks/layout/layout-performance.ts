@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { performance } from "node:perf_hooks";
+import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
+import { createMeasurements } from "../measurements";
+import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
@@ -8,26 +8,11 @@ import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
   createManualLayoutCommand,
   createManualLayoutTask,
-  type LayoutKind,
 } from "@/features/graph-editor/layouts/manual-layouts";
 import { argument } from "../cli";
-import { upperMedian } from "../statistics";
 
-const ITERATIONS = 5;
-const SLICE_MS = 4;
-type Metric = {
-  name: string;
-  medianMs: number;
-  maxMs: number;
-  signature: string;
-  maxSliceMs?: number;
-};
-type Report = { iterations: number; sliceMs: number; metrics: Metric[] };
-const report: Report = {
-  iterations: ITERATIONS,
-  sliceMs: SLICE_MS,
-  metrics: [],
-};
+const iterations = 5;
+const { measure, measureSliced, metrics } = createMeasurements(iterations);
 const referencePath = argument("--reference");
 const reference = referencePath
   ? ((await import(pathToFileURL(referencePath).href)) as {
@@ -49,82 +34,12 @@ for (const [name, nodeCount, longLabels, kind] of [
   const graph = fixture(nodeCount, longLabels);
   measure(name, () => command(graph, kind));
 
-  if (!reference) measureSliced(`${name} sliced`, graph, kind);
+  if (!reference)
+    measureSliced(`${name} sliced`, () => createManualLayoutTask(graph, kind));
 }
 
-const baselinePath = argument("--baseline");
-const baseline = baselinePath
-  ? (JSON.parse(readFileSync(baselinePath, "utf8")) as Report)
-  : undefined;
-const baselineByName = new Map(
-  baseline?.metrics.map((metric) => [metric.name, metric]),
-);
-for (const metric of report.metrics) {
-  const before = baselineByName.get(metric.name);
-  console.log(
-    JSON.stringify({
-      ...metric,
-      ...(before
-        ? {
-            previousMedianMs: before.medianMs,
-            speedup: before.medianMs / metric.medianMs,
-            sameOutput: before.signature === metric.signature,
-          }
-        : {}),
-    }),
-  );
-  if (before && before.signature !== metric.signature) process.exitCode = 1;
-}
-const outputPath = argument("--output");
-if (outputPath) writeFileSync(outputPath, JSON.stringify(report, null, 2));
-
-function measure(name: string, run: () => unknown) {
-  run();
-  const times: number[] = [];
-  let result: unknown;
-  for (let iteration = 0; iteration < ITERATIONS; iteration++) {
-    const start = performance.now();
-    result = run();
-    times.push(performance.now() - start);
-  }
-  report.metrics.push({
-    name,
-    medianMs: upperMedian(times),
-    maxMs: Math.max(...times),
-    signature: signature(result),
-  });
-}
-
-function measureSliced(name: string, graph: GraphModel, kind: LayoutKind) {
-  const totals: number[] = [];
-  const slices: number[] = [];
-  let result: unknown;
-  for (let iteration = 0; iteration < ITERATIONS; iteration++) {
-    const task = createManualLayoutTask(graph, kind);
-    let total = 0;
-    while (true) {
-      const start = performance.now();
-      let step = task.next();
-      while (!step.done && performance.now() - start < SLICE_MS)
-        step = task.next();
-      const elapsed = performance.now() - start;
-      total += elapsed;
-      slices.push(elapsed);
-      if (step.done) {
-        result = step.value;
-        break;
-      }
-    }
-    totals.push(total);
-  }
-  report.metrics.push({
-    name,
-    medianMs: upperMedian(totals),
-    maxMs: Math.max(...totals),
-    maxSliceMs: Math.max(...slices),
-    signature: signature(result),
-  });
-}
+if (reportMetrics({ iterations, sliceMs: SLICE_MS, metrics }).changed)
+  process.exitCode = 1;
 
 function fixture(nodeCount: number, longLabels: boolean): GraphModel {
   return {
@@ -142,8 +57,4 @@ function fixture(nodeCount: number, longLabels: boolean): GraphModel {
       target: `n${index + 1}`,
     })),
   };
-}
-
-function signature(value: unknown) {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }

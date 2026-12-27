@@ -1,25 +1,17 @@
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { createMeasurements } from "../measurements";
+import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { evaluateGraphInput as currentEvaluate } from "@/features/graph-editor/io/import-graph";
 import type { ImportOptions } from "@/features/graph-editor/io/import-utils";
 import { argument } from "../cli";
-import { upperMedian } from "../statistics";
 
 const reference = argument("--reference");
 const evaluate: typeof currentEvaluate = reference
   ? (await import(pathToFileURL(resolve(reference)).href)).evaluateGraphInput
   : currentEvaluate;
-const iterations = 9;
-type Metric = {
-  name: string;
-  medianMs: number;
-  maxMs: number;
-  signature: string;
-};
-const metrics: Metric[] = [];
+const { measure: measureOperation, metrics } = createMeasurements(9, 3);
 
 for (const [name, nodeCount, edgeCount] of [
   ["small JSON", 20, 30],
@@ -120,58 +112,12 @@ measure(
   "a b\n".repeat(249_999),
 );
 
-const baselinePath = argument("--baseline");
-const baseline: Metric[] = baselinePath
-  ? JSON.parse(readFileSync(baselinePath, "utf8"))
-  : [];
-for (const metric of metrics) {
-  const previous = baseline.find((candidate) => candidate.name === metric.name);
-  console.log(
-    JSON.stringify({
-      ...metric,
-      ...(previous
-        ? {
-            previousMedianMs: previous.medianMs,
-            speedup: previous.medianMs / metric.medianMs,
-            sameOutput: previous.signature === metric.signature,
-          }
-        : {}),
-    }),
-  );
-}
-const output = argument("--output");
-if (output) writeFileSync(output, JSON.stringify(metrics, null, 2));
-if (
-  baselinePath &&
-  (baseline.length !== metrics.length ||
-    metrics.some(
-      (metric) =>
-        !baseline.some(
-          (previous) =>
-            previous.name === metric.name &&
-            previous.signature === metric.signature,
-        ),
-    ))
-)
+const { changed, missing } = reportMetrics(metrics);
+if (changed || missing)
   throw new Error("Import output differs from the baseline");
 
 function measure(name: string, input: string, options: ImportOptions = {}) {
-  for (let warmup = 0; warmup < 3; warmup += 1) evaluate(input, options);
-  const times: number[] = [];
-  let result: ReturnType<typeof evaluate> | undefined;
-  for (let iteration = 0; iteration < iterations; iteration += 1) {
-    const started = performance.now();
-    result = evaluate(input, options);
-    times.push(performance.now() - started);
-  }
-  metrics.push({
-    name,
-    medianMs: upperMedian(times),
-    maxMs: Math.max(...times),
-    signature: createHash("sha256")
-      .update(JSON.stringify(result))
-      .digest("hex"),
-  });
+  measureOperation(name, () => evaluate(input, options));
 }
 
 function matrix(

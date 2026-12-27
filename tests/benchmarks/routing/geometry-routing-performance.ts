@@ -1,6 +1,7 @@
-import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-
+import { readFileSync } from "node:fs";
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
+import { outputSignature, timeOperation } from "../measurements";
+import { reportMetrics } from "../report";
 import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import {
@@ -17,8 +18,6 @@ import {
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
-import { argument } from "../cli";
-import { upperMedian } from "../statistics";
 
 const ITERATIONS = 15;
 const WARMUPS = 5;
@@ -84,10 +83,9 @@ for (const [name, nodeCount, edgeCount, parallel] of [
       lastCalls = {};
       const run = () =>
         withRustKernelDiagnostics(lastCalls, () => {
-          const task = createEdgeRoutingTask(graph, { mode: "quality" });
-          let step = task.next();
-          while (!step.done) step = task.next();
-          return [...step.value];
+          return [
+            ...runTask(createEdgeRoutingTask(graph, { mode: "quality" })),
+          ];
         });
       return backend === "JS" ? withRustKernelSuppressed(run) : run();
     });
@@ -95,54 +93,19 @@ for (const [name, nodeCount, edgeCount, parallel] of [
   }
 }
 
-const baselinePath = argument("--baseline");
-const baseline = baselinePath
-  ? (JSON.parse(readFileSync(baselinePath, "utf8")) as { metrics: Metric[] })
-  : undefined;
-const baselineByName = new Map(
-  baseline?.metrics.map((metric) => [metric.name, metric]),
+reportMetrics(
+  { iterations: ITERATIONS, warmups: WARMUPS, metrics },
+  (previous) => ({
+    previousCollisionKernelCalls: previous.collisionKernelCalls,
+  }),
 );
-for (const metric of metrics) {
-  const before = baselineByName.get(metric.name);
-  console.log(
-    JSON.stringify({
-      ...metric,
-      ...(before
-        ? {
-            previousMedianMs: before.medianMs,
-            sameOutput: before.signature === metric.signature,
-            previousCollisionKernelCalls: before.collisionKernelCalls,
-          }
-        : {}),
-    }),
-  );
-}
-const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(
-    outputPath,
-    JSON.stringify(
-      { iterations: ITERATIONS, warmups: WARMUPS, metrics },
-      null,
-      2,
-    ),
-  );
 
 function measure(name: string, run: () => unknown, output?: () => unknown) {
-  for (let iteration = 0; iteration < WARMUPS; iteration++) run();
-  const times: number[] = [];
-  let result: unknown;
-  for (let iteration = 0; iteration < ITERATIONS; iteration++) {
-    const start = performance.now();
-    result = run();
-    times.push(performance.now() - start);
-  }
+  const { result, medianMs } = timeOperation(run, ITERATIONS, WARMUPS);
   const metric: Metric = {
     name,
-    medianMs: upperMedian(times),
-    signature: createHash("sha256")
-      .update(JSON.stringify(output ? output() : result))
-      .digest("hex"),
+    medianMs,
+    signature: outputSignature(output ? output() : result),
   };
   metrics.push(metric);
   return metric;
