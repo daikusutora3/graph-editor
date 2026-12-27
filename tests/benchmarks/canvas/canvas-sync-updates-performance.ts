@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import { withCytoscapeBatch } from "@/features/graph-editor/adapters/cytoscape/cytoscape-batch";
@@ -21,6 +20,7 @@ import {
 } from "../../fixtures/calculation-canvas";
 import { nearestRank } from "../statistics";
 import { argument } from "../cli";
+import { saveReport } from "../report";
 
 const referencePath = argument("--reference");
 const referenceSync = referencePath
@@ -303,35 +303,30 @@ for (const [nodeCount, edgeCount] of singleEdits || bulkEdits
 }
 
 const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(
-    outputPath,
-    JSON.stringify(
-      {
-        iterations,
-        implementationForm: {
-          reference: referencePath ? "saved module" : undefined,
-          current: candidatePath ? "saved module" : "source module",
-        },
-        moduleSha256: {
-          reference: referencePath ? hashFile(referencePath) : undefined,
-          current: candidatePath ? hashFile(candidatePath) : undefined,
-        },
-        sourceSha256: {
-          reference: argument("--reference-source")
-            ? hashFile(argument("--reference-source")!)
-            : undefined,
-          current: argument("--candidate-source")
-            ? hashFile(argument("--candidate-source")!)
-            : undefined,
-        },
-        preciseSetters,
-        reports,
+if (outputPath) {
+  const referenceSource = argument("--reference-source");
+  const candidateSource = argument("--candidate-source");
+  saveReport(
+    {
+      iterations,
+      implementationForm: {
+        reference: referencePath ? "saved module" : undefined,
+        current: candidatePath ? "saved module" : "source module",
       },
-      null,
-      2,
-    ),
+      moduleSha256: {
+        reference: referencePath ? hashFile(referencePath) : undefined,
+        current: candidatePath ? hashFile(candidatePath) : undefined,
+      },
+      sourceSha256: {
+        reference: referenceSource ? hashFile(referenceSource) : undefined,
+        current: candidateSource ? hashFile(candidateSource) : undefined,
+      },
+      preciseSetters,
+      reports,
+    },
+    outputPath,
   );
+}
 
 function fixture(
   nodeCount: number,

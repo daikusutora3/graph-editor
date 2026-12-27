@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { argument } from "../cli.ts";
+import { printReport } from "../report.ts";
 
 /* eslint-disable no-await-in-loop -- Each actual interaction must settle before the next measurement. */
 
@@ -278,9 +277,7 @@ try {
     summary,
     reports,
   };
-  const outputPath = argument("--output");
-  if (outputPath) writeFileSync(outputPath, JSON.stringify(result, null, 2));
-  console.log(JSON.stringify(result, null, 2));
+  printReport(result);
 } finally {
   await browser.close();
 }

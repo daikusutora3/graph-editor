@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import type { Core } from "cytoscape";
 import { chromium } from "playwright";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import { argument } from "../cli";
+import { printReport } from "../report";
 
 /* eslint-disable no-await-in-loop -- Each viewport update must settle before measuring the next one. */
 
@@ -117,11 +116,7 @@ try {
     reports.push({ ...metrics, errors });
     await page.close();
   }
-  console.log(JSON.stringify(reports, null, 2));
-  const outputPath = argument("--output");
-  if (outputPath) {
-    writeFileSync(outputPath, JSON.stringify(reports, null, 2));
-  }
+  printReport(reports);
 } finally {
   await browser.close();
 }

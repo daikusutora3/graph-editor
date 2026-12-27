@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { ElementDefinition } from "cytoscape";
 
@@ -16,6 +15,7 @@ import {
   elementSyncCounts,
 } from "../../fixtures/calculation-canvas";
 import { argument } from "../cli";
+import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const referencePath = argument("--reference");
@@ -103,9 +103,7 @@ for (const [name, graph] of [
   }
 }
 
-const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(outputPath, JSON.stringify({ iterations, reports }, null, 2));
+saveReport({ iterations, reports });
 
 function fixture(
   nodeCount: number,

@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { withMeasuredNodeGeometry } from "@/features/graph-editor/adapters/browser/node-geometry";
 import { restoreRoutingInteractionNodes } from "@/features/graph-editor/compute/routing-interaction";
 import type { ComputeJob } from "@/features/graph-editor/compute/worker-protocol";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { defaultEdgeRoutingMeta } from "@/features/graph-editor/core/layout/edge-routing";
-import { argument } from "../cli";
+import { printReport } from "../report";
 import { upperMedian } from "../statistics";
 
 type RoutingJob = Extract<ComputeJob, { kind: "routing" }>;
@@ -146,7 +145,4 @@ const report = {
     "Bun CPU: position-model preparation, cached estimated font measurements, reply-baseline snapshot, structured clone and Worker-side obstacle restoration; no DOM, Worker scheduler or browser pointer latency",
   results,
 };
-const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`);
-console.log(JSON.stringify(report, null, 2));
+printReport(report);

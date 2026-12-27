@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
@@ -17,7 +16,7 @@ import {
   restoreRoutingDelta,
 } from "@/features/graph-editor/compute/routing-result";
 import type { ComputeJob } from "@/features/graph-editor/compute/worker-protocol";
-import { argument } from "../cli";
+import { printReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const results = [];
@@ -179,7 +178,4 @@ const report = {
     "Bun CPU, real Cytoscape projections with stubbed font metrics; not browser frame latency",
   results,
 };
-const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`);
-console.log(JSON.stringify(report, null, 2));
+printReport(report);

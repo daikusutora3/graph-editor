@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import { runTaskSlice } from "@/features/graph-editor/compute/run-in-slices";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
@@ -8,6 +8,7 @@ import { exportGraph } from "@/features/graph-editor/io/export-graph";
 import { createTikzExportTask } from "@/features/graph-editor/io/export-tikz";
 import { sha256 } from "../../fixtures/signatures";
 import { argument } from "../cli";
+import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const results = [];
@@ -80,5 +81,4 @@ for (const [name, count, loops, longLabels] of [
     throw new Error(`${name}: baseline output mismatch`);
   console.log(JSON.stringify(result));
 }
-const output = argument("--output");
-if (output) writeFileSync(output, JSON.stringify(results, null, 2));
+saveReport(results);

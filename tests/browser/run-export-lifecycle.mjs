@@ -1,22 +1,10 @@
-import { build } from "bun";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { readFileSync } from "node:fs";
+import { runBrowserHarness } from "../fixtures/browser-harness.mjs";
 
-const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const temporary = mkdtempSync(join(tmpdir(), "graph-editor-export-lifecycle-"));
-let browser;
-try {
-  const result = await build({
-    entrypoints: [
-      join(repository, "tests/browser/export-lifecycle-harness.tsx"),
-    ],
-    target: "browser",
-    format: "iife",
-    outdir: temporary,
-    naming: "export-lifecycle.js",
+const report = await runBrowserHarness(
+  new URL("./export-lifecycle-harness.tsx", import.meta.url),
+  (page) => page.evaluate(() => globalThis.verifyExportLifecycle()),
+  {
     define: { "process.env.NODE_ENV": '"development"' },
     plugins: [
       {
@@ -62,19 +50,6 @@ return;
         },
       },
     ],
-  });
-  if (!result.success) throw new Error(result.logs.join("\n"));
-  browser = await chromium.launch({
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
-  });
-  const page = await browser.newPage();
-  const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.addScriptTag({ path: join(temporary, "export-lifecycle.js") });
-  const report = await page.evaluate(() => globalThis.verifyExportLifecycle());
-  if (errors.length) throw new Error(errors.join("\n"));
-  console.log(JSON.stringify(report));
-} finally {
-  await browser?.close();
-  rmSync(temporary, { recursive: true, force: true });
-}
+  },
+);
+console.log(JSON.stringify(report));

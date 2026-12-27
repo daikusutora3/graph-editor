@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -13,6 +13,7 @@ import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-
 import { fileIdentity, outputSignature } from "../../fixtures/signatures";
 import { routingFixture } from "../../fixtures/routing-benchmarks";
 import { argument } from "../cli";
+import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const PASSES = 15;
@@ -144,9 +145,4 @@ for (const [name, nodeCount, edgeCount, labels, parallel, sparse] of [
   results.push(result);
   console.log(JSON.stringify(result));
 }
-const output = argument("--output");
-if (output)
-  writeFileSync(
-    output,
-    `${JSON.stringify({ ...provenance, passes: PASSES, warmups: WARMUPS, results }, null, 2)}\n`,
-  );
+saveReport({ ...provenance, passes: PASSES, warmups: WARMUPS, results });

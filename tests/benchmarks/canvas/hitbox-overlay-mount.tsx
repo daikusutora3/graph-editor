@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type {
@@ -10,6 +9,7 @@ import { SelectEdgeHitboxes } from "@/features/graph-editor/canvas/GraphCanvasEd
 import { SelectNodeHitboxes } from "@/features/graph-editor/canvas/GraphCanvasNodeHitboxes";
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { argument } from "../cli";
+import { printReport } from "../report";
 import { median } from "../statistics";
 
 const warmupPasses = 5;
@@ -141,7 +141,7 @@ const report = {
   measurementPasses,
   results,
 };
-const outputPath =
-  argument("--output") ?? "/tmp/graph-editor-overlay-mount.json";
-writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`);
-console.log(JSON.stringify(report, null, 2));
+printReport(
+  report,
+  argument("--output") ?? "/tmp/graph-editor-overlay-mount.json",
+);

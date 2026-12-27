@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import type { Core } from "cytoscape";
 import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
 import { createRenderedHitboxReader as createReferenceReader } from "../../fixtures/rendered-hitbox-reader-reference";
@@ -14,7 +13,7 @@ import type {
   NodeHitbox,
   EdgeLabelHitbox,
 } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
-import { argument } from "../cli";
+import { printReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const iterations = 60;
@@ -157,7 +156,4 @@ const report = {
   warmup,
   results,
 };
-const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`);
-console.log(JSON.stringify(report, null, 2));
+printReport(report);

@@ -1,6 +1,5 @@
 /* oxlint-disable no-await-in-loop -- Every measurement owns the same warm Worker lane until its reply. */
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -15,6 +14,7 @@ import {
   installRealComputeWorkers,
 } from "../../fixtures/real-compute-workers";
 import { argument } from "../cli";
+import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const referencePath = argument("--reference");
@@ -120,9 +120,4 @@ try {
 } finally {
   runtime.restore();
 }
-const output = argument("--output");
-if (output)
-  writeFileSync(
-    output,
-    `${JSON.stringify({ ...provenance, passes: PASSES, warmups: WARMUPS, results }, null, 2)}\n`,
-  );
+saveReport({ ...provenance, passes: PASSES, warmups: WARMUPS, results });

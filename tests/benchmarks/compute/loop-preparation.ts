@@ -1,5 +1,5 @@
 /* oxlint-disable no-await-in-loop -- Versions load their own kernel instances before isolated timing. */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
@@ -9,7 +9,8 @@ import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import { outputSignature } from "../../fixtures/signatures";
-import { argument, optionalPath } from "../cli";
+import { optionalPath } from "../cli";
+import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
 import { initializeCheckout } from "./checkout";
 
@@ -114,9 +115,7 @@ for (const { count, obstacles, labels } of workloads) {
   console.log(JSON.stringify(report));
 }
 
-const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(outputPath, JSON.stringify(reports, null, 2) + "\n");
+saveReport(reports);
 
 function fixture(
   count: number,

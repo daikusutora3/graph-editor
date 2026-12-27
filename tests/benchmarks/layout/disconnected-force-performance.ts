@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -13,6 +13,7 @@ import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-fo
 import { outputSignature } from "../../fixtures/signatures";
 import { disconnectedForceFixture } from "../../fixtures/disconnected-force";
 import { argument } from "../cli";
+import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const PASSES = 9;
@@ -103,13 +104,9 @@ for (const nodeCount of [100, 300]) {
     return { positions: step.value, steps };
   }
 }
-const output = argument("--output");
-if (output)
-  writeFileSync(
-    output,
-    JSON.stringify(
-      { passes: PASSES, warmups: WARMUPS, runsPerPass: RUNS_PER_PASS, metrics },
-      null,
-      2,
-    ),
-  );
+saveReport({
+  passes: PASSES,
+  warmups: WARMUPS,
+  runsPerPass: RUNS_PER_PASS,
+  metrics,
+});

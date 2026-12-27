@@ -12,6 +12,16 @@ function readMetrics<T>(report: Report<T>) {
   return Array.isArray(report) ? report : report.metrics;
 }
 
+export function saveReport(report: unknown, output = argument("--output")) {
+  const json = JSON.stringify(report, null, 2);
+  if (output) writeFileSync(output, `${json}\n`);
+  return json;
+}
+
+export function printReport(report: unknown, output?: string) {
+  console.log(saveReport(report, output));
+}
+
 export function reportMetrics<T extends Result>(
   report: Report<T>,
   compare: (before: T, current: T) => Record<string, unknown> = (
@@ -49,7 +59,6 @@ export function reportMetrics<T extends Result>(
     );
   }
 
-  const output = argument("--output");
-  if (output) writeFileSync(output, JSON.stringify(report, null, 2));
+  saveReport(report);
   return { changed, missing: !!path && missing };
 }

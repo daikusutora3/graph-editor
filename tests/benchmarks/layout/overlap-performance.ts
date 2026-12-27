@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 
@@ -11,6 +10,7 @@ import * as current from "@/features/graph-editor/layouts/resolve-node-overlaps"
 import { outputSignature } from "../../fixtures/signatures";
 import { overlapGraph, overlapNode } from "../../fixtures/overlaps";
 import { argument } from "../cli";
+import { saveReport } from "../report";
 import { timeOperation } from "../measurements";
 
 const referencePath = argument("--reference");
@@ -81,12 +81,7 @@ for (const [name, model] of fixtures) {
   metrics.push(metric);
   console.log(JSON.stringify(metric));
 }
-const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(
-    outputPath,
-    JSON.stringify({ iterations, sliceMs: SLICE_MS, metrics }, null, 2),
-  );
+saveReport({ iterations, sliceMs: SLICE_MS, metrics });
 
 function measure(module: typeof current, model: GraphModel) {
   const { result, medianMs, maxMs } = timeOperation(

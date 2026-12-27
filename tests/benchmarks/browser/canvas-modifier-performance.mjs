@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import { argument } from "../cli.ts";
+import { printReport } from "../report.ts";
 
 /* eslint-disable no-await-in-loop -- Each keyboard interaction must settle before the next measurement. */
 
@@ -118,11 +117,7 @@ try {
     });
     await page.close();
   }
-  const outputPath = argument("--output");
-  if (outputPath) {
-    writeFileSync(outputPath, JSON.stringify(reports, null, 2));
-  }
-  console.log(JSON.stringify(reports, null, 2));
+  printReport(reports);
 } finally {
   await browser.close();
 }

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -16,6 +15,7 @@ import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { sha256 } from "../../fixtures/signatures";
 import { upperMedian, upperPercentile } from "../statistics";
 import { argument } from "../cli";
+import { printReport } from "../report";
 
 const root = argument("--reference-root");
 if (!root) throw new Error("Pass --reference-root <unchanged source tree>");
@@ -142,6 +142,4 @@ for (const [name, count, edgeCount, label, styled] of [
     });
   }
 }
-console.log(JSON.stringify(report, null, 2));
-const output = argument("--output");
-if (output) writeFileSync(output, JSON.stringify(report, null, 2));
+printReport(report);

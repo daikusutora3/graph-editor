@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -16,6 +16,7 @@ import {
   parallelRoutingFixture,
 } from "../../fixtures/parallel-routing";
 import { argument } from "../cli";
+import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const PASSES = 7;
@@ -107,13 +108,4 @@ for (const edgeCount of [100, 200]) {
     }),
   );
 }
-const outputPath = argument("--output");
-if (outputPath)
-  writeFileSync(
-    outputPath,
-    JSON.stringify(
-      { passes: PASSES, warmups: WARMUPS, manual, metrics },
-      null,
-      2,
-    ),
-  );
+saveReport({ passes: PASSES, warmups: WARMUPS, manual, metrics });
