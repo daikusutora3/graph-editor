@@ -6,8 +6,7 @@ import { syncCytoscapeElements } from "@/features/graph-editor/adapters/cytoscap
 import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import { withCytoscapeBatch } from "@/features/graph-editor/adapters/cytoscape/cytoscape-batch";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { gridCycleGraph } from "../../fixtures/cycle-graphs";
 import { defaultEdgeRoutingMeta } from "@/features/graph-editor/core/layout/edge-routing";
 import { outputSignature } from "../../fixtures/signatures";
 import {
@@ -26,9 +25,9 @@ const iterations = Number(argument("--iterations") ?? 15);
 const reports = [];
 
 for (const [name, graph] of [
-  ["reversed parallel 200", fixture(2, 200, true)],
-  ["reversed parallel 1000", fixture(2, 1000, true)],
-  ["sparse parallel 1000/5000", fixture(1000, 5000, false)],
+  ["reversed parallel 200", gridCycleGraph(2, 200)],
+  ["reversed parallel 1000", gridCycleGraph(2, 1000)],
+  ["sparse parallel 1000/5000", gridCycleGraph(1000, 5000)],
 ] as const) {
   const definitions = graphModelToCytoscapeElements(graph, {
     edgeRoutingMeta: new Map(
@@ -104,25 +103,3 @@ for (const [name, graph] of [
 }
 
 saveReport({ iterations, reports });
-
-function fixture(
-  nodeCount: number,
-  edgeCount: number,
-  reversed: boolean,
-): GraphModel {
-  return {
-    ...createEmptyGraphModel({ allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: String(index),
-      x: (index % 32) * 90,
-      y: Math.floor(index / 32) * 90,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${reversed ? index % 2 : index % nodeCount}`,
-      target: `n${reversed ? (index + 1) % 2 : (index + 1) % nodeCount}`,
-    })),
-  };
-}

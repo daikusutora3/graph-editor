@@ -1,36 +1,12 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { printReport } from "../report.ts";
+import { gridCycleGraph } from "../../fixtures/cycle-graphs.ts";
 
 /* eslint-disable no-await-in-loop -- Each actual interaction must settle before the next measurement. */
 
-const fixture = {
-  version: 1,
-  settings: {
-    directed: false,
-    weighted: false,
-    indexBase: 0,
-    allowSelfLoops: true,
-    allowMultiEdges: true,
-    autoEdgeRouting: false,
-    snapToGrid: false,
-    showNodeLabels: true,
-    arrowScale: 1,
-    weightKind: "number",
-  },
-  nodes: Array.from({ length: 1000 }, (_, i) => ({
-    id: `n${i}`,
-    order: i,
-    label: String(i),
-    x: (i % 32) * 90,
-    y: Math.floor(i / 32) * 90,
-  })),
-  edges: Array.from({ length: 5000 }, (_, i) => ({
-    id: `e${i}`,
-    source: `n${i % 1000}`,
-    target: `n${(i + 1) % 1000}`,
-  })),
-};
+const fixture = gridCycleGraph(1000, 5000);
+fixture.settings.autoEdgeRouting = false;
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
 });

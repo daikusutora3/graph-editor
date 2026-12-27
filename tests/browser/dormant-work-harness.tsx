@@ -14,7 +14,7 @@ import {
 } from "../../features/graph-editor/adapters/browser/stored-graph";
 import { GRAPH_STORAGE_KEY } from "../../features/graph-editor/adapters/browser/graph-storage-context";
 import { GraphCanvasProvider } from "../../features/graph-editor/canvas/GraphCanvasProvider";
-import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
+import { lineCycleGraph } from "../fixtures/cycle-graphs";
 import { serializeGraphModel } from "../../features/graph-editor/core/graph/graph-json";
 import {
   I18nProvider,
@@ -44,22 +44,11 @@ export async function verifyDormantWork() {
   document.body.append(host);
   const root = createRoot(host);
   const store = createStore();
-  const validModel = {
-    ...createEmptyGraphModel({ allowMultiEdges: true }),
-    nodes: Array.from({ length: 1_000 }, (_, order) => ({
-      id: `n${order}`,
-      label: "頂点".repeat(40),
-      order,
-      x: order * 20,
-      y: 0,
-    })),
-    edges: Array.from({ length: 5_000 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % 1_000}`,
-      target: `n${(index + 1) % 1_000}`,
-      label: "辺".repeat(80),
-    })),
-  };
+  const validModel = lineCycleGraph(1000, 5000, {
+    spacing: 20,
+    label: "頂点".repeat(40),
+    edgeLabel: "辺".repeat(80),
+  });
   const validInput = serializeGraphModel(validModel);
   const invalidInput = validInput.slice(0, -1);
   const copy = integrityCopy.en;

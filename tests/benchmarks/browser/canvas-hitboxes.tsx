@@ -21,7 +21,7 @@ import {
 import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
 import { createGraphCanvasStylesheet } from "@/features/graph-editor/adapters/cytoscape/cytoscape-styles";
 import { readCanvasPalette } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { gridCycleGraph } from "../../fixtures/cycle-graphs";
 import { median } from "../statistics";
 
 export function runCanvasHitboxBenchmark(nodeCount = 1_000, edgeCount = 5_000) {
@@ -233,21 +233,7 @@ export async function runCanvasHitboxReadBenchmark(
   host.style.width = "1200px";
   host.style.height = "800px";
   document.body.append(host);
-  const graph = {
-    ...createEmptyGraphModel({ allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: `${index}`,
-      x: (index % 32) * 90,
-      y: Math.floor(index / 32) * 90,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % nodeCount}`,
-      target: `n${(index + 1) % nodeCount}`,
-    })),
-  };
+  const graph = gridCycleGraph(nodeCount, edgeCount);
   const cy = cytoscape({
     container: host,
     elements: graphModelToCytoscapeElements(graph),

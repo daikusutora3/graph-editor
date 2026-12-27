@@ -9,6 +9,7 @@ import {
 import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { cycleEdges, gridNodes } from "../../fixtures/cycle-graphs";
 import type {
   NodeHitbox,
   EdgeLabelHitbox,
@@ -25,19 +26,8 @@ for (const [nodeCount, edgeCount] of [
 ] as const) {
   const graph = {
     ...createEmptyGraphModel({ weighted: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      label: String(index),
-      order: index,
-      x: (index % 32) * 90,
-      y: Math.floor(index / 32) * 90,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % nodeCount}`,
-      target: `n${(index + 1) % nodeCount}`,
-      label: "1",
-    })),
+    nodes: gridNodes(nodeCount),
+    edges: cycleEdges(nodeCount, edgeCount, "1"),
   };
   for (const scenario of [
     "idle",

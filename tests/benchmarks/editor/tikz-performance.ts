@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 
 import { runTaskSlice } from "@/features/graph-editor/compute/run-in-slices";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { gridCycleGraph, gridLoopGraph } from "../../fixtures/cycle-graphs";
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { exportGraph } from "@/features/graph-editor/io/export-graph";
 import { createTikzExportTask } from "@/features/graph-editor/io/export-tikz";
 import { sha256 } from "../../fixtures/signatures";
@@ -24,21 +23,9 @@ for (const [name, count, loops, longLabels] of [
   ["limits", 1000, false, false],
   ["compact loops / long labels", 600, true, true],
 ] as const) {
-  const model: GraphModel = {
-    ...createEmptyGraphModel({ allowMultiEdges: true, allowSelfLoops: true }),
-    nodes: Array.from({ length: count }, (_, i) => ({
-      id: `n${i}`,
-      order: i,
-      label: longLabels ? "長いラベル".repeat(20) : String(i),
-      x: (i % 32) * (longLabels ? 2 : 90),
-      y: Math.floor(i / 32) * (longLabels ? 2 : 90),
-    })),
-    edges: Array.from({ length: loops ? count : count * 5 }, (_, i) => ({
-      id: `e${i}`,
-      source: `n${i % count}`,
-      target: `n${loops ? i % count : (i + 1) % count}`,
-    })),
-  };
+  const model = loops
+    ? gridLoopGraph(count, { spacing: longLabels ? 2 : 90, longLabels })
+    : gridCycleGraph(count, count * 5, { longLabels });
   serializeGraphModel(model);
   const times: number[] = [],
     slices: number[] = [],

@@ -3,6 +3,7 @@ import { createStore } from "jotai/vanilla";
 
 import { selectionColorCommand } from "@/features/graph-editor/canvas/selection-color-actions";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import {
   replaceModelCommand,
   setEdgesColorCommand,
@@ -187,21 +188,8 @@ assert.equal(
 assert.equal(rejected.store.get(historyAtom).length, 0);
 assert(rejected.store.get(commandErrorAtom));
 
-const large: GraphModel = {
-  ...createEmptyGraphModel({ autoEdgeRouting: false }),
-  nodes: Array.from({ length: 1000 }, (_, index) => ({
-    id: `n${index}`,
-    order: index,
-    label: String(index),
-    x: index,
-    y: 0,
-  })),
-  edges: Array.from({ length: 5000 }, (_, index) => ({
-    id: `e${index}`,
-    source: `n${index % 1000}`,
-    target: `n${(index + 1) % 1000}`,
-  })),
-};
+const large = lineCycleGraph(1000, 5000);
+large.settings.autoEdgeRouting = false;
 const largeSelection = {
   nodeIds: large.nodes.map((node) => node.id),
   edgeIds: large.edges.map((edge) => edge.id),

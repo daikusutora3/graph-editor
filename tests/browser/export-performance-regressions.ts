@@ -2,28 +2,14 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
+import { gridLoopGraph } from "../fixtures/cycle-graphs";
 import {
   parseGraphModelJson,
   serializeGraphModel,
 } from "../../features/graph-editor/core/graph/graph-json";
 import { exportGraph } from "../../features/graph-editor/io/export-graph";
 
-const seedModel = {
-  ...createEmptyGraphModel({ allowSelfLoops: true }),
-  nodes: Array.from({ length: 600 }, (_, i) => ({
-    id: `n${i}`,
-    order: i,
-    label: "長いラベル".repeat(20),
-    x: (i % 32) * 2,
-    y: Math.floor(i / 32) * 2,
-  })),
-  edges: Array.from({ length: 600 }, (_, i) => ({
-    id: `e${i}`,
-    source: `n${i}`,
-    target: `n${i}`,
-  })),
-};
+const seedModel = gridLoopGraph(600, { spacing: 2, longLabels: true });
 const model = parseGraphModelJson(serializeGraphModel(seedModel))!;
 const expected = exportGraph(model, "tikz");
 const measureOnly = process.argv.includes("--measure-only");

@@ -1,26 +1,12 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { gridCycleGraph } from "../../fixtures/cycle-graphs.ts";
 import { printReport } from "../report.ts";
 
 /* eslint-disable no-await-in-loop -- Each keyboard interaction must settle before the next measurement. */
 
-const fixture = {
-  ...createEmptyGraphModel({ allowMultiEdges: true }),
-  nodes: Array.from({ length: 1000 }, (_, index) => ({
-    id: `n${index}`,
-    order: index,
-    label: String(index),
-    x: (index % 32) * 90,
-    y: Math.floor(index / 32) * 90,
-  })),
-  edges: Array.from({ length: 5000 }, (_, index) => ({
-    id: `e${index}`,
-    source: `n${index % 1000}`,
-    target: `n${(index + 1) % 1000}`,
-  })),
-};
+const fixture = gridCycleGraph(1000, 5000);
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
 });

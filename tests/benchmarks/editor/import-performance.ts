@@ -2,7 +2,7 @@ import { createMeasurements } from "../measurements";
 import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import { evaluateGraphInput as currentEvaluate } from "@/features/graph-editor/io/import-graph";
 import type { ImportOptions } from "@/features/graph-editor/io/import-utils";
 import { argument } from "../cli";
@@ -17,22 +17,11 @@ for (const [name, nodeCount, edgeCount] of [
   ["small JSON", 20, 30],
   ["limits JSON", 1000, 5000],
 ] as const) {
-  const model = {
-    ...createEmptyGraphModel({ allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      label: "頂点".repeat(40),
-      order: index,
-      x: index * 20,
-      y: 0,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % nodeCount}`,
-      target: `n${(index + 1) % nodeCount}`,
-      label: "辺".repeat(80),
-    })),
-  };
+  const model = lineCycleGraph(nodeCount, edgeCount, {
+    spacing: 20,
+    label: "頂点".repeat(40),
+    edgeLabel: "辺".repeat(80),
+  });
   measure(name, JSON.stringify(model));
 }
 

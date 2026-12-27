@@ -3,6 +3,7 @@ import type { Core } from "cytoscape";
 import { chromium } from "playwright";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
+import { gridCycleGraph } from "../fixtures/cycle-graphs";
 import { serializeGraphModel } from "../../features/graph-editor/core/graph/graph-json";
 import {
   edgeControlPathInBoxReference,
@@ -500,21 +501,7 @@ try {
   });
   const largeErrors: string[] = [];
   largePage.on("pageerror", (error) => largeErrors.push(error.message));
-  const largeGraph = {
-    ...createEmptyGraphModel({ allowMultiEdges: true }),
-    nodes: Array.from({ length: 1000 }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: `${index}`,
-      x: (index % 32) * 90,
-      y: Math.floor(index / 32) * 90,
-    })),
-    edges: Array.from({ length: 5000 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % 1000}`,
-      target: `n${(index + 1) % 1000}`,
-    })),
-  };
+  const largeGraph = gridCycleGraph(1000, 5000);
   await largePage.addInitScript((raw) => {
     if (localStorage.getItem("graph-editor-graph") === null) {
       localStorage.setItem("graph-editor-graph", raw);

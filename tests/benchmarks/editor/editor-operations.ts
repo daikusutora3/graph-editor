@@ -1,5 +1,5 @@
 import { runTaskSlice } from "@/features/graph-editor/compute/run-in-slices";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { gridCycleGraph } from "../../fixtures/cycle-graphs";
 import { prepareGraphTransaction } from "@/features/graph-editor/core/graph/graph-transaction";
 import { updateNodeCommand } from "@/features/graph-editor/core/graph/graph-intents";
 import {
@@ -17,23 +17,10 @@ for (const [name, count, edgeCount, dense, long] of [
   ["coincident", 200, 400, true, false],
   ["limits", 1000, 5000, false, false],
 ] as const) {
-  const graph = {
-    ...createEmptyGraphModel(),
-    nodes: Array.from({ length: count }, (_, i) => ({
-      id: `n${i}`,
-      order: i,
-      label: long ? "長いラベル".repeat(20) : `${i}`,
-      x: dense ? 0 : (i % 32) * 90,
-      y: dense ? 0 : Math.floor(i / 32) * 90,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, i) => ({
-      id: `e${i}`,
-      source: `n${i % count}`,
-      target: `n${(i + 1) % count}`,
-    })),
-  };
-  graph.settings.allowMultiEdges = true;
-  graph.settings.autoEdgeRouting = true;
+  const graph = gridCycleGraph(count, edgeCount, {
+    spacing: dense ? 0 : 90,
+    longLabels: long,
+  });
   const previousMeta = measure("initial routing", () =>
     computeEdgeRouting(graph, { mode: "quality" }),
   );

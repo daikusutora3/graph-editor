@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { Core } from "cytoscape";
 import { chromium } from "playwright";
 
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { gridCycleGraph } from "../../fixtures/cycle-graphs";
 import { printReport } from "../report";
 
 /* eslint-disable no-await-in-loop -- Each viewport update must settle before measuring the next one. */
@@ -13,22 +13,8 @@ try {
   for (const [nodeCount, edgeCount] of [
     [100, 400],
     [1000, 5000],
-  ]) {
-    const graph = {
-      ...createEmptyGraphModel({ allowMultiEdges: true }),
-      nodes: Array.from({ length: nodeCount }, (_, index) => ({
-        id: `n${index}`,
-        order: index,
-        label: String(index),
-        x: (index % 32) * 90,
-        y: Math.floor(index / 32) * 90,
-      })),
-      edges: Array.from({ length: edgeCount }, (_, index) => ({
-        id: `e${index}`,
-        source: `n${index % nodeCount}`,
-        target: `n${(index + 1) % nodeCount}`,
-      })),
-    };
+  ] as const) {
+    const graph = gridCycleGraph(nodeCount, edgeCount);
     const page = await browser.newPage({
       viewport: { width: 1440, height: 1000 },
     });

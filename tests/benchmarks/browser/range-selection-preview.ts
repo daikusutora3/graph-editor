@@ -8,6 +8,7 @@ import {
   type RangeSelectionBox,
 } from "@/features/graph-editor/canvas/range-selection-preview-geometry";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { gridNodes } from "../../fixtures/cycle-graphs";
 import { readRangeSelectionPreviewReference } from "../../fixtures/range-selection-preview-reference";
 import { median } from "../statistics";
 
@@ -18,13 +19,7 @@ export async function runRangeSelectionPreviewBenchmark() {
   document.body.append(host);
   const graph = {
     ...createEmptyGraphModel({ allowMultiEdges: true, allowSelfLoops: true }),
-    nodes: Array.from({ length: 1000 }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: `${index}`,
-      x: (index % 32) * 90,
-      y: Math.floor(index / 32) * 90,
-    })),
+    nodes: gridNodes(1000),
     edges: Array.from({ length: 5000 }, (_, index) => ({
       id: `e${index}`,
       source: `n${index % 1000}`,

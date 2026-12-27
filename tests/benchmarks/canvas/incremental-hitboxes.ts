@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { cycleEdges, gridNodes } from "../../fixtures/cycle-graphs";
 import {
   readNodeHitboxes,
   readEdgeLabelHitboxes,
@@ -23,22 +24,11 @@ const results = [];
 for (const [nodeCount, edgeCount] of [
   [100, 400],
   [1000, 5000],
-]) {
+] as const) {
   const graph = {
     ...createEmptyGraphModel({ weighted: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount! }, (_, i) => ({
-      id: `n${i}`,
-      order: i,
-      label: String(i),
-      x: (i % 32) * 90,
-      y: Math.floor(i / 32) * 90,
-    })),
-    edges: Array.from({ length: edgeCount! }, (_, i) => ({
-      id: `e${i}`,
-      source: `n${i % nodeCount!}`,
-      target: `n${(i + 1) % nodeCount!}`,
-      label: "1",
-    })),
+    nodes: gridNodes(nodeCount),
+    edges: cycleEdges(nodeCount, edgeCount, "1"),
   };
   const baseline = createCalculationCanvas(graph);
   const optimized = createCalculationCanvas(graph);

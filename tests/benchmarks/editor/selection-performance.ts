@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SelectionActionBar } from "@/features/graph-editor/canvas/SelectionActionBar";
 import { resolveSelectionActions } from "@/features/graph-editor/canvas/selection-actions";
 import { selectionColorCommand } from "@/features/graph-editor/canvas/selection-color-actions";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import {
   GRAPH_MAX_EDGES,
   GRAPH_MAX_NODES,
@@ -24,21 +24,8 @@ import {
   historyAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 
-const graph = {
-  ...createEmptyGraphModel({ directed: true, allowMultiEdges: true }),
-  nodes: Array.from({ length: GRAPH_MAX_NODES }, (_, i) => ({
-    id: `n${i}`,
-    order: i,
-    label: `${i}`,
-    x: i,
-    y: 0,
-  })),
-  edges: Array.from({ length: GRAPH_MAX_EDGES }, (_, i) => ({
-    id: `e${i}`,
-    source: `n${i % GRAPH_MAX_NODES}`,
-    target: `n${(i + 1) % GRAPH_MAX_NODES}`,
-  })),
-};
+const graph = lineCycleGraph(GRAPH_MAX_NODES, GRAPH_MAX_EDGES);
+graph.settings.directed = true;
 const selection = {
   nodeIds: graph.nodes.map((node) => node.id),
   edgeIds: graph.edges.map((edge) => edge.id),

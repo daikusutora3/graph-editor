@@ -3,8 +3,7 @@ import { createMeasurements } from "../measurements";
 import { reportMetrics } from "../report";
 import { withMeasuredNodeGeometry } from "@/features/graph-editor/adapters/browser/node-geometry";
 import { computeCytoscapeEdgeRoutingMeta } from "@/features/graph-editor/adapters/cytoscape/cytoscape-routing";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { gridCycleGraph, gridLoopGraph } from "../../fixtures/cycle-graphs";
 import {
   computeEdgeRouting,
   createEdgeRoutingTask,
@@ -18,7 +17,7 @@ for (const [name, nodeCount, edgeCount, longLabels] of [
   ["long labels / parallel", 100, 500, true],
   ["limits / parallel", 1000, 5000, false],
 ] as const) {
-  const graph = fixture(nodeCount, edgeCount, longLabels);
+  const graph = gridCycleGraph(nodeCount, edgeCount, { longLabels });
   const previousMeta = computeEdgeRouting(graph, { mode: "quality" });
   const moved = {
     ...graph,
@@ -64,17 +63,7 @@ for (const [name, spacing, longLabels] of [
   ["loops / collapsed", 0, false],
   ["loops / compact long labels", 2, true],
 ] as const) {
-  const base = fixture(600, 600, longLabels);
-  const graph: GraphModel = {
-    ...base,
-    settings: { ...base.settings, allowSelfLoops: true },
-    nodes: base.nodes.map((node, index) => ({
-      ...node,
-      x: (index % 32) * spacing,
-      y: Math.floor(index / 32) * spacing,
-    })),
-    edges: base.edges.map((edge) => ({ ...edge, target: edge.source })),
-  };
+  const graph = gridLoopGraph(600, { spacing, longLabels });
   measure(`${name}: core initial`, () =>
     computeEdgeRouting(graph, { mode: "quality" }),
   );
@@ -84,25 +73,3 @@ for (const [name, spacing, longLabels] of [
 }
 
 reportMetrics({ iterations, sliceMs: SLICE_MS, metrics });
-
-function fixture(
-  nodeCount: number,
-  edgeCount: number,
-  longLabels: boolean,
-): GraphModel {
-  return {
-    ...createEmptyGraphModel({ allowMultiEdges: true, autoEdgeRouting: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: longLabels ? "長いラベル".repeat(20) : String(index),
-      x: (index % 32) * 90,
-      y: Math.floor(index / 32) * 90,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % nodeCount}`,
-      target: `n${(index + 1) % nodeCount}`,
-    })),
-  };
-}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import {
   setSelectionColorsCommand,
   updateEdgeCommand,
@@ -11,7 +11,6 @@ import {
 import * as currentJson from "@/features/graph-editor/core/graph/graph-json";
 import * as currentTransaction from "@/features/graph-editor/core/graph/graph-transaction";
 import * as currentPatch from "@/features/graph-editor/core/graph/graph-patch";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { sha256 } from "../../fixtures/signatures";
 import { upperMedian, upperPercentile } from "../statistics";
 import { argument } from "../cli";
@@ -39,34 +38,18 @@ for (const [name, count, edgeCount, label, styled] of [
   ["limits long labels", 1000, 5000, "長".repeat(256), false],
   ["limits manual routing", 1000, 5000, "node", true],
 ] as const) {
-  const graph: GraphModel = {
-    ...createEmptyGraphModel({
-      directed: true,
-      allowMultiEdges: true,
-      weighted: styled,
-    }),
-    nodes: Array.from({ length: count }, (_, order) => ({
-      id: `n${order}`,
-      order,
-      label,
-      x: order * 80,
-      y: 0,
-      ...(styled ? { color: "blue" as const } : {}),
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % count}`,
-      target: `n${(index + 1) % count}`,
-      label,
-      ...(styled
-        ? {
-            weight: "3",
-            color: "red" as const,
-            routing: { bowPx: (index % 360) - 180, bowT: 0.5 },
-          }
-        : {}),
-    })),
-  };
+  const graph = lineCycleGraph(count, edgeCount, { spacing: 80, label });
+  graph.settings.directed = true;
+  graph.settings.weighted = styled;
+  if (styled) {
+    for (const node of graph.nodes) node.color = "blue";
+    for (const [index, edge] of graph.edges.entries()) {
+      edge.weight = "3";
+      edge.color = "red";
+      edge.routing = { bowPx: (index % 360) - 180, bowT: 0.5 };
+    }
+  }
+
   const raw = referenceJson.serializeGraphModel(graph);
   assert.equal(currentJson.serializeGraphModel(graph), raw);
   const command = updateNodeCommand("n0", { x: 17 });

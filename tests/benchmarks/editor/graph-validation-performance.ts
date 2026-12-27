@@ -1,13 +1,12 @@
 import { createMeasurements } from "../measurements";
 import { reportMetrics } from "../report";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import {
   parseGraphModelJson,
   serializeGraphModel,
 } from "@/features/graph-editor/core/graph/graph-json";
 import { updateNodeCommand } from "@/features/graph-editor/core/graph/graph-intents";
 import { isGraphText } from "@/features/graph-editor/core/graph/graph-limits";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { prepareGraphTransaction } from "@/features/graph-editor/core/graph/graph-transaction";
 
 const iterations = 15;
@@ -30,22 +29,7 @@ for (const [name, label] of [
   ["limits short labels", "node"],
   ["limits long labels", "長".repeat(256)],
 ] as const) {
-  const graph: GraphModel = {
-    ...createEmptyGraphModel({ allowMultiEdges: true }),
-    nodes: Array.from({ length: 1000 }, (_, order) => ({
-      id: `n${order}`,
-      order,
-      label,
-      x: order * 80,
-      y: 0,
-    })),
-    edges: Array.from({ length: 5000 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % 1000}`,
-      target: `n${(index + 1) % 1000}`,
-      label,
-    })),
-  };
+  const graph = lineCycleGraph(1000, 5000, { spacing: 80, label });
   const raw = serializeGraphModel(graph);
   measure(`${name} import`, () => parseGraphModelJson(raw));
   measure(`${name} transaction`, () =>

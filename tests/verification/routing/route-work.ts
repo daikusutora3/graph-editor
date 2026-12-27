@@ -13,6 +13,7 @@ import {
   graphFixture,
   routingSignature,
 } from "../../fixtures/route-examples";
+import { cycleEdges } from "../../fixtures/cycle-graphs";
 
 const { expect, finish } = createVerification("Route work");
 
@@ -179,11 +180,7 @@ function verifyRoutingGeometryWork() {
       x: (index % 10) * 90,
       y: Math.floor(index / 10) * 90,
     })),
-    edges: Array.from({ length: 60 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % 30}`,
-      target: `n${(index + 1) % 30}`,
-    })),
+    edges: cycleEdges(30, 60),
   };
   const routes = computeEdgeRouting(graph);
   expect(

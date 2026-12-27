@@ -1,0 +1,83 @@
+import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import type {
+  GraphEdge,
+  GraphModel,
+  GraphNode,
+} from "@/features/graph-editor/core/graph/model";
+
+// More edges than nodes repeat the cycle, creating parallel edges in order.
+export function cycleEdges(
+  nodeCount: number,
+  edgeCount: number,
+  label?: string,
+): GraphEdge[] {
+  return Array.from({ length: edgeCount }, (_, index) => ({
+    id: `e${index}`,
+    source: `n${index % nodeCount}`,
+    target: `n${(index + 1) % nodeCount}`,
+    ...(label === undefined ? {} : { label }),
+  }));
+}
+
+type GridOptions = { spacing?: number; longLabels?: boolean };
+
+export function gridNodes(
+  count: number,
+  { spacing = 90, longLabels = false }: GridOptions = {},
+): GraphNode[] {
+  const label = longLabels ? "長いラベル".repeat(20) : undefined;
+  return Array.from({ length: count }, (_, order) => ({
+    id: `n${order}`,
+    order,
+    label: label ?? String(order),
+    x: (order % 32) * spacing,
+    y: Math.floor(order / 32) * spacing,
+  }));
+}
+
+export function gridCycleGraph(
+  nodeCount: number,
+  edgeCount: number,
+  options?: GridOptions,
+): GraphModel {
+  return {
+    ...createEmptyGraphModel({ allowMultiEdges: true, autoEdgeRouting: true }),
+    nodes: gridNodes(nodeCount, options),
+    edges: cycleEdges(nodeCount, edgeCount),
+  };
+}
+
+export function gridLoopGraph(count: number, options: GridOptions): GraphModel {
+  const nodes = gridNodes(count, options);
+  return {
+    ...createEmptyGraphModel({ allowSelfLoops: true }),
+    nodes,
+    edges: nodes.map(({ id }, index) => ({
+      id: `e${index}`,
+      source: id,
+      target: id,
+    })),
+  };
+}
+
+export function lineCycleGraph(
+  nodeCount: number,
+  edgeCount: number,
+  {
+    spacing = 1,
+    label,
+    edgeLabel = label,
+  }: { spacing?: number; label?: string; edgeLabel?: string } = {},
+): GraphModel {
+  return {
+    ...createEmptyGraphModel({ allowMultiEdges: true }),
+    nodes: Array.from({ length: nodeCount }, (_, order) => ({
+      id: `n${order}`,
+      order,
+      label: label ?? String(order),
+      x: order * spacing,
+      y: 0,
+    })),
+    edges: cycleEdges(nodeCount, edgeCount, edgeLabel),
+  };
+}

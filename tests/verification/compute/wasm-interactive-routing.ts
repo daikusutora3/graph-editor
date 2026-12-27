@@ -10,6 +10,7 @@ import {
   createRustInteractiveRerouteBatch,
 } from "@/features/graph-editor/compute/wasm-interactive-routing";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { cycleEdges } from "../../fixtures/cycle-graphs";
 import type {
   GraphModel,
   GraphNode,
@@ -35,11 +36,7 @@ function fixture(count = 1000, edges = 400): GraphModel {
       x: (index % 25) * 120 + (index >= count / 2 ? 10000 : 0),
       y: Math.floor(index / 25) * 120,
     })),
-    edges: Array.from({ length: edges }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % Math.floor(count / 2)}`,
-      target: `n${(index + 1) % Math.floor(count / 2)}`,
-    })),
+    edges: cycleEdges(Math.floor(count / 2), edges),
   };
 }
 

@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { createStore } from "jotai/vanilla";
 
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import { updateNodeCommand } from "@/features/graph-editor/core/graph/graph-intents";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
@@ -59,7 +59,7 @@ try {
     ["limits short labels", "node"],
     ["limits long labels", "長".repeat(256)],
   ] as const) {
-    const graph = fixture(1000, 5000, label);
+    const graph = lineCycleGraph(1000, 5000, { spacing: 80, label });
     const store = createStore();
     store.set(syncExternalGraphAtom, graph);
     store.set(history.executeCommandAtom, updateNodeCommand("n0", { x: 17 }));
@@ -83,7 +83,7 @@ try {
       (restored) => verifyRestoredGraph(restored, 17),
     );
   }
-  const dense = fixture(500, 2500, "node");
+  const dense = lineCycleGraph(500, 2500, { spacing: 80, label: "node" });
   const sparse = {
     ...dense,
     nodes: dense.nodes.map((node, index) => ({ ...node, order: index * 2 })),
@@ -153,28 +153,6 @@ const { changed, missing } = reportMetrics(metrics);
 if (changed || missing)
   throw new Error("History or clipboard output differs from the baseline");
 
-function fixture(
-  nodeCount: number,
-  edgeCount: number,
-  label: string,
-): GraphModel {
-  return {
-    ...createEmptyGraphModel({ allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, order) => ({
-      id: `n${order}`,
-      label,
-      order,
-      x: order * 80,
-      y: 0,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % nodeCount}`,
-      target: `n${(index + 1) % nodeCount}`,
-      label,
-    })),
-  };
-}
 function verifyRestoredGraph(graph: GraphModel, x: number) {
   if (
     graph.nodes.length !== 1000 ||
