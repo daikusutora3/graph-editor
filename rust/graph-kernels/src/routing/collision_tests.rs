@@ -307,19 +307,25 @@ fn threshold_bands_and_adaptive_split_ties_keep_fallback_flags() {
         let mut nodes = Vec::new();
         for offset in [30.0 - 2e-7, 30.0 - 1e-8, 30.0, 30.0 + 1e-8, 30.0 + 2e-7] {
             for width in [24.0, 100.0] {
-                nodes.extend([shift, shift + offset, width]);
-                nodes.extend([shift + 200.0, shift + offset, width]);
+                nodes.push([shift, shift + offset, width]);
+                nodes.push([shift + 200.0, shift + offset, width]);
             }
         }
+        let endpoints = horizontal_at(shift);
+        let heights = vec![24.0; nodes.len()];
         for curve in [&STRAIGHT[..], &[1.0, 1.0, 0.5, 0.5][..]] {
-            run(
-                &nodes,
-                &[24.0; 20],
-                curve,
-                horizontal_at(shift),
-                NO_ENDPOINTS,
-                Check::Final,
-            );
+            let measure = |rows: &[f64], heights: &[f64]| {
+                run(rows, heights, curve, endpoints, NO_ENDPOINTS, Check::Final)
+            };
+            // An exact tie can hide a wrong fallback decision for every other node.
+            let mut combined = [0.0_f64; 3];
+            for node in &nodes {
+                let [collisions, units, fallback] = measure(node, &[24.0]);
+                combined[0] += collisions;
+                combined[1] += units;
+                combined[2] = combined[2].max(fallback);
+            }
+            assert_eq!(measure(nodes.as_flattened(), &heights), combined);
         }
     }
 }
@@ -380,9 +386,13 @@ fn wide_capsules_and_empty_curves_preserve_counts() {
 
 #[test]
 fn enlarged_circle_keeps_final_collision_ties_on_the_reference_path() {
-    for (y, expected_count, expected_fallback) in
-        [(41.99, 1.0, 0.0), (42.0, 0.0, 1.0), (42.01, 0.0, 0.0)]
-    {
+    for (y, expected_count, expected_fallback) in [
+        (41.99, 1.0, 0.0),
+        (42.0 - 1e-8, 1.0, 1.0),
+        (42.0, 0.0, 1.0),
+        (42.0 + 1e-8, 0.0, 1.0),
+        (42.01, 0.0, 0.0),
+    ] {
         let output = run(
             &[0.0, y, 36.0],
             &[36.0],
