@@ -14,6 +14,7 @@ import type { Messages } from "../../i18n/messages";
 import type { EditorPanel } from "../../core/view/types";
 import { Button, IconButton } from "@/components/ui/controls";
 import type { ThemeMode } from "@/lib/theme";
+import { preloadFilePanels } from "./DeferredFilePanels";
 import {
   StackedButton,
   TOP_BAR_HEIGHT,
@@ -94,6 +95,8 @@ export function EditorActionRail({
           <StackedButton
             key={control.panelTrigger}
             {...control}
+            onPointerEnter={preloadFilePanels}
+            onFocus={preloadFilePanels}
             captionClass={captionClass}
             expanded={panel === control.panelTrigger}
             text={shortLabel}
@@ -158,6 +161,8 @@ function RailButton({
   return (
     <Button
       expanded={expanded}
+      onPointerEnter={preloadFilePanels}
+      onFocus={preloadFilePanels}
       aria-label={label}
       data-editor-panel-trigger={panelTrigger}
       tooltip={label}

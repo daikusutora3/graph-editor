@@ -13,6 +13,7 @@ import {
 } from "./EmptyStateIllustration";
 
 import { EmptyStateFooter } from "./EmptyStateFooter";
+import { preloadFilePanels } from "./DeferredFilePanels";
 import { surface } from "@/components/ui/surfaces";
 
 export function EmptyState({
@@ -98,6 +99,8 @@ function EmptyCard({
   return (
     <button
       type="button"
+      onPointerEnter={method === "paste" ? preloadFilePanels : undefined}
+      onFocus={method === "paste" ? preloadFilePanels : undefined}
       onClick={onClick}
       className={cn(
         surface.card,

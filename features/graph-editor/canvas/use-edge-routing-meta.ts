@@ -24,6 +24,7 @@ import {
   computeEdgeRouting,
   createEdgeRoutingTask,
   createEdgeRoutingCacheKey,
+  createRoutingEdgeKey,
   type EdgeRoutes,
   type EdgeRoutingOptions,
 } from "../core/layout/edge-routing";
@@ -48,11 +49,19 @@ function routingOptions(graph: GraphModel) {
   return graph.settings.autoEdgeRouting ? automaticOptions : simpleOptions;
 }
 
-function prepareRoutingGraph(graph: GraphModel, fontRevision: number) {
+function prepareRoutingGraph(
+  graph: GraphModel,
+  fontRevision: number,
+  edgeKey: ReturnType<typeof createRoutingEdgeKey>,
+) {
   if (!graph.edges.length)
     return { measuredGraph: graph, cacheKey: noRoutes.key };
   const measuredGraph = withMeasuredNodeGeometry(graph);
-  const key = createEdgeRoutingCacheKey(measuredGraph, routingOptions(graph));
+  const key = createEdgeRoutingCacheKey(
+    measuredGraph,
+    routingOptions(graph),
+    edgeKey,
+  );
   return { measuredGraph, cacheKey: `${fontRevision}:${key}` };
 }
 
@@ -73,9 +82,13 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
   );
   const edgeRoutingOptions = routingOptions(graph);
   const hasEdges = graph.edges.length > 0;
+  const edgeKey = useMemo(
+    () => createRoutingEdgeKey(graph.edges, graph.settings.weighted),
+    [graph.edges, graph.settings.weighted],
+  );
   const { measuredGraph, cacheKey } = useMemo(
-    () => prepareRoutingGraph(graph, fontRevision),
-    [graph, fontRevision],
+    () => prepareRoutingGraph(graph, fontRevision, edgeKey),
+    [graph, fontRevision, edgeKey],
   );
   const cacheRef = useRef<ReturnType<typeof routingCache> | null>(null);
   const routingSnapshotRef = useRef(noHistory);
@@ -99,7 +112,7 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
       const key =
         model === graph
           ? cacheKey
-          : prepareRoutingGraph(model, fontRevision).cacheKey;
+          : prepareRoutingGraph(model, fontRevision, edgeKey).cacheKey;
       cacheRef.current = routingCache(key, meta);
       routingSnapshotRef.current = updateAutomaticRoutingSnapshot(
         model,
@@ -107,7 +120,7 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
         meta,
       );
     },
-    [cacheKey, fontRevision, graph],
+    [cacheKey, edgeKey, fontRevision, graph],
   );
 
   /**

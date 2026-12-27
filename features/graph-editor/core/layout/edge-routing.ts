@@ -30,6 +30,7 @@ export {
   defaultEdgeRoutingMeta,
   resolveRoutingMode,
   createEdgeRoutingCacheKey,
+  createRoutingEdgeKey,
 } from "./edge-routing-options";
 export {
   type EdgeRoutingMeta,

@@ -1,5 +1,4 @@
-import { createPositionMover } from "../../io/tikz/tikz-draft";
-import { changedRange } from "../../io/tikz/tikz-merge";
+import { changedRange, createPositionMover } from "../../io/tikz/tikz-draft";
 import { lineAt } from "../../io/tikz/tikz-lines";
 
 /**
@@ -18,8 +17,9 @@ export function replaceFieldText(
     selectionStart,
     value,
   } = field;
-  const move = createPositionMover(value, next);
-  const [start, end] = changedRange(value, next);
+  const range = changedRange(value, next);
+  const [start, end] = range;
+  const move = createPositionMover(value, next, range);
   field.setRangeText(
     next.slice(start, next.length - (value.length - end)),
     start,

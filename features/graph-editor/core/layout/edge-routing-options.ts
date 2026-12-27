@@ -87,9 +87,47 @@ export function resolveEdgeRoutingOptions(
   };
 }
 
+// The editor replaces its edge array on edits. A node move can keep this
+// part of the key, including the loop check that determines node geometry.
+export function createRoutingEdgeKey(
+  edges: GraphModel["edges"],
+  weighted: boolean,
+) {
+  let hasLoops = false;
+  const signature = JSON.stringify(
+    edges.map((edge) => {
+      const { id, source, target, routing } = edge;
+      if (source === target) hasLoops = true;
+      const label = edgeDisplayLabel(edge, weighted);
+      if (routing) {
+        const { bowPx, bowT, loopDirectionDeg, loopSweepDeg } = routing;
+        if (
+          bowPx != null ||
+          bowT != null ||
+          loopDirectionDeg != null ||
+          loopSweepDeg != null
+        )
+          return [
+            id,
+            source,
+            target,
+            label,
+            bowPx,
+            bowT,
+            loopDirectionDeg,
+            loopSweepDeg,
+          ];
+      }
+      return [id, source, target, label];
+    }),
+  );
+  return { edges, weighted, hasLoops, signature };
+}
+
 export function createEdgeRoutingCacheKey(
   model: GraphModel,
   options: EdgeRoutingOptions = {},
+  cachedEdges?: ReturnType<typeof createRoutingEdgeKey>,
 ) {
   const resolvedOptions = resolveEdgeRoutingOptions(model, options);
   const optionSignature = [
@@ -107,9 +145,12 @@ export function createEdgeRoutingCacheKey(
     resolvedOptions.candidateBowPx.join(","),
   ].join(":");
 
-  const usesNodeWidth =
-    resolvedOptions.avoidNodes ||
-    model.edges.some((edge) => edge.source === edge.target);
+  const edgeKey =
+    cachedEdges?.edges === model.edges &&
+    cachedEdges.weighted === model.settings.weighted
+      ? cachedEdges
+      : createRoutingEdgeKey(model.edges, model.settings.weighted);
+  const usesNodeWidth = resolvedOptions.avoidNodes || edgeKey.hasLoops;
 
   // Read the same display values as routingDisplayModel without copying the graph.
   const width = model.settings.showNodeLabels
@@ -122,16 +163,7 @@ export function createEdgeRoutingCacheKey(
         : [node.id, node.x, node.y],
     ),
   );
-  const edgeSignature = model.edges
-    .map(
-      (edge) =>
-        `${JSON.stringify([edge.id, edge.source, edge.target, edgeDisplayLabel(edge, model.settings.weighted), null])}:${edge.routing?.bowPx ?? ""}:${edge.routing?.bowT ?? ""}:${
-          edge.routing?.loopDirectionDeg ?? ""
-        }:${edge.routing?.loopSweepDeg ?? ""}`,
-    )
-    .join("|");
-
-  return `${optionSignature}:${nodeSignature}:${edgeSignature}`;
+  return `${optionSignature}:${nodeSignature}:${edgeKey.signature}`;
 }
 
 export function routingDisplayModel(model: GraphModel): GraphModel {

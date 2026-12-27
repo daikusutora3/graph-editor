@@ -95,12 +95,21 @@ export const tikzIsWaitingAtom = atom((get) =>
   Boolean(get(tikzSessionAtom)?.draft?.problems),
 );
 
+/** Only a pending draft needs to follow graph edits while the dock is closed. */
+export const tikzDueTextAtom = atom((get) => {
+  const session = get(tikzSessionAtom);
+  if (session?.draft?.problems !== null || !session.routes) return undefined;
+  return session.graph === get(graphAtom) ? session.draft.text : undefined;
+});
+
 /** Whether a text waits for its graph: an opened one, or one before an undo. */
 export const tikzHasWaitingTextAtom = atom((get) => {
   if (get(tikzSessionAtom)) return false;
   if (get(openedTextAtom) !== null) return true;
+  const snapshots = get(tikzSnapshotsAtom);
+  if (!snapshots.length) return false;
   const graph = get(graphAtom);
-  return get(tikzSnapshotsAtom).some((known) => sameGraph(known.graph, graph));
+  return snapshots.some((known) => sameGraph(known.graph, graph));
 });
 
 /** Whether there is a text of the graph, be it from the last visit. */

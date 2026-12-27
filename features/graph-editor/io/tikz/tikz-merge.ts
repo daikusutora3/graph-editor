@@ -31,6 +31,7 @@ import {
   type EdgeShape,
   type TikzView,
 } from "./tikz-graph";
+import { changedRange } from "./tikz-draft";
 import { parseTikz } from "./tikz-parse";
 import { withDefinitions } from "./patch/finish";
 import type { TikzEdge, TikzNode, TikzPicture } from "./tikz-picture";
@@ -152,20 +153,6 @@ function isNewPicture(old: TikzPicture, next: TikzPicture) {
   const known = new Set(old.nodes.map(nodeKey));
   const same = next.nodes.filter((node) => known.has(nodeKey(node))).length;
   return same * 2 < old.nodes.length;
-}
-
-/** The part of the old text that an edit replaced. */
-export function changedRange(old: string, next: string): [number, number] {
-  const limit = Math.min(old.length, next.length);
-  let start = 0;
-  while (start < limit && old[start] === next[start]) start += 1;
-  let kept = 0;
-  while (
-    kept < limit - start &&
-    old[old.length - 1 - kept] === next[next.length - 1 - kept]
-  )
-    kept += 1;
-  return [start, old.length - kept];
 }
 
 const positionKey = ({ x, y }: TikzNode) => `${x.toFixed(3)},${y.toFixed(3)}`;

@@ -1,4 +1,7 @@
-import { withMeasuredNodeGeometry } from "@/features/graph-editor/adapters/browser/node-geometry";
+import {
+  measureNodeWidth,
+  withMeasuredNodeGeometry,
+} from "@/features/graph-editor/adapters/browser/node-geometry";
 import { restoreRoutingInteractionNodes } from "@/features/graph-editor/compute/routing-interaction";
 import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import { createRustInteractiveRerouteBatch } from "@/features/graph-editor/compute/wasm-interactive-routing";
@@ -27,6 +30,22 @@ import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Measured routing height");
 await loadTestKernel();
+
+{
+  const palette = { nodeSize: 48, nodeFontSize: 16, fontFamily: "sans-serif" };
+  const label = "same label";
+  const width = measureNodeWidth(label, palette);
+  palette.nodeFontSize = 24;
+  expect(
+    measureNodeWidth(label, palette) > width,
+    "font size changes invalidate cached label widths",
+  );
+  palette.nodeSize = 300;
+  expect(
+    measureNodeWidth(label, palette) === 300,
+    "minimum size changes invalidate cached label widths",
+  );
+}
 
 type MeasuredNode = GraphNode & {
   measuredWidth: number;

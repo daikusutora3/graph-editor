@@ -13,10 +13,10 @@ import {
   useRoutedGraph,
 } from "../../canvas/GraphCanvasProvider";
 import { editorViewAtom } from "../../shell/state/editor-atoms";
-import { graphAtom } from "../../shell/state/graph-atoms";
 import {
   applyTikzDraftAtom,
   syncTikzAtom,
+  tikzDueTextAtom,
   tikzHasWaitingTextAtom,
   tikzIsMissingAtom,
   tikzSessionAtom,
@@ -45,7 +45,7 @@ export function useTikzSync(enabled: boolean) {
 export function useTikzSession() {
   const isOpen = useAtomValue(editorViewAtom) === "tikz";
   const session = useAtomValue(tikzSessionAtom);
-  const graph = useAtomValue(graphAtom);
+  const dueText = useAtomValue(tikzDueTextAtom);
   const hasWaitingText = useAtomValue(tikzHasWaitingTextAtom);
   const [hasStoredDraft] = useState(() => readStoredTikz()?.draft != null);
   const apply = useSetAtom(applyTikzDraftAtom);
@@ -64,12 +64,6 @@ export function useTikzSession() {
     return () => pointers.stop();
   }, []);
 
-  const draft = session?.draft;
-  const isDue =
-    draft?.problems === null &&
-    session?.graph === graph &&
-    session.routes !== null;
-  const dueText = isDue ? draft?.text : undefined;
   useEffect(() => {
     if (dueText === undefined) return;
     const controller = new AbortController();

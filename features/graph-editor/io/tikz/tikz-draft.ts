@@ -1,5 +1,3 @@
-import { changedRange } from "./tikz-merge";
-
 /** Beyond this many line pairs, one block of changed lines has to do. */
 const MAX_COMPARED_PAIRS = 4_000_000;
 
@@ -52,6 +50,35 @@ function lineChanges(old: readonly string[], next: readonly string[]) {
   return { changed, added };
 }
 
+// Most edits keep the order of the unchanged statements. If every shared
+// line has a unique partner and the pairs are in order, all of them belong
+// to the longest common subsequence. Index only the shorter text.
+function matchInOrder(
+  old: readonly string[],
+  next: readonly string[],
+  start: number,
+  kept: number,
+  matches: number[],
+) {
+  const [shorter, longer] =
+    old.length <= next.length ? [old, next] : [next, old];
+  const positions = new Map<string, number>();
+  for (let i = start; i < shorter.length - kept; i++) {
+    const line = shorter[i]!;
+    positions.set(line, positions.has(line) ? -1 : i);
+  }
+  let previous = -1;
+  for (let i = start; i < longer.length - kept; i++) {
+    const position = positions.get(longer[i]!);
+    if (position === undefined) continue;
+    if (position <= previous) return false;
+    if (shorter === old) matches[position] = i;
+    else matches[i] = position;
+    previous = position;
+  }
+  return true;
+}
+
 /** For each old line, the index of the same line in the new text, or -1. */
 function matchLines(old: readonly string[], next: readonly string[]) {
   const matches = old.map(() => -1);
@@ -73,33 +100,64 @@ function matchLines(old: readonly string[], next: readonly string[]) {
   const columns = next.length - kept - start;
   if (rows === 0 || columns === 0 || rows * columns > MAX_COMPARED_PAIRS)
     return matches;
+  if (matchInOrder(old, next, start, kept, matches)) return matches;
+  matches.fill(-1, start, start + rows);
 
-  // Length of the longest common subsequence of the lines from each pair on.
-  const width = columns + 1;
-  const lengths = new Uint32Array((rows + 1) * width);
-  for (let row = rows - 1; row >= 0; row -= 1)
+  // One row holds the LCS lengths. The pair limit bounds the shorter side
+  // (and therefore any length) to 2,000. For traceback, a mismatch needs
+  // just one bit: skip the new line only if that gives a strictly longer LCS.
+  const lengths = new Uint16Array(columns + 1);
+  const skipNew = new Uint8Array(Math.ceil((rows * columns) / 8));
+  for (let row = rows - 1; row >= 0; row -= 1) {
+    const line = old[start + row];
+    let diagonal = 0;
     for (let column = columns - 1; column >= 0; column -= 1) {
-      const at = row * width + column;
-      lengths[at] =
-        old[start + row] === next[start + column]
-          ? lengths[at + width + 1]! + 1
-          : Math.max(lengths[at + width]!, lengths[at + 1]!);
+      const below = lengths[column]!;
+      if (line === next[start + column]) {
+        lengths[column] = diagonal + 1;
+      } else if (lengths[column + 1]! > below) {
+        lengths[column] = lengths[column + 1]!;
+        const at = row * columns + column;
+        skipNew[at >> 3]! |= 1 << (at & 7);
+      }
+      diagonal = below;
     }
+  }
   for (let row = 0, column = 0; row < rows && column < columns;) {
-    const at = row * width + column;
+    const at = row * columns + column;
     if (old[start + row] === next[start + column]) {
       matches[start + row] = start + column;
       row += 1;
       column += 1;
-    } else if (lengths[at + width]! >= lengths[at + 1]!) row += 1;
-    else column += 1;
+    } else if (skipNew[at >> 3]! & (1 << (at & 7))) column += 1;
+    else row += 1;
   }
   return matches;
 }
 
+/** The part of the old text that an edit replaced. */
+export function changedRange(old: string, next: string): [number, number] {
+  if (old === next) return [old.length, old.length];
+  const limit = Math.min(old.length, next.length);
+  let start = 0;
+  while (start < limit && old.charCodeAt(start) === next.charCodeAt(start))
+    start += 1;
+  let kept = 0;
+  while (
+    kept < limit - start &&
+    old.charCodeAt(old.length - 1 - kept) ===
+      next.charCodeAt(next.length - 1 - kept)
+  )
+    kept += 1;
+  return [start, old.length - kept];
+}
+
 /** Tells where positions of the old text end up after a change around them. */
-export function createPositionMover(old: string, next: string) {
-  const [start, end] = changedRange(old, next);
+export function createPositionMover(
+  old: string,
+  next: string,
+  [start, end] = changedRange(old, next),
+) {
   const shift = next.length - old.length;
   return (position: number) =>
     position <= start

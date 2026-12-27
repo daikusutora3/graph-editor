@@ -56,6 +56,22 @@ const DRAFTS: [
   ["a removed line that the drawing changes", "abcd", "acd", "aBcd", "acd"],
   ["everything typed anew", "abcd", "wxyz", "abcD", "wxyz"],
   ["everything drawn anew", "abcd", "aBcd", "wxyz", "wByz"],
+  [
+    "shortened draft with shared lines",
+    "abcdefghi",
+    "XcdeY",
+    "abCdEFghi",
+    "XCdEY",
+  ],
+  ["reordered lines with tied matches", "abcd", "badc", "ABCd", "Badc"],
+  ["repeated lines on both sides", "aaaabb", "baaaa", "acdab", "bacda"],
+  [
+    "repeated lines inside unchanged ends",
+    "xabacbay",
+    "xcbabaay",
+    "xAbAcBay",
+    "xcbABaay",
+  ],
 ];
 const lines = (letters: string) => [...letters].join("\n");
 for (const [title, base, draft, next, result] of DRAFTS) {
@@ -63,6 +79,21 @@ for (const [title, base, draft, next, result] of DRAFTS) {
   expect(
     found === lines(result),
     `${title} should give ${result}, not ${found.replaceAll("\n", "")}`,
+  );
+}
+
+const unique = Array.from({ length: 2000 }, (_, i) => `node ${i}`);
+// Exercise the ordered and the repeated-line cases at the comparison limit.
+for (const base of [unique, unique.with(1300, unique[600]!)]) {
+  const draft = base.with(0, "first").with(base.length - 1, "last");
+  const next = base
+    .with(0, "ignored")
+    .with(1000, "moved")
+    .with(base.length - 1, "ignored");
+  expect(
+    rebaseTikzDraft(base.join("\n"), draft.join("\n"), next.join("\n")) ===
+      draft.with(1000, "moved").join("\n"),
+    "at the comparison limit, unchanged statements keep distant edits independent",
   );
 }
 

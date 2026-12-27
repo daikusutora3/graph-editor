@@ -50,8 +50,10 @@ const originalCompute = (...args) => {
   }
 };
 const originalCacheKey = routing.createEdgeRoutingCacheKey;
+const originalEdgeKey = routing.createRoutingEdgeKey;
 const originalProgress = routing.edgeRoutingProgress;
 let progressReads = 0;
+let edgeKeyCalls = 0;
 let cacheKeyCalls = 0,
   provisional = [],
   fallbackTasks = [];
@@ -64,6 +66,10 @@ mock.module("@/features/graph-editor/core/layout/edge-routing.ts", () => ({
   createEdgeRoutingCacheKey: (...args) => {
     cacheKeyCalls++;
     return originalCacheKey(...args);
+  },
+  createRoutingEdgeKey: (...args) => {
+    edgeKeyCalls++;
+    return originalEdgeKey(...args);
   },
   computeEdgeRouting: (model, options) => {
     const result = originalCompute(model, options);
@@ -156,6 +162,7 @@ function fixture(nodeCount = 3, settings = {}) {
   measurements = [];
   clearedMeasurements = 0;
   cacheKeyCalls = 0;
+  edgeKeyCalls = 0;
   provisional = [];
   fallbackTasks = [];
   requests = [];
@@ -276,6 +283,7 @@ function runFrame() {
   assert(stale.signal.aborted, "Actual graph edits cancel obsolete work");
   assert.equal(requests.length, 2);
   assert.equal(measurements.length, 2);
+  assert.equal(edgeKeyCalls, 1, "Moving nodes reuses the original edge key");
   complete(stale);
   await hook.flush();
   assert.equal(
@@ -293,11 +301,43 @@ function runFrame() {
   hook.render();
   assert.equal(requests.length, 3);
   assert.equal(requests[2].options.mode, "simple");
+  assert.equal(edgeKeyCalls, 1);
   hook.unmount();
   assert(requests[2].signal.aborted);
   complete(requests[2]);
   await hook.flush();
   assert.equal(hook.lateUpdates, 0);
+}
+{
+  const { state, hook } = fixture();
+  complete(requests[0]);
+  await hook.flush();
+  const update = (patch) => {
+    state.graph = { ...state.graph, ...patch };
+    hook.render();
+  };
+  update({ settings: { ...state.graph.settings, weighted: true } });
+  assert.equal(edgeKeyCalls, 2);
+  assert.equal(hook.value.routingReady, false, "Weights become visible");
+  complete(requests[1]);
+  await hook.flush();
+  const edited = {
+    ...state.graph,
+    edges: state.graph.edges.map((edge, i) =>
+      i === 0 ? { ...edge, routing: { bowPx: 35, bowT: 0.4 } } : edge,
+    ),
+  };
+  const meta = originalCompute(measuredModel(edited), { mode: "simple" });
+  hook.value.acceptRoutingMeta(edited, meta);
+  update({ edges: edited.edges });
+  assert.equal(hook.value.routingReady, true, "Adoption uses the new bend");
+  assert.equal(requests.length, 2);
+  update({ edges: edited.edges.map((edge) => ({ ...edge, color: "red" })) });
+  assert.equal(hook.value.routingReady, true, "Color changes keep routes");
+  update({ edges: edited.edges.toReversed() });
+  assert.equal(hook.value.routingReady, false, "Edge order affects routing");
+  assert.equal(requests.length, 3);
+  hook.unmount();
 }
 {
   const { hook } = fixture(),

@@ -7,30 +7,42 @@ import {
 import type { GraphModel } from "../../core/graph/model";
 import { readCanvasPalette } from "../cytoscape/graph-canvas-viewport";
 
+type NodeTypography = {
+  nodeSize: number;
+  nodeFontSize: number;
+  fontFamily: string;
+};
+
 let context: CanvasRenderingContext2D | null = null;
-const widths = new Map<string, number>();
+// Cache one measurement per label without serializing the font and label on
+// each lookup. Copy only the metrics, since a palette can change in place.
+const widths = new Map<string, NodeTypography & { width: number }>();
 export function measureNodeWidth(
   label: string,
-  palette: { nodeSize: number; nodeFontSize: number; fontFamily: string },
+  { nodeSize, nodeFontSize, fontFamily }: NodeTypography,
 ) {
-  if (!label) return palette.nodeSize;
-  const font = `600 ${palette.nodeFontSize}px ${palette.fontFamily}`;
-  const key = JSON.stringify([font, palette.nodeSize, label]);
-  const cached = widths.get(key);
-  if (cached !== undefined) return cached;
+  if (!label) return nodeSize;
+  const cached = widths.get(label);
+  if (
+    cached &&
+    cached.nodeSize === nodeSize &&
+    cached.nodeFontSize === nodeFontSize &&
+    cached.fontFamily === fontFamily
+  )
+    return cached.width;
   if (typeof document !== "undefined")
     context ??= document.createElement("canvas").getContext("2d");
-  if (context) context.font = font;
+  if (context) context.font = `600 ${nodeFontSize}px ${fontFamily}`;
   const width = Math.max(
-    palette.nodeSize,
+    nodeSize,
     Math.ceil(
       (context?.measureText(label).width ??
-        estimateLabelWidth(label, palette.nodeFontSize)) +
+        estimateLabelWidth(label, nodeFontSize)) +
         NODE_LABEL_PADDING_PX * 2,
     ),
   );
-  if (widths.size > 4096) widths.clear();
-  widths.set(key, width);
+  if (widths.size >= 4096 && !cached) widths.clear();
+  widths.set(label, { nodeSize, nodeFontSize, fontFamily, width });
   return width;
 }
 export function clearNodeMeasurements() {

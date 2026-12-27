@@ -3,14 +3,23 @@ import { spawnSync } from "node:child_process";
 import { mock } from "bun:test";
 import { plugin } from "bun";
 import * as React from "react";
-import { renderToReadableStream } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { createStore } from "jotai/vanilla";
 
 const scenario = process.argv
   .find((argument) => argument.startsWith("--scenario="))
   ?.slice(11);
+const scenarios = [
+  "idle",
+  "paste",
+  "export",
+  "png",
+  "paste-reject",
+  "reject",
+  "success",
+];
 if (!scenario) {
-  for (const value of ["paste", "reject", "success"]) {
+  for (const value of scenarios) {
     const result = spawnSync(
       "bun",
       ["run", import.meta.filename, `--scenario=${value}`],
@@ -19,11 +28,13 @@ if (!scenario) {
     if (result.status !== 0) process.exit(result.status ?? 1);
   }
   console.log(
-    "Sample gallery loading passed (paste isolation, controlled import failure and healthy lazy render)",
+    "File panels and sample gallery passed (startup isolation, controlled import failures and healthy lazy renders)",
   );
   process.exit(0);
 }
-assert(["paste", "reject", "success"].includes(scenario));
+assert(scenarios.includes(scenario));
+const gallery = scenario === "reject" || scenario === "success";
+const failure = scenario === "reject" || scenario === "paste-reject";
 
 const originalUseState = React.useState;
 const originalLazy = React.lazy;
@@ -32,9 +43,7 @@ let lazyImports = 0;
 mock.module("react", () => ({
   ...React,
   useState: (initial) =>
-    originalUseState(
-      initial === "paste" && scenario !== "paste" ? "sample" : initial,
-    ),
+    originalUseState(initial === "paste" && gallery ? "sample" : initial),
   useEffect: (effect) => effects.push(effect),
   lazy: (load) =>
     originalLazy(() => {
@@ -46,33 +55,28 @@ mock.module("react", () => ({
 mock.module("@/components/ui/TooltipLayer.tsx", () => ({
   TooltipLayer: () => null,
 }));
-const controlledError = new Error("Controlled sample module load failure");
+const controlledError = new Error("Controlled panel module load failure");
 let rejectLoad;
 let galleryLoads = 0;
-if (scenario === "paste") {
-  plugin({
-    name: "detect-eager-gallery-import",
-    setup(build) {
-      build.onLoad({ filter: /SampleGalleryPane\.tsx$/ }, () => {
-        galleryLoads++;
-      });
-    },
-  });
-}
-if (scenario === "reject") {
-  const gate = new Promise((_, reject) => {
-    rejectLoad = reject;
-  });
-  plugin({
-    name: "controlled-sample-module-failure",
-    setup(build) {
-      build.onLoad({ filter: /SampleGalleryPane\.tsx$/ }, async () => {
-        await gate;
-        return { contents: "", loader: "js" };
-      });
-    },
-  });
-}
+let filePanelLoads = 0;
+const gate = failure
+  ? new Promise((_, reject) => {
+      rejectLoad = reject;
+    })
+  : null;
+plugin({
+  name: "detect-panel-imports",
+  setup(build) {
+    build.onLoad({ filter: /SampleGalleryPane\.tsx$/ }, async () => {
+      galleryLoads++;
+      if (scenario === "reject") await gate;
+    });
+    build.onLoad({ filter: /\/FilePanels\.tsx$/ }, async () => {
+      filePanelLoads++;
+      if (scenario === "paste-reject") await gate;
+    });
+  },
+});
 const localStorage = new Map();
 const media = {
   matches: false,
@@ -114,7 +118,11 @@ const { EditorChrome } =
 const { editorPanelAtom } =
   await import("@/features/graph-editor/shell/state/editor-atoms.ts");
 const store = createStore();
-store.set(editorPanelAtom, "starter");
+if (scenario !== "idle")
+  store.set(
+    editorPanelAtom,
+    scenario === "export" || scenario === "png" ? scenario : "starter",
+  );
 const unhandled = [];
 const renderErrors = [];
 const listener = (error) => unhandled.push(error);
@@ -143,7 +151,7 @@ try {
     const cleanup = effect();
     if (typeof cleanup === "function") cleanups.push(cleanup);
   }
-  if (scenario === "reject") rejectLoad(controlledError);
+  if (failure) rejectLoad(controlledError);
   const html = await new Response(stream).text();
   await new Promise((resolve) => setTimeout(resolve, 20));
   console.log(
@@ -156,18 +164,28 @@ try {
   );
   assert.equal(
     lazyImports,
-    scenario === "paste" ? 0 : 1,
-    "only the sample body requests the lazy gallery",
+    scenario === "idle" ? 0 : 1,
+    "only the requested panel loads",
+  );
+  assert.equal(
+    galleryLoads,
+    Number(gallery),
+    "the gallery loads only in the sample view",
+  );
+  assert.equal(
+    filePanelLoads,
+    Number(!gallery && scenario !== "idle"),
+    "the editor and sample view skip the file panels",
   );
   assert.equal(
     unhandled.length,
     0,
-    "Sample loading must not create an unhandled import rejection",
+    "Panel loading must not create an unhandled import rejection",
   );
-  if (scenario === "reject") {
+  if (failure) {
     assert(
-      html.includes("Loading samples"),
-      "Suspense retains the actual sample fallback",
+      html.includes(gallery ? "Loading samples" : 'aria-busy="true"'),
+      "Suspense retains the panel fallback",
     );
     assert.equal(
       renderErrors.length,
@@ -175,12 +193,14 @@ try {
       "The rejected module reaches React's render error path",
     );
     assert.equal(renderErrors[0], controlledError);
+  } else if (scenario === "idle") {
+    assert.equal(renderErrors.length, 0);
+    assert(!html.includes("data-editor-panel="));
+  } else if (scenario === "export" || scenario === "png") {
+    assert.equal(renderErrors.length, 0);
+    assert(html.includes(`data-editor-panel="${scenario}"`));
+    assert(html.includes("<select") || html.includes("<input"));
   } else if (scenario === "paste") {
-    assert.equal(
-      galleryLoads,
-      0,
-      "paste avoids the gallery chunk, including eager imports",
-    );
     assert.equal(renderErrors.length, 0);
     assert(
       html.includes("<textarea") && !html.includes("data-sample-kind"),
@@ -200,6 +220,15 @@ try {
     for (const text of [title, subtitle].filter(Boolean))
       assert(card?.includes(text), `the path card shows "${text}"`);
     assert(title ?? subtitle, "the path sample has a name to check");
+  }
+  if (scenario === "success" || scenario === "paste") {
+    // A static render would show only the fallback if the module suspended again.
+    const reopened = renderToStaticMarkup(tree);
+    assert(
+      reopened.includes(gallery ? "data-sample-kind=" : "<textarea"),
+      "Reopening a loaded panel renders its body synchronously",
+    );
+    assert.equal(lazyImports, 1, "Reopening does not start another import");
   }
 } finally {
   cleanups.reverse().forEach((cleanup) => cleanup());

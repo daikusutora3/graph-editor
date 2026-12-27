@@ -1,8 +1,7 @@
 "use client";
 
-import { integrityCopy } from "../../i18n/integrity-copy";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { TooltipLayer } from "@/components/ui/TooltipLayer";
 import { useI18n } from "../../i18n/I18nProvider";
 import {
@@ -11,15 +10,9 @@ import {
   editorViewAtom,
 } from "../../shell/state/editor-atoms";
 import type { EditorMode } from "../../core/view/types";
-import {
-  graphChangeCountAtom,
-  graphIsEmptyAtom,
-} from "../../shell/state/graph-atoms";
-import {
-  createChromeGraphAtom,
-  inactiveGraphRevisionAtom,
-} from "../../shell/state/chrome-atoms";
-import { useGraphStarterState } from "../../workflows/starter/graph-starter-state";
+import { graphIsEmptyAtom } from "../../shell/state/graph-atoms";
+import { createChromeGraphAtom } from "../../shell/state/chrome-atoms";
+import { DeferredFilePanels } from "./DeferredFilePanels";
 import { useEditorPanel } from "./editor-chrome-state";
 import { CanvasHint, Toast } from "./CanvasHint";
 import { EditorPanelShell } from "./EditorPanelShell";
@@ -28,19 +21,11 @@ import { StorageNotice } from "./StorageNotice";
 import { EmptyState } from "./EmptyState";
 import { useTimedState } from "../hooks/use-timed-state";
 import { AppMenuPanel } from "../panels/AppMenuPanel";
-import { ExportPanelBody, ExportPanelFooter } from "../panels/ExportPanel";
-import { useGraphIOScreenshot } from "../io/graph-io-screenshot";
-import { useGraphExport } from "../io/use-graph-export";
 import { LayoutsPanel } from "../panels/LayoutsPanel";
-import { PngPanelBody, PngPanelFooter } from "../panels/PngPanel";
 import { SettingsPanel } from "../panels/SettingsPanel";
 import { shortcutKeys } from "../../i18n/shortcuts";
 import { useShortcutPlatform } from "../hooks/shortcut-platform";
 import { ShortcutsPanel } from "../panels/ShortcutsPanel";
-import {
-  StarterPasteBody,
-  StarterPasteFooter,
-} from "../panels/StarterPastePanel";
 import { StarterSampleBody } from "../panels/StarterSamplePanel";
 import { useThemeMode } from "@/components/ui/use-theme-mode";
 import { TikzDock } from "../tikz/TikzDock";
@@ -50,8 +35,7 @@ import { useGraphPanelActions } from "./use-graph-panel-actions";
 type StarterView = "paste" | "sample";
 
 export function EditorChrome() {
-  const { messages, locale } = useI18n();
-  const integrity = integrityCopy[locale];
+  const { messages } = useI18n();
   const layout = useAtomValue(editorLayoutAtom);
   const mobile = layout === "mobile";
   const wide = layout === "desktop";
@@ -66,9 +50,6 @@ export function EditorChrome() {
     [visiblePanel],
   );
   const graph = useAtomValue(graphReadAtom);
-  const graphRevision = useAtomValue(
-    visiblePanel === "png" ? graphChangeCountAtom : inactiveGraphRevisionAtom,
-  );
   const graphIsEmpty = useAtomValue(graphIsEmptyAtom);
   const mode = useAtomValue(editorModeAtom);
   const setMode = useSetAtom(editorModeAtom);
@@ -78,9 +59,6 @@ export function EditorChrome() {
 
   const [toast, setToast] = useTimedState<string | null>(null, 4000);
   const [starterView, setStarterView] = useState<StarterView>("paste");
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const exportVisible = panel === "export" || visiblePanel === "export";
-  const exportPanel = useGraphExport(graph, exportVisible);
   const graphActions = useGraphPanelActions({
     mobile,
     panel,
@@ -89,32 +67,6 @@ export function EditorChrome() {
     undoShortcut: hints?.undo,
     setToast,
   });
-  const screenshot = useGraphIOScreenshot({
-    graphRevision,
-    isGraphEmpty: graphIsEmpty,
-    previewEnabled: panel === "png" || visiblePanel === "png",
-    theme,
-  });
-  const starter = useGraphStarterState({
-    open: panel === "starter",
-    previewEnabled: visiblePanel === "starter" && starterView === "paste",
-    onClose: close,
-  });
-
-  useEffect(() => {
-    if (panel !== "starter" || starterView !== "paste") {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      // Text kept from last time is selected, so pasting replaces it.
-      textareaRef.current?.focus();
-      textareaRef.current?.select();
-    }, 0);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [panel, starterView]);
-
   const handleModeChange = useCallback(
     (nextMode: EditorMode) => {
       setMode(nextMode);
@@ -142,9 +94,6 @@ export function EditorChrome() {
       ?.focus({ preventScroll: true });
   }, [setEditorView]);
 
-  const nodeEdgeMeta = graph
-    ? `N=${graph.nodes.length} M=${graph.edges.length}`
-    : "";
   const toolbarProps = {
     mode,
     panel,
@@ -208,98 +157,11 @@ export function EditorChrome() {
           </EditorPanelShell>
         );
       case "export":
-        return (
-          <EditorPanelShell
-            {...shellProps}
-            meta={nodeEdgeMeta}
-            title={messages.chrome.export}
-            footer={
-              <ExportPanelFooter
-                copyState={exportPanel.copyState}
-                disabled={!exportPanel.exportText}
-                extension={exportPanel.extension}
-                onCopy={() => void exportPanel.copyExport()}
-                onSaveTxt={exportPanel.saveExportTxt}
-              />
-            }
-          >
-            <ExportPanelBody
-              pending={exportPanel.pending}
-              exportFormat={exportPanel.exportFormat}
-              exportText={exportPanel.exportText}
-              exportWarning={
-                exportPanel.blocked ? integrity.exportBlocked : undefined
-              }
-              onEditTikz={
-                drawing
-                  ? () => {
-                      setEditorView("tikz");
-                      close();
-                    }
-                  : undefined
-              }
-              onExportFormatChange={exportPanel.setExportFormat}
-            />
-          </EditorPanelShell>
-        );
       case "png":
-        return (
-          <EditorPanelShell
-            {...shellProps}
-            meta={
-              screenshot.preview.state === "ready"
-                ? `${screenshot.preview.width} × ${screenshot.preview.height} px`
-                : undefined
-            }
-            title={messages.chrome.png}
-            footer={
-              <PngPanelFooter
-                copyState={screenshot.copyState}
-                downloadState={screenshot.downloadState}
-                isGraphEmpty={graphIsEmpty}
-                message={screenshot.copyMessage || screenshot.downloadMessage}
-                onCopy={screenshot.copy}
-                onDownload={screenshot.download}
-              />
-            }
-          >
-            <PngPanelBody
-              background={screenshot.effectiveBackground}
-              canvasHeightPx={screenshot.canvasHeightPx}
-              canvasWidthPx={screenshot.canvasWidthPx}
-              longEdgePx={screenshot.longEdgePx}
-              mobile={mobile}
-              paddingPx={screenshot.paddingPx}
-              preview={screenshot.preview}
-              scope={screenshot.scope}
-              solidBackground={screenshot.solidBackground}
-              onBackgroundChange={screenshot.setBackground}
-              onCanvasHeightChange={screenshot.setCanvasHeightPx}
-              onCanvasWidthChange={screenshot.setCanvasWidthPx}
-              onLongEdgeChange={screenshot.setLongEdgePx}
-              onPaddingChange={screenshot.setPaddingPx}
-              onScopeChange={screenshot.setScope}
-            />
-          </EditorPanelShell>
-        );
+        return null;
       case "starter":
-        return starterView === "paste" ? (
-          <EditorPanelShell
-            {...shellProps}
-            tall
-            title={messages.chrome.starterTitle}
-            width={760}
-            footer={
-              <StarterPasteFooter
-                platform={shortcutPlatform}
-                starter={starter}
-                onUseSample={() => setStarterView("sample")}
-              />
-            }
-          >
-            <StarterPasteBody starter={starter} textareaRef={textareaRef} />
-          </EditorPanelShell>
-        ) : (
+        if (starterView === "paste") return null;
+        return (
           <EditorPanelShell
             {...shellProps}
             back={{
@@ -367,6 +229,24 @@ export function EditorChrome() {
       <Toast message={toast} mobile={mobile} />
 
       {renderPanel()}
+      <DeferredFilePanels
+        panel={panel}
+        visiblePanel={
+          visiblePanel === "export" ||
+          visiblePanel === "png" ||
+          (visiblePanel === "starter" && starterView === "paste")
+            ? visiblePanel
+            : null
+        }
+        layout={layout}
+        state={presence.state}
+        graph={graph}
+        graphIsEmpty={graphIsEmpty}
+        theme={theme}
+        shortcutPlatform={shortcutPlatform}
+        close={close}
+        onUseSample={() => setStarterView("sample")}
+      />
     </>
   );
 }

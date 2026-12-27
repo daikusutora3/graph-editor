@@ -168,6 +168,8 @@ performance. A Bun CPU measurement excludes browser paint and input latency.
 | Question                                             | Start with                                                                                                            |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Did the initial editor download change?              | `bun run build` followed by `bun run benchmark:bundle`                                                                |
+| How much work precedes routing after an edit?        | `bun tests/benchmarks/routing/routing-preparation.mjs`                                                                |
+| How fast do drawing changes merge into a TikZ draft? | `bun tests/benchmarks/editor/tikz-draft.ts`                                                                           |
 | Did a layout or route change?                        | `bun run benchmark:layouts`, `bun run benchmark:routing`, `bun run benchmark:edge-routing`                            |
 | Are drag updates and cooperative slices fast enough? | `bun tests/benchmarks/editor/editor-operations.ts`, `bun tests/benchmarks/routing/interactive-routing-performance.ts` |
 | Did validation or import change?                     | `bun tests/benchmarks/editor/graph-validation-performance.ts`, `bun tests/benchmarks/editor/import-performance.ts`    |

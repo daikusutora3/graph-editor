@@ -5,17 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { integrityCopy } from "@/features/graph-editor/i18n/integrity-copy";
 
-let attempt;
-const setAttempt = (next) => {
-  attempt = typeof next === "function" ? next(attempt) : next;
-};
-mock.module("react", () => ({
-  ...React,
-  useState: (initial) => {
-    attempt ??= typeof initial === "function" ? initial() : initial;
-    return [attempt, setAttempt];
-  },
-}));
 let locale = "en";
 mock.module("@/features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({ locale, messages: messagesByLocale[locale] }),
@@ -31,19 +20,30 @@ assert(
   Boundary.prototype instanceof React.Component,
   "The optional sample panel needs a local React error boundary",
 );
-const galleryOf = (boundary) => boundary.props.children.props.children;
-const firstGallery = galleryOf(initial);
+const boundary = new Boundary(initial.props);
+boundary.setState = (partial) => {
+  boundary.state = { ...boundary.state, ...partial };
+};
+const gallery = () => {
+  const suspense = boundary.render();
+  assert.equal(suspense.type, React.Suspense);
+  assert(
+    renderToStaticMarkup(suspense.props.fallback).includes('aria-busy="true"'),
+  );
+  return suspense.props.children;
+};
+const firstGallery = gallery();
 assert.equal(firstGallery.props.onSampleApplied, onSampleApplied);
+boundary.props = render().props;
 assert.equal(
-  galleryOf(render()).type,
+  gallery().type,
   firstGallery.type,
   "Ordinary parent rerenders retain the gallery's lazy identity",
 );
-const failed = new Boundary(initial.props);
-failed.state = Boundary.getDerivedStateFromError(
-  new Error("Controlled chunk failure"),
+boundary.setState(
+  Boundary.getDerivedStateFromError(new Error("Controlled chunk failure")),
 );
-const failureElement = failed.render();
+const failureElement = boundary.render();
 for (const language of ["ja", "en", "zh-Hans"]) {
   locale = language;
   const html = renderToStaticMarkup(failureElement);
@@ -57,20 +57,16 @@ const retry = React.Children.toArray(failureBody.props.children).find(
 );
 assert(retry, "The local error panel offers an explicit retry");
 retry.props.onClick();
-const retried = render();
+assert.equal(boundary.state.failed, false, "Retry clears the failed state");
+const retried = gallery();
 assert.notEqual(
-  retried.key,
-  initial.key,
-  "Retry mounts a fresh boundary instead of retaining its failed state",
-);
-assert.notEqual(
-  galleryOf(retried).type,
+  retried.type,
   firstGallery.type,
   "Retry creates a fresh lazy request instead of replaying the cached rejection",
 );
-assert.equal(galleryOf(render()).type, galleryOf(retried).type);
-assert.equal(galleryOf(retried).props.onSampleApplied, onSampleApplied);
-assert.equal(new Boundary(retried.props).state.failed, false);
+boundary.props = render().props;
+assert.equal(gallery().type, retried.type);
+assert.equal(retried.props.onSampleApplied, onSampleApplied);
 assert.equal(
   applied,
   0,

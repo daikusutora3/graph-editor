@@ -29,7 +29,7 @@ import {
   lineAt,
   type LineRange,
 } from "../../io/tikz/tikz-lines";
-import { changedRange } from "../../io/tikz/tikz-merge";
+import { changedRange } from "../../io/tikz/tikz-draft";
 import type { SourceRange } from "../../io/tikz/tikz-source";
 import { selectionAtom } from "../../shell/state/editor-atoms";
 import { resolveGraphEditorShortcut } from "../../shell/state/editor-shortcuts";

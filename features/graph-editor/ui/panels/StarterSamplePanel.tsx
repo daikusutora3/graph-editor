@@ -1,64 +1,31 @@
 "use client";
 
-import { Component, lazy, Suspense, type ReactNode, useState } from "react";
+import { createPanelLoader, LazyPanel } from "../chrome/LazyPanel";
 import { Button } from "@/components/ui/controls";
 import { useI18n } from "../../i18n/I18nProvider";
 import { integrityCopy } from "../../i18n/integrity-copy";
 import { SAMPLE_GALLERY_GRID_CLASS } from "../samples/sample-gallery-layout";
 import { surface } from "@/components/ui/surfaces";
 
-function createSampleGallery() {
-  return lazy(() =>
-    import("../samples/SampleGalleryPane").then((module) => ({
-      default: module.SampleGalleryPane,
-    })),
-  );
-}
+const sampleGallery = createPanelLoader(
+  async () => (await import("../samples/SampleGalleryPane")).SampleGalleryPane,
+);
 
 export function StarterSampleBody({
   onSampleApplied,
 }: {
   onSampleApplied: () => void;
 }) {
-  const [attempt, setAttempt] = useState(() => ({
-    id: 0,
-    Gallery: createSampleGallery(),
-  }));
-  const retry = () =>
-    setAttempt((current) => ({
-      id: current.id + 1,
-      Gallery: createSampleGallery(),
-    }));
-  const { Gallery } = attempt;
-
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <SampleGalleryBoundary key={attempt.id} onRetry={retry}>
-        <Suspense fallback={<SampleGalleryFallback />}>
-          <Gallery onSampleApplied={onSampleApplied} />
-        </Suspense>
-      </SampleGalleryBoundary>
+      <LazyPanel
+        loader={sampleGallery}
+        panelProps={{ onSampleApplied }}
+        fallback={<SampleGalleryFallback />}
+        renderError={(retry) => <SampleGalleryLoadError onRetry={retry} />}
+      />
     </div>
   );
-}
-
-class SampleGalleryBoundary extends Component<
-  { children: ReactNode; onRetry: () => void },
-  { failed: boolean }
-> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  override render() {
-    return this.state.failed ? (
-      <SampleGalleryLoadError onRetry={this.props.onRetry} />
-    ) : (
-      this.props.children
-    );
-  }
 }
 
 function SampleGalleryLoadError({ onRetry }: { onRetry: () => void }) {
