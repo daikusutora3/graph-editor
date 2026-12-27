@@ -1,23 +1,18 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
-  mkdtempSync,
+  mkdtempDisposableSync,
   mkdirSync,
   realpathSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Toolchain");
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const fixture = realpathSync(
-  mkdtempSync(join(tmpdir(), "graph-editor-toolchain-")),
-);
+const root = resolve(import.meta.dirname, "../../..");
 const node = spawnSync("node", ["--version"], {
   encoding: "utf8",
 }).stdout.trim();
@@ -30,15 +25,23 @@ function fixtureBun(path: string, version: string) {
   );
 }
 
-function run(args: string[], environment: Partial<NodeJS.ProcessEnv> = {}) {
-  return spawnSync("node", [join(fixture, "scripts/toolchain.mjs"), ...args], {
-    cwd: fixture,
-    env: { ...process.env, npm_execpath: "", ...environment },
-    encoding: "utf8",
-  });
-}
+{
+  using temporary = mkdtempDisposableSync(
+    join(tmpdir(), "graph-editor-toolchain-"),
+  );
+  const fixture = realpathSync(temporary.path);
+  function run(args: string[], environment: Partial<NodeJS.ProcessEnv> = {}) {
+    return spawnSync(
+      "node",
+      [join(fixture, "scripts/toolchain.mjs"), ...args],
+      {
+        cwd: fixture,
+        env: { ...process.env, npm_execpath: "", ...environment },
+        encoding: "utf8",
+      },
+    );
+  }
 
-try {
   mkdirSync(join(fixture, "scripts"));
   mkdirSync(join(fixture, ".local-bin"));
   copyFileSync(
@@ -192,8 +195,6 @@ try {
       wrongNode.stderr.includes("Node 0.0.0 is required"),
     "The launcher should reject a Node version that differs from the pin.",
   );
-} finally {
-  rmSync(fixture, { recursive: true, force: true });
 }
 
 finish();

@@ -2,19 +2,17 @@ import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   mkdirSync,
-  mkdtempSync,
+  mkdtempDisposableSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Privacy Git integration");
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const directory = mkdtempSync(join(tmpdir(), "graph-editor-privacy-"));
+const root = resolve(import.meta.dirname, "../../..");
 const environment: NodeJS.ProcessEnv = {
   NODE_ENV: "test",
   ...Object.fromEntries(
@@ -56,19 +54,6 @@ function guard(cwd: string, args: string[], input?: string) {
     input,
   );
 }
-function fixture(name: string) {
-  const cwd = join(directory, name);
-  mkdirSync(cwd);
-  git(cwd, ["init", "-q", "-b", "main"]);
-  git(cwd, ["config", "user.name", "safe"]);
-  git(cwd, ["config", "user.email", safeEmail]);
-  writeFileSync(join(cwd, "safe.txt"), "safe\n");
-  git(cwd, ["add", "safe.txt"]);
-  const tree = git(cwd, ["write-tree"]);
-  const commit = git(cwd, ["commit-tree", tree, "-m", "fixture"]);
-  git(cwd, ["update-ref", "refs/heads/main", commit]);
-  return { cwd, tree, commit };
-}
 function rejected(result: ReturnType<typeof guard>, reason: string) {
   const output = result.stdout + result.stderr;
   expect(result.status !== 0, reason);
@@ -78,7 +63,24 @@ function rejected(result: ReturnType<typeof guard>, reason: string) {
   );
 }
 
-try {
+{
+  using directory = mkdtempDisposableSync(
+    join(tmpdir(), "graph-editor-privacy-"),
+  );
+  function fixture(name: string) {
+    const cwd = join(directory.path, name);
+    mkdirSync(cwd);
+    git(cwd, ["init", "-q", "-b", "main"]);
+    git(cwd, ["config", "user.name", "safe"]);
+    git(cwd, ["config", "user.email", safeEmail]);
+    writeFileSync(join(cwd, "safe.txt"), "safe\n");
+    git(cwd, ["add", "safe.txt"]);
+    const tree = git(cwd, ["write-tree"]);
+    const commit = git(cwd, ["commit-tree", tree, "-m", "fixture"]);
+    git(cwd, ["update-ref", "refs/heads/main", commit]);
+    return { cwd, tree, commit };
+  }
+
   const { cwd, tree, commit } = fixture("hooks");
   for (const path of [
     "package.json",
@@ -290,7 +292,5 @@ try {
     readFileSync(join(cwd, "safe.txt"), "utf8") === "safe\n",
     "privacy setup must not alter repository files",
   );
-} finally {
-  rmSync(directory, { recursive: true, force: true });
 }
 finish();

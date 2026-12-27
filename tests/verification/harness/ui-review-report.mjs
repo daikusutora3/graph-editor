@@ -2,16 +2,14 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
-  mkdtempSync,
+  mkdtempDisposableSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // Only the capture manifest and copied bytes matter here. No browser is opened.
-const input = mkdtempSync(join(tmpdir(), "graph-ui-report-"));
 const capture = {
   locale: "en",
   theme: "dark",
@@ -24,27 +22,29 @@ const capture = {
   horizontalOverflow: false,
 };
 
-function phase(name, results, errors = []) {
-  const directory = join(input, name);
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(
-    join(directory, "manifest.json"),
-    JSON.stringify({ results, errors }),
-  );
-  writeFileSync(join(directory, capture.file), name);
-}
-function run() {
-  return spawnSync("bun", ["scripts/audit/ui-review-report.mjs"], {
-    env: {
-      ...process.env,
-      INPUT_DIR: input,
-      OUTPUT_DIR: join(input, "report"),
-    },
-    encoding: "utf8",
-  });
-}
+{
+  using temporary = mkdtempDisposableSync(join(tmpdir(), "graph-ui-report-"));
+  const input = temporary.path;
+  function phase(name, results, errors = []) {
+    const directory = join(input, name);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      join(directory, "manifest.json"),
+      JSON.stringify({ results, errors }),
+    );
+    writeFileSync(join(directory, capture.file), name);
+  }
+  function run() {
+    return spawnSync("bun", ["scripts/audit/ui-review-report.mjs"], {
+      env: {
+        ...process.env,
+        INPUT_DIR: input,
+        OUTPUT_DIR: join(input, "report"),
+      },
+      encoding: "utf8",
+    });
+  }
 
-try {
   phase("before", [{ ...capture, horizontalOverflow: true }]);
   phase("after", [capture]);
   const result = run();
@@ -81,7 +81,5 @@ try {
     assert.notEqual(failed.status, 0);
     assert.match(failed.stderr, message);
   }
-} finally {
-  rmSync(input, { recursive: true, force: true });
 }
 console.log("UI review manifest and screenshot pairing verified");

@@ -3,9 +3,8 @@ import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   mkdirSync,
-  mkdtempSync,
+  mkdtempDisposableSync,
   readdirSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,15 +64,18 @@ assert.deepEqual(
 assert.throws(() => selectSuites(["core", "@typo"]), /Unknown suite or group/);
 
 // Run the real CLI against disposable stand-ins. Never invoke this suite recursively.
-const fixture = mkdtempSync(join(tmpdir(), "graph-editor-runner-"));
-function run(...args: string[]) {
-  return spawnSync("bun", ["run", `${dir}/run-all.ts`, ...args], {
-    cwd: fixture,
-    encoding: "utf8",
-  });
-}
+{
+  using temporary = mkdtempDisposableSync(
+    join(tmpdir(), "graph-editor-runner-"),
+  );
+  const fixture = temporary.path;
+  function run(...args: string[]) {
+    return spawnSync("bun", ["run", `${dir}/run-all.ts`, ...args], {
+      cwd: fixture,
+      encoding: "utf8",
+    });
+  }
 
-try {
   for (const file of files) {
     if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
     const target = join(fixture, dir, file);
@@ -113,7 +115,5 @@ try {
   assert.equal(report.results.length, 2);
   assert.equal(report.remaining, 1);
   assert.equal(report.rerun, "node scripts/toolchain.mjs run test integrity");
-} finally {
-  rmSync(fixture, { recursive: true, force: true });
 }
 console.log("Verification runner checks passed");
