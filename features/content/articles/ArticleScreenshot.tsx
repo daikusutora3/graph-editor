@@ -7,7 +7,7 @@ import {
   articleScreenshotInterfaceNotes,
 } from "./article-screenshot-content";
 import type { ArticleSlug } from "@/features/graph-editor/samples/article-examples";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 
 export const articleScreenshotSections: Record<ArticleSlug, string> = {
   "edge-list": "article-paste",
@@ -19,7 +19,7 @@ export function ArticleScreenshot({
   locale,
 }: {
   slug: ArticleSlug;
-  locale: AppLocale;
+  locale: Locale;
 }) {
   const caption = articleScreenshotCaptions[locale][slug];
   return (

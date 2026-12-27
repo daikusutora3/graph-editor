@@ -1,4 +1,4 @@
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 
 export type CopyLabels = {
   copy: string;
@@ -16,7 +16,7 @@ type ReadingCopy = {
   example: ExampleLabels;
 };
 
-export const readingCopy: Record<AppLocale, ReadingCopy> = {
+export const readingCopy: Record<Locale, ReadingCopy> = {
   ja: {
     backToTop: "ページの先頭へ",
     githubLink: "GitHub でソースコードを見る",

@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleIndexPage } from "@/features/content/articles/ArticleIndexPage";
 import { articleCopy } from "@/features/content/articles/article-content";
-import {
-  createArticleIndexMetadata,
-  getAppLocaleFromParam,
-} from "@/lib/site-metadata";
+import { getAppLocaleFromParam } from "@/lib/site-paths";
+import { createArticleMetadata } from "@/lib/site-metadata";
 
 export async function generateMetadata({
   params,
@@ -14,7 +12,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const appLocale = getAppLocaleFromParam((await params).locale);
   if (!appLocale) return {};
-  return createArticleIndexMetadata(appLocale, articleCopy[appLocale]);
+  return createArticleMetadata(appLocale, articleCopy[appLocale]);
 }
 
 export default async function LocalizedArticles({

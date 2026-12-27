@@ -1,19 +1,15 @@
 import { ArrowUp, ExternalLink } from "lucide-react";
 import { reading } from "./reading";
 import { readingCopy } from "./reading-copy";
-import {
-  APP_NAME,
-  AUTHOR_NAME,
-  REPOSITORY_URL,
-  type AppLocale,
-} from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
+import { APP_NAME, AUTHOR_NAME, REPOSITORY_URL } from "@/lib/site-metadata";
 
 /** One quiet line: the site and author on the left, two links on the right. */
 export function ContentFooter({
   locale,
   topId,
 }: {
-  locale: AppLocale;
+  locale: Locale;
   topId: string;
 }) {
   const copy = readingCopy[locale];

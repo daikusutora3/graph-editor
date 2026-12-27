@@ -1,4 +1,4 @@
-import type { AppLocale } from "./site-metadata";
+import type { Locale } from "./locale";
 
 export const contentNavigationCopy = {
   ja: {
@@ -40,4 +40,4 @@ export const contentNavigationCopy = {
     inputHelp: "在指南中查看输入格式",
     newTab: "在新标签页中打开",
   },
-} satisfies Record<AppLocale, unknown>;
+} satisfies Record<Locale, unknown>;

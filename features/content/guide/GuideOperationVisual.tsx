@@ -4,7 +4,7 @@ import { reading } from "../shared/reading";
 import type { EditorMode } from "@/features/graph-editor/core/view/types";
 import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import { guideVisualCopy } from "./guide-visual-content";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 
 const icons = { node: Circle, edge: SplinePointer, select: MousePointer2 };
@@ -117,7 +117,7 @@ function Vertex({
   );
 }
 
-export function TreeRootComparison({ locale }: { locale: AppLocale }) {
+export function TreeRootComparison({ locale }: { locale: Locale }) {
   const tree = guideExamples.find((example) => example.id === "weighted-tree")!;
   const copy = guideVisualCopy[locale];
   const examples = [

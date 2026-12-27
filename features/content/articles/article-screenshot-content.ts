@@ -1,8 +1,8 @@
 import type { ArticleSlug } from "@/features/graph-editor/samples/article-examples";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 
 export const articleScreenshotCaptions: Record<
-  AppLocale,
+  Locale,
   Record<ArticleSlug, string>
 > = {
   ja: {
@@ -23,7 +23,7 @@ export const articleScreenshotCaptions: Record<
   },
 };
 
-export const articleScreenshotInterfaceNotes: Record<AppLocale, string> = {
+export const articleScreenshotInterfaceNotes: Record<Locale, string> = {
   ja: "",
   en: " (Japanese interface.)",
   "zh-Hans": "（截图为日语界面。）",

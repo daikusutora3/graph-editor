@@ -6,7 +6,7 @@ import {
 import type { CodeSample } from "../shared/CodeSamples";
 import { guideCopy, guideExampleCopy } from "../guide/guide-content";
 import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
-import { appLocalePaths, type AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 
 type ArticleGuideAnchor = "guide-import" | "guide-layouts" | "guide-export";
 
@@ -58,7 +58,7 @@ type ArticleCopy = {
   allArticles: string;
 };
 
-export const articleCopy: Record<AppLocale, ArticleCopy> = {
+export const articleCopy: Record<Locale, ArticleCopy> = {
   ja: {
     title: "グラフの読み方と描き方 | Graph Editor",
     description:
@@ -125,10 +125,7 @@ export const articleCopy: Record<AppLocale, ArticleCopy> = {
   },
 };
 
-function localizedExample(
-  locale: AppLocale,
-  slug: ArticleSlug,
-): ArticleExample {
+function localizedExample(locale: Locale, slug: ArticleSlug): ArticleExample {
   const example = getArticleExample(slug)!;
   const index = guideExamples.findIndex(
     (entry) => entry.id === example.guideExampleId,
@@ -161,7 +158,7 @@ export const articleSamples = { extraHeaderInput, texSamples };
 
 type ArticleText = Omit<ArticleContent, "example" | "guide">;
 
-const articleText: Record<AppLocale, readonly ArticleText[]> = {
+const articleText: Record<Locale, readonly ArticleText[]> = {
   ja: [
     {
       slug: "edge-list",
@@ -519,7 +516,7 @@ const articleGuideAnchors: Record<ArticleSlug, ArticleGuideAnchor> = {
   "tikz-export": "guide-export",
 };
 
-function articlesForLocale(locale: AppLocale): readonly ArticleContent[] {
+function articlesForLocale(locale: Locale): readonly ArticleContent[] {
   return articleText[locale].map((text) => {
     const anchor = articleGuideAnchors[text.slug];
     const example = localizedExample(locale, text.slug);
@@ -538,34 +535,25 @@ function articlesForLocale(locale: AppLocale): readonly ArticleContent[] {
   });
 }
 
-const articlesByLocale: Record<AppLocale, readonly ArticleContent[]> = {
+const articlesByLocale: Record<Locale, readonly ArticleContent[]> = {
   ja: articlesForLocale("ja"),
   en: articlesForLocale("en"),
   "zh-Hans": articlesForLocale("zh-Hans"),
 };
 
-export function getArticles(locale: AppLocale): readonly ArticleContent[] {
+export function getArticles(locale: Locale): readonly ArticleContent[] {
   return articlesByLocale[locale];
 }
 
 export function getArticle(
-  locale: AppLocale,
+  locale: Locale,
   slug: string,
 ): ArticleContent | undefined {
   return articlesByLocale[locale].find((article) => article.slug === slug);
 }
 
-export function articleIndexPath(locale: AppLocale): string {
-  const prefix = appLocalePaths[locale].replace(/\/$/, "");
-  return `${prefix}/articles`;
-}
-
-export function articlePath(locale: AppLocale, slug: ArticleSlug): string {
-  return `${articleIndexPath(locale)}/${slug}`;
-}
-
 export function getArticlesForGuideSection(
-  locale: AppLocale,
+  locale: Locale,
   sectionId: string,
 ): readonly ArticleContent[] {
   const anchor = sectionId.startsWith("guide-")

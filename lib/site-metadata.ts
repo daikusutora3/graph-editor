@@ -1,7 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "./locale";
+import { DEFAULT_LOCALE, type Locale } from "./locale";
 
-export const SITE_URL = "https://graph-editor.daikusutora3.workers.dev";
+import {
+  SITE_URL,
+  appLocalePaths,
+  appGuidePaths,
+  getAppLocaleUrl,
+  articlePaths,
+  languageAlternates,
+} from "./site-paths";
 
 export const APP_NAME = "Graph Editor";
 export const AUTHOR_NAME = "daikusutora3";
@@ -93,60 +100,7 @@ export const appLocaleMetadata = {
 
 const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 
-export type AppLocale = keyof typeof appLocaleMetadata;
-
-export const appLocalePaths: Record<AppLocale, string> = {
-  ja: "/",
-  en: "/en",
-  "zh-Hans": "/zh-hans",
-};
-
-const prefixedLocales = SUPPORTED_LOCALES.filter(
-  (locale) => locale !== DEFAULT_LOCALE,
-);
-export const appRouteLocaleParams = prefixedLocales.map((locale) =>
-  appLocalePaths[locale].slice(1),
-);
-
-export function getAppLocaleFromParam(param: string) {
-  return prefixedLocales.find(
-    (locale) => appLocalePaths[locale] === `/${param}`,
-  );
-}
-
-export const appGuidePaths: Record<AppLocale, string> = {
-  ja: "/guide",
-  en: "/en/guide",
-  "zh-Hans": "/zh-hans/guide",
-};
-
-export const appArticlePaths: Record<AppLocale, string> = {
-  ja: "/articles",
-  en: "/en/articles",
-  "zh-Hans": "/zh-hans/articles",
-};
-
-export function getAppArticleLanguageAlternates(slug?: string) {
-  const suffix = slug ? `/${slug}` : "";
-  return {
-    ja: `${appArticlePaths.ja}${suffix}`,
-    en: `${appArticlePaths.en}${suffix}`,
-    "zh-Hans": `${appArticlePaths["zh-Hans"]}${suffix}`,
-    "x-default": `${appArticlePaths[DEFAULT_LOCALE]}${suffix}`,
-  };
-}
-
-export const appGuideLanguageAlternates: Record<string, string> = {
-  ...appGuidePaths,
-  "x-default": appGuidePaths[DEFAULT_LOCALE],
-};
-
-export const appLanguageAlternates: Record<string, string> = {
-  ...appLocalePaths,
-  "x-default": appLocalePaths[DEFAULT_LOCALE],
-};
-
-const appOpenGraphLocales: Record<AppLocale, string> = {
+const appOpenGraphLocales: Record<Locale, string> = {
   ja: "ja_JP",
   en: "en_US",
   "zh-Hans": "zh_CN",
@@ -208,14 +162,6 @@ export const appRootMetadata: Metadata = {
   },
 };
 
-export function getAppLocaleUrl(locale: AppLocale) {
-  return getAppPathUrl(appLocalePaths[locale]);
-}
-
-export function getAppPathUrl(path: string) {
-  return path === "/" ? SITE_URL : new URL(path, SITE_URL).toString();
-}
-
 export const appAuthorStructuredData = {
   "@type": "Person",
   name: AUTHOR_NAME,
@@ -223,7 +169,7 @@ export const appAuthorStructuredData = {
   sameAs: ["https://github.com/daikusutora3"],
 } as const;
 
-export function createAppStructuredData(locale: AppLocale) {
+export function createAppStructuredData(locale: Locale) {
   const localeMetadata = appLocaleMetadata[locale];
 
   return {
@@ -254,162 +200,83 @@ export function createAppStructuredData(locale: AppLocale) {
   } as const;
 }
 
-export function createAppPageMetadata(locale: AppLocale): Metadata {
-  const localeMetadata = appLocaleMetadata[locale];
-  const alternateLocales = Object.values(appOpenGraphLocales).filter(
-    (value) => value !== appOpenGraphLocales[locale],
-  );
+type PageCopy = { title: string; description: string };
 
-  return {
-    title: {
-      absolute: localeMetadata.title,
-    },
-    description: localeMetadata.description,
-    keywords: [...localeMetadata.keywords],
-    alternates: {
-      canonical: appLocalePaths[locale],
-      languages: appLanguageAlternates,
-    },
-    openGraph: {
-      type: "website",
-      locale: appOpenGraphLocales[locale],
-      alternateLocale: alternateLocales,
-      url: appLocalePaths[locale],
-      siteName: APP_NAME,
-      title: localeMetadata.title,
-      description: localeMetadata.description,
-      images: [
-        {
-          url: localeMetadata.ogImage,
-          width: OG_IMAGE_SIZE.width,
-          height: OG_IMAGE_SIZE.height,
-          alt: localeMetadata.headline,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: localeMetadata.title,
-      description: localeMetadata.description,
-      images: [localeMetadata.ogImage],
-    },
-  };
-}
-
-export function getAppGuideUrl(locale: AppLocale) {
-  return getAppPathUrl(appGuidePaths[locale]);
-}
-
-export function getAppArticleUrl(locale: AppLocale, slug?: string) {
-  return getAppPathUrl(`${appArticlePaths[locale]}${slug ? `/${slug}` : ""}`);
-}
-
-function createReadingMetadata(
-  locale: AppLocale,
-  copy: { title: string; description: string },
-  path: string,
-  languages: Record<string, string>,
+function pageMetadata(
+  locale: Locale,
+  { title, description }: PageCopy,
+  paths: Record<Locale, string>,
   type: "website" | "article",
+  {
+    pageTitle = title,
+    imageAlt = title,
+    keywords,
+  }: {
+    pageTitle?: string;
+    imageAlt?: string;
+    keywords?: readonly string[];
+  },
 ): Metadata {
+  const path = paths[locale];
+  const image = appLocaleMetadata[locale].ogImage;
+  const ogLocale = appOpenGraphLocales[locale];
   return {
-    title: {
-      absolute: copy.title.endsWith(` | ${APP_NAME}`)
-        ? copy.title
-        : `${copy.title} | ${APP_NAME}`,
-    },
-    description: copy.description,
-    alternates: { canonical: path, languages },
+    title: { absolute: pageTitle },
+    description,
+    ...(keywords && { keywords: [...keywords] }),
+    alternates: { canonical: path, languages: languageAlternates(paths) },
     openGraph: {
       type,
-      locale: appOpenGraphLocales[locale],
+      locale: ogLocale,
       alternateLocale: Object.values(appOpenGraphLocales).filter(
-        (value) => value !== appOpenGraphLocales[locale],
+        (value) => value !== ogLocale,
       ),
       url: path,
       siteName: APP_NAME,
-      title: copy.title,
-      description: copy.description,
-      images: [
-        {
-          url: appLocaleMetadata[locale].ogImage,
-          ...OG_IMAGE_SIZE,
-          alt: copy.title,
-        },
-      ],
+      title,
+      description,
+      images: [{ url: image, ...OG_IMAGE_SIZE, alt: imageAlt }],
     },
     twitter: {
       card: "summary_large_image",
-      title: copy.title,
-      description: copy.description,
-      images: [appLocaleMetadata[locale].ogImage],
+      title,
+      description,
+      images: [image],
     },
   };
 }
 
-export function createArticleIndexMetadata(
-  locale: AppLocale,
-  copy: { title: string; description: string },
-): Metadata {
-  return createReadingMetadata(
-    locale,
-    copy,
-    appArticlePaths[locale],
-    getAppArticleLanguageAlternates(),
-    "website",
-  );
-}
-
-export function createArticlePageMetadata(
-  locale: AppLocale,
-  copy: { slug: string; title: string; description: string },
-): Metadata {
-  return createReadingMetadata(
-    locale,
-    copy,
-    `${appArticlePaths[locale]}/${copy.slug}`,
-    getAppArticleLanguageAlternates(copy.slug),
-    "article",
-  );
+export function createAppPageMetadata(locale: Locale): Metadata {
+  const copy = appLocaleMetadata[locale];
+  return pageMetadata(locale, copy, appLocalePaths, "website", {
+    imageAlt: copy.headline,
+    keywords: copy.keywords,
+  });
 }
 
 export function createGuidePageMetadata(
-  locale: AppLocale,
-  copy: { title: string; description: string },
+  locale: Locale,
+  copy: PageCopy,
 ): Metadata {
-  const alternateLocales = Object.values(appOpenGraphLocales).filter(
-    (value) => value !== appOpenGraphLocales[locale],
-  );
+  const { headline, keywords } = appLocaleMetadata[locale];
+  return pageMetadata(locale, copy, appGuidePaths, "article", {
+    imageAlt: headline,
+    keywords,
+  });
+}
 
-  return {
-    title: { absolute: copy.title },
-    description: copy.description,
-    keywords: [...appLocaleMetadata[locale].keywords],
-    alternates: {
-      canonical: appGuidePaths[locale],
-      languages: appGuideLanguageAlternates,
+export function createArticleMetadata(
+  locale: Locale,
+  copy: PageCopy & { slug?: string },
+): Metadata {
+  const suffix = ` | ${APP_NAME}`;
+  return pageMetadata(
+    locale,
+    copy,
+    articlePaths(copy.slug),
+    copy.slug ? "article" : "website",
+    {
+      pageTitle: copy.title.endsWith(suffix) ? copy.title : copy.title + suffix,
     },
-    openGraph: {
-      type: "article",
-      locale: appOpenGraphLocales[locale],
-      alternateLocale: alternateLocales,
-      url: appGuidePaths[locale],
-      siteName: APP_NAME,
-      title: copy.title,
-      description: copy.description,
-      images: [
-        {
-          url: appLocaleMetadata[locale].ogImage,
-          width: OG_IMAGE_SIZE.width,
-          height: OG_IMAGE_SIZE.height,
-          alt: appLocaleMetadata[locale].headline,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: copy.title,
-      description: copy.description,
-      images: [appLocaleMetadata[locale].ogImage],
-    },
-  };
+  );
 }

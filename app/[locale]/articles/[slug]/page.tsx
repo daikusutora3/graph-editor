@@ -3,10 +3,8 @@ import { notFound } from "next/navigation";
 import { ArticlePage } from "@/features/content/articles/ArticlePage";
 import { getArticle } from "@/features/content/articles/article-content";
 import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
-import {
-  createArticlePageMetadata,
-  getAppLocaleFromParam,
-} from "@/lib/site-metadata";
+import { getAppLocaleFromParam } from "@/lib/site-paths";
+import { createArticleMetadata } from "@/lib/site-metadata";
 
 export const dynamicParams = false;
 
@@ -23,7 +21,7 @@ export async function generateMetadata({
   const appLocale = getAppLocaleFromParam(locale);
   if (!appLocale) return {};
   const article = getArticle(appLocale, slug);
-  return article ? createArticlePageMetadata(appLocale, article) : {};
+  return article ? createArticleMetadata(appLocale, article) : {};
 }
 
 export default async function LocalizedArticle({

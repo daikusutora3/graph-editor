@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-import { createAppStructuredData, type AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
+import { createAppStructuredData } from "@/lib/site-metadata";
 import {
   DEFAULT_THEME,
   SUPPORTED_THEME_MODES,
@@ -32,7 +33,7 @@ export function LocaleRootLayout({
   locale,
 }: {
   children: ReactNode;
-  locale: AppLocale;
+  locale: Locale;
 }) {
   return (
     <html lang={locale} data-locale={locale} suppressHydrationWarning>

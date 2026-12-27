@@ -1,10 +1,8 @@
 import { notFound } from "next/navigation";
 
 import { GraphEditor } from "@/features/graph-editor/shell/GraphEditor";
-import {
-  getAppLocaleFromParam,
-  createAppPageMetadata,
-} from "@/lib/site-metadata";
+import { getAppLocaleFromParam } from "@/lib/site-paths";
+import { createAppPageMetadata } from "@/lib/site-metadata";
 
 export async function generateMetadata({
   params,

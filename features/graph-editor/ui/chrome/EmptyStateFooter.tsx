@@ -10,11 +10,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import {
-  AUTHOR_NAME,
-  appArticlePaths,
-  appGuidePaths,
-} from "@/lib/site-metadata";
+import { appGuidePaths, articleIndexPaths } from "@/lib/site-paths";
+import { AUTHOR_NAME } from "@/lib/site-metadata";
 import { contentNavigationCopy } from "@/lib/content-navigation";
 import { cn } from "@/lib/utils";
 
@@ -149,7 +146,7 @@ export function EmptyStateFooter({ mobile }: { mobile: boolean }) {
           ·
         </span>
         <LinkButton
-          href={appArticlePaths[locale]}
+          href={articleIndexPaths[locale]}
           external
           newTabLabel={contentNavigationCopy[locale].newTab}
           className="font-normal text-[var(--muted)]"

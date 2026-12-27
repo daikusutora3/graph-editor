@@ -14,22 +14,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { RUST_KERNEL_URL } from "../../features/graph-editor/compute/kernel-asset";
 
 import {
+  SITE_URL,
+  appGuidePaths,
+  appLocalePaths,
+  articleIndexPaths,
+  articlePaths,
+  getAppLocaleUrl,
+  getAppPathUrl,
+  languageAlternates,
+} from "../../lib/site-paths";
+import {
   AUTHOR_NAME,
   APP_DESCRIPTION,
   APP_NAME,
   APP_TITLE,
-  SITE_URL,
-  appLanguageAlternates,
   appLocaleMetadata,
-  appLocalePaths,
-  appGuidePaths,
   createAppStructuredData,
-  getAppGuideUrl,
-  getAppLocaleUrl,
-  getAppPathUrl,
-  getAppArticleUrl,
-  getAppArticleLanguageAlternates,
-  type AppLocale,
 } from "../../lib/site-metadata";
 import {
   GUIDE_LAST_MODIFIED,
@@ -40,18 +40,17 @@ import {
 } from "../../features/content/content-dates";
 import {
   articleCopy,
-  articleIndexPath,
-  articlePath,
   getArticles,
 } from "../../features/content/articles/article-content";
+import { SUPPORTED_LOCALES, type Locale } from "../../lib/locale";
 import { createVerification } from "./assertions";
 
 const root = process.cwd();
 const { expect, finish } = createVerification("Release");
-const locales = Object.keys(appLocalePaths) as AppLocale[];
-const articleRoutes = locales.flatMap((locale) => [
-  articleIndexPath(locale),
-  ...getArticles(locale).map((article) => articlePath(locale, article.slug)),
+
+const articleRoutes = SUPPORTED_LOCALES.flatMap((locale) => [
+  articleIndexPaths[locale],
+  ...getArticles(locale).map((article) => articlePaths(article.slug)[locale]),
 ]);
 const escaped = (text: string) =>
   renderToStaticMarkup(createElement(Fragment, null, text));
@@ -217,19 +216,19 @@ expect(
   "out/index.html should align JSON-LD description with public metadata",
 );
 
-const localeHtmlPaths: Record<AppLocale, string> = {
+const localeHtmlPaths: Record<Locale, string> = {
   ja: "out/index.html",
   en: "out/en.html",
   "zh-Hans": "out/zh-hans.html",
 };
 
-const localeOpenGraphLocales: Record<AppLocale, string> = {
+const localeOpenGraphLocales: Record<Locale, string> = {
   ja: "ja_JP",
   en: "en_US",
   "zh-Hans": "zh_CN",
 };
 
-for (const locale of Object.keys(localeHtmlPaths) as AppLocale[]) {
+for (const locale of SUPPORTED_LOCALES) {
   const html = readText(localeHtmlPaths[locale]);
   const metadata = appLocaleMetadata[locale];
   const canonicalUrl = getAppLocaleUrl(locale);
@@ -289,7 +288,9 @@ for (const locale of Object.keys(localeHtmlPaths) as AppLocale[]) {
     `${localeHtmlPaths[locale]} JSON-LD featureList should match the intro features`,
   );
 
-  for (const [language, path] of Object.entries(appLanguageAlternates)) {
+  for (const [language, path] of Object.entries(
+    languageAlternates(appLocalePaths),
+  )) {
     const url = getAppPathUrl(path);
     expect(
       html.includes(`rel="alternate" hrefLang="${language}" href="${url}"`),
@@ -330,7 +331,7 @@ const sitemapUrls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(
   ([, entry]) => entry ?? "",
 );
 // Editor and guide in each language, plus the article index and articles.
-const expectedSitemapUrls = locales.length * 2 + articleRoutes.length;
+const expectedSitemapUrls = SUPPORTED_LOCALES.length * 2 + articleRoutes.length;
 expect(
   sitemapUrls.length === expectedSitemapUrls &&
     new Set(sitemapUrls.map((entry) => entry.match(/<loc>(.*?)<\/loc>/)?.[1]))
@@ -338,13 +339,15 @@ expect(
   `sitemap.xml should contain ${expectedSitemapUrls} distinct editor, guide and article URLs`,
 );
 expect(sitemap.includes(SITE_URL), "sitemap.xml should include SITE_URL");
-for (const locale of Object.keys(appLocalePaths) as AppLocale[]) {
+for (const locale of SUPPORTED_LOCALES) {
   expect(
     sitemap.includes(`<loc>${getAppLocaleUrl(locale)}</loc>`),
     `sitemap.xml should include the ${locale} URL`,
   );
 }
-for (const [language, path] of Object.entries(appLanguageAlternates)) {
+for (const [language, path] of Object.entries(
+  languageAlternates(appLocalePaths),
+)) {
   const url = getAppPathUrl(path);
   expect(
     sitemap.includes(`hreflang="${language}" href="${url}"`),
@@ -353,8 +356,8 @@ for (const [language, path] of Object.entries(appLanguageAlternates)) {
 }
 
 const articleLastModified = new Set<string>();
-for (const locale of locales) {
-  const indexPath = `out${articleIndexPath(locale)}.html`;
+for (const locale of SUPPORTED_LOCALES) {
+  const indexPath = `out${articleIndexPaths[locale]}.html`;
   const index = readText(indexPath);
   const copy = articleCopy[locale];
   expect(
@@ -362,7 +365,9 @@ for (const locale of locales) {
       index.includes(
         `name="description" content="${escaped(copy.description)}"`,
       ) &&
-      index.includes(`rel="canonical" href="${getAppArticleUrl(locale)}"`) &&
+      index.includes(
+        `rel="canonical" href="${getAppPathUrl(articleIndexPaths[locale])}"`,
+      ) &&
       index.includes(
         `property="og:locale" content="${localeOpenGraphLocales[locale]}"`,
       ) &&
@@ -377,10 +382,12 @@ for (const locale of locales) {
     `${indexPath} should prerender the index introduction and article list`,
   );
   for (const article of getArticles(locale)) {
-    const page = `out${articlePath(locale, article.slug)}.html`;
+    const path = articlePaths(article.slug)[locale];
+    const url = getAppPathUrl(path);
+    const page = `out${path}.html`;
     const html = readText(page);
     expect(
-      index.includes(`href="${articlePath(locale, article.slug)}"`) &&
+      index.includes(`href="${path}"`) &&
         pageText(index).includes(escaped(article.title)),
       `${indexPath} should link to the localized ${article.slug} article`,
     );
@@ -391,9 +398,7 @@ for (const locale of locales) {
         html.includes(
           `name="description" content="${escaped(article.description)}"`,
         ) &&
-        html.includes(
-          `rel="canonical" href="${getAppArticleUrl(locale, article.slug)}"`,
-        ) &&
+        html.includes(`rel="canonical" href="${url}"`) &&
         html.includes(
           `property="og:locale" content="${localeOpenGraphLocales[locale]}"`,
         ) &&
@@ -436,7 +441,7 @@ for (const locale of locales) {
       (entry) => entry?.["@type"] === "TechArticle",
     );
     expect(
-      structuredArticle?.url === getAppArticleUrl(locale, article.slug) &&
+      structuredArticle?.url === url &&
         structuredArticle?.headline === article.title &&
         structuredArticle?.inLanguage === locale &&
         structuredArticle?.datePublished === ARTICLES_PUBLISHED_DATE &&
@@ -449,10 +454,11 @@ for (const locale of locales) {
     undefined,
     ...getArticles(locale).map((article) => article.slug),
   ]) {
-    const route = `${articleIndexPath(locale)}${slug ? `/${slug}` : ""}`;
+    const paths = articlePaths(slug);
+    const route = paths[locale];
     const page = `out${route}.html`;
     const html = readText(page);
-    const url = getAppArticleUrl(locale, slug);
+    const url = getAppPathUrl(route);
     const entry = sitemapUrls.find((value) =>
       value.includes(`<loc>${url}</loc>`),
     );
@@ -466,7 +472,7 @@ for (const locale of locales) {
       `sitemap.xml should carry the content modification date for ${url}`,
     );
     for (const [language, alternatePath] of Object.entries(
-      getAppArticleLanguageAlternates(slug),
+      languageAlternates(paths),
     )) {
       const alternateUrl = getAppPathUrl(alternatePath);
       expect(
@@ -530,12 +536,14 @@ for (const [locale, page] of [
     `${page} should carry FAQ and breadcrumb structured data`,
   );
   expect(
-    html.includes(`<link rel="canonical" href="${getAppGuideUrl(locale)}"`),
+    html.includes(
+      `<link rel="canonical" href="${getAppPathUrl(appGuidePaths[locale])}"`,
+    ),
     `${page} should declare its canonical guide URL`,
   );
 }
 expect(
-  readText("out/sitemap.xml").includes(getAppGuideUrl("en")),
+  readText("out/sitemap.xml").includes(getAppPathUrl(appGuidePaths.en)),
   "sitemap.xml should list the guide pages",
 );
 expect(

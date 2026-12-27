@@ -6,9 +6,9 @@ import { ContentExample } from "../shared/ContentExample";
 import { guideVisualCopy } from "./guide-visual-content";
 import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import { guideExampleCopy } from "./guide-content";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 
-export function GuideExamples({ locale }: { locale: AppLocale }) {
+export function GuideExamples({ locale }: { locale: Locale }) {
   const copy = guideExampleCopy[locale];
   const { example: labels, rowHint } = readingCopy[locale];
   return (

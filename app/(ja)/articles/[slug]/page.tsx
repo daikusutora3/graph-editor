@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArticlePage } from "@/features/content/articles/ArticlePage";
 import { getArticle } from "@/features/content/articles/article-content";
 import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
-import { createArticlePageMetadata } from "@/lib/site-metadata";
+import { createArticleMetadata } from "@/lib/site-metadata";
 
 export const dynamicParams = false;
 
@@ -18,7 +18,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const article = getArticle("ja", slug);
-  return article ? createArticlePageMetadata("ja", article) : {};
+  return article ? createArticleMetadata("ja", article) : {};
 }
 
 export default async function JapaneseArticle({

@@ -2,10 +2,8 @@ import { notFound } from "next/navigation";
 
 import { GuidePage } from "@/features/content/guide/GuidePage";
 import { guideCopy } from "@/features/content/guide/guide-content";
-import {
-  createGuidePageMetadata,
-  getAppLocaleFromParam,
-} from "@/lib/site-metadata";
+import { getAppLocaleFromParam } from "@/lib/site-paths";
+import { createGuidePageMetadata } from "@/lib/site-metadata";
 
 export async function generateMetadata({
   params,

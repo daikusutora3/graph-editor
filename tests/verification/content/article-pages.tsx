@@ -24,24 +24,21 @@ import { GuidePage } from "@/features/content/guide/GuidePage";
 import sitemap from "@/app/sitemap";
 import {
   articleCopy,
-  articleIndexPath,
-  articlePath,
   getArticles,
 } from "@/features/content/articles/article-content";
 import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
 import {
   appGuidePaths,
   appLocalePaths,
   appRouteLocaleParams,
-  createArticleIndexMetadata,
-  createArticlePageMetadata,
-  getAppArticleUrl,
+  articleIndexPaths,
+  articlePaths,
   getAppLocaleFromParam,
   getAppPathUrl,
-  type AppLocale,
-} from "@/lib/site-metadata";
+} from "@/lib/site-paths";
+import { createArticleMetadata } from "@/lib/site-metadata";
 
-const locales: readonly AppLocale[] = ["ja", "en", "zh-Hans"];
 for (const slug of articleSlugs) {
   const screenshot = readFileSync(
     new URL(
@@ -129,29 +126,29 @@ assert.deepEqual(
 );
 assert.deepEqual(
   japaneseIndexMetadata,
-  createArticleIndexMetadata("ja", articleCopy.ja),
+  createArticleMetadata("ja", articleCopy.ja),
 );
 
-for (const locale of locales) {
+for (const locale of SUPPORTED_LOCALES) {
   const copy = articleCopy[locale];
   const articles = getArticles(locale);
-  const indexMetadata = createArticleIndexMetadata(locale, copy);
-  assert.equal(indexMetadata.alternates?.canonical, articleIndexPath(locale));
+  const indexMetadata = createArticleMetadata(locale, copy);
+  assert.equal(indexMetadata.alternates?.canonical, articleIndexPaths[locale]);
   assert.equal(indexMetadata.description, copy.description);
-  for (const language of locales) {
+  for (const language of SUPPORTED_LOCALES) {
     assert.equal(
       indexMetadata.alternates?.languages?.[language],
-      articleIndexPath(language),
+      articleIndexPaths[language],
     );
   }
   const sitemapIndex = sitemapEntries.find(
-    (entry) => entry.url === getAppArticleUrl(locale),
+    (entry) => entry.url === getAppPathUrl(articleIndexPaths[locale]),
   );
   assert(sitemapIndex);
-  for (const language of locales) {
+  for (const language of SUPPORTED_LOCALES) {
     assert.equal(
       sitemapIndex.alternates?.languages?.[language],
-      getAppPathUrl(articleIndexPath(language)),
+      getAppPathUrl(articleIndexPaths[language]),
     );
   }
   const index = markupContract(
@@ -166,7 +163,7 @@ for (const locale of locales) {
   assert(
     index.tags.some(
       (tag) =>
-        attribute(tag, "href") === articleIndexPath(locale) &&
+        attribute(tag, "href") === articleIndexPaths[locale] &&
         attribute(tag, "aria-current") === "page",
     ),
     `${locale}: the current reading section is identified`,
@@ -180,18 +177,19 @@ for (const locale of locales) {
   for (const article of articles) {
     const context = `${locale} ${article.slug}`;
     const sitemapArticle = sitemapEntries.find(
-      (entry) => entry.url === getAppArticleUrl(locale, article.slug),
+      (entry) =>
+        entry.url === getAppPathUrl(articlePaths(article.slug)[locale]),
     );
     assert(sitemapArticle);
-    for (const language of locales) {
+    for (const language of SUPPORTED_LOCALES) {
       assert.equal(
         sitemapArticle.alternates?.languages?.[language],
-        getAppArticleUrl(language, article.slug),
+        getAppPathUrl(articlePaths(article.slug)[language]),
       );
     }
     assert(index.markup.includes(escaped(article.title)));
     assert(
-      index.markup.includes(`href="${articlePath(locale, article.slug)}"`),
+      index.markup.includes(`href="${articlePaths(article.slug)[locale]}"`),
     );
     const view = markupContract(
       renderToStaticMarkup(<ArticlePage locale={locale} article={article} />),
@@ -286,14 +284,14 @@ for (const locale of locales) {
       ),
       `${context}: the mobile application screenshot is described and lazy loaded`,
     );
-    for (const language of locales) {
+    for (const language of SUPPORTED_LOCALES) {
       assert(
-        view.markup.includes(`href="${articlePath(language, article.slug)}"`),
+        view.markup.includes(`href="${articlePaths(article.slug)[language]}"`),
         `${context}: language switching keeps the same article`,
       );
     }
     for (const related of article.relatedSlugs) {
-      assert(view.markup.includes(`href="${articlePath(locale, related)}"`));
+      assert(view.markup.includes(`href="${articlePaths(related)[locale]}"`));
     }
     assert(
       view.tags.some(
@@ -310,26 +308,26 @@ for (const locale of locales) {
     );
     assert.equal(
       structuredArticle?.url,
-      getAppArticleUrl(locale, article.slug),
+      getAppPathUrl(articlePaths(article.slug)[locale]),
     );
     assert.equal(structuredArticle?.headline, article.title);
     assert.equal(structuredArticle?.inLanguage, locale);
-    const metadata = createArticlePageMetadata(locale, article);
+    const metadata = createArticleMetadata(locale, article);
     assert.equal(metadata.description, article.description);
-    assert.equal(metadata.openGraph?.url, articlePath(locale, article.slug));
+    assert.equal(metadata.openGraph?.url, articlePaths(article.slug)[locale]);
     assert.equal(
       metadata.alternates?.canonical,
-      articlePath(locale, article.slug),
+      articlePaths(article.slug)[locale],
     );
-    for (const language of locales) {
+    for (const language of SUPPORTED_LOCALES) {
       assert.equal(
         metadata.alternates?.languages?.[language],
-        articlePath(language, article.slug),
+        articlePaths(article.slug)[language],
       );
     }
     assert.equal(
       metadata.alternates?.languages?.["x-default"],
-      articlePath("ja", article.slug),
+      articlePaths(article.slug)["ja"],
     );
   }
 }
@@ -346,7 +344,7 @@ await Promise.all(
       japaneseArticleMetadata(props),
       JapaneseArticle(props),
     ]);
-    assert.equal(metadata.alternates?.canonical, articlePath("ja", slug));
+    assert.equal(metadata.alternates?.canonical, articlePaths(slug)["ja"]);
     assert(renderToStaticMarkup(page).includes(`href="${appLocalePaths.ja}"`));
   }),
 );
@@ -359,7 +357,7 @@ await Promise.all(
       localizedIndexMetadata(props),
       LocalizedArticles(props),
     ]);
-    assert.equal(metadata.alternates?.canonical, articleIndexPath(locale));
+    assert.equal(metadata.alternates?.canonical, articleIndexPaths[locale]);
     assert(
       renderToStaticMarkup(page).includes(escaped(articleCopy[locale].heading)),
     );
@@ -374,7 +372,7 @@ await Promise.all(
         ]);
         assert.equal(
           articleMetadata.alternates?.canonical,
-          articlePath(locale, slug),
+          articlePaths(slug)[locale],
         );
         assert(
           renderToStaticMarkup(articlePage).includes(

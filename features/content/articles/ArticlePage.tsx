@@ -22,34 +22,27 @@ import {
 } from "./ArticleScreenshot";
 import {
   articleCopy,
-  articleIndexPath,
-  articlePath,
   getArticle,
   type ArticleContent,
 } from "./article-content";
+import type { Locale } from "@/lib/locale";
 import {
-  APP_NAME,
-  appAuthorStructuredData,
   appGuidePaths,
-  appLocaleMetadata,
-  getAppArticleUrl,
-  getAppLocaleUrl,
-  getAppPathUrl,
-  SITE_URL,
-  type AppLocale,
-} from "@/lib/site-metadata";
+  articleIndexPaths,
+  articlePaths,
+} from "@/lib/site-paths";
+import { readingStructuredData } from "../shared/structured-data";
 import { cn } from "@/lib/utils";
 import {
   ARTICLES_PUBLISHED_DATE,
   ARTICLES_LAST_MODIFIED,
-  toIsoDate,
 } from "../content-dates";
 
 export function ArticlePage({
   locale,
   article,
 }: {
-  locale: AppLocale;
+  locale: Locale;
   article: ArticleContent;
 }) {
   const copy = articleCopy[locale];
@@ -65,49 +58,14 @@ export function ArticlePage({
     const relatedArticle = getArticle(locale, slug);
     return relatedArticle ? [relatedArticle] : [];
   });
-  const structuredData = [
-    {
-      "@context": "https://schema.org",
-      "@type": "TechArticle",
-      "@id": `${getAppArticleUrl(locale, article.slug)}#article`,
-      headline: article.title,
-      datePublished: ARTICLES_PUBLISHED_DATE,
-      dateModified: toIsoDate(ARTICLES_LAST_MODIFIED),
-      description: article.description,
-      url: getAppArticleUrl(locale, article.slug),
-      mainEntityOfPage: getAppArticleUrl(locale, article.slug),
-      inLanguage: locale,
-      image: `${SITE_URL}${appLocaleMetadata[locale].ogImage}`,
-      author: appAuthorStructuredData,
-      publisher: appAuthorStructuredData,
-      about: { "@id": `${getAppLocaleUrl(locale)}#app` },
-      isAccessibleForFree: true,
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        {
-          "@type": "ListItem",
-          position: 1,
-          name: APP_NAME,
-          item: getAppLocaleUrl(locale),
-        },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: copy.articlesLink,
-          item: getAppPathUrl(articleIndexPath(locale)),
-        },
-        {
-          "@type": "ListItem",
-          position: 3,
-          name: article.title,
-          item: getAppArticleUrl(locale, article.slug),
-        },
-      ],
-    },
-  ];
+  const { article: articleData, breadcrumbs } = readingStructuredData(locale, {
+    path: articlePaths(article.slug)[locale],
+    headline: article.title,
+    description: article.description,
+    datePublished: ARTICLES_PUBLISHED_DATE,
+    lastModified: ARTICLES_LAST_MODIFIED,
+    parent: { name: copy.articlesLink, path: articleIndexPaths[locale] },
+  });
 
   return (
     <ReadingPage
@@ -117,7 +75,7 @@ export function ArticlePage({
       topId="articles-top"
       contentId="article-content"
       skipLabel={copy.skipToContent}
-      structuredData={structuredData}
+      structuredData={[articleData, breadcrumbs]}
     >
       <ReadingContainer>
         <ReadingBody
@@ -134,7 +92,7 @@ export function ArticlePage({
                   className="mb-3 flex flex-wrap items-center gap-x-2 text-sm text-[var(--muted)]"
                 >
                   <Link
-                    href={articleIndexPath(locale)}
+                    href={articleIndexPaths[locale]}
                     prefetch={false}
                     className={cn(
                       focusRing,
@@ -217,7 +175,7 @@ export function ArticlePage({
               id="article-related"
               title={copy.relatedTitle}
               action={
-                <TextLink href={articleIndexPath(locale)} arrow>
+                <TextLink href={articleIndexPaths[locale]} arrow>
                   {copy.allArticles}
                 </TextLink>
               }
@@ -225,7 +183,7 @@ export function ArticlePage({
               <LinkList
                 className="mt-4"
                 items={related.map((relatedArticle) => ({
-                  href: articlePath(locale, relatedArticle.slug),
+                  href: articlePaths(relatedArticle.slug)[locale],
                   title: relatedArticle.title,
                   description: relatedArticle.description,
                   meta: relatedArticle.category,

@@ -11,16 +11,11 @@ import {
 } from "@/features/content/guide/guide-content";
 import { guideVisualCopy } from "@/features/content/guide/guide-visual-content";
 import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
-import {
-  appGuidePaths,
-  appLocalePaths,
-  getAppGuideUrl,
-  type AppLocale,
-} from "@/lib/site-metadata";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
+import { appGuidePaths, appLocalePaths, getAppPathUrl } from "@/lib/site-paths";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import type { ImportFormat } from "@/features/graph-editor/io/import-utils";
 
-const locales: readonly AppLocale[] = ["ja", "en", "zh-Hans"];
 const supportedFormats: readonly ImportFormat[] = [
   "contest-edge-list",
   "edge-pairs",
@@ -38,7 +33,7 @@ const escaped = (text: string) =>
 const attribute = (tag: string, name: string) =>
   tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 
-for (const locale of locales) {
+for (const locale of SUPPORTED_LOCALES) {
   const copy = guideCopy[locale];
   const exampleCopy = guideExampleCopy[locale];
   assert.deepEqual(
@@ -118,7 +113,7 @@ for (const locale of locales) {
     markup.includes(`href="${appLocalePaths[locale]}"`),
     `${locale}: users can return to their localized editor`,
   );
-  for (const language of locales) {
+  for (const language of SUPPORTED_LOCALES) {
     assert(
       markup.includes(`href="${appGuidePaths[language]}"`),
       `${locale}: users can change to the ${language} guide`,
@@ -320,7 +315,7 @@ for (const locale of locales) {
     mainEntity?: unknown;
   }[] = JSON.parse(json);
   const article = data.find((entry) => entry["@type"] === "TechArticle");
-  assert.equal(article?.url, getAppGuideUrl(locale));
+  assert.equal(article?.url, getAppPathUrl(appGuidePaths[locale]));
   assert.equal(article?.headline, copy.heading);
   assert.equal(article?.inLanguage, locale);
   const faq = data.find((entry) => entry["@type"] === "FAQPage");

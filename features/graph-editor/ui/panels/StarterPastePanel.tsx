@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/controls";
 import { cn } from "@/lib/utils";
 import { contentNavigationCopy } from "@/lib/content-navigation";
-import { appGuidePaths } from "@/lib/site-metadata";
+import { appGuidePaths } from "@/lib/site-paths";
 import { useI18n } from "../../i18n/I18nProvider";
 import { formatImportWarning } from "../../i18n/import-warning-messages";
 import type {

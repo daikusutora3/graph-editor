@@ -2,9 +2,9 @@ import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { getImportExample } from "@/features/graph-editor/io/import-examples";
 import type { ImportFormatKind } from "@/features/graph-editor/io/import-types";
 import type { CodeSample } from "../../shared/CodeSamples";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 
-export function formatRows(locale: AppLocale): CodeSample[] {
+export function formatRows(locale: Locale): CodeSample[] {
   const { formats, formatGuides } = messagesByLocale[locale].starter;
   const order: ImportFormatKind[] = [
     "contest-edge-list",

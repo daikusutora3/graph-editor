@@ -2,10 +2,10 @@ import { textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { shortcutGroups } from "@/features/graph-editor/i18n/shortcuts";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 
 /** The static guide lists PC keys and explains Mac modifiers above the list. */
-export function GuideShortcuts({ locale }: { locale: AppLocale }) {
+export function GuideShortcuts({ locale }: { locale: Locale }) {
   const { chrome } = messagesByLocale[locale];
   const groups = shortcutGroups(chrome, "guide");
   return (

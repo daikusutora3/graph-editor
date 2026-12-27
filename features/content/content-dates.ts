@@ -7,6 +7,7 @@ export const ARTICLES_PUBLISHED_DATE = "2026-10-11";
 
 const HOME_CONTENT_PATHS = [
   "lib/site-metadata.ts",
+  "lib/site-paths.ts",
   "features/graph-editor/shell/GraphEditor.tsx",
   "features/graph-editor/ui",
   "features/graph-editor/i18n",
@@ -16,6 +17,7 @@ const SHARED_CONTENT_PATHS = [
   "features/content/shared",
   "features/graph-editor/samples/guide-examples.ts",
   "lib/content-navigation.ts",
+  "lib/site-paths.ts",
 ];
 
 const GUIDE_CONTENT_PATHS = [
@@ -23,6 +25,7 @@ const GUIDE_CONTENT_PATHS = [
   "features/content/guide",
   "features/graph-editor/io/import-examples.ts",
   "features/graph-editor/i18n/messages.ts",
+  "features/graph-editor/i18n/shortcuts.ts",
   "features/graph-editor/i18n/messages",
 ];
 

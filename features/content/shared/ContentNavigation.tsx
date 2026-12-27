@@ -1,17 +1,17 @@
 import { ArrowLeft, BookOpen, Newspaper } from "lucide-react";
 import Link from "next/link";
-import { localeLabels, SUPPORTED_LOCALES } from "@/lib/locale";
+import { localeLabels, SUPPORTED_LOCALES, type Locale } from "@/lib/locale";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { buttonClass } from "@/components/ui/Button";
 import { focusRing } from "@/components/ui/control-styles";
 import { contentNavigationCopy } from "@/lib/content-navigation";
 import {
-  APP_NAME,
-  appArticlePaths,
   appGuidePaths,
   appLocalePaths,
-  type AppLocale,
-} from "@/lib/site-metadata";
+  articleIndexPaths,
+  articlePaths,
+} from "@/lib/site-paths";
+import { APP_NAME } from "@/lib/site-metadata";
 import { cn } from "@/lib/utils";
 import { ContentLanguageMenu } from "./ContentLanguageMenu";
 import { ContentStickyHeader } from "./ContentStickyHeader";
@@ -25,10 +25,12 @@ export function ContentHeader({
   section,
   slug,
 }: {
-  locale: AppLocale;
+  locale: Locale;
   section: ReadingSection;
   slug?: string;
 }) {
+  const languagePaths =
+    section === "guide" ? appGuidePaths : articlePaths(slug);
   const copy = contentNavigationCopy[locale];
   const navClass = cn(
     reading.action,
@@ -71,7 +73,7 @@ export function ContentHeader({
                 {copy.guide}
               </Link>
               <Link
-                href={appArticlePaths[locale]}
+                href={articleIndexPaths[locale]}
                 prefetch={false}
                 aria-current={section === "articles" ? "page" : undefined}
                 className={navClass}
@@ -88,10 +90,7 @@ export function ContentHeader({
                 options={SUPPORTED_LOCALES.map((language) => ({
                   locale: language,
                   name: localeLabels[language],
-                  href:
-                    section === "guide"
-                      ? appGuidePaths[language]
-                      : `${appArticlePaths[language]}${slug ? `/${slug}` : ""}`,
+                  href: languagePaths[language],
                 }))}
               />
               <ContentThemeToggle labels={copy} />
@@ -104,7 +103,7 @@ export function ContentHeader({
   );
 }
 
-function ContentEditorLink({ locale }: { locale: AppLocale }) {
+function ContentEditorLink({ locale }: { locale: Locale }) {
   return (
     <a
       href={appLocalePaths[locale]}

@@ -7,7 +7,7 @@ import * as guide from "@/app/[locale]/guide/page";
 import * as articles from "@/app/[locale]/articles/page";
 import * as detail from "@/app/[locale]/articles/[slug]/page";
 import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
-import { getAppLocaleFromParam } from "@/lib/site-metadata";
+import { getAppLocaleFromParam } from "@/lib/site-paths";
 
 assert.deepEqual(locales(), [{ locale: "en" }, { locale: "zh-hans" }]);
 assert.deepEqual(

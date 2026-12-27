@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { tieSpaces } from "@/features/content/shared/tie-spaces";
 import {
   articleCopy,
-  articleIndexPath,
-  articlePath,
   articleSamples,
   getArticle,
   getArticles,
@@ -22,15 +20,15 @@ import {
   guideExampleCopy,
 } from "@/features/content/guide/guide-content";
 import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
-import { type AppLocale } from "@/lib/site-metadata";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
+import { articleIndexPaths, articlePaths } from "@/lib/site-paths";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification(
   "Article content and guide links",
 );
-const locales: AppLocale[] = ["ja", "en", "zh-Hans"];
 
-for (const locale of locales) {
+for (const locale of SUPPORTED_LOCALES) {
   const articles = getArticles(locale);
   const label = `${locale}:`;
   expect(
@@ -82,7 +80,7 @@ for (const locale of locales) {
       `${context} operation links target current guide sections`,
     );
     expect(
-      articlePath(locale, slug) === `${articleIndexPath(locale)}/${slug}`,
+      articlePaths(slug)[locale] === `${articleIndexPaths[locale]}/${slug}`,
       `${context} article route keeps its locale`,
     );
     expect(
@@ -197,9 +195,9 @@ for (const locale of locales) {
 }
 
 expect(
-  articleIndexPath("ja") === "/articles" &&
-    articleIndexPath("en") === "/en/articles" &&
-    articleIndexPath("zh-Hans") === "/zh-hans/articles",
+  articleIndexPaths.ja === "/articles" &&
+    articleIndexPaths.en === "/en/articles" &&
+    articleIndexPaths["zh-Hans"] === "/zh-hans/articles",
   "localized index routes use the existing locale path convention",
 );
 

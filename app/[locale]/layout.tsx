@@ -1,12 +1,8 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import {
-  appRootMetadata,
-  appRouteLocaleParams,
-  appViewport,
-  getAppLocaleFromParam,
-} from "@/lib/site-metadata";
+import { appRouteLocaleParams, getAppLocaleFromParam } from "@/lib/site-paths";
+import { appRootMetadata, appViewport } from "@/lib/site-metadata";
 
 import { LocaleRootLayout } from "../LocaleRootLayout";
 import "../globals.css";

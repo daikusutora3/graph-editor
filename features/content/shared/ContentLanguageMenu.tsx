@@ -3,7 +3,7 @@
 import { Check, ChevronDown, Languages } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { reading } from "./reading";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 import { menuStyle } from "@/components/ui/surfaces";
 
@@ -15,8 +15,8 @@ export function ContentLanguageMenu({
 }: {
   preserveGuideSection?: boolean;
   label: string;
-  current: AppLocale;
-  options: readonly { locale: AppLocale; name: string; href: string }[];
+  current: Locale;
+  options: readonly { locale: Locale; name: string; href: string }[];
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const [fragment, setFragment] = useState("");

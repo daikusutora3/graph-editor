@@ -17,7 +17,7 @@ import {
 } from "@/scripts/audit/static-preview-server";
 import { createVerification } from "../assertions";
 import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
-import { appArticlePaths } from "@/lib/site-metadata";
+import { articleIndexPaths } from "@/lib/site-paths";
 
 const { expect, fail, finish } = createVerification("Static preview server");
 const fixture = mkdtempSync(join(tmpdir(), "graph-editor-static-preview-"));
@@ -31,7 +31,7 @@ writeFileSync(join(out, "en/guide.html"), "<h1>Guide</h1>");
 mkdirSync(join(out, "zh-hans"));
 for (const route of ["zh-hans", "guide", "zh-hans/guide"])
   writeFileSync(join(out, `${route}.html`), `<h1>${route}</h1>`);
-const articleRoutes = Object.values(appArticlePaths).flatMap((path) => [
+const articleRoutes = Object.values(articleIndexPaths).flatMap((path) => [
   path,
   ...articleSlugs.map((slug) => `${path}/${slug}`),
 ]);

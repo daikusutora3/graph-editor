@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { ContentExample } from "../shared/ContentExample";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 import { readingCopy } from "../shared/reading-copy";
 import { reading } from "../shared/reading";
 import {
@@ -11,7 +11,7 @@ import {
 
 import { ExampleComparison } from "./ExampleComparison";
 
-export function articleVariants(article: ArticleContent, locale: AppLocale) {
+export function articleVariants(article: ArticleContent, locale: Locale) {
   const { example } = article;
   const copy = articleCopy[locale];
   const { example: labels, rowHint } = readingCopy[locale];
@@ -91,7 +91,7 @@ export function ArticleExamplePreview({
   locale,
 }: {
   article: ArticleContent;
-  locale: AppLocale;
+  locale: Locale;
 }) {
   return <ExampleComparison {...articleVariants(article, locale)} />;
 }

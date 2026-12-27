@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { contentNavigationCopy } from "@/lib/content-navigation";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 import { ContentContents, type ContentsEntry } from "./ContentContents";
 import { ContentHeader } from "./ContentNavigation";
 import readingStyles from "./ReadingLayout.module.css";
@@ -55,7 +55,7 @@ export function ReadingBody({
   children,
 }: {
   id: string;
-  locale: AppLocale;
+  locale: Locale;
   entries: readonly ContentsEntry[];
   intro: ReactNode;
   children: ReactNode;
@@ -90,7 +90,7 @@ export function ReadingPage({
   structuredData,
   children,
 }: {
-  locale: AppLocale;
+  locale: Locale;
   section: "guide" | "articles";
   slug?: string;
   topId: string;

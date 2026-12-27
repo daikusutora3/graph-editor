@@ -1,4 +1,4 @@
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 import { readingCopy } from "./reading-copy";
 import { cn } from "@/lib/utils";
 import { ContentCopyButton } from "./ContentCopyButton";
@@ -16,7 +16,7 @@ export function CodeSamples({
 }: {
   hideTitle?: boolean;
   samples: readonly CodeSample[];
-  locale: AppLocale;
+  locale: Locale;
   className?: string;
 }) {
   const {

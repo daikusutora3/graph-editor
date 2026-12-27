@@ -1,7 +1,7 @@
 import { ContentSection, InlineText } from "../shared/ContentSection";
 import { GuideShortcuts } from "./GuideShortcuts";
 import type { GuideSection } from "./guide-content";
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 import {
   DrawingExample,
   DrawingIcon,
@@ -17,7 +17,7 @@ export function GuideSectionContent({
   locale,
 }: {
   section: GuideSection;
-  locale: AppLocale;
+  locale: Locale;
 }) {
   return (
     <div className={cn("mt-4 space-y-8", reading.body)}>

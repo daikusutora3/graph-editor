@@ -5,7 +5,7 @@ import { GraphContextMenu } from "@/features/graph-editor/canvas/GraphContextMen
 import { describeSelection } from "@/features/graph-editor/canvas/selection-actions";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { contentNavigationCopy } from "@/lib/content-navigation";
-import { appArticlePaths, appGuidePaths } from "@/lib/site-metadata";
+import { appGuidePaths, articleIndexPaths } from "@/lib/site-paths";
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
@@ -157,7 +157,7 @@ for (const locale of SUPPORTED_LOCALES) {
     `${locale}: help and learning precede project and sharing links`,
   );
   assert(items[0]!.includes(`href="${appGuidePaths[locale]}"`));
-  assert(items[1]!.includes(`href="${appArticlePaths[locale]}"`));
+  assert(items[1]!.includes(`href="${articleIndexPaths[locale]}"`));
   assert(items[2]!.startsWith("<button"));
   assert(items.every((item) => item.includes('role="menuitem"')));
 

@@ -1,7 +1,7 @@
-import type { AppLocale } from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
 
 export const guideVisualCopy: Record<
-  AppLocale,
+  Locale,
   {
     intro: string;
     root: (vertex: number) => string;

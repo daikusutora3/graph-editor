@@ -6,64 +6,57 @@ import {
   HOME_LAST_MODIFIED,
 } from "@/features/content/content-dates";
 import { articleSlugs } from "@/features/graph-editor/samples/article-examples";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "@/lib/locale";
 import {
-  appGuideLanguageAlternates,
-  appLanguageAlternates,
-  getAppGuideUrl,
+  appGuidePaths,
   appLocalePaths,
-  getAppLocaleUrl,
+  articlePaths,
+  articleIndexPaths,
   getAppPathUrl,
-  getAppArticleUrl,
-  getAppArticleLanguageAlternates,
-  type AppLocale,
-} from "@/lib/site-metadata";
+  languageAlternates,
+} from "@/lib/site-paths";
 
 export const dynamic = "force-static";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const locales = Object.keys(appLocalePaths) as AppLocale[];
-  const toAbsolute = (alternates: Record<string, string>) =>
-    Object.fromEntries(
-      Object.entries(alternates).map(([language, path]) => [
-        language,
-        getAppPathUrl(path),
-      ]),
-    );
+function entry(
+  locale: Locale,
+  paths: Record<Locale, string>,
+  lastModified: Date,
+  priority: number,
+): MetadataRoute.Sitemap[number] {
+  const languages = Object.fromEntries(
+    Object.entries(languageAlternates(paths)).map(([language, path]) => [
+      language,
+      getAppPathUrl(path),
+    ]),
+  );
+  return {
+    url: languages[locale]!,
+    lastModified,
+    changeFrequency: "monthly",
+    priority,
+    alternates: { languages },
+  };
+}
 
+export default function sitemap(): MetadataRoute.Sitemap {
   return [
-    ...locales.map((locale) => ({
-      url: getAppLocaleUrl(locale),
-      lastModified: HOME_LAST_MODIFIED,
-      changeFrequency: "monthly" as const,
-      priority: locale === "ja" ? 1 : 0.9,
-      alternates: { languages: toAbsolute(appLanguageAlternates) },
-    })),
-    ...locales.map((locale) => ({
-      url: getAppGuideUrl(locale),
-      lastModified: GUIDE_LAST_MODIFIED,
-      changeFrequency: "monthly" as const,
-      priority: 0.7,
-      alternates: { languages: toAbsolute(appGuideLanguageAlternates) },
-    })),
-    ...locales.flatMap((locale) => [
-      {
-        url: getAppArticleUrl(locale),
-        lastModified: ARTICLES_LAST_MODIFIED,
-        changeFrequency: "monthly" as const,
-        priority: 0.7,
-        alternates: {
-          languages: toAbsolute(getAppArticleLanguageAlternates()),
-        },
-      },
-      ...articleSlugs.map((slug) => ({
-        url: getAppArticleUrl(locale, slug),
-        lastModified: ARTICLES_LAST_MODIFIED,
-        changeFrequency: "monthly" as const,
-        priority: 0.6,
-        alternates: {
-          languages: toAbsolute(getAppArticleLanguageAlternates(slug)),
-        },
-      })),
+    ...SUPPORTED_LOCALES.map((locale) =>
+      entry(
+        locale,
+        appLocalePaths,
+        HOME_LAST_MODIFIED,
+        locale === DEFAULT_LOCALE ? 1 : 0.9,
+      ),
+    ),
+    ...SUPPORTED_LOCALES.map((locale) =>
+      entry(locale, appGuidePaths, GUIDE_LAST_MODIFIED, 0.7),
+    ),
+    ...SUPPORTED_LOCALES.flatMap((locale) => [
+      entry(locale, articleIndexPaths, ARTICLES_LAST_MODIFIED, 0.7),
+      ...articleSlugs.map((slug) =>
+        entry(locale, articlePaths(slug), ARTICLES_LAST_MODIFIED, 0.6),
+      ),
     ]),
   ];
 }

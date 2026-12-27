@@ -6,10 +6,11 @@ import {
   ReadingContainer,
   ReadingIntro,
 } from "../shared/ReadingLayout";
-import { articleCopy, articlePath, getArticles } from "./article-content";
-import { getAppPathUrl, type AppLocale } from "@/lib/site-metadata";
+import { articleCopy, getArticles } from "./article-content";
+import type { Locale } from "@/lib/locale";
+import { articlePaths, getAppPathUrl } from "@/lib/site-paths";
 
-export function ArticleIndexPage({ locale }: { locale: AppLocale }) {
+export function ArticleIndexPage({ locale }: { locale: Locale }) {
   const copy = articleCopy[locale];
   const articles = getArticles(locale);
   const structuredData = {
@@ -20,7 +21,7 @@ export function ArticleIndexPage({ locale }: { locale: AppLocale }) {
       "@type": "ListItem",
       position: index + 1,
       name: article.title,
-      url: getAppPathUrl(articlePath(locale, article.slug)),
+      url: getAppPathUrl(articlePaths(article.slug)[locale]),
     })),
   };
 
@@ -40,7 +41,7 @@ export function ArticleIndexPage({ locale }: { locale: AppLocale }) {
             headingLevel={2}
             layout="columns"
             items={articles.map((article) => ({
-              href: articlePath(locale, article.slug),
+              href: articlePaths(article.slug)[locale],
               title: article.title,
               description: article.description,
               meta: article.category,

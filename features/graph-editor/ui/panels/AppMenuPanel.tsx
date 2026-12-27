@@ -10,11 +10,11 @@ import {
 import type { ReactNode } from "react";
 
 import {
-  REPOSITORY_URL,
-  appArticlePaths,
   appGuidePaths,
+  articleIndexPaths,
   getAppLocaleUrl,
-} from "@/lib/site-metadata";
+} from "@/lib/site-paths";
+import { REPOSITORY_URL } from "@/lib/site-metadata";
 import { contentNavigationCopy } from "@/lib/content-navigation";
 
 import { useI18n } from "../../i18n/I18nProvider";
@@ -46,7 +46,7 @@ export function AppMenuPanel({
         <BookOpen className="size-4" aria-hidden="true" />
       </MenuLink>
       <MenuLink
-        href={appArticlePaths[locale]}
+        href={articleIndexPaths[locale]}
         label={contentNavigationCopy[locale].articles}
       >
         <Newspaper className="size-4" aria-hidden="true" />

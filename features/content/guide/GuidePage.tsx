@@ -12,25 +12,14 @@ import { Accordion } from "../shared/Accordion";
 import { ContentSection, InlineText } from "../shared/ContentSection";
 import {
   articleCopy,
-  articlePath,
   getArticlesForGuideSection,
 } from "../articles/article-content";
-import {
-  GUIDE_LAST_MODIFIED,
-  GUIDE_PUBLISHED_DATE,
-  toIsoDate,
-} from "../content-dates";
+import { GUIDE_LAST_MODIFIED, GUIDE_PUBLISHED_DATE } from "../content-dates";
 import { guideCopy, guideExampleCopy } from "./guide-content";
 import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
-import {
-  APP_NAME,
-  appAuthorStructuredData,
-  appLocaleMetadata,
-  getAppGuideUrl,
-  getAppLocaleUrl,
-  SITE_URL,
-  type AppLocale,
-} from "@/lib/site-metadata";
+import type { Locale } from "@/lib/locale";
+import { appGuidePaths, articlePaths } from "@/lib/site-paths";
+import { readingStructuredData } from "../shared/structured-data";
 
 const legacySectionIds: Readonly<Record<string, string>> = {
   import: "guide-section-0",
@@ -40,7 +29,7 @@ const legacySectionIds: Readonly<Record<string, string>> = {
   shortcuts: "guide-section-4",
 };
 
-export function GuidePage({ locale }: { locale: AppLocale }) {
+export function GuidePage({ locale }: { locale: Locale }) {
   const copy = guideCopy[locale];
   const examples = guideExampleCopy[locale];
   const entries = [
@@ -62,24 +51,15 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
     })),
     { href: "#guide-faq", title: copy.faqTitle },
   ];
+  const { article: articleData, breadcrumbs } = readingStructuredData(locale, {
+    path: appGuidePaths[locale],
+    headline: copy.heading,
+    description: copy.description,
+    datePublished: GUIDE_PUBLISHED_DATE,
+    lastModified: GUIDE_LAST_MODIFIED,
+  });
   const structuredData = [
-    {
-      "@context": "https://schema.org",
-      "@type": "TechArticle",
-      "@id": `${getAppGuideUrl(locale)}#article`,
-      headline: copy.heading,
-      description: copy.description,
-      url: getAppGuideUrl(locale),
-      mainEntityOfPage: getAppGuideUrl(locale),
-      inLanguage: locale,
-      image: `${SITE_URL}${appLocaleMetadata[locale].ogImage}`,
-      datePublished: GUIDE_PUBLISHED_DATE,
-      dateModified: toIsoDate(GUIDE_LAST_MODIFIED),
-      author: appAuthorStructuredData,
-      publisher: appAuthorStructuredData,
-      about: { "@id": `${getAppLocaleUrl(locale)}#app` },
-      isAccessibleForFree: true,
-    },
+    articleData,
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
@@ -89,24 +69,7 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
         acceptedAnswer: { "@type": "Answer", text: entry.answer },
       })),
     },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        {
-          "@type": "ListItem",
-          position: 1,
-          name: APP_NAME,
-          item: getAppLocaleUrl(locale),
-        },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: copy.heading,
-          item: getAppGuideUrl(locale),
-        },
-      ],
-    },
+    breadcrumbs,
   ];
   return (
     <ReadingPage
@@ -144,7 +107,7 @@ export function GuidePage({ locale }: { locale: AppLocale }) {
                   className="mt-6"
                   links={getArticlesForGuideSection(locale, section.id).map(
                     (article) => ({
-                      href: articlePath(locale, article.slug),
+                      href: articlePaths(article.slug)[locale],
                       title: article.title,
                     }),
                   )}
