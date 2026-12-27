@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { cycleEdges, gridNodes, withDocumentNodeOrder } from "./cycle-graphs";
 import { outputSignature } from "./signatures";
 import { bounded, installRealComputeWorkers } from "./real-compute-workers";
 
@@ -23,21 +24,11 @@ export async function benchmarkWorkerCancellation({
           ? pathToFileURL(resolve(clientPath)).href
           : "@/features/graph-editor/compute/worker-client"
       );
-    const heavy = {
+    const heavy = withDocumentNodeOrder({
       ...createEmptyGraphModel(),
-      nodes: Array.from({ length: 1000 }, (_, order) => ({
-        id: `n${order}`,
-        label: String(order),
-        order,
-        x: (order % 40) * 12,
-        y: Math.floor(order / 40) * 12,
-      })),
-      edges: Array.from({ length: 999 }, (_, i) => ({
-        id: `e${i}`,
-        source: `n${i}`,
-        target: `n${i + 1}`,
-      })),
-    };
+      nodes: gridNodes(1000, { columns: 40, spacing: 12 }),
+      edges: cycleEdges(1000, 999),
+    });
     const small = {
       ...heavy,
       nodes: heavy.nodes.slice(0, 3),

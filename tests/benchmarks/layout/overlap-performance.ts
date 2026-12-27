@@ -1,3 +1,4 @@
+import { indexedNode, lineNodes } from "../../fixtures/indexed-graph";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 
@@ -8,7 +9,7 @@ import {
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import * as current from "@/features/graph-editor/layouts/resolve-node-overlaps";
 import { outputSignature } from "../../fixtures/signatures";
-import { overlapGraph, overlapNode } from "../../fixtures/overlaps";
+import { overlapGraph } from "../../fixtures/overlaps";
 import { argument } from "../cli";
 import { saveReport } from "../report";
 import { timeOperation } from "../measurements";
@@ -19,18 +20,11 @@ const reference = referencePath
   : undefined;
 const iterations = 5;
 const gridNodes = Array.from({ length: 1000 }, (_, index) =>
-  overlapNode(index, (index % 32) * 128, Math.floor(index / 32) * 104),
+  indexedNode(index, (index % 32) * 128, Math.floor(index / 32) * 104),
 );
 const fixtures: Array<readonly [string, GraphModel]> = [
   ["separated grid 1000", overlapGraph(gridNodes)],
-  [
-    "separated line 1000",
-    overlapGraph(
-      Array.from({ length: 1000 }, (_, index) =>
-        overlapNode(index, index * 128, 0),
-      ),
-    ),
-  ],
+  ["separated line 1000", overlapGraph(lineNodes(1000, 128, ""))],
   [
     "one collision grid 1000",
     overlapGraph(
@@ -42,14 +36,14 @@ const fixtures: Array<readonly [string, GraphModel]> = [
   [
     "coincident 150",
     overlapGraph(
-      Array.from({ length: 150 }, (_, index) => overlapNode(index, 0, 0)),
+      Array.from({ length: 150 }, (_, index) => indexedNode(index, 0, 0)),
     ),
   ],
   [
     "wide labels 150",
     overlapGraph(
       Array.from({ length: 150 }, (_, index) =>
-        overlapNode(
+        indexedNode(
           index,
           (index % 15) * 160,
           Math.floor(index / 15) * 40,

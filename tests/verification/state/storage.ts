@@ -1,6 +1,7 @@
 import { installStorageEnvironment } from "@/tests/fixtures/storage-environment";
 import { createStore } from "jotai/vanilla";
 
+import { coincidentGraph } from "../../fixtures/indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { createEditorGraph } from "@/tests/fixtures/editor-graph";
 import {
@@ -135,16 +136,7 @@ function verifyStoredGraphSizeLimit() {
     "storage parser should skip oversized raw values before JSON parsing",
   );
 
-  const tooManyNodes = {
-    ...createEmptyGraphModel(),
-    nodes: Array.from({ length: GRAPH_MAX_NODES + 1 }, (_, index) => ({
-      id: `n${index}`,
-      label: String(index),
-      order: index,
-      x: 0,
-      y: 0,
-    })),
-  };
+  const tooManyNodes = coincidentGraph(GRAPH_MAX_NODES + 1);
 
   expect(
     serializeStoredGraphForWrite(tooManyNodes) === null,

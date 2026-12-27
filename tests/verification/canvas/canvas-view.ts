@@ -1,3 +1,4 @@
+import { nodesAt } from "../../fixtures/indexed-graph";
 import assert from "node:assert/strict";
 
 import type { Core } from "cytoscape";
@@ -28,14 +29,7 @@ function fixture(
 ) {
   const { cy, renderer } = createCalculationCanvas({
     ...createEmptyGraphModel(),
-    nodes: points.map(([x, y], order) => ({
-      id: `n${order}`,
-      label: String(order),
-      order,
-      x,
-      y,
-    })),
-    edges: [],
+    nodes: nodesAt(points),
   });
   renderer.flushRenderedStyleQueue();
   const size = { ...initial };

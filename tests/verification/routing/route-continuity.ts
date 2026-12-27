@@ -1,3 +1,4 @@
+import { edgesBetween, nodesAt } from "../../fixtures/indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { createConfiguredSampleGraph } from "@/tests/fixtures/sample-graph-helper";
 import type {
@@ -226,21 +227,15 @@ expect(
 
 const hexagonWithChords: GraphModel = {
   ...createEmptyGraphModel({ allowMultiEdges: true }),
-  nodes: [
+  nodes: nodesAt([
     [0, -150],
     [130, -75],
     [130, 75],
     [0, 150],
     [-130, 75],
     [-130, -75],
-  ].map(([x, y], order) => ({
-    id: `n${order}`,
-    label: String(order),
-    order,
-    x,
-    y,
-  })),
-  edges: [
+  ]),
+  edges: edgesBetween([
     [0, 1],
     [1, 2],
     [2, 3],
@@ -253,11 +248,7 @@ const hexagonWithChords: GraphModel = {
     [1, 4],
     [2, 5],
     [3, 5],
-  ].map(([source, target], index) => ({
-    id: `e${index}`,
-    source: `n${source}`,
-    target: `n${target}`,
-  })),
+  ]),
 };
 const hexagonRoutes = computeEdgeRouting(hexagonWithChords);
 expect(

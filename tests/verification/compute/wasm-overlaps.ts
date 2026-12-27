@@ -1,3 +1,4 @@
+import { indexedNode } from "../../fixtures/indexed-graph";
 import {
   getRustKernelReady,
   resetRustKernelForTests,
@@ -15,7 +16,6 @@ import {
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import {
   overlapGraph,
-  overlapNode,
   overlapVerificationFixtures,
 } from "@/tests/fixtures/overlaps";
 import { createVerification } from "../assertions";
@@ -23,10 +23,10 @@ import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, finish } = createVerification("Wasm overlaps");
 const negativeTies = Array.from({ length: 20 }, (_, index) =>
-  overlapNode(index, ((index % 5) - 2) * 12, (Math.floor(index / 5) - 2) * 12),
+  indexedNode(index, ((index % 5) - 2) * 12, (Math.floor(index / 5) - 2) * 12),
 );
 const denseFractional = Array.from({ length: 40 }, (_, index) => ({
-  ...overlapNode(
+  ...indexedNode(
     index,
     ((index * 71) % 113) - 56.25,
     ((index * 37) % 97) - 48.75,

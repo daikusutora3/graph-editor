@@ -3,6 +3,8 @@ import {
   calculationElements,
 } from "@/tests/fixtures/calculation-canvas";
 import type { CollectionReturnValue, Position } from "cytoscape";
+import { gridNodes } from "@/tests/fixtures/cycle-graphs";
+import { indexedEdge } from "@/tests/fixtures/indexed-graph";
 import { createStore } from "jotai/vanilla";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import { syncCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
@@ -161,19 +163,12 @@ function verifyIncrementalHitboxes() {
 function verifyImmutableModelHitboxes() {
   const stored: GraphModel = {
     ...createEmptyGraphModel({ weighted: true }),
-    nodes: Array.from({ length: 100 }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: String(index),
-      x: (index % 10) * 100,
-      y: Math.floor(index / 10) * 100,
-    })),
-    edges: Array.from({ length: 300 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${Math.floor(index / 3)}`,
-      target: `n${(Math.floor(index / 3) + (index % 3) + 1) % 100}`,
-      weight: "1",
-    })),
+    nodes: gridNodes(100, { columns: 10, spacing: 100 }),
+    edges: Array.from({ length: 300 }, (_, index) => {
+      const source = Math.floor(index / 3);
+      const target = (source + (index % 3) + 1) % 100;
+      return { ...indexedEdge(index, source, target), weight: "1" };
+    }),
   };
   let graph = parseGraphModelJson(serializeGraphModel(stored))!;
   expect(

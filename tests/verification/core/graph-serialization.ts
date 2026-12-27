@@ -8,6 +8,8 @@ import {
 } from "@/features/graph-editor/core/graph/graph-json";
 import { GRAPH_MAX_JSON_CHARS } from "@/features/graph-editor/core/graph/graph-limits";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { indexedEdge, lineNodes } from "@/tests/fixtures/indexed-graph";
+import { withDocumentNodeOrder } from "@/tests/fixtures/cycle-graphs";
 import { isGraphCoordinate } from "@/features/graph-editor/core/graph/graph-coordinates";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 
@@ -336,16 +338,10 @@ function verifyIndependentContracts() {
 
     rejected(graph);
   }
-  const nodes = {
+  const nodes = withDocumentNodeOrder({
     ...createEmptyGraphModel(),
-    nodes: Array.from({ length: 1000 }, (_, order) => ({
-      id: `n${order}`,
-      label: "",
-      order,
-      x: order,
-      y: 0,
-    })),
-  };
+    nodes: lineNodes(1000, 1, ""),
+  });
   accepted(nodes);
   rejected({
     ...nodes,
@@ -353,11 +349,7 @@ function verifyIndependentContracts() {
   });
   const edges = {
     ...nodes,
-    edges: Array.from({ length: 5000 }, (_, index) => ({
-      id: `e${index}`,
-      source: "n0",
-      target: "n1",
-    })),
+    edges: Array.from({ length: 5000 }, (_, index) => indexedEdge(index, 0, 1)),
   };
   accepted(edges);
   rejected({

@@ -1,3 +1,5 @@
+import { offsetEdges } from "../../fixtures/cycle-graphs";
+import { lineNodes } from "../../fixtures/indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
@@ -56,26 +58,17 @@ function fixture(
   weighted = false,
   directed = true,
 ): GraphModel {
-  const weights = ["5", "-13", "0.001", "0x10", "1e+3"];
+  const edges = offsetEdges(nodeCount, edgeCount);
+  if (weighted) {
+    const weights = ["5", "-13", "0.001", "0x10", "1e+3"];
+    edges.forEach((edge, index) => {
+      edge.weight = weights[index % weights.length];
+    });
+  }
   return {
     ...createEmptyGraphModel({ directed, weighted, allowSelfLoops: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: String(index),
-      x: index,
-      y: 0,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => {
-      const offset = Math.floor(index / nodeCount);
-      const source = index % nodeCount;
-      return {
-        id: `e${index}`,
-        source: `n${source}`,
-        target: `n${(source + offset + 1) % nodeCount}`,
-        ...(weighted ? { weight: weights[index % weights.length] } : {}),
-      };
-    }),
+    nodes: lineNodes(nodeCount),
+    edges,
   };
 }
 

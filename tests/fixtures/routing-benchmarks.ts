@@ -1,3 +1,4 @@
+import { indexedEdge, indexedNode } from "./indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type {
   GraphEdge,
@@ -25,6 +26,11 @@ export function previousRoutingMeta(
   );
 }
 
+function routingNode(index: number, x: number, y: number) {
+  const label = index % 5 === 0 ? "long vertex label" : String(index);
+  return indexedNode(index, x, y, label);
+}
+
 export function routingFixture(
   nodeCount: number,
   edgeCount: number,
@@ -40,23 +46,22 @@ export function routingFixture(
 ): GraphModel {
   return {
     ...createEmptyGraphModel({ autoEdgeRouting: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: index % 5 === 0 ? "long vertex label" : String(index),
-      x: sparseColumns
-        ? (index % sparseColumns) * 250
-        : ((index * 73) % 400) - 200,
-      y: sparseColumns
-        ? Math.floor(index / sparseColumns) * 250
-        : ((index * 137) % 280) - 140,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${parallel ? index % 20 : (index * 7) % nodeCount}`,
-      target: `n${parallel ? (index % 20) + 1 : (index * 7 + 1) % nodeCount}`,
-      ...(labels ? { label: `edge ${index}` } : {}),
-    })),
+    nodes: Array.from({ length: nodeCount }, (_, i) =>
+      sparseColumns
+        ? routingNode(
+            i,
+            (i % sparseColumns) * 250,
+            Math.floor(i / sparseColumns) * 250,
+          )
+        : routingNode(i, ((i * 73) % 400) - 200, ((i * 137) % 280) - 140),
+    ),
+    edges: Array.from({ length: edgeCount }, (_, index) => {
+      const source = parallel ? index % 20 : (index * 7) % nodeCount;
+      const target = parallel ? source + 1 : (source + 1) % nodeCount;
+      const edge = indexedEdge(index, source, target);
+      if (labels) edge.label = `edge ${index}`;
+      return edge;
+    }),
   };
 }
 
@@ -66,17 +71,17 @@ export function mixedRoutingGraph(
 ): GraphModel {
   return {
     ...createEmptyGraphModel({ autoEdgeRouting: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: index % 5 === 0 ? "long vertex label" : String(index),
-      x: index < 2 ? index * 440 - 220 : ((index * 73) % 600) - 300,
-      y: index < 2 ? 0 : ((index * 137) % 400) - 200,
-    })),
+    nodes: Array.from({ length: nodeCount }, (_, i) =>
+      i < 2
+        ? routingNode(i, i * 440 - 220, 0)
+        : routingNode(i, ((i * 73) % 600) - 300, ((i * 137) % 400) - 200),
+    ),
     edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${(index * 2) % nodeCount}`,
-      target: `n${(index * 2 + 1) % nodeCount}`,
+      ...indexedEdge(
+        index,
+        (index * 2) % nodeCount,
+        (index * 2 + 1) % nodeCount,
+      ),
       label: "edge label",
       ...(index === 0
         ? {}
@@ -85,10 +90,11 @@ export function mixedRoutingGraph(
   };
 }
 
+const columns = 25;
+
 // Row-major, horizontal before vertical. Truncated fixtures rely on this order.
 export function routingGridEdges() {
   const edges: GraphEdge[] = [];
-  const columns = 25;
   for (let index = 0; index < 500; index++) {
     const source = `n${index}`;
     if (index % columns < columns - 1)
@@ -99,17 +105,23 @@ export function routingGridEdges() {
   return edges;
 }
 
+// Keep the second half far away to exercise routing's spatial filter.
+export function routingGridNodes(count: number, longLabels = false) {
+  return Array.from({ length: count }, (_, index) => {
+    const distant = index >= count / 2;
+    return indexedNode(
+      index,
+      (index % columns) * 120 + (distant ? 10000 : 0),
+      Math.floor(index / columns) * 120,
+      distant && longLabels ? "長いラベル".repeat(20) : String(index),
+    );
+  });
+}
+
 export function routingGrid(longLabels = false): GraphModel {
   return {
     ...createEmptyGraphModel({ allowMultiEdges: true, autoEdgeRouting: true }),
-    nodes: Array.from({ length: 1000 }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label:
-        longLabels && index >= 500 ? "長いラベル".repeat(20) : String(index),
-      x: index < 500 ? (index % 25) * 120 : 10000 + (index % 25) * 120,
-      y: Math.floor(index / 25) * 120,
-    })),
+    nodes: routingGridNodes(1000, longLabels),
     edges: routingGridEdges().slice(0, 400),
   };
 }

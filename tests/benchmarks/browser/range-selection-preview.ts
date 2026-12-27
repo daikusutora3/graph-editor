@@ -7,6 +7,7 @@ import {
   readRangeSelectionPreview,
   type RangeSelectionBox,
 } from "@/features/graph-editor/canvas/range-selection-preview-geometry";
+import { indexedEdge } from "../../fixtures/indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { gridNodes } from "../../fixtures/cycle-graphs";
 import { readRangeSelectionPreviewReference } from "../../fixtures/range-selection-preview-reference";
@@ -20,12 +21,13 @@ export async function runRangeSelectionPreviewBenchmark() {
   const graph = {
     ...createEmptyGraphModel({ allowMultiEdges: true, allowSelfLoops: true }),
     nodes: gridNodes(1000),
-    edges: Array.from({ length: 5000 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index % 1000}`,
-      target: `n${(index + (index % 23 === 0 ? 0 : 1)) % 1000}`,
-      ...(index % 5 === 0 ? { routing: { bowPx: 40, bowT: 0.5 } } : {}),
-    })),
+    edges: Array.from({ length: 5000 }, (_, index) => {
+      const source = index % 1000;
+      const target = index % 23 === 0 ? source : (source + 1) % 1000;
+      const edge = indexedEdge(index, source, target);
+      if (index % 5 === 0) edge.routing = { bowPx: 40, bowT: 0.5 };
+      return edge;
+    }),
   };
   const cy = cytoscape({
     container: host,

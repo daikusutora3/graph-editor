@@ -13,6 +13,10 @@ import {
   pillExtentTowards,
 } from "@/features/graph-editor/core/graph/node-size";
 
+import {
+  obstacleNodes,
+  projectionChord,
+} from "../../fixtures/routing-collisions";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { seededRandom } from "@/tests/fixtures/random";
 import { createVerification } from "../assertions";
@@ -112,28 +116,20 @@ function reference(
   ];
 }
 
-const edge: GraphEdge = { id: "edge", source: "source", target: "target" };
-const source: GraphNode = { id: "source", order: 0, label: "", x: 0, y: 0 };
-const target: GraphNode = {
-  id: "target",
-  order: 1,
-  label: "",
-  x: 2000,
-  y: 170,
-};
+const { source, target, edge } = projectionChord(2000, 170);
 const random = seededRandom(12592);
 function fixture(count = 200, longLabels = false): GraphNode[] {
-  return [
+  return obstacleNodes(
+    count,
     source,
     target,
-    ...Array.from({ length: count - 2 }, (_, index) => ({
-      id: `node${index}`,
-      order: index + 2,
+    (index) => ({
       label: longLabels && index % 3 === 0 ? "長い頂点ラベル".repeat(3) : "",
       x: random() * 2600 - 300,
       y: random() * 400 - 120,
-    })),
-  ];
+    }),
+    "node",
+  );
 }
 
 let checked = 0;

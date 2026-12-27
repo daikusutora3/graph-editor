@@ -8,6 +8,7 @@ import { exportGraph } from "@/features/graph-editor/io/export-graph";
 import { formatImportWarning } from "@/features/graph-editor/i18n/import-warning-messages";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import { MAX_IMPORT_ADJACENCY_ENTRIES } from "@/features/graph-editor/io/import-utils";
+import { indexedEdge } from "@/tests/fixtures/indexed-graph";
 import { createVerification } from "../assertions";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 
@@ -31,11 +32,9 @@ for (
     target < 101 && limitAdjacencyEdges.length <= GRAPH_MAX_EDGES;
     target += 1
   )
-    limitAdjacencyEdges.push({
-      id: `e${limitAdjacencyEdges.length}`,
-      source: `n${source}`,
-      target: `n${target}`,
-    });
+    limitAdjacencyEdges.push(
+      indexedEdge(limitAdjacencyEdges.length, source, target),
+    );
 for (const edgeCount of [2501, GRAPH_MAX_EDGES]) {
   const model: GraphModel = {
     ...createEmptyGraphModel(),

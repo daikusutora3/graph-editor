@@ -7,6 +7,7 @@ import {
 import { pasteGraphClipboardAtom } from "@/features/graph-editor/shell/state/editor-shortcut-actions";
 import { isDeepStrictEqual } from "node:util";
 import { createStore } from "jotai/vanilla";
+import { coincidentGraph } from "../../fixtures/indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   parseGraphModelJson,
@@ -264,16 +265,7 @@ expect(
   "rejected command added no undo entry",
 );
 const bulkStore = createStore();
-const base990 = {
-  ...createEmptyGraphModel(),
-  nodes: Array.from({ length: 990 }, (_, order) => ({
-    id: `n${order}`,
-    label: String(order),
-    order,
-    x: 0,
-    y: 0,
-  })),
-};
+const base990 = coincidentGraph(990);
 bulkStore.set(executeCommandAtom, replaceModelCommand(base990));
 bulkStore.set(graphClipboardAtom, {
   nodes: base990.nodes.slice(0, 20),

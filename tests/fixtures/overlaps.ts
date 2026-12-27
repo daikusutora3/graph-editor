@@ -1,3 +1,4 @@
+import { indexedNode } from "./indexed-graph";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type {
   GraphModel,
@@ -8,19 +9,14 @@ export function overlapGraph(
   nodes: Array<GraphNode & { measuredWidth?: number }>,
   settings: Partial<GraphModel["settings"]> = {},
 ): GraphModel {
-  const graph = createEmptyGraphModel();
-  return { ...graph, nodes, settings: { ...graph.settings, ...settings } };
-}
-
-export function overlapNode(index: number, x: number, y: number, label = "") {
-  return { id: `n${index}`, order: index, label, x, y };
+  return { ...createEmptyGraphModel(settings), nodes };
 }
 
 const coincidentNodes = Array.from({ length: 12 }, (_, index) =>
-  overlapNode(index, 0, 0),
+  indexedNode(index, 0, 0),
 );
 const pillNodes = Array.from({ length: 12 }, (_, index) =>
-  overlapNode(
+  indexedNode(
     index,
     (index % 4) * 80,
     Math.floor(index / 4) * 30,
@@ -28,7 +24,7 @@ const pillNodes = Array.from({ length: 12 }, (_, index) =>
   ),
 );
 const fractionalNodes = Array.from({ length: 18 }, (_, index) => ({
-  ...overlapNode(
+  ...indexedNode(
     index,
     (index % 6) * 31.23456789,
     (Math.floor(index / 6) - 1) * 28.987654321,
@@ -37,7 +33,7 @@ const fractionalNodes = Array.from({ length: 18 }, (_, index) => ({
   measuredWidth: 70.123456789 + index * 4.987654321,
 }));
 const orderTies = Array.from({ length: 10 }, (_, index) => ({
-  ...overlapNode(index, (index % 3) * 35, Math.floor(index / 3) * 25),
+  ...indexedNode(index, (index % 3) * 35, Math.floor(index / 3) * 25),
   order: Math.floor(index / 2),
 }));
 
@@ -45,12 +41,12 @@ export const overlapVerificationFixtures: ReadonlyArray<
   readonly [string, GraphModel]
 > = [
   ["empty", overlapGraph([])],
-  ["single", overlapGraph([overlapNode(0, -12.34, 56.78)])],
+  ["single", overlapGraph([indexedNode(0, -12.34, 56.78)])],
   [
     "separated",
     overlapGraph(
       Array.from({ length: 40 }, (_, index) =>
-        overlapNode(index, (index % 8) * 128, Math.floor(index / 8) * 104),
+        indexedNode(index, (index % 8) * 128, Math.floor(index / 8) * 104),
       ),
     ),
   ],
@@ -68,8 +64,8 @@ export const overlapVerificationFixtures: ReadonlyArray<
       [
         `vertical boundary ${distance}`,
         overlapGraph([
-          overlapNode(0, -0.25, distance / 2),
-          overlapNode(1, -0.25, -distance / 2),
+          indexedNode(0, -0.25, distance / 2),
+          indexedNode(1, -0.25, -distance / 2),
         ]),
       ] as const,
   ),
@@ -78,8 +74,8 @@ export const overlapVerificationFixtures: ReadonlyArray<
       [
         `diagonal boundary ${distance}`,
         overlapGraph([
-          overlapNode(0, distance * 0.6, distance * 0.8),
-          overlapNode(1, 0, 0),
+          indexedNode(0, distance * 0.6, distance * 0.8),
+          indexedNode(1, 0, 0),
         ]),
       ] as const,
   ),

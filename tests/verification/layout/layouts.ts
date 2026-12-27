@@ -1,3 +1,4 @@
+import { coincidentGraph } from "../../fixtures/indexed-graph";
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
@@ -104,7 +105,7 @@ expect(
   "bipartite layout should be disabled for non-bipartite graphs",
 );
 expect(
-  manualLayoutDisabledReasonCode("force", largeGraphFixture()) ===
+  manualLayoutDisabledReasonCode("force", coincidentGraph(301)) ===
     "tooLargeGraph",
   "force layout should be disabled for large graphs",
 );
@@ -360,19 +361,5 @@ function graphFixture({
       source,
       target,
     })),
-  };
-}
-
-function largeGraphFixture(): GraphModel {
-  return {
-    ...createEmptyGraphModel(),
-    nodes: Array.from({ length: 301 }, (_, index) => ({
-      id: `n${index}`,
-      label: String(index),
-      order: index,
-      x: 0,
-      y: 0,
-    })),
-    edges: [],
   };
 }

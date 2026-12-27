@@ -2,6 +2,7 @@ import { installStorageEnvironment } from "@/tests/fixtures/storage-environment"
 import { isDeepStrictEqual } from "node:util";
 import { createStore } from "jotai/vanilla";
 
+import { indexedEdge } from "../../fixtures/indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   replaceModelCommand,
@@ -527,9 +528,7 @@ function verifyHistoryBudgets() {
         y: version,
       })),
       edges: Array.from({ length: 5000 }, (_, index) => ({
-        id: `e${index}`,
-        source: `n${index % 1000}`,
-        target: `n${(index * 7 + 1) % 1000}`,
+        ...indexedEdge(index, index % 1000, (index * 7 + 1) % 1000),
         weight: `${version}:${index}:`.padEnd(256, "w"),
       })),
     };

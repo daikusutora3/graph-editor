@@ -16,6 +16,7 @@ import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layo
 
 import { finishTaskWithSteps } from "../../fixtures/finish-task";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
+import { routingGridNodes } from "../../fixtures/routing-benchmarks";
 import { cycleEdges } from "../../fixtures/cycle-graphs";
 import { seededRandom } from "@/tests/fixtures/random";
 import { createVerification } from "../assertions";
@@ -26,13 +27,7 @@ await loadTestKernel();
 function fixture(count = 1000, edges = 400): GraphModel {
   return {
     ...createEmptyGraphModel({ autoEdgeRouting: true }),
-    nodes: Array.from({ length: count }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: String(index),
-      x: (index % 25) * 120 + (index >= count / 2 ? 10000 : 0),
-      y: Math.floor(index / 25) * 120,
-    })),
+    nodes: routingGridNodes(count),
     edges: cycleEdges(Math.floor(count / 2), edges),
   };
 }

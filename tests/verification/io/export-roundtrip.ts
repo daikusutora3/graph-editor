@@ -1,3 +1,4 @@
+import { lineNodes } from "../../fixtures/indexed-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
@@ -298,13 +299,7 @@ for (const weight of ["tag/1", "-2", "日本語"]) {
 
 const largestPlainMatrix: GraphModel = {
   ...createEmptyGraphModel(),
-  nodes: Array.from({ length: 707 }, (_, index) => ({
-    id: `n${index}`,
-    order: index,
-    label: String(index),
-    x: index,
-    y: 0,
-  })),
+  nodes: lineNodes(707),
 };
 expect(
   exportGraph(largestPlainMatrix, "adjacency-matrix") ===

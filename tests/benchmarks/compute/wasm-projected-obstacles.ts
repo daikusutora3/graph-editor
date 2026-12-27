@@ -1,38 +1,27 @@
 import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import { projectRustEdgeObstacles } from "@/features/graph-editor/compute/wasm-routing";
-import type { GraphNode } from "@/features/graph-editor/core/graph/model";
 import { nodeGeometryWidth } from "@/features/graph-editor/core/graph/node-size";
 import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing-curves";
 
+import {
+  obstacleNodes,
+  projectionChord,
+} from "../../fixtures/routing-collisions";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { seededRandom } from "@/tests/fixtures/random";
 import { runAlternatingPair } from "../measurements";
 import { median } from "../statistics";
 
 await loadTestKernel();
-const edge = { id: "edge", source: "source", target: "target" };
 const random = seededRandom(13732);
 for (const wide of [false, true]) {
   for (const count of [32, 64, 100, 300, 1000]) {
-    const source: GraphNode = { id: "source", order: 0, label: "", x: 0, y: 0 };
-    const target: GraphNode = {
-      id: "target",
-      order: 1,
-      label: "",
-      x: 2100,
-      y: 430,
-    };
-    const nodes = [
-      source,
-      target,
-      ...Array.from({ length: count - 2 }, (_, index) => ({
-        id: `n${index}`,
-        order: index + 2,
-        label: wide && index % 2 === 0 ? "長い頂点ラベル".repeat(4) : "",
-        x: random() * 2800 - 300,
-        y: random() * 600 - 150,
-      })),
-    ].map((node) => ({ ...node, measuredWidth: nodeGeometryWidth(node) }));
+    const { source, target, edge } = projectionChord(2100, 430);
+    const nodes = obstacleNodes(count, source, target, (index) => ({
+      label: wide && index % 2 === 0 ? "長い頂点ラベル".repeat(4) : "",
+      x: random() * 2800 - 300,
+      y: random() * 600 - 150,
+    })).map((node) => ({ ...node, measuredWidth: nodeGeometryWidth(node) }));
     const run = () => projectedEdgeObstacles(edge, source, target, nodes, 30);
     const dispatchesOnMeasuredChord =
       projectRustEdgeObstacles(edge, source, target, nodes, 30) !== null;

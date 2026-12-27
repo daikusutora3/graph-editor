@@ -25,6 +25,8 @@ import {
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 import { createVerification } from "../assertions";
+import { lineNodes } from "@/tests/fixtures/indexed-graph";
+import { cycleEdges } from "@/tests/fixtures/cycle-graphs";
 import { createEditorGraph } from "@/tests/fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Editor layout and mode");
@@ -87,13 +89,7 @@ staleStore.set(
   executeCommandAtom,
   replaceModelCommand({
     ...layoutBefore,
-    nodes: Array.from({ length: 200 }, (_, order) => ({
-      id: `n${order}`,
-      order,
-      label: `${order}`,
-      x: 0,
-      y: 0,
-    })),
+    nodes: lineNodes(200, 0),
     edges: [],
   }),
 );
@@ -113,18 +109,8 @@ expect(
 
 const forceGraph = {
   ...createEmptyGraphModel(),
-  nodes: Array.from({ length: 100 }, (_, order) => ({
-    id: `n${order}`,
-    order,
-    label: `${order}`,
-    x: order * 90,
-    y: 0,
-  })),
-  edges: Array.from({ length: 99 }, (_, order) => ({
-    id: `e${order}`,
-    source: `n${order}`,
-    target: `n${order + 1}`,
-  })),
+  nodes: lineNodes(100, 90),
+  edges: cycleEdges(100, 99),
 };
 const forceStore = createStore();
 forceStore.set(executeCommandAtom, replaceModelCommand(forceGraph));
