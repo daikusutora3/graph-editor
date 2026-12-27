@@ -19,6 +19,20 @@ export function cycleEdges(
   }));
 }
 
+// Advance the target by one more node on each pass through the sources.
+// Starting at zero makes the first pass a set of self-loops.
+export function offsetEdges(
+  nodeCount: number,
+  edgeCount: number,
+  firstOffset = 1,
+): GraphEdge[] {
+  return Array.from({ length: edgeCount }, (_, index) => ({
+    id: `e${index}`,
+    source: `n${index % nodeCount}`,
+    target: `n${(index + Math.floor(index / nodeCount) + firstOffset) % nodeCount}`,
+  }));
+}
+
 type GridOptions = { spacing?: number; longLabels?: boolean };
 
 export function gridNodes(

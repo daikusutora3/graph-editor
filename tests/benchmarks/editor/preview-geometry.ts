@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 
+import { offsetEdges } from "@/tests/fixtures/cycle-graphs";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { computeEdgeRouting } from "@/features/graph-editor/core/layout/edge-routing";
@@ -31,12 +32,7 @@ for (const nodeCount of [20, 250, 1_000]) {
         x: Math.cos(index) * index * 10,
         y: Math.sin(index) * index * 10,
       })),
-
-      edges: Array.from({ length: nodeCount * 5 }, (_, index) => ({
-        id: `e${index}`,
-        source: `n${index % nodeCount}`,
-        target: `n${(index + Math.floor(index / nodeCount)) % nodeCount}`,
-      })),
+      edges: offsetEdges(nodeCount, nodeCount * 5, 0),
     };
     const routes = computeEdgeRouting(model, { mode: "simple" });
     for (const editorLike of [false, true]) {

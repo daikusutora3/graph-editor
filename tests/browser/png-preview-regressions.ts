@@ -10,6 +10,7 @@ import {
   openStoredGraph,
 } from "../fixtures/browser-editor";
 
+import { offsetEdges } from "@/tests/fixtures/cycle-graphs";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3335/en";
@@ -22,11 +23,7 @@ const graph = {
     x: (index % 10) * 100,
     y: Math.floor(index / 10) * 100,
   })),
-  edges: Array.from({ length: 400 }, (_, index) => ({
-    id: `e${index}`,
-    source: `n${index % 100}`,
-    target: `n${(index + Math.floor(index / 100) + 1) % 100}`,
-  })),
+  edges: offsetEdges(100, 400),
 };
 
 async function verify(viewport: ViewportSize) {

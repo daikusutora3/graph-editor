@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mock } from "bun:test";
 import { createCallbackQueue } from "@/tests/fixtures/callback-queue.mjs";
 import { installHookHarness } from "@/tests/fixtures/react-hook-harness.mjs";
+import { offsetEdges } from "@/tests/fixtures/cycle-graphs";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import * as routing from "@/features/graph-editor/core/layout/edge-routing";
 import * as kernel from "@/features/graph-editor/compute/rust-kernel";
@@ -168,11 +169,7 @@ function fixture(nodeCount = 3, settings = {}) {
         x: index * 100,
         y: (index % 2) * 100,
       })),
-      edges: Array.from({ length: nodeCount * 5 }, (_, index) => ({
-        id: `e${index}`,
-        source: `n${index % nodeCount}`,
-        target: `n${(index + Math.floor(index / nodeCount) + 1) % nodeCount}`,
-      })),
+      edges: offsetEdges(nodeCount, nodeCount * 5),
     },
   };
   const hook = harness(() => useEdgeRoutingMeta(state.graph));

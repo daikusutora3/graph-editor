@@ -11,6 +11,7 @@ import {
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
 
+import { offsetEdges } from "../../fixtures/cycle-graphs";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { routingGridEdges } from "../../fixtures/routing-benchmarks";
 import { optionalPath } from "../cli";
@@ -112,11 +113,6 @@ function measure(run: () => Set<string> | null) {
 
 function fixture(edgeCount: number): GraphModel {
   const gridEdges = routingGridEdges();
-  const manyEdges = Array.from({ length: 5000 }, (_, i) => ({
-    id: `e${i}`,
-    source: `n${i % 500}`,
-    target: `n${((i % 500) + 1 + Math.floor(i / 500)) % 500}`,
-  }));
   return {
     ...createEmptyGraphModel({ autoEdgeRouting: true }),
     nodes: Array.from({ length: 1000 }, (_, i) => ({
@@ -127,6 +123,8 @@ function fixture(edgeCount: number): GraphModel {
       y: Math.floor((i % 500) / 25) * 120,
     })),
     edges:
-      edgeCount <= gridEdges.length ? gridEdges.slice(0, edgeCount) : manyEdges,
+      edgeCount <= gridEdges.length
+        ? gridEdges.slice(0, edgeCount)
+        : offsetEdges(500, edgeCount),
   };
 }

@@ -8,6 +8,7 @@ import {
   starterPanel,
 } from "../fixtures/browser-editor";
 
+import { offsetEdges } from "@/tests/fixtures/cycle-graphs";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 
@@ -27,11 +28,7 @@ const large: GraphModel = {
     x: Math.cos(index) * index,
     y: Math.sin(index) * index,
   })),
-  edges: Array.from({ length: 5_000 }, (_, index) => ({
-    id: `e${index}`,
-    source: `n${index % 1_000}`,
-    target: `n${(index + Math.floor(index / 1_000) + 1) % 1_000}`,
-  })),
+  edges: offsetEdges(1_000, 5_000),
 };
 const small: GraphModel = {
   ...createEmptyGraphModel({ directed: true, allowSelfLoops: true }),
