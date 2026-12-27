@@ -8,7 +8,7 @@ import {
 import { projectRustEdgeObstacles } from "@/features/graph-editor/compute/wasm-routing";
 import type { GraphNode } from "@/features/graph-editor/core/graph/model";
 import { nodeGeometryWidth } from "@/features/graph-editor/core/graph/node-size";
-import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing";
+import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing-curves";
 import { median } from "../statistics";
 
 await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));

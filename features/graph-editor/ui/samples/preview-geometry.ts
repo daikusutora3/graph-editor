@@ -3,7 +3,7 @@ import type {
   computeEdgeRouting,
   EdgeRoutingMeta,
 } from "../../core/layout/edge-routing";
-import { normalizeLoopStepSize } from "../../core/layout/edge-routing-loops";
+import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
 import { nodeGeometryWidth, NODE_SIZE_PX } from "../../core/graph/node-size";
 import {
   edgeCurveSegments,

@@ -13,14 +13,50 @@ import {
 import {
   createCurveNodeDistance,
   type EdgeCurveGeometry,
+  type EdgeCurvePoint,
 } from "./edge-route-geometry";
 import type { RoutingWork } from "./edge-routing-shared";
+
+export function curveNodeBounds(
+  source: EdgeCurvePoint,
+  target: EdgeCurvePoint,
+  curve: EdgeCurveGeometry,
+  clearance = NODE_SIZE_PX,
+  margin = 0,
+) {
+  let maximumOffset = 0;
+  for (const distance of curve.controlPointDistancesPx)
+    maximumOffset = Math.max(maximumOffset, Math.abs(distance));
+  const reach = maximumOffset + clearance + margin;
+  return {
+    maximumOffset,
+    x1: Math.min(source.x, target.x) - reach,
+    x2: Math.max(source.x, target.x) + reach,
+    y1: Math.min(source.y, target.y) - reach,
+    y2: Math.max(source.y, target.y) + reach,
+  };
+}
+
+export function outsideCurveBounds(
+  node: GraphNode,
+  bounds: ReturnType<typeof curveNodeBounds>,
+) {
+  const halfWidth = nodeGeometryWidth(node) / 2;
+  const extra = Math.max(0, (nodeGeometryHeight(node) - NODE_SIZE_PX) / 2);
+  return (
+    node.x + halfWidth < bounds.x1 ||
+    node.x - halfWidth > bounds.x2 ||
+    node.y + extra < bounds.y1 ||
+    node.y - extra > bounds.y2
+  );
+}
 
 export function shouldUseRustCurveNodeCollisions(
   curve: EdgeCurveGeometry,
   source: GraphNode,
   target: GraphNode,
   nodes: GraphNode[],
+  bounds = curveNodeBounds(source, target, curve),
 ) {
   if (!getRustKernelReady() || nodes.length < 32) return false;
   if (!canRustCountCurveNodeCollisions(curve, source, target)) return false;
@@ -30,29 +66,11 @@ export function shouldUseRustCurveNodeCollisions(
   );
   if (controls === 0) return false;
 
-  if (
-    nodes.length < 256 &&
-    curve.controlPointDistancesPx.every((distance) => distance === 0)
-  )
-    return false;
-  const reach =
-    Math.max(0, ...curve.controlPointDistancesPx.map(Math.abs)) + NODE_SIZE_PX;
-  const x1 = Math.min(source.x, target.x) - reach;
-  const x2 = Math.max(source.x, target.x) + reach;
-  const y1 = Math.min(source.y, target.y) - reach;
-  const y2 = Math.max(source.y, target.y) + reach;
+  if (nodes.length < 256 && bounds.maximumOffset === 0) return false;
   let inside = 0;
   for (let index = 0; index < 16; index++) {
     const node = nodes[Math.floor((index * nodes.length) / 16)]!;
-    const halfWidth = nodeGeometryWidth(node) / 2;
-    const extra = Math.max(0, (nodeGeometryHeight(node) - NODE_SIZE_PX) / 2);
-    if (!(
-      node.x + halfWidth < x1 ||
-      node.x - halfWidth > x2 ||
-      node.y + extra < y1 ||
-      node.y - extra > y2
-    ))
-      inside++;
+    if (!outsideCurveBounds(node, bounds)) inside++;
   }
   return inside >= 4;
 }
@@ -65,7 +83,8 @@ export function countCurveNodeCollisions(
   nodes: GraphNode[],
   work?: RoutingWork,
 ) {
-  if (shouldUseRustCurveNodeCollisions(curve, source, target, nodes)) {
+  const bounds = curveNodeBounds(source, target, curve);
+  if (shouldUseRustCurveNodeCollisions(curve, source, target, nodes, bounds)) {
     const result = countRustCurveNodeCollisions(
       curve,
       source,
@@ -78,36 +97,12 @@ export function countCurveNodeCollisions(
       return result.collisions;
     }
   }
-  return countCurveNodeCollisionsJs(curve, edge, source, target, nodes, work);
-}
 
-function countCurveNodeCollisionsJs(
-  curve: EdgeCurveGeometry,
-  edge: GraphEdge,
-  source: GraphNode,
-  target: GraphNode,
-  nodes: GraphNode[],
-  work?: RoutingWork,
-) {
-  const reach =
-    Math.max(0, ...curve.controlPointDistancesPx.map(Math.abs)) + NODE_SIZE_PX;
-  const x1 = Math.min(source.x, target.x) - reach;
-  const x2 = Math.max(source.x, target.x) + reach;
-  const y1 = Math.min(source.y, target.y) - reach;
-  const y2 = Math.max(source.y, target.y) + reach;
   let count = 0;
   const distanceToNode = createCurveNodeDistance(source, target, curve);
   for (const node of nodes) {
     if (node.id === edge.source || node.id === edge.target) continue;
-    const halfWidth = nodeGeometryWidth(node) / 2;
-    const extra = Math.max(0, (nodeGeometryHeight(node) - NODE_SIZE_PX) / 2);
-    if (
-      node.x + halfWidth < x1 ||
-      node.x - halfWidth > x2 ||
-      node.y + extra < y1 ||
-      node.y - extra > y2
-    )
-      continue;
+    if (outsideCurveBounds(node, bounds)) continue;
     if (work) work.units += 1;
     const clearance = nodeGeometryClearance(node, NODE_SIZE_PX / 2 + 6);
     if (distanceToNode(node, clearance) < clearance) count++;

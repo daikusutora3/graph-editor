@@ -7,7 +7,7 @@ import {
   type EdgeRoutingMeta,
   type EdgeRoutingOptions,
 } from "../../core/layout/edge-routing";
-import { normalizeLoopStepSize } from "../../core/layout/edge-routing-loops";
+import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
 import type { EdgeId, GraphModel, NodeId } from "../../core/graph/model";
 
 export function computeCytoscapeEdgeRoutingMeta(

@@ -8,6 +8,13 @@ const MAX_ROUTING_LOOP_DIRECTION_DEG = 360;
 const MIN_ROUTING_LOOP_SWEEP_DEG = 20;
 const MAX_ROUTING_LOOP_SWEEP_DEG = 180;
 
+export function hasLoopOverride(routing: EdgeRoutingOverride | undefined) {
+  return (
+    routing?.loopDirectionDeg !== undefined ||
+    routing?.loopSweepDeg !== undefined
+  );
+}
+
 export function normalizeEdgeRoutingOverride(
   value: unknown,
 ): EdgeRoutingOverride | undefined {

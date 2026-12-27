@@ -1,6 +1,6 @@
 import { defaultGraphSettings } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
-import { normalizeDegrees } from "@/features/graph-editor/core/layout/edge-routing-loops";
+import { normalizeDegrees } from "@/features/graph-editor/core/layout/loop-geometry";
 import { computeEdgeRouting } from "@/features/graph-editor/core/layout/edge-routing";
 import { createVerification } from "../assertions";
 import {

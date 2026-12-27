@@ -1,17 +1,23 @@
 import {
   type ResolvedEdgeRoutingOptions,
+  type RoutingWork,
+  type EdgeLabelSize,
+  edgeLabelSize,
+  EDGE_PAIR_SCORING_WORK_LIMIT,
+  edgeLabelOverlapArea,
   edgeHasVisibleLabel,
 } from "./edge-routing-shared";
+import { hasLoopOverride } from "../graph/edge-routing-overrides";
+import type { EdgeCurvePoint } from "./edge-route-geometry";
 import { scoreRustLoopObstacles } from "../../compute/wasm-routing";
 import type { GraphNode, GraphEdge, EdgeId } from "../graph/model";
 import { nodeGeometryWidth, nodeGeometryHeight } from "../graph/node-size";
-import type { LoopPreparation } from "./edge-routing-loops";
 import {
   normalizeLoopStepSize,
+  type LoopExtent,
   type LoopPlacement,
   normalizeDegrees,
   loopLabelPoint,
-  labelOverlap,
   labelTouchesSource,
   loopHitsNode,
   nativeLoopSamplePoints,
@@ -22,9 +28,10 @@ const LOOP_CLEARANCE_PX = 30;
 export function* sizeLoopPlacements(
   source: GraphNode,
   automatic: GraphEdge[],
+  fixedEdges: GraphEdge[],
   layout: Map<EdgeId, LoopPlacement>,
   options: ResolvedEdgeRoutingOptions,
-  preparation: LoopPreparation,
+  extent: LoopExtent,
 ): Generator<void> {
   let minimumGap = 360,
     diagonal = 0;
@@ -33,7 +40,7 @@ export function* sizeLoopPlacements(
     if (index % 64 === 0) yield;
     options.work.units++;
     if (edgeHasVisibleLabel(edge)) {
-      const size = preparation.size(edge, preparation.automaticIndexes[index]!);
+      const size = edgeLabelSize(edge, options.work);
       diagonal = Math.max(
         diagonal,
         Math.hypot(size.width + 2, size.height + 2),
@@ -57,7 +64,7 @@ export function* sizeLoopPlacements(
       ? diagonal / (2 * Math.sin((minimumGap * Math.PI) / 360))
       : 0;
   const halfWidth = nodeGeometryWidth(source) / 2;
-  for (const [index, edge] of automatic.entries()) {
+  for (const edge of automatic) {
     yield;
     const route = layout.get(edge.id)!;
     const factor = 1.4 * Math.cos((route.loopSweepDeg * Math.PI) / 360);
@@ -72,16 +79,14 @@ export function* sizeLoopPlacements(
         180;
       step = Math.max(
         step,
-        (preparation.extent(halfWidth, nodeGeometryHeight(source) / 2, angle) +
-          6) /
-          1.4,
+        (extent(halfWidth, nodeGeometryHeight(source) / 2, angle) + 6) / 1.4,
       );
     }
     route.loopStepSizePx = Number.isFinite(step)
       ? normalizeLoopStepSize(Math.ceil(step))
       : 180;
     if (step > 180) route.status = "unresolved";
-    const size = preparation.size(edge, preparation.automaticIndexes[index]!);
+    const size = edgeLabelSize(edge, options.work);
     while (
       edgeHasVisibleLabel(edge) &&
       labelTouchesSource(source, loopLabelPoint(source, route), size) &&
@@ -91,17 +96,17 @@ export function* sizeLoopPlacements(
       options.work.units++;
       route.loopStepSizePx = Math.min(180, route.loopStepSizePx + 4);
     }
-    for (const { edge: other, index: otherIndex } of preparation.fixed) {
+    for (const other of fixedEdges) {
       yield;
       options.work.units++;
       if (!edgeHasVisibleLabel(edge) || !edgeHasVisibleLabel(other)) continue;
       const fixed = layout.get(other.id)!;
       while (
-        labelOverlap(
+        edgeLabelOverlapArea(
           loopLabelPoint(source, route),
           size,
           loopLabelPoint(source, fixed),
-          preparation.size(other, otherIndex),
+          edgeLabelSize(other, options.work),
         ) &&
         route.loopStepSizePx < 180
       ) {
@@ -118,25 +123,22 @@ export function* scoreLoopLayout(
   layout: Map<EdgeId, LoopPlacement>,
   nodes: GraphNode[],
   options: ResolvedEdgeRoutingOptions,
-  preparation: LoopPreparation,
+  extent: LoopExtent,
 ): Generator<void, number> {
-  const points: { x: number; y: number }[] = [];
+  const points: EdgeCurvePoint[] = [];
   const routes = edges.map((edge) => layout.get(edge.id)!);
   const bundles = new Map<string, number>();
   let score = 0;
   for (const [edgeIndex, edge] of edges.entries()) {
     yield;
     const route = routes[edgeIndex]!;
-    const manual =
-      edge.routing?.loopDirectionDeg !== undefined ||
-      edge.routing?.loopSweepDeg !== undefined;
     const key = `${route.loopDirectionDeg}:${route.loopSweepDeg}`;
     const bundle = bundles.get(key) ?? 0;
     bundles.set(key, bundle + 1);
     const point = loopLabelPoint(source, route, bundle);
     points.push(point);
     let collisions = route.status === "unresolved" ? 1 : 0;
-    if (!manual) {
+    if (!hasLoopOverride(edge.routing)) {
       score +=
         (normalizeLoopStepSize(route.loopStepSizePx) - 40) * 0.1 +
         Math.abs(
@@ -145,15 +147,11 @@ export function* scoreLoopLayout(
           0.001;
       if (
         edgeHasVisibleLabel(edge) &&
-        labelTouchesSource(source, point, preparation.size(edge, edgeIndex))
+        labelTouchesSource(source, point, edgeLabelSize(edge, options.work))
       )
         collisions++;
       if (nodes.length > 0) {
-        const samples = nativeLoopSamplePoints(
-          source,
-          route,
-          preparation.extent,
-        );
+        const samples = nativeLoopSamplePoints(source, route, extent);
         yield;
         const rustScores = scoreRustLoopObstacles(
           nodes,
@@ -188,69 +186,73 @@ export function* scoreLoopLayout(
     route.status = collisions ? "unresolved" : "ready";
     score += collisions * 1_000_000;
   }
-  if (edges.length * edges.length > 4_000_000) return score;
+  if (edges.length * edges.length > EDGE_PAIR_SCORING_WORK_LIMIT) return score;
+
+  function readLabel(index: number): LoopLabel {
+    const edge = edges[index]!;
+    return {
+      index,
+      edge,
+      route: routes[index]!,
+      point: points[index]!,
+      size: edgeLabelSize(edge, options.work),
+    };
+  }
 
   if (options.work.stableLabels && edges.length >= 8)
     return yield* scoreStableLoopLabelPairs(
       edges,
-      points,
-      routes,
-      options,
-      preparation,
+      options.work,
+      readLabel,
       score,
     );
 
+  // On mutable inputs a label may appear or disappear during any yield.
   for (let i = 0; i < edges.length; i++)
     for (let j = 0; j < i; j++) {
       yield;
       options.work.units++;
-      const a = edges[i]!,
-        b = edges[j]!;
-      if (!edgeHasVisibleLabel(a) || !edgeHasVisibleLabel(b)) continue;
-      const overlap = labelOverlap(
-        points[i]!,
-        preparation.sizes[i] ?? preparation.size(a, i),
-        points[j]!,
-        preparation.sizes[j] ?? preparation.size(b, j),
-      );
-      if (overlap) {
-        score += 10_000 + overlap;
-        if (
-          a.routing?.loopDirectionDeg === undefined &&
-          a.routing?.loopSweepDeg === undefined
-        )
-          routes[i]!.status = "unresolved";
-        if (
-          b.routing?.loopDirectionDeg === undefined &&
-          b.routing?.loopSweepDeg === undefined
-        )
-          routes[j]!.status = "unresolved";
-      }
+      if (edgeHasVisibleLabel(edges[i]!) && edgeHasVisibleLabel(edges[j]!))
+        score += loopLabelPenalty(readLabel(i), readLabel(j));
     }
   return score;
 }
 
+type LoopLabel = {
+  index: number;
+  edge: GraphEdge;
+  route: LoopPlacement;
+  point: EdgeCurvePoint;
+  size: EdgeLabelSize;
+};
+
+function loopLabelPenalty(a: LoopLabel, b: LoopLabel) {
+  const overlap = edgeLabelOverlapArea(a.point, a.size, b.point, b.size);
+  if (!overlap) return 0;
+  if (!hasLoopOverride(a.edge.routing)) a.route.status = "unresolved";
+  if (!hasLoopOverride(b.edge.routing)) b.route.status = "unresolved";
+  return 10_000 + overlap;
+}
+
 function* scoreStableLoopLabelPairs(
   edges: GraphEdge[],
-  points: { x: number; y: number }[],
-  routes: LoopPlacement[],
-  options: ResolvedEdgeRoutingOptions,
-  preparation: LoopPreparation,
+  work: RoutingWork,
+  readLabel: (index: number) => LoopLabel,
   score: number,
 ): Generator<void, number> {
   yield;
-  const visible: number[] = [];
+  const visible: LoopLabel[] = [];
   for (let index = 0; index < edges.length; index++)
-    if (edgeHasVisibleLabel(edges[index]!)) visible.push(index);
+    if (edgeHasVisibleLabel(edges[index]!)) visible.push(readLabel(index));
 
   let unitsSinceYield = 0,
     pairsSinceYield = 0,
     accounted = 0;
   for (let right = 0; right < visible.length; right++) {
-    const i = visible[right]!;
+    const a = visible[right]!;
     for (let left = 0; left < right; left++) {
-      const j = visible[left]!;
-      const ordinal = (i * (i - 1)) / 2 + j;
+      const b = visible[left]!;
+      const ordinal = (a.index * (a.index - 1)) / 2 + b.index;
       let skipped = ordinal - accounted;
       while (skipped > 0) {
         if (unitsSinceYield === 4096) {
@@ -258,7 +260,7 @@ function* scoreStableLoopLabelPairs(
           unitsSinceYield = pairsSinceYield = 0;
         }
         const charge = Math.min(skipped, 4096 - unitsSinceYield);
-        options.work.units += charge;
+        work.units += charge;
         unitsSinceYield += charge;
         skipped -= charge;
       }
@@ -266,31 +268,11 @@ function* scoreStableLoopLabelPairs(
         yield;
         unitsSinceYield = pairsSinceYield = 0;
       }
-      options.work.units++;
+      work.units++;
       unitsSinceYield++;
       pairsSinceYield++;
       accounted = ordinal + 1;
-      const a = edges[i]!,
-        b = edges[j]!;
-      const overlap = labelOverlap(
-        points[i]!,
-        preparation.sizes[i] ?? preparation.size(a, i),
-        points[j]!,
-        preparation.sizes[j] ?? preparation.size(b, j),
-      );
-      if (overlap) {
-        score += 10_000 + overlap;
-        if (
-          a.routing?.loopDirectionDeg === undefined &&
-          a.routing?.loopSweepDeg === undefined
-        )
-          routes[i]!.status = "unresolved";
-        if (
-          b.routing?.loopDirectionDeg === undefined &&
-          b.routing?.loopSweepDeg === undefined
-        )
-          routes[j]!.status = "unresolved";
-      }
+      score += loopLabelPenalty(a, b);
     }
   }
   let remaining = (edges.length * (edges.length - 1)) / 2 - accounted;
@@ -300,7 +282,7 @@ function* scoreStableLoopLabelPairs(
       unitsSinceYield = 0;
     }
     const charge = Math.min(remaining, 4096 - unitsSinceYield);
-    options.work.units += charge;
+    work.units += charge;
     unitsSinceYield += charge;
     remaining -= charge;
   }

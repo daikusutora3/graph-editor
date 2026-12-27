@@ -27,6 +27,8 @@ export type EdgeRoutingOptions = {
 
 export const EDGE_PAIR_SCORING_WORK_LIMIT = 4_000_000;
 
+export type EdgeLabelSize = { width: number; height: number };
+
 export type RoutingWork = {
   units: number;
   /** End of the current synchronous call, if it has a fixed work budget. */
@@ -37,7 +39,7 @@ export type RoutingWork = {
     EdgeId,
     { curve: EdgeCurveGeometry; point: EdgeCurvePoint }
   >;
-  labelSizes?: Map<EdgeId, { width: number; height: number }>;
+  labelSizes?: Map<EdgeId, EdgeLabelSize>;
 
   stableLabels?: true;
   /** Node geometry belongs to this task and cannot change between yields. */
@@ -86,6 +88,16 @@ export function edgeLabelSize(edge: GraphEdge, work?: RoutingWork) {
   };
   work?.labelSizes?.set(edge.id, size);
   return size;
+}
+export function edgeLabelOverlapArea(
+  a: EdgeCurvePoint,
+  aSize: EdgeLabelSize,
+  b: EdgeCurvePoint,
+  bSize: EdgeLabelSize,
+) {
+  const x = (aSize.width + bSize.width) / 2 + 2 - Math.abs(a.x - b.x);
+  const y = (aSize.height + bSize.height) / 2 + 2 - Math.abs(a.y - b.y);
+  return x > 0 && y > 0 ? x * y : 0;
 }
 export function representativeBow(curve: EdgeCurveGeometry) {
   if (curve.controlPointDistancesPx.length === 0) {

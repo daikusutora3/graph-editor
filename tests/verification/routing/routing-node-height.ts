@@ -21,8 +21,8 @@ import {
   computeEdgeRouting,
   createEdgeRoutingCacheKey,
   defaultEdgeRoutingMeta,
-  projectedEdgeObstacles,
 } from "@/features/graph-editor/core/layout/edge-routing";
+import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing-curves";
 import { countCurveNodeCollisions } from "@/features/graph-editor/core/layout/edge-routing-collisions";
 import { scoreCurveNodeAndShape } from "@/features/graph-editor/core/layout/edge-routing-scoring";
 import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";

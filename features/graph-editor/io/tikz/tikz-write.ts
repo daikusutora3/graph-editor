@@ -24,7 +24,7 @@ import {
 import { NODE_RADIUS_CM } from "./tikz-looks";
 import { encodeTikzLabel } from "./tikz-text";
 import { formatNumber } from "./tikz-values";
-import { normalizeLoopStepSize } from "../../core/layout/edge-routing-loops";
+import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
 import type { EdgeRoutingMeta } from "../../core/layout/edge-routing";
 
 const MAX_SPAN_CM = 12;

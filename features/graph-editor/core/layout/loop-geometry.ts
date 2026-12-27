@@ -1,11 +1,14 @@
-import type { ResolvedEdgeRoutingOptions } from "./edge-routing-shared";
+import type {
+  EdgeLabelSize,
+  ResolvedEdgeRoutingOptions,
+} from "./edge-routing-shared";
 import type { GraphNode } from "../graph/model";
 import {
   nodeGeometryWidth,
   nodeGeometryHeight,
   nodeGeometryClearance,
+  pillExtentTowards,
 } from "../graph/node-size";
-import type { LoopPreparation } from "./edge-routing-loops";
 
 export function normalizeLoopStepSize(value?: number) {
   return Number.isFinite(value)
@@ -61,20 +64,10 @@ export function loopLabelPoint(
     y: source.y + Math.sin(direction) * radius,
   };
 }
-export function labelOverlap(
-  a: { x: number; y: number },
-  aSize: { width: number; height: number },
-  b: { x: number; y: number },
-  bSize: { width: number; height: number },
-) {
-  const x = (aSize.width + bSize.width) / 2 + 2 - Math.abs(a.x - b.x);
-  const y = (aSize.height + bSize.height) / 2 + 2 - Math.abs(a.y - b.y);
-  return x > 0 && y > 0 ? x * y : 0;
-}
 export function labelTouchesSource(
   source: GraphNode,
   point: { x: number; y: number },
-  size: { width: number; height: number },
+  size: EdgeLabelSize,
 ) {
   const halfHeight = nodeGeometryHeight(source) / 2;
   const a = Math.max(0, nodeGeometryWidth(source) / 2 - halfHeight);
@@ -83,10 +76,41 @@ export function labelTouchesSource(
   return Math.hypot(dx, dy) < halfHeight;
 }
 
+export type LoopExtent = (
+  halfWidth: number,
+  halfHeight: number,
+  angle: number,
+) => number;
+
+// Reuse the same pill boundary across candidate directions until the node changes size.
+export function createLoopExtent(): LoopExtent {
+  let cachedWidth = NaN;
+  let cachedHeight = NaN;
+  const extents = new Map<number, number>();
+  return (halfWidth, halfHeight, angle) => {
+    if (halfWidth <= halfHeight) return halfHeight;
+    if (halfWidth !== cachedWidth || halfHeight !== cachedHeight) {
+      extents.clear();
+      cachedWidth = halfWidth;
+      cachedHeight = halfHeight;
+    }
+    const cached = extents.get(angle);
+    if (cached !== undefined) return cached;
+    const value = pillExtentTowards(
+      halfWidth,
+      halfHeight,
+      Math.cos(angle),
+      Math.sin(angle),
+    );
+    if (extents.size < 1024) extents.set(angle, value);
+    return value;
+  };
+}
+
 export function nativeLoopSamplePoints(
   source: GraphNode,
   route: LoopPlacement,
-  extent: LoopPreparation["extent"],
+  extent: LoopExtent,
 ) {
   const angle = ((route.loopDirectionDeg - 90) * Math.PI) / 180,
     sweep = (route.loopSweepDeg * Math.PI) / 360;

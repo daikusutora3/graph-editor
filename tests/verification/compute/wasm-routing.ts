@@ -26,7 +26,7 @@ import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-
 import {
   createLoopDirectionTask,
   scoreLoopDirectionTask,
-} from "@/features/graph-editor/core/layout/edge-routing-loops";
+} from "@/features/graph-editor/core/layout/loop-direction";
 import {
   scoreCurveLabelOverlap,
   scoreCurveNodeAndShape,

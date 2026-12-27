@@ -31,13 +31,10 @@ export {
   createEdgeRoutingCacheKey,
 } from "./edge-routing-options";
 export {
-  EDGE_PAIR_SCORING_WORK_LIMIT,
-  representativeBow,
   type EdgeRoutingMeta,
   type EdgeRoutingMode,
   type EdgeRoutingOptions,
 } from "./edge-routing-shared";
-export { projectedEdgeObstacles } from "./edge-routing-curves";
 
 const ROUTING_WORK_BUDGET = 25_000;
 

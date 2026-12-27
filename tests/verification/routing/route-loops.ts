@@ -5,12 +5,14 @@ import { estimateNodeWidth } from "@/features/graph-editor/core/graph/node-size"
 import {
   createLoopDirectionTask,
   loopDirectionCandidates,
+  scoreLoopDirectionTask,
+} from "@/features/graph-editor/core/layout/loop-direction";
+import {
   loopSamplePoints,
   loopLabelPoint,
   normalizeLoopStepSize,
   normalizeDegrees,
-  scoreLoopDirectionTask,
-} from "@/features/graph-editor/core/layout/edge-routing-loops";
+} from "@/features/graph-editor/core/layout/loop-geometry";
 import {
   edgeLabelSize,
   type ResolvedEdgeRoutingOptions,
@@ -133,6 +135,23 @@ function verifyLoopGroupGeometry() {
       );
     }
     assertLabelsSeparate(manual, routes);
+  }
+  // Exercise both sides of the threshold for batching visible label pairs.
+  for (const count of [7, 8]) {
+    const crowded = loopGraph(count, "L".repeat(50));
+    crowded.edges[0]!.routing = { loopDirectionDeg: 0 };
+    crowded.edges[1]!.routing = { loopSweepDeg: 80 };
+    const routes = computeEdgeRouting(crowded, { mode: "quality" });
+    const direction = routes.get("loop0")!;
+    const sweep = routes.get("loop1")!;
+    expect(
+      direction.loopDirectionDeg === 0 &&
+        sweep.loopSweepDeg === 80 &&
+        direction.status === "ready" &&
+        sweep.status === "ready" &&
+        routes.get("loop2")!.status === "unresolved",
+      `${count} crowded loops preserve partial overrides and flag automatic overlaps`,
+    );
   }
   const pill = loopGraph(2, "loop A", "long-label-node-000000");
   for (const mode of ["simple", "quality"] as const) {

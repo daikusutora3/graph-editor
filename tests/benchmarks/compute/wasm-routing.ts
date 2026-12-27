@@ -19,7 +19,7 @@ import {
   type EdgeCurveGeometry,
 } from "@/features/graph-editor/core/layout/edge-route-geometry";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
-import { scoreLoopDirectionTask } from "@/features/graph-editor/core/layout/edge-routing-loops";
+import { scoreLoopDirectionTask } from "@/features/graph-editor/core/layout/loop-direction";
 import {
   scoreCurveLabelOverlap,
   scoreCurveNodeAndShape,

@@ -1,21 +1,17 @@
-import {
-  nodeGeometryWidth,
-  nodeGeometryHeight,
-  nodeGeometryClearance,
-  NODE_SIZE_PX,
-} from "../graph/node-size";
+import { nodeGeometryClearance } from "../graph/node-size";
+import { curveNodeBounds, outsideCurveBounds } from "./edge-routing-collisions";
 import {
   scoreRustCurveLabelOverlap,
   scoreRustCurveNodeAndShape,
   type RoutingLabelObstacle,
 } from "../../compute/wasm-routing";
-import { singleBowCurve } from "./edge-route-geometry";
 import {
   EDGE_PAIR_SCORING_WORK_LIMIT,
   representativeBow,
   type EdgeRoutingMeta,
   edgeHasVisibleLabel,
   edgeLabelSize,
+  edgeLabelOverlapArea,
   type ResolvedEdgeRoutingOptions,
 } from "./edge-routing-shared";
 
@@ -25,10 +21,8 @@ import {
   edgeCurveMidpoint,
   createCurveNodeDistance,
   type EdgeCurveGeometry,
-  type EdgeCurvePoint,
+  singleBowCurve,
 } from "./edge-route-geometry";
-
-const NODE_CHECK_UNITS = 1;
 
 const PRUNE_MARGIN_PX = 120;
 const STRAIGHT_CURVE: EdgeCurveGeometry = {
@@ -61,25 +55,22 @@ export function scoreCurveNodeAndShape(
   const distanceToNode = createCurveNodeDistance(source, target, curve);
   let collisionCount = 0;
   let penetrationScore = 0;
-  const bounds = curveBounds(source, target, curve, options.nodeClearancePx);
+  const bounds = curveNodeBounds(
+    source,
+    target,
+    curve,
+    options.nodeClearancePx,
+    PRUNE_MARGIN_PX,
+  );
 
   for (const node of nodes) {
     if (node.id === edge.source || node.id === edge.target) {
       continue;
     }
 
-    const halfWidth = nodeGeometryWidth(node) / 2;
-    const extra = Math.max(0, (nodeGeometryHeight(node) - NODE_SIZE_PX) / 2);
-    if (
-      node.x + halfWidth < bounds.x1 ||
-      node.x - halfWidth > bounds.x2 ||
-      node.y + extra < bounds.y1 ||
-      node.y - extra > bounds.y2
-    ) {
-      continue;
-    }
+    if (outsideCurveBounds(node, bounds)) continue;
 
-    options.work.units += NODE_CHECK_UNITS;
+    options.work.units++;
     const clearance = nodeGeometryClearance(node, options.nodeClearancePx);
     const overlap = Math.max(0, clearance - distanceToNode(node, clearance));
 
@@ -94,10 +85,6 @@ export function scoreCurveNodeAndShape(
     0,
     approximateCurveLength(source, target, curve) - directLength,
   );
-  const maximumOffset = Math.max(
-    0,
-    ...curve.controlPointDistancesPx.map(Math.abs),
-  );
 
   return {
     collisions: collisionCount,
@@ -105,7 +92,7 @@ export function scoreCurveNodeAndShape(
       collisionCount * NODE_COLLISION_SCORE +
       penetrationScore * NODE_PENETRATION_SCORE +
       extraLength * EXTRA_LENGTH_SCORE +
-      maximumOffset * 0.03 +
+      bounds.maximumOffset * 0.03 +
       curve.controlPointWeights.length * 0.4 +
       scoreCurveZigzag(curve),
   };
@@ -124,24 +111,6 @@ function routeForEdge(
   );
 }
 
-export function curveBounds(
-  source: EdgeCurvePoint,
-  target: EdgeCurvePoint,
-  curve: EdgeCurveGeometry,
-  margin: number,
-) {
-  const reach =
-    Math.max(0, ...curve.controlPointDistancesPx.map(Math.abs)) +
-    margin +
-    PRUNE_MARGIN_PX;
-
-  return {
-    x1: Math.min(source.x, target.x) - reach,
-    y1: Math.min(source.y, target.y) - reach,
-    x2: Math.max(source.x, target.x) + reach,
-    y2: Math.max(source.y, target.y) + reach,
-  };
-}
 export function scoreCurveLabelOverlap(
   edge: GraphEdge,
   edges: GraphEdge[],
@@ -200,7 +169,7 @@ export function scoreCurveLabelOverlap(
         curve: otherCurve,
         point: otherAnchor,
       });
-    options.work.units += NODE_CHECK_UNITS;
+    options.work.units++;
     const otherSize = edgeLabelSize(otherEdge, options.work);
     labels.push({ anchor: otherAnchor, size: otherSize });
   }
@@ -214,16 +183,8 @@ export function scoreCurveLabelOverlap(
   const anchor = edgeCurveMidpoint(source, target, curve);
   let score = 0;
   for (const { anchor: otherAnchor, size: otherSize } of labels) {
-    const overlapX =
-      (size.width + otherSize.width) / 2 +
-      2 -
-      Math.abs(anchor.x - otherAnchor.x);
-    const overlapY =
-      (size.height + otherSize.height) / 2 +
-      2 -
-      Math.abs(anchor.y - otherAnchor.y);
-    if (overlapX > 0 && overlapY > 0)
-      score += 10_000 + overlapX * overlapY * 1.4;
+    const overlap = edgeLabelOverlapArea(anchor, size, otherAnchor, otherSize);
+    if (overlap) score += 10_000 + overlap * 1.4;
   }
 
   return score;

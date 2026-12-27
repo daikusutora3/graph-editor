@@ -8,75 +8,23 @@ import {
   nodeGeometryWidth,
   nodeGeometryHeight,
   NODE_SIZE_PX,
-  pillExtentTowards,
 } from "../graph/node-size";
-import { normalizeEdgeRoutingOverride } from "../graph/edge-routing-overrides";
+import {
+  hasLoopOverride,
+  normalizeEdgeRoutingOverride,
+} from "../graph/edge-routing-overrides";
 import {
   createLoopDirectionTask,
   loopDirectionCandidates,
 } from "./loop-direction";
 import {
   type LoopPlacement,
+  type LoopExtent,
+  createLoopExtent,
   loopLabelPoint,
   labelTouchesSource,
 } from "./loop-geometry";
 import { sizeLoopPlacements, scoreLoopLayout } from "./loop-scoring";
-
-type LoopSize = { width: number; height: number };
-export type LoopPreparation = {
-  sizes: (LoopSize | undefined)[];
-  automaticIndexes: number[];
-  fixed: { edge: GraphEdge; index: number }[];
-  size: (edge: GraphEdge, index: number) => LoopSize;
-  extent: (halfWidth: number, halfHeight: number, angle: number) => number;
-};
-
-function prepareLoopGroup(
-  edges: GraphEdge[],
-  automatic: GraphEdge[],
-  options: ResolvedEdgeRoutingOptions,
-): LoopPreparation {
-  const sizes: (LoopSize | undefined)[] = Array(edges.length);
-  const indexes = new Map(edges.map((edge, index) => [edge.id, index]));
-  const automaticIds = new Set(automatic.map((edge) => edge.id));
-  let cachedWidth = NaN;
-  let cachedHeight = NaN;
-  const extents = new Map<number, number>();
-  const validateWidth = (halfWidth: number, halfHeight: number) => {
-    if (halfWidth !== cachedWidth || halfHeight !== cachedHeight) {
-      extents.clear();
-      cachedWidth = halfWidth;
-      cachedHeight = halfHeight;
-    }
-  };
-  return {
-    sizes,
-    automaticIndexes: automatic.map((edge) => indexes.get(edge.id)!),
-    fixed: edges.flatMap((edge, index) =>
-      automaticIds.has(edge.id) ? [] : [{ edge, index }],
-    ),
-    size(edge, index) {
-      if (!options.work.labelSizes) return edgeLabelSize(edge, options.work);
-      return (sizes[index] ??= edgeLabelSize(edge, options.work));
-    },
-    extent(halfWidth, halfHeight, angle) {
-      if (halfWidth <= halfHeight) return halfHeight;
-
-      validateWidth(halfWidth, halfHeight);
-      const cached = extents.get(angle);
-      if (cached !== undefined) return cached;
-      const value = pillExtentTowards(
-        halfWidth,
-        halfHeight,
-        Math.cos(angle),
-        Math.sin(angle),
-      );
-
-      if (extents.size < 1024) extents.set(angle, value);
-      return value;
-    },
-  };
-}
 
 export function* createLoopGroupRoutingTask(
   source: GraphNode,
@@ -87,12 +35,11 @@ export function* createLoopGroupRoutingTask(
 ): Generator<void, Map<EdgeId, LoopPlacement>> {
   const fixed = new Map<EdgeId, LoopPlacement>();
   const automatic: GraphEdge[] = [];
+  const fixedEdges: GraphEdge[] = [];
   for (const edge of edges) {
     const override = normalizeEdgeRoutingOverride(edge.routing);
-    if (
-      override?.loopDirectionDeg !== undefined ||
-      override?.loopSweepDeg !== undefined
-    ) {
+    if (override && hasLoopOverride(override)) {
+      fixedEdges.push(edge);
       fixed.set(edge.id, {
         loopDirectionDeg: override.loopDirectionDeg ?? options.loopDirectionDeg,
         loopSweepDeg: override.loopSweepDeg ?? options.loopSweepDeg,
@@ -126,7 +73,7 @@ export function* createLoopGroupRoutingTask(
   const sorted = automatic.toSorted((a, b) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
-  let preparation: LoopPreparation | undefined;
+  let extent: LoopExtent | undefined;
   const nearby: GraphNode[] = [];
   if (options.avoidNodes && !provisional) {
     for (const [index, node] of nodes.entries()) {
@@ -151,15 +98,22 @@ export function* createLoopGroupRoutingTask(
     yield;
     const layout = allocateLoopSectors(sorted, fixed, options, direction);
     if (provisional) return layout;
-    preparation ??= prepareLoopGroup(edges, sorted, options);
-    yield* sizeLoopPlacements(source, sorted, layout, options, preparation);
+    extent ??= createLoopExtent();
+    yield* sizeLoopPlacements(
+      source,
+      sorted,
+      fixedEdges,
+      layout,
+      options,
+      extent,
+    );
     const score = yield* scoreLoopLayout(
       source,
       edges,
       layout,
       nearby,
       options,
-      preparation,
+      extent,
     );
     if (score < bestScore) {
       bestScore = score;
@@ -249,15 +203,3 @@ function allocateLoopSectors(
   }
   return layout;
 }
-
-export {
-  normalizeLoopStepSize,
-  loopSamplePoints,
-  normalizeDegrees,
-  loopLabelPoint,
-} from "./loop-geometry";
-export {
-  createLoopDirectionTask,
-  loopDirectionCandidates,
-  scoreLoopDirectionTask,
-} from "./loop-direction";

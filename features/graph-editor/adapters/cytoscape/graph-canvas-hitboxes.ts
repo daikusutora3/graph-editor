@@ -3,7 +3,7 @@ import type { Core, EdgeSingular, NodeSingular, Position } from "cytoscape";
 import type { EdgeId, GraphModel, NodeId } from "../../core/graph/model";
 
 import type { RenderedPoint } from "../../core/view/types";
-import { normalizeLoopStepSize } from "../../core/layout/edge-routing-loops";
+import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
 import type { InlineEditTarget } from "../../core/graph/inline-edit-commit";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
 
