@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
+import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
 import type { Core } from "cytoscape";
 import {
   readNodeHitboxes,
@@ -8,6 +8,7 @@ import {
 import { cycleEdges, gridNodes } from "./cycle-graphs";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { createCalculationCanvas } from "./calculation-canvas";
 import { horizontalPair } from "./editor-graph";
 
 export function canvasGraph(): GraphModel {
@@ -34,15 +35,26 @@ export function readFullHitboxes(cy: Core, graph: GraphModel) {
   };
 }
 
-export function checkIncrementalHitboxes(
-  cy: Core,
-  reader: ReturnType<typeof createRenderedHitboxReader>,
-  graph: GraphModel,
-  message: string,
-) {
-  const snapshot = reader.read(graph, true);
-  assert.deepEqual(snapshot, readFullHitboxes(cy, graph), message);
-  return snapshot;
+export function createHitboxCanvas(graph: GraphModel) {
+  // Register cleanup first so a failed reader setup still destroys the canvas.
+  using setup = new DisposableStack();
+  const { cy, renderer } = setup.use(createCalculationCanvas(graph));
+  const reader = createRenderedHitboxReader(cy);
+  setup.defer(() => reader.dispose());
+  const cleanup = setup.move();
+  return {
+    cy,
+    renderer,
+    reader,
+    check(current: GraphModel, message: string) {
+      const snapshot = reader.read(current, true);
+      assert.deepEqual(snapshot, readFullHitboxes(cy, current), message);
+      return snapshot;
+    },
+    [Symbol.dispose]() {
+      cleanup.dispose();
+    },
+  };
 }
 
 export function* hitboxBenchmarkCases() {

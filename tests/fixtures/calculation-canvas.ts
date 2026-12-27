@@ -104,7 +104,13 @@ export function createCalculationCanvas(
   renderer.flushRenderedStyleQueue();
   cy.elements().boundingBox();
   renderer.flushRenderedStyleQueue();
-  return { cy, renderer };
+  return {
+    cy,
+    renderer,
+    [Symbol.dispose]() {
+      cy.destroy();
+    },
+  };
 }
 
 export function calculationElements(

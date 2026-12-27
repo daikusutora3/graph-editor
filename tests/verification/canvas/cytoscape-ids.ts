@@ -17,7 +17,6 @@ import {
   readRenderedEdgeLabelPosition,
   readRenderedNodePosition,
 } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
-import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
 import { syncCytoscapeSelection } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
 import { readCytoscapeSelection } from "@/features/graph-editor/canvas/graph-canvas-interaction-events";
 import { readRangeSelectionPreview } from "@/features/graph-editor/canvas/range-selection-preview-geometry";
@@ -41,7 +40,7 @@ import {
 import { layoutGrid } from "@/features/graph-editor/layouts/layout-basic";
 import {
   readFullHitboxes,
-  checkIncrementalHitboxes,
+  createHitboxCanvas,
 } from "../../fixtures/canvas-rendering";
 import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
 
@@ -102,27 +101,24 @@ function verifyEveryPrototypeName() {
     })),
     edges: [],
   };
-  const { cy } = createCalculationCanvas(graph);
-  try {
-    for (const node of graph.nodes) {
-      assert.equal(
-        getCytoscapeElement(cy, node.id).id(),
-        encodeCytoscapeId(node.id),
-      );
-      assert.equal(
-        getCytoscapeElement(cy, node.id).remove().length,
-        1,
-        `${node.id} is removable by installed Cytoscape`,
-      );
-    }
+  using canvas = createCalculationCanvas(graph);
+  const { cy } = canvas;
+  for (const node of graph.nodes) {
     assert.equal(
-      cy.elements().length,
-      0,
-      "every Object.prototype-name element was actually removed",
+      getCytoscapeElement(cy, node.id).id(),
+      encodeCytoscapeId(node.id),
     );
-  } finally {
-    cy.destroy();
+    assert.equal(
+      getCytoscapeElement(cy, node.id).remove().length,
+      1,
+      `${node.id} is removable by installed Cytoscape`,
+    );
   }
+  assert.equal(
+    cy.elements().length,
+    0,
+    "every Object.prototype-name element was actually removed",
+  );
 }
 
 function verifyEditorLifecycle() {
@@ -175,8 +171,8 @@ function verifyEditorLifecycle() {
     }).status,
     "applied",
   );
-  const { cy, renderer } = createCalculationCanvas(createEmptyGraphModel());
-  const reader = createRenderedHitboxReader(cy);
+  using canvas = createHitboxCanvas(createEmptyGraphModel());
+  const { cy, renderer } = canvas;
   const check = (
     message: string,
     skipNodePositionIds?: ReadonlySet<string>,
@@ -211,7 +207,7 @@ function verifyEditorLifecycle() {
       assert.equal(decodeCytoscapeId(element.source().id()), edge.source);
       assert.equal(decodeCytoscapeId(element.target().id()), edge.target);
     }
-    const hitboxes = checkIncrementalHitboxes(cy, reader, graph, message);
+    const hitboxes = canvas.check(graph, message);
     assert.deepEqual(
       new Set(hitboxes.nodes.map((node) => node.id)),
       new Set(graph.nodes.map((node) => node.id)),
@@ -231,183 +227,172 @@ function verifyEditorLifecycle() {
     assert.equal(store.set(executeCommandAtom, intent).status, "applied");
     return check(intent.type);
   };
-  try {
-    check("initial load");
-    syncCytoscapeSelection(cy, {
-      nodeIds: ["__proto__", prefixNode],
-      edgeIds: ["toString", prefixEdge],
-    });
-    assert.deepEqual(readCytoscapeSelection(cy), {
-      nodeIds: ["__proto__", prefixNode],
-      edgeIds: ["toString", prefixEdge],
-    });
-    syncCytoscapeSelection(cy, {
-      nodeIds: ["constructor"],
-      edgeIds: ["hasOwnProperty"],
-    });
-    assert.deepEqual(
-      readCytoscapeSelection(cy),
-      { nodeIds: ["constructor"], edgeIds: ["hasOwnProperty"] },
-      "selection updates decode and unselect previous domain IDs",
-    );
-    const range = readRangeSelectionPreview(
-      cy,
-      { x1: -1000, y1: -1000, x2: 1000, y2: 1000 },
-      "all",
-    );
-    assert.deepEqual(
-      range.nodeIds,
-      new Set(saved.nodes.map((node) => node.id)),
-    );
-    assert.deepEqual(
-      range.edgeIds,
-      new Set(saved.edges.map((edge) => edge.id)),
-    );
-    assert.deepEqual(
-      readRenderedNodePosition(cy, "__proto__"),
-      getCytoscapeElement(cy, "__proto__").renderedPosition(),
-    );
-    const { nodes, edges } = readFullHitboxes(cy, saved);
-    assert.equal(
-      readInlineEditPosition(
-        {
-          kind: "node-label",
-          nodeId: prefixNode,
-          value: "C",
-          fallbackPosition: { x: -1, y: -1 },
-        },
-        nodes,
-        edges,
-      ),
-      nodes.find((node) => node.id === prefixNode),
-    );
-    assert.equal(
-      readInlineEditPosition(
-        {
-          kind: "edge-weight",
-          edgeId: prefixEdge,
-          value: "3",
-          fallbackPosition: { x: -1, y: -1 },
-        },
-        nodes,
-        edges,
-      ),
-      edges.find((edge) => edge.id === prefixEdge),
-    );
-    assert.deepEqual(
-      readRenderedEdgeLabelPosition(cy, prefixEdge),
-      getCytoscapeElement(cy, prefixEdge).renderedMidpoint(),
-    );
-    const labelEdit = command({
-      type: "update-edge",
-      edgeId: "toString",
-      patch: { weight: "99" },
-    });
-    assert.equal(
-      labelEdit.sync.updated,
-      1,
-      "only the edited reserved-ID element updates",
-    );
-    assert.equal(
-      labelEdit.hitboxes.edges!.find((edge) => edge.id === "toString")!.label,
-      "99",
-    );
-    command({
-      type: "update-node",
-      nodeId: "__proto__",
-      patch: { label: "A edited", color: "red" },
-    });
-    getCytoscapeElement(cy, "__proto__").position({ x: 40, y: 55 });
-    check("active drag position is retained", new Set(["__proto__"]));
-    assert.deepEqual(getCytoscapeElement(cy, "__proto__").position(), {
-      x: 40,
-      y: 55,
-    });
-    const interactive = syncCytoscapeEdgeRoutingData(cy, store.get(graphAtom), {
-      mode: "simple",
-    });
-    assert.deepEqual(
-      new Set(interactive.keys()),
-      new Set(saved.edges.map((edge) => edge.id)),
-      "live position routing returns domain edge IDs",
-    );
-    const custom = new Map(interactive);
-    custom.set("toString", {
-      ...custom.get("toString")!,
-      bowPx: 74,
-      controlPointDistancesPx: [74],
-    });
-    assert.equal(
-      applyCytoscapeRoutingMeta(cy, custom).length,
-      1,
-      "domain route maps update just the encoded edge",
-    );
-    assert.deepEqual(
-      getCytoscapeElement(cy, "toString").data("controlPointDistances"),
-      [74],
-    );
-    command({
-      type: "move-nodes",
-      label: "Grid layout",
-      after: layoutGrid(saved.nodes.map((node) => node.id)),
-    });
-    const beforeDelete = serializeGraphModel(store.get(graphAtom));
-    command({
-      type: "delete-selection",
-      selection: { nodeIds: ["__proto__"], edgeIds: [prefixEdge] },
-    });
-    assert(
-      getCytoscapeElement(cy, "__proto__").empty(),
-      "deleted reserved node is absent from the renderer",
-    );
-    assert(
-      getCytoscapeElement(cy, "toString").empty(),
-      "incident reserved edge is removed too",
-    );
-    store.set(undoAtom);
-    check("undo reserved-ID deletion");
-    assert.equal(serializeGraphModel(store.get(graphAtom)), beforeDelete);
-    store.set(redoAtom);
-    check("redo reserved-ID deletion");
-    store.set(undoAtom);
-    check("restore before replacement");
-    const normal: GraphModel = {
-      ...createEmptyGraphModel(),
-      nodes: [{ id: "a", label: "Alpha", order: 0, x: 0, y: 0 }],
-      edges: [],
-    };
-    command({
-      type: "replace-model",
-      label: "Normal replacement",
-      model: normal,
-    });
-    assert.deepEqual(
-      cy.nodes().map((node) => node.id()),
-      ["a"],
-      "normal replacement cannot retain reserved or escaped IDs",
-    );
-    store.set(undoAtom);
-    check("undo replacement restores exact original IDs");
-    assert.equal(serializeGraphModel(store.get(graphAtom)), beforeDelete);
-    store.set(redoAtom);
-    check("redo normal replacement");
-    store.set(undoAtom);
-    check("restore before clearing");
-    store.set(clearGraphAtom);
-    check("clear reserved and prefix IDs");
-    assert.equal(
-      cy.elements().length,
-      0,
-      "clear empties actual installed Cytoscape",
-    );
-    store.set(undoAtom);
-    check("undo clear restores reserved model");
-    assert.equal(serializeGraphModel(store.get(graphAtom)), beforeDelete);
-    store.set(redoAtom);
-    check("redo clear");
-    assert.equal(cy.elements().length, 0);
-  } finally {
-    reader.dispose();
-    cy.destroy();
-  }
+  check("initial load");
+  syncCytoscapeSelection(cy, {
+    nodeIds: ["__proto__", prefixNode],
+    edgeIds: ["toString", prefixEdge],
+  });
+  assert.deepEqual(readCytoscapeSelection(cy), {
+    nodeIds: ["__proto__", prefixNode],
+    edgeIds: ["toString", prefixEdge],
+  });
+  syncCytoscapeSelection(cy, {
+    nodeIds: ["constructor"],
+    edgeIds: ["hasOwnProperty"],
+  });
+  assert.deepEqual(
+    readCytoscapeSelection(cy),
+    { nodeIds: ["constructor"], edgeIds: ["hasOwnProperty"] },
+    "selection updates decode and unselect previous domain IDs",
+  );
+  const range = readRangeSelectionPreview(
+    cy,
+    { x1: -1000, y1: -1000, x2: 1000, y2: 1000 },
+    "all",
+  );
+  assert.deepEqual(range.nodeIds, new Set(saved.nodes.map((node) => node.id)));
+  assert.deepEqual(range.edgeIds, new Set(saved.edges.map((edge) => edge.id)));
+  assert.deepEqual(
+    readRenderedNodePosition(cy, "__proto__"),
+    getCytoscapeElement(cy, "__proto__").renderedPosition(),
+  );
+  const { nodes, edges } = readFullHitboxes(cy, saved);
+  assert.equal(
+    readInlineEditPosition(
+      {
+        kind: "node-label",
+        nodeId: prefixNode,
+        value: "C",
+        fallbackPosition: { x: -1, y: -1 },
+      },
+      nodes,
+      edges,
+    ),
+    nodes.find((node) => node.id === prefixNode),
+  );
+  assert.equal(
+    readInlineEditPosition(
+      {
+        kind: "edge-weight",
+        edgeId: prefixEdge,
+        value: "3",
+        fallbackPosition: { x: -1, y: -1 },
+      },
+      nodes,
+      edges,
+    ),
+    edges.find((edge) => edge.id === prefixEdge),
+  );
+  assert.deepEqual(
+    readRenderedEdgeLabelPosition(cy, prefixEdge),
+    getCytoscapeElement(cy, prefixEdge).renderedMidpoint(),
+  );
+  const labelEdit = command({
+    type: "update-edge",
+    edgeId: "toString",
+    patch: { weight: "99" },
+  });
+  assert.equal(
+    labelEdit.sync.updated,
+    1,
+    "only the edited reserved-ID element updates",
+  );
+  assert.equal(
+    labelEdit.hitboxes.edges!.find((edge) => edge.id === "toString")!.label,
+    "99",
+  );
+  command({
+    type: "update-node",
+    nodeId: "__proto__",
+    patch: { label: "A edited", color: "red" },
+  });
+  getCytoscapeElement(cy, "__proto__").position({ x: 40, y: 55 });
+  check("active drag position is retained", new Set(["__proto__"]));
+  assert.deepEqual(getCytoscapeElement(cy, "__proto__").position(), {
+    x: 40,
+    y: 55,
+  });
+  const interactive = syncCytoscapeEdgeRoutingData(cy, store.get(graphAtom), {
+    mode: "simple",
+  });
+  assert.deepEqual(
+    new Set(interactive.keys()),
+    new Set(saved.edges.map((edge) => edge.id)),
+    "live position routing returns domain edge IDs",
+  );
+  const custom = new Map(interactive);
+  custom.set("toString", {
+    ...custom.get("toString")!,
+    bowPx: 74,
+    controlPointDistancesPx: [74],
+  });
+  assert.equal(
+    applyCytoscapeRoutingMeta(cy, custom).length,
+    1,
+    "domain route maps update just the encoded edge",
+  );
+  assert.deepEqual(
+    getCytoscapeElement(cy, "toString").data("controlPointDistances"),
+    [74],
+  );
+  command({
+    type: "move-nodes",
+    label: "Grid layout",
+    after: layoutGrid(saved.nodes.map((node) => node.id)),
+  });
+  const beforeDelete = serializeGraphModel(store.get(graphAtom));
+  command({
+    type: "delete-selection",
+    selection: { nodeIds: ["__proto__"], edgeIds: [prefixEdge] },
+  });
+  assert(
+    getCytoscapeElement(cy, "__proto__").empty(),
+    "deleted reserved node is absent from the renderer",
+  );
+  assert(
+    getCytoscapeElement(cy, "toString").empty(),
+    "incident reserved edge is removed too",
+  );
+  store.set(undoAtom);
+  check("undo reserved-ID deletion");
+  assert.equal(serializeGraphModel(store.get(graphAtom)), beforeDelete);
+  store.set(redoAtom);
+  check("redo reserved-ID deletion");
+  store.set(undoAtom);
+  check("restore before replacement");
+  const normal: GraphModel = {
+    ...createEmptyGraphModel(),
+    nodes: [{ id: "a", label: "Alpha", order: 0, x: 0, y: 0 }],
+    edges: [],
+  };
+  command({
+    type: "replace-model",
+    label: "Normal replacement",
+    model: normal,
+  });
+  assert.deepEqual(
+    cy.nodes().map((node) => node.id()),
+    ["a"],
+    "normal replacement cannot retain reserved or escaped IDs",
+  );
+  store.set(undoAtom);
+  check("undo replacement restores exact original IDs");
+  assert.equal(serializeGraphModel(store.get(graphAtom)), beforeDelete);
+  store.set(redoAtom);
+  check("redo normal replacement");
+  store.set(undoAtom);
+  check("restore before clearing");
+  store.set(clearGraphAtom);
+  check("clear reserved and prefix IDs");
+  assert.equal(
+    cy.elements().length,
+    0,
+    "clear empties actual installed Cytoscape",
+  );
+  store.set(undoAtom);
+  check("undo clear restores reserved model");
+  assert.equal(serializeGraphModel(store.get(graphAtom)), beforeDelete);
+  store.set(redoAtom);
+  check("redo clear");
+  assert.equal(cy.elements().length, 0);
 }

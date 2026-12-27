@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import type { Core } from "cytoscape";
 
-import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import type {
   NodeHitbox,
@@ -15,7 +14,10 @@ import {
   reconcileEdgeLabelHitboxes,
 } from "../../fixtures/hitbox-reconciliation-reference";
 import { withDocumentNodeOrder } from "../../fixtures/cycle-graphs";
-import { hitboxBenchmarkCases } from "../../fixtures/canvas-rendering";
+import {
+  createHitboxCanvas,
+  hitboxBenchmarkCases,
+} from "../../fixtures/canvas-rendering";
 import { runAlternatingPair } from "../measurements";
 import { printReport } from "../report";
 import { upperMedian } from "../statistics";
@@ -35,12 +37,11 @@ for (const {
     "one-node",
     "group",
   ] as const) {
-    const reference = createCalculationCanvas(graph);
-    const optimized = createCalculationCanvas(graph);
+    using reference = createCalculationCanvas(graph);
+    using optimized = createHitboxCanvas(graph);
     assert.equal(reference.cy.zoom(), 1, "fixture movement must be visible");
     assert.equal(optimized.cy.zoom(), 1);
     const oldReader = createReferenceReader(reference.cy);
-    const newReader = createRenderedHitboxReader(optimized.cy);
     let oldNodes: NodeHitbox[] = [],
       oldEdges: EdgeLabelHitbox[] = [];
     const readOld = () => {
@@ -49,9 +50,7 @@ for (const {
       oldEdges = reconcileEdgeLabelHitboxes(oldEdges, snapshot.edges!);
       return { nodes: oldNodes, edges: oldEdges };
     };
-    const readNew = () => newReader.read(graph, true);
-    readOld();
-    readNew();
+    const readNew = () => optimized.reader.read(graph, true);
     const oldTotal: number[] = [],
       newTotal: number[] = [];
     const oldRead: number[] = [],
@@ -78,6 +77,8 @@ for (const {
       }
     };
     try {
+      readOld();
+      readNew();
       for (let iteration = 0; iteration < iterations; iteration++) {
         const measure = <T>(
           cy: Core,
@@ -125,9 +126,6 @@ for (const {
       });
     } finally {
       oldReader.dispose();
-      newReader.dispose();
-      reference.cy.destroy();
-      optimized.cy.destroy();
     }
   }
 }

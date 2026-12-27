@@ -1,4 +1,3 @@
-import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
 import type { Core, EventObject } from "cytoscape";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import { readRenderedEdgeLabelPosition } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
@@ -10,9 +9,9 @@ import { createVerification } from "../assertions";
 import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
 import {
   canvasGraph,
-  checkIncrementalHitboxes,
+  createHitboxCanvas,
 } from "../../fixtures/canvas-rendering";
-import { horizontalPair } from "@/tests/fixtures/editor-graph";
+import { horizontalPair, singleNodeGraph } from "@/tests/fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Canvas hitbox geometry");
 
@@ -31,61 +30,56 @@ function verifyCoincidentEdgeHitboxes() {
     ],
   };
   const before = serializeGraphModel(graph);
-  const { cy } = createCalculationCanvas(graph);
-  const reader = createRenderedHitboxReader(cy);
-  try {
-    const initial = reader.read(graph, true).edges!;
-    const ordinary = initial.find((edge) => edge.id === "ab")!;
-    const loop = initial.find((edge) => edge.id === "aa")!;
-    expect(
-      !cy.getElementById("ab").isLoop() &&
-        !ordinary.isLoop &&
-        createEdgeHitboxPath(ordinary) === "",
-      "distinct coincident vertices have no loop-shaped transparent stroke target",
-    );
-    expect(
-      cy.getElementById("aa").isLoop() &&
-        loop.isLoop &&
-        createEdgeHitboxPath(loop).includes("Q"),
-      "a true self-loop retains the installed renderer's visible loop hitbox",
-    );
+  using canvas = createHitboxCanvas(graph);
+  const { cy, reader } = canvas;
+  const initial = reader.read(graph, true).edges!;
+  const ordinary = initial.find((edge) => edge.id === "ab")!;
+  const loop = initial.find((edge) => edge.id === "aa")!;
+  expect(
+    !cy.getElementById("ab").isLoop() &&
+      !ordinary.isLoop &&
+      createEdgeHitboxPath(ordinary) === "",
+    "distinct coincident vertices have no loop-shaped transparent stroke target",
+  );
+  expect(
+    cy.getElementById("aa").isLoop() &&
+      loop.isLoop &&
+      createEdgeHitboxPath(loop).includes("Q"),
+    "a true self-loop retains the installed renderer's visible loop hitbox",
+  );
 
-    const fallback = (isLoop: boolean) =>
-      readRenderedEdgeLabelPosition(
-        {
-          getElementById: () => ({
-            empty: () => false,
-            isEdge: () => true,
-            isLoop: () => isLoop,
-            source: () => ({ renderedPosition: () => ({ x: 10, y: 20 }) }),
-            target: () => ({ renderedPosition: () => ({ x: 10, y: 20 }) }),
-            renderedMidpoint: () => ({ x: NaN, y: NaN }),
-          }),
-        } as unknown as Core,
-        "edge",
-      );
-    expect(
-      JSON.stringify(fallback(false)) === JSON.stringify({ x: 10, y: 20 }) &&
-        JSON.stringify(fallback(true)) === JSON.stringify({ x: 46, y: -16 }),
-      "label fallback offsets only true endpoint-identity self-loops",
+  const fallback = (isLoop: boolean) =>
+    readRenderedEdgeLabelPosition(
+      {
+        getElementById: () => ({
+          empty: () => false,
+          isEdge: () => true,
+          isLoop: () => isLoop,
+          source: () => ({ renderedPosition: () => ({ x: 10, y: 20 }) }),
+          target: () => ({ renderedPosition: () => ({ x: 10, y: 20 }) }),
+          renderedMidpoint: () => ({ x: NaN, y: NaN }),
+        }),
+      } as unknown as Core,
+      "edge",
     );
-    cy.getElementById("b").unlock().position({ x: 120, y: 90 });
-    refreshCytoscapeGeometry(cy.getElementById("b"));
-    const separated = reader.read(graph, true).edges!;
-    expect(
-      createEdgeHitboxPath(
-        separated.find((edge) => edge.id === "ab")!,
-      ).includes("Q") && separated.find((edge) => edge.id === "aa") === loop,
-      "separating coincident vertices restores their ordinary curve and retains remote loop geometry",
-    );
-    expect(
-      serializeGraphModel(graph) === before,
-      "hitbox reads never rewrite coincident graph data",
-    );
-  } finally {
-    reader.dispose();
-    cy.destroy();
-  }
+  expect(
+    JSON.stringify(fallback(false)) === JSON.stringify({ x: 10, y: 20 }) &&
+      JSON.stringify(fallback(true)) === JSON.stringify({ x: 46, y: -16 }),
+    "label fallback offsets only true endpoint-identity self-loops",
+  );
+  cy.getElementById("b").unlock().position({ x: 120, y: 90 });
+  refreshCytoscapeGeometry(cy.getElementById("b"));
+  const separated = reader.read(graph, true).edges!;
+  expect(
+    createEdgeHitboxPath(separated.find((edge) => edge.id === "ab")!).includes(
+      "Q",
+    ) && separated.find((edge) => edge.id === "aa") === loop,
+    "separating coincident vertices restores their ordinary curve and retains remote loop geometry",
+  );
+  expect(
+    serializeGraphModel(graph) === before,
+    "hitbox reads never rewrite coincident graph data",
+  );
 }
 
 function verifyHitboxInvalidationDeduplication() {
@@ -190,79 +184,67 @@ function verifyRepeatedHitboxGeometry() {
     { id: "loop1", source: "a", target: "a", label: "first loop" },
     { id: "loop2", source: "a", target: "a", label: "second loop" },
   );
-  const { cy } = createCalculationCanvas(graph);
-  const reader = createRenderedHitboxReader(cy);
-  const check = (message: string) =>
-    checkIncrementalHitboxes(cy, reader, graph, message);
-  try {
-    const before = check("initial reverse edges and self-loops");
-    const node = cy.getElementById("a").unlock();
-    node.position({ x: 20, y: 30 });
-    node.position({ x: 40, y: 60 });
-    node.style({ width: 220, shape: "round-rectangle" });
-    cy.getElementById("ab").data({
-      bow: 32,
-      controlPointDistances: [32],
-    });
-    cy.getElementById("ab").data({
-      bow: 64,
-      controlPointDistances: [64],
-    });
-    cy.getElementById("ba").data({
-      bow: -96,
-      controlPointDistances: [-96],
-    });
-    cy.getElementById("loop1").data({
-      loopDirection: "-45deg",
-      loopStepSize: 90,
-    });
-    cy.getElementById("loop2").data({
-      loopDirection: "45deg",
-      loopStepSize: 130,
-    });
-    refreshCytoscapeGeometry(cy.collection(node));
-    const changed = check("multiple moves, sizes, reverse routes and loops");
-    expect(
-      changed.nodes.find((entry) => entry.id === "a")?.x === 40 &&
-        changed.nodes.find((entry) => entry.id === "a")?.y === 60 &&
-        changed.edges!.find((entry) => entry.id === "de") ===
-          before.edges!.find((entry) => entry.id === "de"),
-      "a dirty element reads its latest geometry while remote entries retain identity",
-    );
-    node.position({ x: 50, y: 70 });
-    const detached = cy.getElementById("loop1").remove();
-    cy.add(detached);
-    refreshCytoscapeGeometry(cy.collection(node));
-    check("dirty node followed by loop removal and re-addition");
-  } finally {
-    reader.dispose();
-    cy.destroy();
-  }
+  using canvas = createHitboxCanvas(graph);
+  const { cy } = canvas;
+  const before = canvas.check(graph, "initial reverse edges and self-loops");
+  const node = cy.getElementById("a").unlock();
+  node.position({ x: 20, y: 30 });
+  node.position({ x: 40, y: 60 });
+  node.style({ width: 220, shape: "round-rectangle" });
+  cy.getElementById("ab").data({
+    bow: 32,
+    controlPointDistances: [32],
+  });
+  cy.getElementById("ab").data({
+    bow: 64,
+    controlPointDistances: [64],
+  });
+  cy.getElementById("ba").data({
+    bow: -96,
+    controlPointDistances: [-96],
+  });
+  cy.getElementById("loop1").data({
+    loopDirection: "-45deg",
+    loopStepSize: 90,
+  });
+  cy.getElementById("loop2").data({
+    loopDirection: "45deg",
+    loopStepSize: 130,
+  });
+  refreshCytoscapeGeometry(cy.collection(node));
+  const changed = canvas.check(
+    graph,
+    "multiple moves, sizes, reverse routes and loops",
+  );
+  expect(
+    changed.nodes.find((entry) => entry.id === "a")?.x === 40 &&
+      changed.nodes.find((entry) => entry.id === "a")?.y === 60 &&
+      changed.edges!.find((entry) => entry.id === "de") ===
+        before.edges!.find((entry) => entry.id === "de"),
+    "a dirty element reads its latest geometry while remote entries retain identity",
+  );
+  node.position({ x: 50, y: 70 });
+  const detached = cy.getElementById("loop1").remove();
+  cy.add(detached);
+  refreshCytoscapeGeometry(cy.collection(node));
+  canvas.check(graph, "dirty node followed by loop removal and re-addition");
 }
 
 function verifyEqualGeometryAfterPan() {
-  const graph = {
-    ...createEmptyGraphModel(),
-    nodes: [{ id: "a", label: "A", order: 0, x: 0, y: 0 }],
-  };
-  const { cy } = createCalculationCanvas(graph);
-  const reader = createRenderedHitboxReader(cy);
-  try {
-    const before = reader.read(graph, true);
-    cy.pan({ x: 100, y: 0 });
-    cy.getElementById("a").position({ x: -100, y: 0 });
-    refreshCytoscapeGeometry(cy.collection(cy.getElementById("a")));
-    const after = reader.read(graph, true);
-    expect(
-      before.nodes === after.nodes &&
-        before.edges === after.edges &&
-        cy.pan().x === 100,
-      "pan and opposite node movement reuse equal geometry: viewport synchronization cannot depend on array changes alone",
-    );
-  } finally {
-    reader.dispose();
-    cy.destroy();
-  }
+  const graph = singleNodeGraph();
+  using canvas = createHitboxCanvas(graph);
+  const { cy, reader } = canvas;
+  const before = reader.read(graph, true);
+  cy.pan({ x: 100, y: 0 });
+  cy.getElementById("a").position({ x: -100, y: 0 });
+  refreshCytoscapeGeometry(cy.collection(cy.getElementById("a")));
+  const after = reader.read(graph, true);
+  expect(
+    before.nodes === after.nodes &&
+      before.edges === after.edges &&
+      cy.pan().x === 100,
+    "pan and opposite node movement reuse equal geometry: viewport synchronization cannot depend on array changes alone",
+  );
 }
 
 finish();

@@ -103,21 +103,22 @@ const { SelectEdgeHitboxes } =
   cy.destroy();
 }
 
+const { syncCytoscapeElements } =
+  await import("@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync.ts");
+const { graphModelToCytoscapeElements } =
+  await import("@/features/graph-editor/adapters/cytoscape/cytoscape-adapter.ts");
+const { getCytoscapeElement } =
+  await import("@/features/graph-editor/adapters/cytoscape/cytoscape-ids.ts");
+const { createEmptyGraphModel } =
+  await import("@/features/graph-editor/core/graph/graph-factory.ts");
+
 {
   const { useHtmlNodeDrag } =
     await import("@/features/graph-editor/canvas/graph-canvas-html-node-drag.ts");
   const { useCytoscapeInteractionEvents } =
     await import("@/features/graph-editor/canvas/graph-canvas-interaction-events.ts");
-  const { syncCytoscapeElements } =
-    await import("@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync.ts");
-  const { graphModelToCytoscapeElements } =
-    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-adapter.ts");
   const { toGraphPosition, toCytoscapePosition } =
     await import("@/features/graph-editor/adapters/cytoscape/cytoscape-coordinates.ts");
-  const { getCytoscapeElement } =
-    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-ids.ts");
-  const { createEmptyGraphModel } =
-    await import("@/features/graph-editor/core/graph/graph-factory.ts");
   const { graphAtom, syncExternalGraphAtom } =
     await import("@/features/graph-editor/shell/state/graph-atoms.ts");
   const { cancelScheduledStoredGraphWrite, uninstallStorageFlushListeners } =
@@ -386,19 +387,13 @@ const { SelectEdgeHitboxes } =
   }
 }
 
+const { createCalculationCanvas } =
+  await import("@/tests/fixtures/calculation-canvas");
+const { singleNodeGraph } = await import("@/tests/fixtures/editor-graph");
+
 {
   const { useRenderedHitboxes } =
     await import("@/features/graph-editor/canvas/graph-canvas-rendered-hitboxes.ts");
-  const { syncCytoscapeElements } =
-    await import("@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync.ts");
-  const { graphModelToCytoscapeElements } =
-    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-adapter.ts");
-  const { getCytoscapeElement } =
-    await import("@/features/graph-editor/adapters/cytoscape/cytoscape-ids.ts");
-  const { createEmptyGraphModel } =
-    await import("@/features/graph-editor/core/graph/graph-factory.ts");
-  const { createCalculationCanvas } =
-    await import("@/tests/fixtures/calculation-canvas");
   const graph = {
     ...createEmptyGraphModel(),
     nodes: [
@@ -406,7 +401,8 @@ const { SelectEdgeHitboxes } =
       { id: "b", label: "B", order: 1, x: 1000000, y: 0 },
     ],
   };
-  const { cy } = createCalculationCanvas(graph);
+  using calculation = createCalculationCanvas(graph);
+  const { cy } = calculation;
   cy.zoom(1.5);
   cy.pan({ x: -1499550, y: 400 });
   const draggingNodeIdsRef = { current: new Set() };
@@ -478,7 +474,6 @@ const { SelectEdgeHitboxes } =
     "zoom at a stable distant origin retains the renderer-local pan delta",
   );
   hook.unmount();
-  cy.destroy();
 }
 
 {
@@ -489,10 +484,6 @@ const { SelectEdgeHitboxes } =
     await import("@/features/graph-editor/canvas/graph-canvas-selection-actions.ts");
   const { useGraphCanvasModeEffects } =
     await import("@/features/graph-editor/canvas/graph-canvas-mode-effects.ts");
-  const { createEmptyGraphModel } =
-    await import("@/features/graph-editor/core/graph/graph-factory.ts");
-  const { createCalculationCanvas } =
-    await import("@/tests/fixtures/calculation-canvas");
   const at = (left, top) => ({ getBoundingClientRect: () => ({ left, top }) });
   const canvas = at(100, 50);
   const moved = { x: 15, y: -140 };
@@ -646,11 +637,9 @@ const { SelectEdgeHitboxes } =
   assert.equal(drawing.value.cursor, null, "other modes draw no line");
   drawing.unmount();
 
-  const graph = {
-    ...createEmptyGraphModel(),
-    nodes: [{ id: "a", label: "A", order: 0, x: 0, y: 0 }],
-  };
-  const { cy } = createCalculationCanvas(graph);
+  const graph = singleNodeGraph();
+  using calculation = createCalculationCanvas(graph);
+  const { cy } = calculation;
   const effects = harness(() =>
     useGraphCanvasModeEffects({
       contextMenuTarget: targets[0],
@@ -671,7 +660,6 @@ const { SelectEdgeHitboxes } =
   effects.unmount();
   cy.panBy({ x: 5, y: 0 });
   assert.equal(targets.length, 1);
-  cy.destroy();
 }
 assert.equal(timers.pending.size, 0);
 console.log("Canvas lifecycle verification passed");
