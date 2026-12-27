@@ -3,7 +3,38 @@ import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/gr
 import type {
   GraphModel,
   GraphNode,
+  NodePositionMap,
 } from "../../features/graph-editor/core/graph/model";
+import {
+  NODE_SIZE_PX,
+  nodeGeometryWidth,
+} from "../../features/graph-editor/core/graph/node-size";
+import { OVERLAP_GAP_PX } from "../../features/graph-editor/layouts/resolve-node-overlaps";
+
+// Check every pair of horizontal spines, independently of the solver's sweep.
+export function countOverlappingPairs(
+  graph: GraphModel,
+  positions: NodePositionMap,
+) {
+  const spines = graph.nodes.map((node) => {
+    const { x, y } = positions[node.id]!;
+    const width = nodeGeometryWidth(
+      graph.settings.showNodeLabels ? node : { ...node, label: "" },
+    );
+    const halfSpan = Math.max(0, width - NODE_SIZE_PX) / 2;
+    return { left: x - halfSpan, right: x + halfSpan, y };
+  });
+  const minimum = NODE_SIZE_PX + OVERLAP_GAP_PX - 0.00001;
+  let count = 0;
+  for (const [index, a] of spines.entries()) {
+    for (let j = index + 1; j < spines.length; j++) {
+      const b = spines[j]!;
+      const gap = Math.max(0, a.left - b.right, b.left - a.right);
+      if (Math.hypot(gap, a.y - b.y) < minimum) count++;
+    }
+  }
+  return count;
+}
 
 export function overlapGraph(
   nodes: Array<GraphNode & { measuredWidth?: number }>,

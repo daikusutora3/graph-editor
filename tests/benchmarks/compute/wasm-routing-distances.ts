@@ -1,17 +1,14 @@
 /* oxlint-disable no-await-in-loop -- Independent Wasm instances isolate the alternating timings. */
 import { readFileSync } from "node:fs";
 
+import type { RustKernelExports } from "@/features/graph-editor/compute/rust-kernel";
 import { kernelFile } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { compareTimings } from "../statistics";
 import { readCheckoutKernel } from "./checkout";
 
-type Kernel = WebAssembly.Exports & {
-  memory: WebAssembly.Memory;
-  alloc_f64: (length: number) => number;
-  free_f64: (pointer: number, length: number) => void;
-  kernel_abi_version: () => number;
+type Kernel = RustKernelExports & {
   routing_node_shape: (...args: number[]) => void;
   routing_node_collisions: (...args: number[]) => void;
 };

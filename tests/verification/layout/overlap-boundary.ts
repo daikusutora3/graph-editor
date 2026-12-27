@@ -8,14 +8,7 @@ import {
 import { parseGraphModelJson } from "@/features/graph-editor/core/graph/graph-json";
 import { createMoveNodesCommand } from "@/features/graph-editor/core/graph/graph-intents";
 import { prepareGraphTransaction } from "@/features/graph-editor/core/graph/graph-transaction";
-import type {
-  GraphModel,
-  NodePositionMap,
-} from "@/features/graph-editor/core/graph/model";
-import {
-  NODE_SIZE_PX,
-  nodeGeometryWidth,
-} from "@/features/graph-editor/core/graph/node-size";
+import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import {
   isComputeResult,
@@ -26,11 +19,9 @@ import {
   computeOverlapsInWorker,
   computeRoutingInWorker,
 } from "@/features/graph-editor/compute/worker-client";
-import {
-  OVERLAP_GAP_PX,
-  resolveNodeOverlaps,
-} from "@/features/graph-editor/layouts/resolve-node-overlaps";
+import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
 
+import { countOverlappingPairs } from "@/tests/fixtures/overlaps";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import {
   bounded,
@@ -47,34 +38,7 @@ function coincident(y: number, snapToGrid: boolean): GraphModel {
     ],
   };
 }
-function countPairs(model: GraphModel, positions: NodePositionMap) {
-  const spans = model.nodes.map((node) =>
-    Math.max(
-      0,
-      (nodeGeometryWidth({
-        ...node,
-        label: model.settings.showNodeLabels ? node.label : "",
-      }) -
-        NODE_SIZE_PX) /
-        2,
-    ),
-  );
-  let count = 0;
-  for (let first = 0; first < model.nodes.length; first++)
-    for (let second = first + 1; second < model.nodes.length; second++) {
-      const a = positions[model.nodes[first]!.id]!,
-        b = positions[model.nodes[second]!.id]!;
-      if (
-        Math.hypot(
-          Math.max(0, Math.abs(a.x - b.x) - spans[first]! - spans[second]!),
-          a.y - b.y,
-        ) <
-        NODE_SIZE_PX + OVERLAP_GAP_PX - 0.00001
-      )
-        count++;
-    }
-  return count;
-}
+
 const cases: [string, GraphModel, "resolved" | "unresolved" | "unchanged"][] =
   [];
 for (const snap of [false, true]) {
@@ -148,7 +112,7 @@ for (const [index, [name, model, status]] of cases.entries()) {
   );
   assert.equal(
     result.remainingPairs,
-    countPairs(model, result.positions),
+    countOverlappingPairs(model, result.positions),
     `${name}: collision count describes the returned positions`,
   );
   assert.equal(JSON.stringify(model), saved, `${name}: input stays unchanged`);
@@ -240,7 +204,7 @@ try {
       result.status === "resolved" &&
       isComputeResult("overlap", result),
   );
-  assert.equal(countPairs(boundary, result.positions), 0);
+  assert.equal(countOverlappingPairs(boundary, result.positions), 0);
   const before = host.counts();
   const finalRoute = await bounded(
     computeRoutingInWorker(normal, {}),

@@ -1,3 +1,4 @@
+import { graphAdjacency } from "@/features/graph-editor/core/graph/graph-analysis";
 import type {
   GraphModel,
   NodeId,
@@ -83,19 +84,8 @@ function toIndexedGraph(model: GraphModel): IndexedGraph {
   };
 }
 
-function neighborMap(model: GraphModel): Map<NodeId, Set<NodeId>> {
-  const neighbors = new Map<NodeId, Set<NodeId>>(
-    model.nodes.map((node) => [node.id, new Set<NodeId>()]),
-  );
-  for (const edge of model.edges) {
-    neighbors.get(edge.source)?.add(edge.target);
-    neighbors.get(edge.target)?.add(edge.source);
-  }
-  return neighbors;
-}
-
 export function countBridges(model: GraphModel): number {
-  const neighbors = neighborMap(model);
+  const neighbors = graphAdjacency(model, false);
   const discovery = new Map<NodeId, number>();
   const low = new Map<NodeId, number>();
   let time = 0;
@@ -144,7 +134,7 @@ export function hasNumericWeights(model: GraphModel): boolean {
 }
 
 export function isRegular(model: GraphModel, degree: number): boolean {
-  const neighbors = neighborMap(model);
+  const neighbors = graphAdjacency(model, false);
   return model.nodes.every((node) => neighbors.get(node.id)?.size === degree);
 }
 

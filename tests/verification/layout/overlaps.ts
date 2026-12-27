@@ -1,11 +1,6 @@
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
-  nodeGeometryWidth,
-  NODE_SIZE_PX,
-} from "@/features/graph-editor/core/graph/node-size";
-import {
   createOverlapTask,
-  OVERLAP_GAP_PX,
   resolveNodeOverlaps,
   type OverlapResult,
 } from "@/features/graph-editor/layouts/resolve-node-overlaps";
@@ -14,7 +9,10 @@ import {
   originalOverlapCoordinateGoldens,
   type OverlapCoordinateGolden,
 } from "@/tests/fixtures/overlap-coordinate-goldens";
-import { overlapVerificationFixtures } from "@/tests/fixtures/overlaps";
+import {
+  countOverlappingPairs,
+  overlapVerificationFixtures,
+} from "@/tests/fixtures/overlaps";
 import { createVerification } from "../assertions";
 import { finishTask } from "../../fixtures/finish-task";
 
@@ -72,9 +70,7 @@ function verifyCoordinates(name: string, graph: GraphModel) {
   expect(JSON.stringify(graph) === input, `${name}: input is not mutated`);
   expect(result.remainingPairs === 0, `${name}: every collision is resolved`);
 
-  const required = NODE_SIZE_PX + OVERLAP_GAP_PX;
-  for (let first = 0; first < graph.nodes.length; first++) {
-    const a = graph.nodes[first]!;
+  for (const a of graph.nodes) {
     const pointA = result.positions[a.id]!;
     expect(
       Number.isFinite(pointA.x) && Number.isFinite(pointA.y),
@@ -85,43 +81,17 @@ function verifyCoordinates(name: string, graph: GraphModel) {
         pointA.x === a.x && pointA.y === a.y,
         `${name}/${a.id}: unchanged status preserves the original coordinates exactly`,
       );
-    const spanA = Math.max(
-      0,
-      (nodeGeometryWidth({
-        ...a,
-        label: graph.settings.showNodeLabels ? a.label : "",
-      }) -
-        NODE_SIZE_PX) /
-        2,
-    );
     if (graph.settings.snapToGrid) {
       expect(
         pointA.x % 24 === 0 && pointA.y % 24 === 0,
         `${name}: resolved positions stay on the grid`,
       );
     }
-    for (let second = first + 1; second < graph.nodes.length; second++) {
-      const b = graph.nodes[second]!;
-      const pointB = result.positions[b.id]!;
-      const spanB = Math.max(
-        0,
-        (nodeGeometryWidth({
-          ...b,
-          label: graph.settings.showNodeLabels ? b.label : "",
-        }) -
-          NODE_SIZE_PX) /
-          2,
-      );
-      expect(
-        Math.hypot(
-          Math.max(0, Math.abs(pointB.x - pointA.x) - spanA - spanB),
-          pointB.y - pointA.y,
-        ) >=
-          required - 0.00001,
-        `${name}: pill boundaries have the required clearance`,
-      );
-    }
   }
+  expect(
+    countOverlappingPairs(graph, result.positions) === 0,
+    `${name}: pill boundaries have the required clearance`,
+  );
   const again = resolveNodeOverlaps({
     ...graph,
     nodes: graph.nodes.map((node) => ({

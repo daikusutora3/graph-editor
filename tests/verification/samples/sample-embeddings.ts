@@ -4,7 +4,10 @@ import {
 } from "@/features/graph-editor/samples/sample-graphs";
 import { fixedSamplePoints } from "@/features/graph-editor/samples/positions/fixed";
 import { sampleExpectations } from "@/tests/fixtures/sample-expectations";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import type {
+  GraphModel,
+  GraphNode,
+} from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
 import {
   createDefaultSample,
@@ -33,8 +36,9 @@ for (const kind of sampleGraphKinds) {
   const expectation = sampleExpectations[kind];
   if (!expectation) continue;
 
+  const segments = sampleSegments(model);
   if (expectation.noCrossings) {
-    const crossings = countStrictEdgeCrossings(model);
+    const crossings = crossingPairs(segments).length;
     if (crossings !== 0) {
       fail(
         `${kind}: expected a crossing-free straight-line layout, got ${crossings} crossings`,
@@ -44,12 +48,16 @@ for (const kind of sampleGraphKinds) {
 
   if (
     expectation.noEdgeNodeOverlaps &&
-    countEdgeNodeOverlaps(model, 1.5) !== 0
+    segments.some((edge) =>
+      otherNodeDistances(model.nodes, edge, "interior").some(
+        (distance) => distance <= 1.5,
+      ),
+    )
   ) {
     fail(`${kind}: expected no edge to pass through another node`);
   }
 
-  if (expectation.unitEdgeLength && !hasNearlyEqualEdgeLengths(model, 2)) {
+  if (expectation.unitEdgeLength && !hasNearlyEqualEdgeLengths(segments, 2)) {
     fail(`${kind}: expected nearly equal edge lengths`);
   }
 }
@@ -144,137 +152,69 @@ function hasRotationalSymmetry(
   });
 }
 
-function hasNearlyEqualEdgeLengths(
-  model: GraphModel,
-  tolerance: number,
-): boolean {
-  const nodeById = new Map(model.nodes.map((node) => [node.id, node]));
-  const lengths = model.edges.map((edge) => {
-    const source = nodeById.get(edge.source);
-    const target = nodeById.get(edge.target);
-    return source && target
-      ? Math.hypot(source.x - target.x, source.y - target.y)
-      : Number.NaN;
-  });
+type Segment = { id: string; source: GraphNode; target: GraphNode };
 
-  const first = lengths[0];
+function sampleSegments(model: GraphModel): Segment[] {
+  const nodes = new Map(model.nodes.map((node) => [node.id, node]));
+  return model.edges.map(({ id, source, target }) => ({
+    id,
+    source: nodes.get(source)!,
+    target: nodes.get(target)!,
+  }));
+}
+
+function hasNearlyEqualEdgeLengths(segments: Segment[], tolerance: number) {
+  const lengths = segments.map(({ source, target }) =>
+    Math.hypot(source.x - target.x, source.y - target.y),
+  );
   return lengths.every(
     (length) =>
-      Number.isFinite(length) && Math.abs(length - first) <= tolerance,
+      Number.isFinite(length) && Math.abs(length - lengths[0]) <= tolerance,
   );
 }
 
-function countEdgeNodeOverlaps(model: GraphModel, tolerance: number): number {
-  const nodeById = new Map(model.nodes.map((node) => [node.id, node]));
-  let count = 0;
-
-  for (const edge of model.edges) {
-    const source = nodeById.get(edge.source);
-    const target = nodeById.get(edge.target);
-    if (!source || !target) continue;
-
-    for (const node of model.nodes) {
-      if (node.id === edge.source || node.id === edge.target) continue;
-      if (
-        distanceToSegment(
-          { x: node.x, y: node.y },
-          { x: source.x, y: source.y },
-          { x: target.x, y: target.y },
-        ) <= tolerance
-      ) {
-        count += 1;
-      }
-    }
-  }
-
-  return count;
-}
-
-function countStrictEdgeCrossings(model: GraphModel): number {
-  const nodeById = new Map(model.nodes.map((node) => [node.id, node]));
-  let count = 0;
-
-  for (let first = 0; first < model.edges.length; first += 1) {
-    for (let second = first + 1; second < model.edges.length; second += 1) {
-      const aEdge = model.edges[first];
-      const bEdge = model.edges[second];
-      if (
-        aEdge.source === bEdge.source ||
-        aEdge.source === bEdge.target ||
-        aEdge.target === bEdge.source ||
-        aEdge.target === bEdge.target
-      ) {
-        continue;
-      }
-
-      const a = nodeById.get(aEdge.source);
-      const b = nodeById.get(aEdge.target);
-      const c = nodeById.get(bEdge.source);
-      const d = nodeById.get(bEdge.target);
-      if (!a || !b || !c || !d) continue;
-
-      if (
-        segmentsStrictlyIntersect(
-          { x: a.x, y: a.y },
-          { x: b.x, y: b.y },
-          { x: c.x, y: c.y },
-          { x: d.x, y: d.y },
-        )
-      ) {
-        count += 1;
-      }
-    }
-  }
-
-  return count;
-}
-
-function segmentsStrictlyIntersect(
-  a: { x: number; y: number },
-  b: { x: number; y: number },
-  c: { x: number; y: number },
-  d: { x: number; y: number },
-): boolean {
-  const first = orientation(a, b, c);
-  const second = orientation(a, b, d);
-  const third = orientation(c, d, a);
-  const fourth = orientation(c, d, b);
-
-  return first * second < 0 && third * fourth < 0;
-}
-
-function orientation(
-  a: { x: number; y: number },
-  b: { x: number; y: number },
-  c: { x: number; y: number },
-): number {
+function orientation(a: GraphNode, b: GraphNode, c: GraphNode) {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
-function distanceToSegment(
-  point: { x: number; y: number },
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-): number {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) {
-    return Math.hypot(point.x - start.x, point.y - start.y);
+function crossingPairs(segments: Segment[], tolerance = 0) {
+  const crossings: [string, string][] = [];
+  for (const [i, first] of segments.entries()) {
+    const { source: a, target: b } = first;
+    for (let j = i + 1; j < segments.length; j++) {
+      const { source: c, target: d, id } = segments[j]!;
+      if (a === c || a === d || b === c || b === d) continue;
+      if (
+        orientation(a, b, c) * orientation(a, b, d) < -tolerance &&
+        orientation(c, d, a) * orientation(c, d, b) < -tolerance
+      )
+        crossings.push([first.id, id]);
+    }
   }
+  return crossings;
+}
 
-  const projection =
-    ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared;
-  if (projection <= 0 || projection >= 1) {
-    return Number.POSITIVE_INFINITY;
+function* otherNodeDistances(
+  nodes: GraphNode[],
+  { source, target }: Segment,
+  part: "interior" | "whole",
+) {
+  const dx = target.x - source.x;
+  const dy = target.y - source.y;
+  const squared = dx * dx + dy * dy;
+  for (const node of nodes) {
+    if (node === source || node === target) continue;
+    const x = node.x - source.x;
+    const y = node.y - source.y;
+    if (squared === 0) {
+      yield Math.hypot(x, y);
+      continue;
+    }
+    const projection = (x * dx + y * dy) / squared;
+    if (part === "interior" && (projection <= 0 || projection >= 1)) continue;
+    const t = Math.max(0, Math.min(1, projection));
+    yield Math.hypot(x - t * dx, y - t * dy);
   }
-
-  const projected = {
-    x: start.x + projection * dx,
-    y: start.y + projection * dy,
-  };
-
-  return Math.hypot(point.x - projected.x, point.y - projected.y);
 }
 
 function verifyPlatonicEmbeddings(
@@ -289,7 +229,6 @@ function verifyPlatonicEmbeddings(
   ] as const) {
     const model = sampleModels.get(kind)!;
     const nodes = nodesByOrder(model);
-    const byId = new Map(nodes.map((node) => [node.id, node]));
     const edgeKeys = new Set(
       model.edges.map((e) => [e.source, e.target].sort().join("|")),
     );
@@ -324,41 +263,13 @@ function verifyPlatonicEmbeddings(
         );
       }
     }
-    const cross = (
-      a: { x: number; y: number },
-      b: { x: number; y: number },
-      c: { x: number; y: number },
-    ) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    for (let i = 0; i < model.edges.length; i++) {
-      const e = model.edges[i]!;
-      const a = byId.get(e.source)!,
-        b = byId.get(e.target)!;
-      for (const f of model.edges.slice(i + 1)) {
-        if (
-          [f.source, f.target].some((id) => id === e.source || id === e.target)
-        )
-          continue;
-        const c = byId.get(f.source)!,
-          d = byId.get(f.target)!;
-        if (
-          cross(a, b, c) * cross(a, b, d) < -0.001 &&
-          cross(c, d, a) * cross(c, d, b) < -0.001
-        ) {
-          fail(`${kind}: nonincident straight edges ${e.id}/${f.id} cross`);
-        }
-      }
-      for (const n of nodes) {
-        if (n.id === e.source || n.id === e.target) continue;
-        const dx = b.x - a.x,
-          dy = b.y - a.y;
-        const t = Math.max(
-          0,
-          Math.min(
-            1,
-            ((n.x - a.x) * dx + (n.y - a.y) * dy) / (dx * dx + dy * dy),
-          ),
-        );
-        if (Math.hypot(n.x - a.x - t * dx, n.y - a.y - t * dy) < 30 - 0.001)
+    const segments = sampleSegments(model);
+    for (const [a, b] of crossingPairs(segments, 0.001)) {
+      fail(`${kind}: nonincident straight edges ${a}/${b} cross`);
+    }
+    for (const edge of segments) {
+      for (const distance of otherNodeDistances(nodes, edge, "whole")) {
+        if (distance < 30 - 0.001)
           fail(`${kind}: an edge intrudes into another vertex`);
       }
     }

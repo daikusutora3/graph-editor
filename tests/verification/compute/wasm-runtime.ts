@@ -12,6 +12,7 @@ import {
   withRustKernelDiagnostics,
   withRustKernelSuppressed,
   type RustKernelCalls,
+  type RustKernelExports,
 } from "@/features/graph-editor/compute/rust-kernel";
 
 import { kernelFile } from "../../fixtures/wasm-kernel";
@@ -111,11 +112,7 @@ try {
   );
 
   const { instance } = await instantiate(bytes, {});
-  const exports = instance.exports as WebAssembly.Exports & {
-    memory: WebAssembly.Memory;
-    alloc_f64: (length: number) => number;
-    free_f64: (pointer: number, length: number) => void;
-  };
+  const exports = instance.exports as RustKernelExports;
   expect(
     typeof exports.routing_node_shape === "function" &&
       exports.routing_node_shape.length === 12 &&

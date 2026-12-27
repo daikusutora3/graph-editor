@@ -1,17 +1,7 @@
 import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
-import {
-  projectRustEdgeObstacles,
-  type ProjectedObstacleCluster,
-} from "@/features/graph-editor/compute/wasm-routing";
-import type {
-  GraphEdge,
-  GraphNode,
-} from "@/features/graph-editor/core/graph/model";
-import {
-  nodeGeometryWidth,
-  NODE_SIZE_PX,
-  pillExtentTowards,
-} from "@/features/graph-editor/core/graph/node-size";
+import { projectRustEdgeObstacles } from "@/features/graph-editor/compute/wasm-routing";
+import type { GraphNode } from "@/features/graph-editor/core/graph/model";
+import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing-curves";
 
 import {
   obstacleNodes,
@@ -23,98 +13,6 @@ import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Rust projected obstacles");
 await loadTestKernel();
-
-function reference(
-  edge: GraphEdge,
-  source: GraphNode,
-  target: GraphNode,
-  nodes: GraphNode[],
-  baseClearancePx: number,
-): ProjectedObstacleCluster[] {
-  const dx = target.x - source.x;
-  const dy = target.y - source.y;
-  const length = Math.hypot(dx, dy);
-  if (length === 0) return [];
-  const unitX = dx / length;
-  const unitY = dy / length;
-  const normalX = -unitY;
-  const normalY = unitX;
-  const clamp = (value: number) => Math.min(0.92, Math.max(0.08, value));
-  const obstacles = nodes
-    .filter((node) => node.id !== edge.source && node.id !== edge.target)
-    .map((node) => {
-      const relativeX = node.x - source.x;
-      const relativeY = node.y - source.y;
-      const halfWidth = nodeGeometryWidth(node) / 2;
-      const halfHeight = NODE_SIZE_PX / 2;
-      const acrossExtra =
-        pillExtentTowards(halfWidth, halfHeight, normalX, normalY) - halfHeight;
-      const alongExtra =
-        pillExtentTowards(halfWidth, halfHeight, unitX, unitY) - halfHeight;
-      const clearancePx = baseClearancePx + acrossExtra;
-      const extentWeight = Math.min(
-        0.22,
-        (baseClearancePx + alongExtra) / length,
-      );
-      return {
-        endWeight: clamp(
-          (relativeX * unitX + relativeY * unitY) / length + extentWeight,
-        ),
-        negativeDistancePx:
-          relativeX * normalX + relativeY * normalY - clearancePx,
-        positiveDistancePx:
-          relativeX * normalX + relativeY * normalY + clearancePx,
-        startWeight: clamp(
-          (relativeX * unitX + relativeY * unitY) / length - extentWeight,
-        ),
-        perpendicularDistance: Math.abs(
-          relativeX * normalX + relativeY * normalY,
-        ),
-        clearancePx,
-      };
-    })
-    .filter(
-      (obstacle) =>
-        obstacle.startWeight < obstacle.endWeight &&
-        obstacle.perpendicularDistance < obstacle.clearancePx * 1.8,
-    )
-    .toSorted((a, b) => a.startWeight - b.startWeight);
-  const clusters: ProjectedObstacleCluster[] = [];
-  for (const obstacle of obstacles) {
-    const previous = clusters.at(-1);
-    if (previous && obstacle.startWeight <= previous.endWeight + 0.06) {
-      previous.endWeight = Math.max(previous.endWeight, obstacle.endWeight);
-      previous.positiveDistancePx = Math.max(
-        previous.positiveDistancePx,
-        obstacle.positiveDistancePx,
-      );
-      previous.negativeDistancePx = Math.min(
-        previous.negativeDistancePx,
-        obstacle.negativeDistancePx,
-      );
-      continue;
-    }
-    clusters.push({
-      endWeight: obstacle.endWeight,
-      negativeDistancePx: obstacle.negativeDistancePx,
-      positiveDistancePx: obstacle.positiveDistancePx,
-      startWeight: obstacle.startWeight,
-    });
-  }
-  if (clusters.length <= 2) return clusters;
-  return [
-    {
-      startWeight: clusters[0]?.startWeight ?? 0.2,
-      endWeight: clusters.at(-1)?.endWeight ?? 0.8,
-      positiveDistancePx: Math.max(
-        ...clusters.map((cluster) => cluster.positiveDistancePx),
-      ),
-      negativeDistancePx: Math.min(
-        ...clusters.map((cluster) => cluster.negativeDistancePx),
-      ),
-    },
-  ];
-}
 
 const { source, target, edge } = projectionChord(2000, 170);
 const random = seededRandom(12592);
@@ -143,13 +41,15 @@ function compare(
   clearance = 30,
   ids = edge,
 ) {
-  const expected = reference(ids, from, to, nodes, clearance);
+  const expected = withRustKernelSuppressed(() =>
+    projectedEdgeObstacles(ids, from, to, nodes, clearance),
+  );
   const actual = projectRustEdgeObstacles(ids, from, to, nodes, clearance);
   if (actual) {
     rustResults++;
     expect(
       JSON.stringify(actual) === JSON.stringify(expected),
-      `${name}: exact ordered clusters match the frozen JS reference`,
+      `${name}: exact ordered clusters match the JavaScript fallback`,
     );
   } else boundaryFallbacks++;
   checked++;
@@ -200,7 +100,8 @@ expect(
 );
 
 const horizontalTarget = { ...target, x: 1000, y: 0 };
-function sparse(points: { x: number; y: number; measuredWidth?: number }[]) {
+type Obstacle = { x: number; y: number; measuredWidth?: number };
+function sparse(points: Obstacle[]) {
   return [
     source,
     horizontalTarget,
@@ -219,34 +120,62 @@ function sparse(points: { x: number; y: number; measuredWidth?: number }[]) {
     })),
   ];
 }
-const shapeCases = [
-  [],
-  [{ x: 300, y: 0 }],
+function checkClusters(name: string, points: Obstacle[], count: number | null) {
+  const result = compare(name, sparse(points), source, horizontalTarget);
+  expect(
+    (result?.length ?? null) === count,
+    `${name}: expected ${count === null ? "JS fallback" : count + " clusters"}`,
+  );
+  return result;
+}
+
+checkClusters("empty span", [], 0);
+checkClusters("single obstacle", [{ x: 300, y: 0 }], 1);
+const merged = checkClusters(
+  "overlapping obstacles",
   [
     { x: 300, y: -12 },
     { x: 300, y: 12 },
   ],
+  1,
+)?.[0];
+expect(
+  merged?.negativeDistancePx === -42 && merged.positiveDistancePx === 42,
+  "merging keeps the outer clearance of both obstacles",
+);
+checkClusters(
+  "separate obstacles",
   [
     { x: 300, y: 0 },
     { x: 700, y: 0 },
   ],
+  2,
+);
+const collapsed = checkClusters(
+  "three separated groups",
   [
     { x: 150, y: 0 },
     { x: 500, y: 10 },
     { x: 850, y: -10 },
   ],
+  1,
+)?.[0];
+expect(
+  collapsed?.startWeight === 0.12 &&
+    collapsed.endWeight === 0.88 &&
+    collapsed.negativeDistancePx === -40 &&
+    collapsed.positiveDistancePx === 40,
+  "three separated groups collapse to the outer span and extrema",
+);
+checkClusters(
+  "ambiguous wide obstacles",
   [
     { x: 300, y: 0, measuredWidth: 470 },
     { x: 700, y: 0, measuredWidth: 620 },
   ],
-];
-for (const [index, points] of shapeCases.entries())
-  compare(
-    `stable cluster count ${index}`,
-    sparse(points),
-    source,
-    horizontalTarget,
-  );
+  null,
+);
+
 for (const epsilon of [-1e-13, 0, 1e-13]) {
   for (const y of [54 + epsilon, -54 + epsilon]) {
     const result = compare(
@@ -402,7 +331,7 @@ for (const measuredWidth of [188, 192, 168.5]) {
     })),
   ];
   const result = compare(
-    `Safari projection fixture measuredWidth ${measuredWidth}`,
+    `Measured capsule width ${measuredWidth}`,
     browserNodes,
     browserSource,
     browserTarget,
@@ -411,7 +340,7 @@ for (const measuredWidth of [188, 192, 168.5]) {
   );
   expect(
     result !== null && result.length === 1,
-    "Safari measured capsule fixture executes Rust and creates one cluster",
+    "measured capsule fixture executes Rust and creates one cluster",
   );
 }
 expect(

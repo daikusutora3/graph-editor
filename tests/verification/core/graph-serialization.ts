@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import {
   GraphContractError,
   normalizeGraphModel,
@@ -29,13 +30,15 @@ const original =
         normalizeGraphModel: typeof normalizeGraphModel;
       });
 
-function reference(value: GraphModel) {
+// Compare the plain document on the wire, independent of the serializer's
+// fast path, property traversal and object key order.
+function documentOutcome(value: GraphModel) {
   const raw = JSON.stringify(value);
   const normalized = normalizeGraphModel(value);
   if (
     raw.length > GRAPH_MAX_JSON_CHARS ||
     !normalized ||
-    !sameDocument(value, normalized)
+    !isDeepStrictEqual(JSON.parse(raw), JSON.parse(JSON.stringify(normalized)))
   ) {
     const coordinate =
       Array.isArray(value.nodes) &&
@@ -43,30 +46,11 @@ function reference(value: GraphModel) {
         (node) =>
           node && (!isGraphCoordinate(node.x) || !isGraphCoordinate(node.y)),
       );
-    throw new GraphContractError(
-      coordinate ? "coordinate-range" : "invalid-graph",
-    );
+    return { error: coordinate ? "coordinate-range" : "invalid-graph" };
   }
-  return raw;
+  return { text: raw };
 }
-function sameDocument(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) && Array.isArray(b))
-    return (
-      a.length === b.length &&
-      a.every((value, index) => sameDocument(value, b[index]))
-    );
-  if (!isRecord(a) || !isRecord(b)) return false;
-  const keys = Object.keys(a).filter((key) => a[key] !== undefined);
-  return (
-    keys.length ===
-      Object.keys(b).filter((key) => b[key] !== undefined).length &&
-    keys.every((key) => sameDocument(a[key], b[key]))
-  );
-}
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+
 function outcome(run: () => string) {
   try {
     return { text: run() };
@@ -82,14 +66,13 @@ function outcome(run: () => string) {
   }
 }
 let cases = 0;
-function verify(value: unknown, label: string) {
-  const graph = value as GraphModel;
+function verify(
+  graph: GraphModel,
+  label: string,
+  expected = documentOutcome(graph),
+) {
   const actual = outcome(() => serializeGraphModel(graph));
-  assert.deepEqual(
-    actual,
-    outcome(() => reference(graph)),
-    label,
-  );
+  assert.deepEqual(actual, expected, label);
   if (original) {
     assert.deepEqual(
       actual,
@@ -168,6 +151,14 @@ const values: unknown[] = [
 ];
 verify(fixture(), "complete valid document");
 verify(createEmptyGraphModel(), "empty document");
+{
+  const { settings, edges, nodes, version } = fixture();
+  nodes[0]!.x = -0;
+  const graph = { settings, edges, nodes, version };
+  verify(graph, "preserve input key order with a signed zero", {
+    text: JSON.stringify(graph),
+  });
+}
 const sections: [string, string[], (graph: GraphModel) => object][] = [
   [
     "model",
@@ -372,15 +363,14 @@ function verifyIndependentContracts() {
 
 function verifyArrayMethodContracts() {
   const accepted = (graph: GraphModel, label: string) => {
-    verify(graph, label);
-    assert.equal(serializeGraphModel(graph), JSON.stringify(graph), label);
+    verify(graph, label, { text: JSON.stringify(graph) });
   };
   const rejected = (
     graph: GraphModel,
     label: string,
     reason = "invalid-graph",
   ) => {
-    verify(graph, label);
+    verify(graph, label, { error: reason });
     assert.throws(
       () => serializeGraphModel(graph),
       (error) => error instanceof GraphContractError && error.reason === reason,
@@ -452,7 +442,7 @@ function verifyArrayMethodContracts() {
         const nonCallable = fixture();
         Object.defineProperty(nonCallable[section], method, { value });
         const label = `${section}: non-callable ${String(method)}=${value}`;
-        verify(nonCallable, label);
+        verify(nonCallable, label, { error: "TypeError" });
         assert.throws(() => serializeGraphModel(nonCallable), TypeError, label);
       }
     }
@@ -471,10 +461,10 @@ function verifyArrayMethodContracts() {
     ];
     Object.defineProperty(oversized.nodes, method, { value: null });
     const label = `oversized JSON with non-callable ${String(method)}`;
-    verify(oversized, label);
-    if (method === Symbol.iterator)
+    if (method === Symbol.iterator) {
+      verify(oversized, label, { error: "TypeError" });
       assert.throws(() => serializeGraphModel(oversized), TypeError, label);
-    else rejected(oversized, label);
+    } else rejected(oversized, label);
   }
 }
 
@@ -507,7 +497,6 @@ function verifyAccessorContracts() {
     expected?: Expected,
   ) => {
     const actual = observe(serializeGraphModel, make);
-    assert.deepEqual(actual, observe(reference, make), label);
     if (original)
       assert.deepEqual(
         actual,
@@ -517,6 +506,7 @@ function verifyAccessorContracts() {
     if (expected) {
       if ("accepted" in expected) {
         assert.equal(typeof actual.text, "string", label);
+        assert.equal(actual.text, JSON.stringify(make().graph), label);
         assert.equal(actual.reads, expected.reads, label);
       } else assert.deepEqual(actual, expected, label);
     }
@@ -602,12 +592,13 @@ function verifyAccessorContracts() {
   assert.equal("error" in undefinedJson && undefinedJson.error, "TypeError");
   assert.equal(undefinedJson.reads, 0);
 
-  for (const section of [
-    "model",
-    "node",
-    "edge",
-    "settings",
-    "routing",
+  // Stable getter counts from the normalization-based serializer.
+  for (const [section, expectedReads] of [
+    ["model", 6],
+    ["node", 5],
+    ["edge", 7],
+    ["settings", 6],
+    ["routing", 6],
   ] as const) {
     for (const throws of [false, true]) {
       verifyFactory(
@@ -636,6 +627,13 @@ function verifyAccessorContracts() {
           return { graph, reads: () => reads };
         },
         `${section} own getter: ${throws ? "throws" : "stable value"}`,
+        throws
+          ? {
+              error: "Error",
+              message: `${section} getter second read`,
+              reads: 2,
+            }
+          : { accepted: true, reads: expectedReads },
       );
     }
   }

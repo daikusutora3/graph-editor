@@ -17,14 +17,14 @@ export type RustKernelCalls = Partial<Record<RustKernelName, number>>;
 
 export class RustKernelCompatibilityError extends Error {}
 
-type KernelExports = WebAssembly.Exports & {
+export type RustKernelExports = WebAssembly.Exports & {
   memory: WebAssembly.Memory;
   alloc_f64: (length: number) => number;
   free_f64: (pointer: number, length: number) => void;
   kernel_abi_version: () => number;
 };
 
-let kernel: KernelExports | null = null;
+let kernel: RustKernelExports | null = null;
 let loading: Promise<void> | null = null;
 let suppressionDepth = 0;
 let diagnostics: RustKernelCalls | null = null;
@@ -77,7 +77,7 @@ export async function initializeRustKernelFromBytes(bytes: BufferSource) {
       });
     throw error;
   }
-  const exports = instance.exports as KernelExports;
+  const exports = instance.exports as RustKernelExports;
   if (
     !(exports.memory instanceof WebAssembly.Memory) ||
     typeof exports.alloc_f64 !== "function" ||
