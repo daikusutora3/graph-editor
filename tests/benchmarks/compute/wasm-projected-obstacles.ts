@@ -1,18 +1,14 @@
-import { readFileSync } from "node:fs";
-
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import { projectRustEdgeObstacles } from "@/features/graph-editor/compute/wasm-routing";
 import type { GraphNode } from "@/features/graph-editor/core/graph/model";
 import { nodeGeometryWidth } from "@/features/graph-editor/core/graph/node-size";
 import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing-curves";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { seededRandom } from "@/tests/fixtures/random";
 import { median } from "../statistics";
 
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 const edge = { id: "edge", source: "source", target: "target" };
 const random = seededRandom(13732);
 for (const wide of [false, true]) {

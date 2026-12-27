@@ -1,11 +1,10 @@
 /* oxlint-disable no-await-in-loop -- Each measurement depends on a single loaded backend. */
-import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import { initializeRustKernelFromBytes } from "@/features/graph-editor/compute/rust-kernel";
 import { scoreRustLoopObstacles } from "@/features/graph-editor/compute/wasm-routing";
 import type { GraphNode } from "@/features/graph-editor/core/graph/model";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { upperMedian } from "../statistics";
@@ -20,9 +19,7 @@ if (root) {
     await import(pathToFileURL(`${base}/compute/wasm-routing.ts`).href);
   backends.push({ name: "before", score: adapter.scoreRustLoopObstacles });
 }
-await initializeRustKernelFromBytes(
-  readFileSync(optionalPath("--kernel") ?? `public${RUST_KERNEL_URL}`),
-);
+await loadTestKernel(optionalPath("--kernel"));
 backends.push({ name: "after", score: scoreRustLoopObstacles });
 
 const points = Array.from({ length: 18 }, (_, index) => ({

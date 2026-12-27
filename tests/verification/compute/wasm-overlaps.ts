@@ -1,9 +1,5 @@
-import { readFile } from "node:fs/promises";
-
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   getRustKernelReady,
-  initializeRustKernelFromBytes,
   resetRustKernelForTests,
 } from "@/features/graph-editor/compute/rust-kernel";
 import {
@@ -15,6 +11,8 @@ import {
   OVERLAP_GAP_PX,
   resolveNodeOverlaps,
 } from "@/features/graph-editor/layouts/resolve-node-overlaps";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import {
   overlapGraph,
   overlapNode,
@@ -47,10 +45,7 @@ const fixtures = [
 resetRustKernelForTests();
 expect(!getRustKernelReady(), "reference calculations use the JS fallback");
 const references = fixtures.map(([, graph]) => resolveNodeOverlaps(graph));
-const bytes = new Uint8Array(
-  await readFile(new URL(`../../../public${RUST_KERNEL_URL}`, import.meta.url)),
-);
-await initializeRustKernelFromBytes(bytes);
+await loadTestKernel();
 expect(getRustKernelReady(), "the built Rust Wasm module is instantiated");
 
 let maximumError = 0;

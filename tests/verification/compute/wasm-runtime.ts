@@ -13,12 +13,12 @@ import {
   withRustKernelSuppressed,
   type RustKernelCalls,
 } from "@/features/graph-editor/compute/rust-kernel";
+
+import { kernelFile } from "../../fixtures/wasm-kernel";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Wasm runtime");
-const bytes = readFileSync(
-  new URL(`../../../public${RUST_KERNEL_URL}`, import.meta.url),
-);
+const bytes = readFileSync(kernelFile);
 const instantiate = WebAssembly.instantiate;
 const originalFetch = globalThis.fetch;
 let notifications = 0;

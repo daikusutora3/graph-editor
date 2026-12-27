@@ -1,26 +1,24 @@
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
-import { readFileSync } from "node:fs";
-
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { tryRustForceLayout } from "@/features/graph-editor/compute/wasm-layouts";
 import {
   getRustKernelReady,
-  initializeRustKernelFromBytes,
   resetRustKernelForTests,
 } from "@/features/graph-editor/compute/rust-kernel";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
   createForceLayoutTask,
   createForceComponentTask,
 } from "@/features/graph-editor/layouts/layout-force";
 import { connectedComponents } from "@/features/graph-editor/core/graph/graph-analysis";
-import { disconnectedForceFixture } from "@/tests/fixtures/disconnected-force";
 import {
   createNodeClearanceTask,
   LAYOUT_NODE_CLEARANCE,
   packPositionGroups,
 } from "@/features/graph-editor/layouts/layout-geometry";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
+import { layoutPath } from "../../fixtures/layout-topology";
+import { disconnectedForceFixture } from "@/tests/fixtures/disconnected-force";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Wasm layouts");
@@ -30,29 +28,33 @@ expect(
   "JavaScript fallback works before Wasm is loaded",
 );
 
+function seededEdges(nodeCount: number, seed: number, prefix: string) {
+  return Array.from({ length: nodeCount * 2 }, (_, index) => ({
+    id: `${prefix}${index}`,
+    source: `n${index % nodeCount}`,
+    target: `n${(index * 17 + seed) % nodeCount}`,
+  }));
+}
+
 const graphs: Array<[string, GraphModel]> = [
-  ["empty", fixture(0)],
-  ["single vertex", fixture(1)],
-  ["chain", fixture(30)],
-  ["long labels", fixture(40, true)],
-  ["chain 100", fixture(100)],
-  ["chain 200", fixture(200)],
-  ["chain 300", fixture(300)],
+  ["empty", layoutPath(0)],
+  ["single vertex", layoutPath(1)],
+  ["chain", layoutPath(30)],
+  ["long labels", layoutPath(40, "長いラベル".repeat(12))],
+  ["chain 100", layoutPath(100)],
+  ["chain 200", layoutPath(200)],
+  ["chain 300", layoutPath(300)],
 ];
 for (let seed = 0; seed < 20; seed++) {
-  const graph = fixture(8 + seed);
+  const graph = layoutPath(8 + seed);
   graph.nodes.reverse();
-  graph.edges = Array.from({ length: graph.nodes.length * 2 }, (_, index) => ({
-    id: `e${index}`,
-    source: `n${index % graph.nodes.length}`,
-    target: `n${(index * 17 + seed) % graph.nodes.length}`,
-  }));
+  graph.edges = seededEdges(graph.nodes.length, seed, "e");
   graphs.push([`reordered graph ${seed}`, graph]);
 }
-const isolated = fixture(12);
+const isolated = layoutPath(12);
 isolated.edges = [];
 graphs.push(["isolated vertices", isolated]);
-const disconnected = fixture(20);
+const disconnected = layoutPath(20);
 disconnected.edges = disconnected.edges.filter((edge) => edge.id !== "e9");
 graphs.push(["disconnected components", disconnected]);
 graphs.push([
@@ -60,14 +62,8 @@ graphs.push([
   disconnectedForceFixture(300, 5000),
 ]);
 for (let seed = 0; seed < 8; seed++) {
-  const graph = fixture(100 + seed * 10);
-  graph.edges.push(
-    ...Array.from({ length: graph.nodes.length * 2 }, (_, index) => ({
-      id: `extra${index}`,
-      source: `n${index % graph.nodes.length}`,
-      target: `n${(index * 17 + seed) % graph.nodes.length}`,
-    })),
-  );
+  const graph = layoutPath(100 + seed * 10);
+  graph.edges.push(...seededEdges(graph.nodes.length, seed, "extra"));
   graphs.push([`connected random graph ${seed}`, graph]);
 }
 
@@ -91,7 +87,7 @@ const originalClearance = clearanceFixtures.map(({ nodes, positions }) =>
   runTask(createNodeClearanceTask(positions, nodes)),
 );
 
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 expect(getRustKernelReady(), "compiled Rust Wasm has loaded");
 const manyComponents = disconnectedForceFixture(300, 5000);
 const savedComponents = JSON.stringify(manyComponents);
@@ -223,21 +219,3 @@ console.log(
   }),
 );
 finish();
-
-function fixture(count: number, longLabels = false): GraphModel {
-  return {
-    ...createEmptyGraphModel(),
-    nodes: Array.from({ length: count }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: longLabels ? "長いラベル".repeat(12) : String(index),
-      x: index * 20,
-      y: 0,
-    })),
-    edges: Array.from({ length: Math.max(0, count - 1) }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index}`,
-      target: `n${index + 1}`,
-    })),
-  };
-}

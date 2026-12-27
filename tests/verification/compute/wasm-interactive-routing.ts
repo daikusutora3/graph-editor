@@ -1,16 +1,9 @@
-import { readFileSync } from "node:fs";
-
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import {
   canRustSelectInteractiveRoute,
   createRustInteractiveRerouteBatch,
 } from "@/features/graph-editor/compute/wasm-interactive-routing";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import { cycleEdges } from "../../fixtures/cycle-graphs";
 import type {
   GraphModel,
   GraphNode,
@@ -20,11 +13,14 @@ import {
   type EdgeRoutingMeta,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
+import { cycleEdges } from "../../fixtures/cycle-graphs";
 import { seededRandom } from "@/tests/fixtures/random";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Rust interactive selection");
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 
 function fixture(count = 1000, edges = 400): GraphModel {
   return {

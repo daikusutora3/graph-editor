@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
-  initializeRustKernelFromBytes,
   withRustKernelDiagnostics,
   type RustKernelCalls,
 } from "@/features/graph-editor/compute/rust-kernel";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import {
   manualParallelRoutingFixture,
@@ -40,9 +40,7 @@ const baseline = baselinePath
   ? (JSON.parse(readFileSync(baselinePath, "utf8")) as { metrics: Metric[] })
   : undefined;
 const metrics: Metric[] = [];
-await initializeRustKernelFromBytes(
-  readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`),
-);
+await loadTestKernel();
 for (const edgeCount of [100, 200]) {
   const graph = manual
     ? manualParallelRoutingFixture(edgeCount)

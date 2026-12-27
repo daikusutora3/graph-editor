@@ -1,10 +1,5 @@
 import { GRAPH_MAX_EDGES } from "@/features/graph-editor/core/graph/graph-limits";
-import { readFileSync } from "node:fs";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import { readRustNumericMatrix } from "@/features/graph-editor/compute/wasm-import";
 import type { NumericImportMatrix } from "@/features/graph-editor/io/import-types";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
@@ -14,6 +9,8 @@ import {
   readLines,
   splitTokens,
 } from "@/features/graph-editor/io/import-utils";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Rust matrix import");
@@ -21,7 +18,7 @@ expect(
   readRustNumericMatrix(readLines(matrix(128, () => "0"))) === null,
   "unloaded Wasm retains the synchronous JS fallback",
 );
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 
 function reference(input: string): NumericImportMatrix | null {
   const rows = readLines(input).map((line) => splitTokens(line.text));

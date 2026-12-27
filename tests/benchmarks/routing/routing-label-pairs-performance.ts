@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
-  initializeRustKernelFromBytes,
   withRustKernelDiagnostics,
   type RustKernelCalls,
 } from "@/features/graph-editor/compute/rust-kernel";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+
+import { kernelFile, loadTestKernel } from "../../fixtures/wasm-kernel";
 import { fileIdentity, outputSignature } from "../../fixtures/signatures";
 import { routingFixture } from "../../fixtures/routing-benchmarks";
 import { argument } from "../cli";
@@ -28,7 +27,7 @@ const reference: typeof createEdgeRoutingTask | undefined = referencePath
   ? (await import(pathToFileURL(resolve(referencePath)).href))
       .createEdgeRoutingTask
   : undefined;
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 const provenance = {
   environment: `Bun ${process.versions.bun}; CPU routing tasks with one shared Rust kernel; excludes browser scheduling and paint`,
   ...(referencePath ? { reference: fileIdentity(resolve(referencePath)) } : {}),
@@ -58,11 +57,7 @@ const provenance = {
       ),
     ),
   ),
-  wasm: fileIdentity(
-    fileURLToPath(
-      new URL(`../../../public${RUST_KERNEL_URL}`, import.meta.url),
-    ),
-  ),
+  wasm: fileIdentity(fileURLToPath(kernelFile)),
 };
 console.log(JSON.stringify(provenance));
 const results = [];

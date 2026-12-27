@@ -1,17 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { mock } from "bun:test";
+
+import * as shared from "@/features/graph-editor/core/layout/edge-routing-shared.ts";
+
 import {
   manualParallelRoutingFixture,
   parallelRoutingFixture,
 } from "@/tests/fixtures/parallel-routing.ts";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset.ts";
-import { initializeRustKernelFromBytes } from "@/features/graph-editor/compute/rust-kernel.ts";
-import * as shared from "@/features/graph-editor/core/layout/edge-routing-shared.ts";
+import { loadTestKernel } from "../../fixtures/wasm-kernel.ts";
 
-await initializeRustKernelFromBytes(
-  readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`),
-);
+await loadTestKernel();
 let uncachedLabelReads = 0;
 const originalExports = { ...shared };
 const originalLabelSize = shared.edgeLabelSize;

@@ -1,13 +1,8 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
@@ -15,11 +10,13 @@ import {
   resolveRoutingMode,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { routingGridEdges } from "../../fixtures/routing-benchmarks";
 import { optionalPath } from "../cli";
 import { median } from "../statistics";
 
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 const baselineRoot = optionalPath("--baseline-root");
 const originalTask = baselineRoot
   ? (

@@ -1,16 +1,12 @@
-import { readFileSync } from "node:fs";
-
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import type {
   GraphEdge,
   GraphNode,
 } from "@/features/graph-editor/core/graph/model";
 import { createLoopGroupRoutingTask } from "@/features/graph-editor/core/layout/edge-routing-loops";
 import { loopHitsNode } from "@/features/graph-editor/core/layout/loop-geometry";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { routingOptions } from "../../fixtures/route-examples";
 import { outputSignature } from "../../fixtures/signatures";
 import referenceContracts from "@/tests/fixtures/loop-placement-contracts.json";
@@ -54,7 +50,7 @@ expect(
     loopHitsNode([{ x: 0, y: 39.99 }], tallObstacle, 30),
   "measured node height adjusts the clearance without relaxing the strict threshold",
 );
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 let fixtures = 0;
 for (const count of [1, 2, 8, 32, 64, 128]) {
   for (const wide of [false, true]) {

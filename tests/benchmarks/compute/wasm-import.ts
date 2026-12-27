@@ -1,13 +1,10 @@
-import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import type { ImportOptions } from "@/features/graph-editor/io/import-utils";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { median } from "../statistics";
@@ -20,7 +17,7 @@ const baseline: typeof evaluateGraphInput | undefined = root
       )
     ).evaluateGraphInput
   : undefined;
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 
 const fixtures: { name: string; input: string; options?: ImportOptions }[] = [];
 for (const size of [32, 127, 128, 300, 700]) {

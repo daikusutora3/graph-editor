@@ -1,19 +1,14 @@
-import { readFileSync } from "node:fs";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import {
   countCurveNodeCollisions,
   shouldUseRustCurveNodeCollisions,
 } from "@/features/graph-editor/core/layout/edge-routing-collisions";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { collisionFixture } from "../../fixtures/routing-collisions";
 import { median } from "../statistics";
 
-await initializeRustKernelFromBytes(
-  readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`),
-);
+await loadTestKernel();
 let consumed = 0;
 for (const dense of [true, false]) {
   for (const count of [50, 1000]) {

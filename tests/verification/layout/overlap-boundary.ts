@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   GRAPH_MAX_ABS_COORDINATE,
@@ -16,11 +16,7 @@ import {
   NODE_SIZE_PX,
   nodeGeometryWidth,
 } from "@/features/graph-editor/core/graph/node-size";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import {
   isComputeResult,
   isComputeResultOutsideCoordinateRange,
@@ -34,6 +30,8 @@ import {
   OVERLAP_GAP_PX,
   resolveNodeOverlaps,
 } from "@/features/graph-editor/layouts/resolve-node-overlaps";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import {
   bounded,
   installRealComputeWorkers,
@@ -133,9 +131,7 @@ for (const snap of [false, true]) {
 const references = cases.map(([, model]) =>
   withRustKernelSuppressed(() => resolveNodeOverlaps(model)),
 );
-await initializeRustKernelFromBytes(
-  readFileSync(new URL(`../../../public${RUST_KERNEL_URL}`, import.meta.url)),
-);
+await loadTestKernel();
 for (const [index, [name, model, status]] of cases.entries()) {
   const saved = JSON.stringify(model);
   assert(parseGraphModelJson(saved), `${name}: input is supported`);

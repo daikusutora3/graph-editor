@@ -18,3 +18,22 @@ export async function initializeCheckout(root: string) {
   await runtime.initializeRustKernelFromBytes(readCheckoutKernel(root));
   return base;
 }
+
+type RoutingModule =
+  typeof import("@/features/graph-editor/core/layout/edge-routing");
+
+export type RoutingBackend = {
+  name: string;
+  route: RoutingModule["createEdgeRoutingTask"];
+};
+
+export async function checkoutRouting(
+  root: string,
+  name: string,
+): Promise<RoutingBackend> {
+  const base = await initializeCheckout(root);
+  const routing: RoutingModule = await import(
+    pathToFileURL(`${base}/core/layout/edge-routing.ts`).href
+  );
+  return { name, route: routing.createEdgeRoutingTask };
+}

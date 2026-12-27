@@ -1,7 +1,7 @@
 /* oxlint-disable no-await-in-loop -- Independent Wasm instances isolate the alternating timings. */
 import { readFileSync } from "node:fs";
 
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
+import { kernelFile } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { upperMedian } from "../statistics";
@@ -27,12 +27,8 @@ if (root) {
 }
 backends.push({
   name: "after",
-  kernel: (
-    await WebAssembly.instantiate(
-      readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`),
-      {},
-    )
-  ).instance.exports as Kernel,
+  kernel: (await WebAssembly.instantiate(readFileSync(kernelFile), {})).instance
+    .exports as Kernel,
 });
 
 const curves = [

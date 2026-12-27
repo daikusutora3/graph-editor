@@ -1,21 +1,17 @@
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
-import { readFileSync } from "node:fs";
-
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  resetRustKernelForTests,
-} from "@/features/graph-editor/compute/rust-kernel";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { resetRustKernelForTests } from "@/features/graph-editor/compute/rust-kernel";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createManualLayoutCommand } from "@/features/graph-editor/layouts/manual-layouts";
 import { createNodeClearanceTask } from "@/features/graph-editor/layouts/layout-geometry";
 import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-node-overlaps";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
+import { layoutPath } from "../../fixtures/layout-topology";
 import { upperMedian } from "../statistics";
 
 const iterations = 7;
-const graphs = [100, 200, 300].map((count) => fixture(count));
-const wide = fixture(1000);
+const graphs = [100, 200, 300].map((count) => layoutPath(count));
+const wide = layoutPath(1000);
 wide.nodes = wide.nodes.map((node, index) => ({
   ...node,
   label: "長いラベル".repeat(20),
@@ -25,13 +21,13 @@ wide.nodes = wide.nodes.map((node, index) => ({
 const widePositions = Object.fromEntries(
   wide.nodes.map((node) => [node.id, { x: node.x, y: node.y }]),
 );
-const colliding = fixture(1000);
+const colliding = layoutPath(1000);
 colliding.nodes = colliding.nodes.map((node, index) => ({
   ...node,
   x: index === 1 ? 0 : (index % 32) * 128,
   y: Math.floor(index / 32) * 104,
 }));
-const dense = fixture(150);
+const dense = layoutPath(150);
 dense.nodes = dense.nodes.map((node) => ({ ...node, x: 0, y: 0, label: "" }));
 const operations = [
   {
@@ -47,7 +43,7 @@ const operations = [
 resetRustKernelForTests();
 const javascript = graphs.map(measure);
 const otherJavascript = operations.map(({ run }) => measureTask(run));
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 const wasm = graphs.map(measure);
 const otherWasm = operations.map(({ run }) => measureTask(run));
 graphs.forEach((graph, index) => {
@@ -122,22 +118,4 @@ function numericDifference(first: unknown, second: unknown): number {
     );
   }
   return Infinity;
-}
-
-function fixture(count: number): GraphModel {
-  return {
-    ...createEmptyGraphModel(),
-    nodes: Array.from({ length: count }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: String(index),
-      x: index * 20,
-      y: 0,
-    })),
-    edges: Array.from({ length: count - 1 }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${index}`,
-      target: `n${index + 1}`,
-    })),
-  };
 }

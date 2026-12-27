@@ -1,14 +1,10 @@
-import { readFileSync } from "node:fs";
-
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import {
   readEdgeLabelHitboxes,
   readNodeHitboxes,
 } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
-  initializeRustKernelFromBytes,
   withRustKernelDiagnostics,
   withRustKernelSuppressed,
   type RustKernelCalls,
@@ -16,6 +12,8 @@ import {
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
 import { routingFixture } from "../../fixtures/routing-benchmarks";
@@ -66,9 +64,7 @@ for (const edgeCount of [100, 500, 1000]) {
   }
 }
 
-await initializeRustKernelFromBytes(
-  readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`),
-);
+await loadTestKernel();
 for (const [name, nodeCount, edgeCount, parallel] of [
   ["dense", 150, 220, false],
   ["parallel", 100, 300, true],

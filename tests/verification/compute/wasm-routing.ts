@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   getRustKernelReady,
   initializeRustKernelFromBytes,
@@ -31,17 +30,19 @@ import {
   scoreCurveLabelOverlap,
   scoreCurveNodeAndShape,
 } from "@/features/graph-editor/core/layout/edge-routing-scoring";
-import { seededRandom } from "@/tests/fixtures/random";
-import { routingOptions } from "../../fixtures/route-examples";
 import {
   createSampleGraph,
   type SampleGraphKind,
 } from "@/features/graph-editor/samples/sample-graphs";
+
+import { kernelFile } from "../../fixtures/wasm-kernel";
+import { seededRandom } from "@/tests/fixtures/random";
+import { routingOptions } from "../../fixtures/route-examples";
 import { createVerification } from "../assertions";
 import { selectSuites } from "../suites";
 
 const { expect, finish } = createVerification("Rust routing");
-const bytes = readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`);
+const bytes = readFileSync(kernelFile);
 const random = seededRandom(3971);
 
 function fixture(): GraphModel {

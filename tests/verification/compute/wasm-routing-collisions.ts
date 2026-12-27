@@ -1,9 +1,4 @@
-import { readFileSync } from "node:fs";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import { countRustCurveNodeCollisions } from "@/features/graph-editor/compute/wasm-routing";
 import type {
   GraphEdge,
@@ -17,14 +12,14 @@ import {
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { GRAPH_MAX_ABS_COORDINATE } from "@/features/graph-editor/core/graph/graph-coordinates";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { seededRandom } from "@/tests/fixtures/random";
 import { collisionFixture } from "@/tests/fixtures/routing-collisions";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Rust final-route collisions");
-await initializeRustKernelFromBytes(
-  readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`),
-);
+await loadTestKernel();
 let cases = 0;
 let rawCases = 0;
 function check(

@@ -1,12 +1,6 @@
-import { readFileSync } from "node:fs";
-
 import { withMeasuredNodeGeometry } from "@/features/graph-editor/adapters/browser/node-geometry";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { restoreRoutingInteractionNodes } from "@/features/graph-editor/compute/routing-interaction";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import { createRustInteractiveRerouteBatch } from "@/features/graph-editor/compute/wasm-interactive-routing";
 import {
   countRustCurveNodeCollisions,
@@ -25,12 +19,14 @@ import {
 import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing-curves";
 import { countCurveNodeCollisions } from "@/features/graph-editor/core/layout/edge-routing-collisions";
 import { scoreCurveNodeAndShape } from "@/features/graph-editor/core/layout/edge-routing-scoring";
-import { routingOptions } from "../../fixtures/route-examples";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
+import { routingOptions } from "../../fixtures/route-examples";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Measured routing height");
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 
 type MeasuredNode = GraphNode & {
   measuredWidth: number;

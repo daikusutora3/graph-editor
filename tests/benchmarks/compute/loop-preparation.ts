@@ -1,35 +1,27 @@
 /* oxlint-disable no-await-in-loop -- Versions load their own kernel instances before isolated timing. */
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 
 import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import { initializeRustKernelFromBytes } from "@/features/graph-editor/compute/rust-kernel";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { optionalPath } from "../cli";
 import { saveReport } from "../report";
 import { upperMedian } from "../statistics";
-import { initializeCheckout } from "./checkout";
+import { checkoutRouting, type RoutingBackend } from "./checkout";
 
-type Backend = { name: string; route: typeof createEdgeRoutingTask };
-const backends: Backend[] = [];
+const backends: RoutingBackend[] = [];
 for (const [flag, name] of [
   ["--baseline-root", "before"],
   ["--js-root", "JS preparation"],
 ] as const) {
   const root = optionalPath(flag);
   if (!root) continue;
-  const base = await initializeCheckout(root);
-  const routing: typeof import("@/features/graph-editor/core/layout/edge-routing") =
-    await import(pathToFileURL(`${base}/core/layout/edge-routing.ts`).href);
-  backends.push({ name, route: routing.createEdgeRoutingTask });
+  backends.push(await checkoutRouting(root, name));
 }
-await initializeRustKernelFromBytes(
-  readFileSync(optionalPath("--kernel") ?? `public${RUST_KERNEL_URL}`),
-);
+await loadTestKernel(optionalPath("--kernel"));
 backends.push({ name: "optimized preparation", route: createEdgeRoutingTask });
 
 const reports: unknown[] = [];

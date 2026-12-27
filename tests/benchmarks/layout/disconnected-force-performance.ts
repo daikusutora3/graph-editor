@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
-  initializeRustKernelFromBytes,
   withRustKernelDiagnostics,
   type RustKernelCalls,
 } from "@/features/graph-editor/compute/rust-kernel";
 import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-force";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { disconnectedForceFixture } from "../../fixtures/disconnected-force";
 import { argument } from "../cli";
@@ -36,7 +36,7 @@ const baselinePath = argument("--baseline");
 const baseline = baselinePath
   ? (JSON.parse(readFileSync(baselinePath, "utf8")) as { metrics: Metric[] })
   : undefined;
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 const metrics: Metric[] = [];
 for (const nodeCount of [100, 300]) {
   const graph = disconnectedForceFixture(nodeCount, 5000);

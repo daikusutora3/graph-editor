@@ -1,3 +1,4 @@
+import { lineCycleGraph } from "./cycle-graphs";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 
@@ -20,4 +21,9 @@ export function directedTopology(
       target: `n${target}`,
     })),
   };
+}
+
+// A path stops one edge short of closing the cycle.
+export function layoutPath(count: number, label?: string) {
+  return lineCycleGraph(count, Math.max(0, count - 1), { spacing: 20, label });
 }

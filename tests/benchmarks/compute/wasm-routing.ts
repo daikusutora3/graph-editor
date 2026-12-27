@@ -2,7 +2,6 @@
 import { readFileSync } from "node:fs";
 
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   getRustKernelReady,
   initializeRustKernelFromBytes,
@@ -22,11 +21,13 @@ import {
   scoreCurveLabelOverlap,
   scoreCurveNodeAndShape,
 } from "@/features/graph-editor/core/layout/edge-routing-scoring";
+
+import { kernelFile } from "../../fixtures/wasm-kernel";
 import { routingOptions } from "../../fixtures/route-examples";
 import { mixedRoutingGraph } from "../../fixtures/routing-benchmarks";
 import { median } from "../statistics";
 
-const bytes = readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`);
+const bytes = readFileSync(kernelFile);
 const graph = mixedRoutingGraph(1000, 160);
 const source = graph.nodes[0]!;
 const target = graph.nodes[1]!;

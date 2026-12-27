@@ -1,11 +1,8 @@
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-
 import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import { initializeRustKernelFromBytes } from "@/features/graph-editor/compute/rust-kernel";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import {
   mixedRoutingGraph,
@@ -14,20 +11,14 @@ import {
 } from "../../fixtures/routing-benchmarks";
 import { optionalPath } from "../cli";
 import { upperMedian } from "../statistics";
-import { initializeCheckout } from "./checkout";
+import { checkoutRouting, type RoutingBackend } from "./checkout";
 
-type Backend = { name: string; route: typeof createEdgeRoutingTask };
-const backends: Backend[] = [];
+const backends: RoutingBackend[] = [];
 const root = optionalPath("--baseline-root");
 if (root) {
-  const base = await initializeCheckout(root);
-  const routing: typeof import("@/features/graph-editor/core/layout/edge-routing") =
-    await import(pathToFileURL(`${base}/core/layout/edge-routing.ts`).href);
-  backends.push({ name: "before", route: routing.createEdgeRoutingTask });
+  backends.push(await checkoutRouting(root, "before"));
 }
-await initializeRustKernelFromBytes(
-  readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`),
-);
+await loadTestKernel();
 backends.push({ name: "after", route: createEdgeRoutingTask });
 
 const fixtures: [string, GraphModel][] = [
@@ -38,7 +29,7 @@ const fixtures: [string, GraphModel][] = [
   ["dense one edge 1000/1", mixedRoutingGraph(1000, 1)],
 ];
 
-function measureRouting(backend: Backend, model: GraphModel) {
+function measureRouting(backend: RoutingBackend, model: GraphModel) {
   const started = performance.now();
   const task = backend.route(model, { mode: "quality" });
   let step: ReturnType<typeof task.next>;

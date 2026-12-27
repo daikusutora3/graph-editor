@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createStore } from "jotai/vanilla";
+
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   parseGraphModelJson,
@@ -25,20 +25,18 @@ import {
   undoAtom,
   redoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  resetRustKernelForTests,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { resetRustKernelForTests } from "@/features/graph-editor/compute/rust-kernel";
 import { computeLayoutInWorker } from "@/features/graph-editor/compute/worker-client";
-import {
-  installRealComputeWorkers,
-  bounded,
-} from "@/tests/fixtures/real-compute-workers";
 import {
   binaryTreePositions,
   withNodePositions,
 } from "@/features/graph-editor/samples/basic-samples";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
+import {
+  installRealComputeWorkers,
+  bounded,
+} from "@/tests/fixtures/real-compute-workers";
 
 const ids = [
   "__proto__",
@@ -175,7 +173,7 @@ function verifyLayouts(engine: string) {
 }
 resetRustKernelForTests();
 verifyLayouts("JS");
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 verifyLayouts("Rust");
 resetRustKernelForTests();
 

@@ -1,10 +1,4 @@
-import { readFileSync } from "node:fs";
-
-import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
-import {
-  initializeRustKernelFromBytes,
-  withRustKernelSuppressed,
-} from "@/features/graph-editor/compute/rust-kernel";
+import { withRustKernelSuppressed } from "@/features/graph-editor/compute/rust-kernel";
 import {
   projectRustEdgeObstacles,
   type ProjectedObstacleCluster,
@@ -18,11 +12,13 @@ import {
   NODE_SIZE_PX,
   pillExtentTowards,
 } from "@/features/graph-editor/core/graph/node-size";
+
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { seededRandom } from "@/tests/fixtures/random";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Rust projected obstacles");
-await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
+await loadTestKernel();
 
 function reference(
   edge: GraphEdge,
