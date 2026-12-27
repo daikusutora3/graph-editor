@@ -135,7 +135,11 @@ for (const [value, status] of cases) {
         : messages.chrome.starterApply;
     const markup = renderToStaticMarkup(
       <I18nProvider initialLocale={locale}>
-        <StarterPasteFooter starter={value} onUseSample={() => {}} />
+        <StarterPasteFooter
+          platform="other"
+          starter={value}
+          onUseSample={() => {}}
+        />
       </I18nProvider>,
     );
     const button = [...markup.matchAll(/<button\b[^>]*>.*?<\/button>/g)].at(

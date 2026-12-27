@@ -16,12 +16,6 @@ import {
   graphIsEmptyAtom,
 } from "../../shell/state/graph-atoms";
 import {
-  canRedoAtom,
-  canUndoAtom,
-  redoAtom,
-  undoAtom,
-} from "../../shell/state/history-atoms";
-import {
   createChromeGraphAtom,
   inactiveGraphRevisionAtom,
 } from "../../shell/state/chrome-atoms";
@@ -40,10 +34,8 @@ import { useGraphExport } from "../io/use-graph-export";
 import { LayoutsPanel } from "../panels/LayoutsPanel";
 import { PngPanelBody, PngPanelFooter } from "../panels/PngPanel";
 import { SettingsPanel } from "../panels/SettingsPanel";
-import {
-  formatModifierShortcut,
-  useShortcutPlatform,
-} from "../hooks/shortcut-platform";
+import { shortcutKeys } from "../../i18n/shortcuts";
+import { useShortcutPlatform } from "../hooks/shortcut-platform";
 import { ShortcutsPanel } from "../panels/ShortcutsPanel";
 import {
   StarterPasteBody,
@@ -79,20 +71,10 @@ export function EditorChrome() {
   );
   const graphIsEmpty = useAtomValue(graphIsEmptyAtom);
   const mode = useAtomValue(editorModeAtom);
-  const canUndo = useAtomValue(canUndoAtom);
-  const canRedo = useAtomValue(canRedoAtom);
   const setMode = useSetAtom(editorModeAtom);
-  const undo = useSetAtom(undoAtom);
-  const redo = useSetAtom(redoAtom);
   const { theme, setTheme } = useThemeMode();
   const shortcutPlatform = useShortcutPlatform();
-  const showShortcutHints = shortcutPlatform !== "touch";
-  const undoShortcut = showShortcutHints
-    ? formatModifierShortcut(shortcutPlatform, "Z")
-    : undefined;
-  const redoShortcut = showShortcutHints
-    ? formatModifierShortcut(shortcutPlatform, "Z", { shift: true })
-    : undefined;
+  const hints = shortcutKeys[shortcutPlatform];
 
   const [toast, setToast] = useTimedState<string | null>(null, 4000);
   const [starterView, setStarterView] = useState<StarterView>("paste");
@@ -104,7 +86,7 @@ export function EditorChrome() {
     panel,
     graphIsEmpty,
     close,
-    undoShortcut,
+    undoShortcut: hints?.undo,
     setToast,
   });
   const screenshot = useGraphIOScreenshot({
@@ -164,16 +146,11 @@ export function EditorChrome() {
     ? `N=${graph.nodes.length} M=${graph.edges.length}`
     : "";
   const toolbarProps = {
-    canRedo,
-    canUndo,
     mode,
     panel,
-    redoShortcut,
-    undoShortcut,
+    platform: shortcutPlatform,
     onModeChange: handleModeChange,
-    onRedo: redo,
     onTogglePanel: toggle,
-    onUndo: undo,
   };
 
   const renderPanel = () => {
@@ -194,9 +171,7 @@ export function EditorChrome() {
           <EditorPanelShell {...shellProps} title={messages.appMenu.label}>
             <AppMenuPanel
               onOpenShortcuts={
-                mobile && !showShortcutHints
-                  ? undefined
-                  : () => open("shortcuts")
+                mobile && !hints ? undefined : () => open("shortcuts")
               }
             />
           </EditorPanelShell>
@@ -316,6 +291,7 @@ export function EditorChrome() {
             width={760}
             footer={
               <StarterPasteFooter
+                platform={shortcutPlatform}
                 starter={starter}
                 onUseSample={() => setStarterView("sample")}
               />
@@ -384,7 +360,7 @@ export function EditorChrome() {
       )}
 
       <CanvasHint
-        cancelKey={showShortcutHints ? "Esc" : undefined}
+        cancelKey={hints ? "Esc" : undefined}
         mobile={mobile}
         visible={!visiblePanel && !toast && canvasVisible}
       />

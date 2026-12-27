@@ -1,11 +1,18 @@
 "use client";
 
+import { useAtomValue, useSetAtom } from "jotai";
 import { Redo2, Undo2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useI18n } from "../../i18n/I18nProvider";
 import type { EditorPanel } from "../../core/view/types";
-import { Button, type ButtonProps } from "@/components/ui/controls";
-import { withShortcut } from "../hooks/shortcut-platform";
+import { useI18n } from "../../i18n/I18nProvider";
+import { shortcutKeys, type ShortcutPlatform } from "../../i18n/shortcuts";
+import {
+  canRedoAtom,
+  canUndoAtom,
+  redoAtom,
+  undoAtom,
+} from "../../shell/state/history-atoms";
+import { Button, IconButton, type ButtonProps } from "@/components/ui/controls";
 
 export const TOP_BAR_HEIGHT = "min-h-bar py-1";
 
@@ -62,47 +69,53 @@ export function StackedButton({
   );
 }
 
-export function StackedHistoryButtons({
-  above = false,
-  canRedo,
-  canUndo,
+export function HistoryButtons({
+  above,
   captionClass,
-  redoShortcut,
-  undoShortcut,
-  onRedo,
-  onUndo,
+  iconOnly,
+  platform,
 }: {
   above?: boolean;
-  canRedo: boolean;
-  canUndo: boolean;
   captionClass?: string;
-  redoShortcut?: string;
-  undoShortcut?: string;
-  onRedo: () => void;
-  onUndo: () => void;
+  iconOnly?: boolean;
+  platform?: ShortcutPlatform;
 }) {
   const { messages } = useI18n();
+  const canUndo = useAtomValue(canUndoAtom);
+  const canRedo = useAtomValue(canRedoAtom);
+  const onUndo = useSetAtom(undoAtom);
+  const onRedo = useSetAtom(redoAtom);
+  const keys = platform && shortcutKeys[platform];
+  const actions = [
+    ["undo", Undo2, canUndo, onUndo],
+    ["redo", Redo2, canRedo, onRedo],
+  ] as const;
 
-  return (
-    <>
+  return actions.map(([action, Icon, enabled, onClick]) => {
+    const label = messages.toolbar[action];
+    const tooltip = keys ? `${label} (${keys[action]})` : label;
+    return iconOnly ? (
+      <IconButton
+        key={action}
+        className="size-11"
+        disabled={!enabled}
+        label={label}
+        tooltip={tooltip}
+        onClick={onClick}
+      >
+        <Icon className="size-4" aria-hidden="true" />
+      </IconButton>
+    ) : (
       <StackedButton
+        key={action}
         above={above}
         captionClass={captionClass}
-        disabled={!canUndo}
-        icon={Undo2}
-        label={messages.toolbar.undo}
-        tooltip={withShortcut(messages.toolbar.undo, undoShortcut)}
-        onClick={onUndo}
+        disabled={!enabled}
+        icon={Icon}
+        label={label}
+        tooltip={tooltip}
+        onClick={onClick}
       />
-      <StackedButton
-        above={above}
-        captionClass={captionClass}
-        disabled={!canRedo}
-        icon={Redo2}
-        label={messages.toolbar.redo}
-        tooltip={withShortcut(messages.toolbar.redo, redoShortcut)}
-        onClick={onRedo}
-      />
-    </>
-  );
+    );
+  });
 }

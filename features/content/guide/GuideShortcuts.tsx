@@ -1,59 +1,13 @@
 import { textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
+import { shortcutGroups } from "@/features/graph-editor/i18n/shortcuts";
 import type { AppLocale } from "@/lib/site-metadata";
-
-type ShortcutGroup = {
-  title: string;
-  rows: [action: string, key: string, alternative?: string][];
-};
 
 /** The static guide lists PC keys and explains Mac modifiers above the list. */
 export function GuideShortcuts({ locale }: { locale: AppLocale }) {
   const { chrome } = messagesByLocale[locale];
-  const drag = chrome.shortcutDrag;
-  const items = chrome.shortcutItems;
-  const groups: ShortcutGroup[] = [
-    {
-      title: chrome.shortcutGroups.modes,
-      rows: [
-        [items.select, "V"],
-        [items.node, "N"],
-        [items.edge, "E"],
-        [items.escape, "Esc"],
-      ],
-    },
-    {
-      title: chrome.shortcutGroups.edit,
-      rows: [
-        [items.delete, "Delete", "Backspace"],
-        [items.undo, "Ctrl+Z"],
-        [items.redo, "Ctrl+Shift+Z", "Ctrl+Y"],
-        [items.selectAll, "Ctrl+A"],
-        [items.rangeAll, `Shift+${drag}`],
-        [items.rangeNodes, `Ctrl+Shift+${drag}`],
-        [items.rangeEdges, `Ctrl+Alt+${drag}`],
-        [items.copy, "Ctrl+C"],
-        [items.cut, "Ctrl+X"],
-        [items.paste, "Ctrl+V"],
-        [items.color, "C"],
-        [items.nudge, "←↑→↓"],
-        [items.nudgeLarge, "Shift+←↑→↓"],
-        [items.editLabel, "Enter", "F2"],
-      ],
-    },
-    {
-      title: chrome.shortcutGroups.view,
-      rows: [
-        [items.fit, "Shift+1"],
-        [items.resetZoom, "Ctrl+0"],
-        [items.layouts, "L"],
-        [items.settings, ","],
-        [items.tikz, "T"],
-        [items.shortcuts, "?"],
-      ],
-    },
-  ];
+  const groups = shortcutGroups(chrome, "guide");
   return (
     <div className="@container/shortcuts">
       <div className="grid grid-cols-1 items-start gap-x-7 gap-y-5 @min-[34rem]/shortcuts:grid-cols-[0.9fr_1.1fr] @min-[34rem]/shortcuts:grid-rows-[auto_1fr]">
@@ -70,7 +24,7 @@ export function GuideShortcuts({ locale }: { locale: AppLocale }) {
               {group.title}
             </h4>
             <dl className="mt-1">
-              {group.rows.map(([label, key, alternative]) => (
+              {group.rows.map(([label, ...bindings]) => (
                 <div
                   key={label}
                   className="flex min-h-10 items-center justify-between gap-2 py-1.5 text-sm text-[var(--text-2)]"
@@ -81,16 +35,14 @@ export function GuideShortcuts({ locale }: { locale: AppLocale }) {
                     dir="ltr"
                     translate="no"
                   >
-                    {(alternative ? [key, alternative] : [key]).map(
-                      (binding) => (
-                        <kbd
-                          key={binding}
-                          className={cn(textStyle.key, "whitespace-nowrap")}
-                        >
-                          {binding}
-                        </kbd>
-                      ),
-                    )}
+                    {bindings.map((binding) => (
+                      <kbd
+                        key={binding}
+                        className={cn(textStyle.key, "whitespace-nowrap")}
+                      >
+                        {binding}
+                      </kbd>
+                    ))}
                   </dd>
                 </div>
               ))}

@@ -51,17 +51,14 @@ function names(markup: string) {
 }
 
 const toolbar = {
-  canRedo: true,
-  canUndo: true,
+  platform: "other",
   mode: "select",
   panel: null,
   theme: "light",
   onModeChange: ignore,
   onOpenStarter: ignore,
-  onRedo: ignore,
   onTogglePanel: ignore,
   onToggleTheme: ignore,
-  onUndo: ignore,
 } satisfies Omit<ComponentProps<typeof DesktopTopRow>, "wide">;
 
 const unfinishedButtons = (locale: Locale) =>

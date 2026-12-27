@@ -34,17 +34,19 @@ for (const locale of SUPPORTED_LOCALES) {
   const toolbar = renderToStaticMarkup(
     <I18nProvider initialLocale={locale}>
       <MobileBottomBar
-        canRedo={false}
-        canUndo={false}
+        platform="touch"
         mode="node"
         panel={null}
         onModeChange={() => {}}
-        onRedo={() => {}}
         onTogglePanel={() => {}}
-        onUndo={() => {}}
       />
     </I18nProvider>,
   );
+  assert(
+    !toolbar.includes("data-range-selection-trigger"),
+    `${locale}: touch leaves out the keyboard range menu`,
+  );
+  assert(toolbar.includes(`data-tooltip="${messages.toolbar.undo}"`));
   const buttons = elements(toolbar);
   for (const mode of ["select", "node", "edge"] as const) {
     const label = messages.toolbar.modes[mode].label;
@@ -81,20 +83,24 @@ for (const locale of SUPPORTED_LOCALES) {
   const topRow = renderToStaticMarkup(
     <I18nProvider initialLocale={locale}>
       <DesktopTopRow
-        canRedo={false}
-        canUndo={false}
+        platform="other"
         mode="select"
         panel={null}
         theme="light"
         wide={false}
         onModeChange={() => {}}
         onOpenStarter={() => {}}
-        onRedo={() => {}}
         onTogglePanel={() => {}}
         onToggleTheme={() => {}}
-        onUndo={() => {}}
       />
     </I18nProvider>,
+  );
+  assert(
+    topRow.includes("data-range-selection-trigger"),
+    `${locale}: pointer devices retain the range menu`,
+  );
+  assert(
+    topRow.includes(`data-tooltip="${messages.toolbar.redo} (Ctrl+Shift+Z)"`),
   );
   assert.deepEqual(
     elements(topRow).map(text).filter(Boolean),
@@ -170,11 +176,24 @@ for (const locale of SUPPORTED_LOCALES) {
   for (const { platform, keys } of [
     {
       platform: "mac",
-      keys: [`⇧${drag}`, `⇧⌘${drag}`, `⌥⌘${drag}`, "⇧←↑→↓"],
+      keys: [
+        "⌘Z",
+        "⇧⌘Z",
+        "⌫",
+        "↵",
+        `⇧${drag}`,
+        `⇧⌘${drag}`,
+        `⌥⌘${drag}`,
+        "⇧←↑→↓",
+      ],
     },
     {
       platform: "other",
       keys: [
+        "Ctrl+Z",
+        "Ctrl+Shift+Z",
+        "⌫",
+        "↵",
         `Shift+${drag}`,
         `Ctrl+Shift+${drag}`,
         `Ctrl+Alt+${drag}`,

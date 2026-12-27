@@ -1,6 +1,6 @@
 "use client";
 
-import { useAtomValue, useSetAtom, useStore } from "jotai";
+import { useStore } from "jotai";
 import { Check, ClipboardCopy } from "lucide-react";
 
 import { Button } from "@/components/ui/controls";
@@ -10,15 +10,9 @@ import { copyTextToClipboard } from "../../adapters/browser/file-actions";
 import { useI18n } from "../../i18n/I18nProvider";
 import { inputGuidanceCopy } from "../../i18n/input-guidance-copy";
 import { tikzCopy } from "../../i18n/tikz-copy";
-import {
-  canRedoAtom,
-  canUndoAtom,
-  redoAtom,
-  undoAtom,
-} from "../../shell/state/history-atoms";
 import { tikzTextAtom } from "../../shell/state/tikz-atoms";
 import { PanelHeader } from "../chrome/PanelHeader";
-import { StackedHistoryButtons } from "../chrome/ToolbarButtons";
+import { HistoryButtons } from "../chrome/ToolbarButtons";
 import { useTimedState } from "../hooks/use-timed-state";
 
 export function TikzDockHeader({
@@ -41,22 +35,6 @@ export function TikzDockHeader({
         onFailed={() => onCopyFailed(copy.copyFailure)}
       />
     </PanelHeader>
-  );
-}
-
-/** For phones, where the text takes the place of the bar with these buttons. */
-function HistoryButtons() {
-  const canRedo = useAtomValue(canRedoAtom);
-  const canUndo = useAtomValue(canUndoAtom);
-  const redo = useSetAtom(redoAtom);
-  const undo = useSetAtom(undoAtom);
-  return (
-    <StackedHistoryButtons
-      canRedo={canRedo}
-      canUndo={canUndo}
-      onRedo={redo}
-      onUndo={undo}
-    />
   );
 }
 

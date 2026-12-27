@@ -7,17 +7,16 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/controls";
 import { useEditorChromeBounds } from "./editor-chrome-bounds";
 import {
+  HistoryButtons,
   StackedButton,
-  StackedHistoryButtons,
   TOP_BAR_HEIGHT,
   toolbarSurface,
   Divider,
 } from "./ToolbarButtons";
 import {
   type ToolbarSharedProps,
-  DesktopToolbar,
-  CompactToolbar,
-  StackedModeButtons,
+  EditorModeToolbar,
+  ModeButtons,
 } from "./EditorModeToolbar";
 import { type ActionRailProps, EditorActionRail } from "./EditorActionRail";
 
@@ -47,7 +46,7 @@ export function DesktopTopRow({
         onClick={() => props.onTogglePanel("app")}
       />
       <div className="@container/top-toolbar flex min-w-0 justify-center">
-        {wide ? <DesktopToolbar {...props} /> : <CompactToolbar {...props} />}
+        <EditorModeToolbar {...props} wide={wide} />
       </div>
       <EditorActionRail
         {...props}
@@ -143,16 +142,9 @@ function BrandPill({
 }
 
 export function MobileBottomBar({
-  canRedo,
-  canUndo,
-  mode,
   panel,
-  redoShortcut,
-  undoShortcut,
-  onModeChange,
-  onRedo,
   onTogglePanel,
-  onUndo,
+  ...props
 }: ToolbarSharedProps) {
   const { messages } = useI18n();
   const boundsRef = useEditorChromeBounds("bottom");
@@ -170,19 +162,11 @@ export function MobileBottomBar({
       )}
     >
       <div className="flex max-w-full flex-wrap items-center justify-center">
-        <StackedModeButtons above mode={mode} onModeChange={onModeChange} />
+        <ModeButtons {...props} layout="mobile" />
       </div>
       <Divider tall />
       <div className="flex max-w-full flex-wrap items-center justify-center">
-        <StackedHistoryButtons
-          above
-          canRedo={canRedo}
-          canUndo={canUndo}
-          redoShortcut={redoShortcut}
-          undoShortcut={undoShortcut}
-          onRedo={onRedo}
-          onUndo={onUndo}
-        />
+        <HistoryButtons platform={props.platform} above />
         <StackedButton
           above
           expanded={panel === "menu"}

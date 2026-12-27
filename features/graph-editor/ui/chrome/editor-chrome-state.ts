@@ -1,12 +1,6 @@
 "use client";
 
 import { useAtom, useSetAtom } from "jotai";
-import {
-  Circle,
-  MousePointer2,
-  SplinePointer,
-  type LucideIcon,
-} from "lucide-react";
 import { useCallback, useLayoutEffect, type RefObject } from "react";
 
 import {
@@ -17,20 +11,8 @@ import {
   resolveEditorLayout,
   toggleEditorPanel,
 } from "../../shell/state/editor-layout";
-import type { EditorPanel, EditorMode } from "../../core/view/types";
+import type { EditorPanel } from "../../core/view/types";
 import { usePresence } from "../hooks/use-panel-presence";
-
-type EditorModeOption = {
-  mode: EditorMode;
-  keyHint: string;
-  icon: LucideIcon;
-};
-
-export const editorModes: readonly EditorModeOption[] = [
-  { mode: "select", keyHint: "V", icon: MousePointer2 },
-  { mode: "node", keyHint: "N", icon: Circle },
-  { mode: "edge", keyHint: "E", icon: SplinePointer },
-];
 
 export function useEditorLayoutObserver(ref: RefObject<HTMLElement | null>) {
   const setLayout = useSetAtom(editorLayoutAtom);

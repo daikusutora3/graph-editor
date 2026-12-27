@@ -10,22 +10,23 @@ import {
   editorPanelAtom,
   rangeSelectionFilterAtom,
 } from "../../shell/state/editor-atoms";
-import { useShortcutPlatform } from "../hooks/shortcut-platform";
+import type { ShortcutPlatform } from "../../i18n/shortcuts";
 import { menuFocusKeyDown } from "../primitives/focus-navigation";
 import { ActionRow, IconButton, splitEnd } from "@/components/ui/controls";
 import { cn } from "@/lib/utils";
 import { menuStyle } from "@/components/ui/surfaces";
 
 export function RangeSelectionMenu({
+  platform,
   onOpen,
   above = false,
 }: {
+  platform: Exclude<ShortcutPlatform, "touch">;
   onOpen: () => void;
   above?: boolean;
 }) {
   const { messages } = useI18n();
   const copy = messages.canvas.rangeSelection;
-  const platform = useShortcutPlatform();
   const mode = useAtomValue(editorModeAtom);
   const panel = useAtomValue(editorPanelAtom);
   const [filter, setFilter] = useAtom(rangeSelectionFilterAtom);
@@ -69,8 +70,6 @@ export function RangeSelectionMenu({
       window.removeEventListener("blur", blur);
     };
   }, [open]);
-
-  if (platform === "touch") return null;
 
   return (
     <div

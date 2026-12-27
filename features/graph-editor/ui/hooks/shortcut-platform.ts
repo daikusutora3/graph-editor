@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useState } from "react";
 
-export type ShortcutPlatform = "mac" | "other" | "touch";
+import type { ShortcutPlatform } from "../../i18n/shortcuts";
 
 export function useShortcutPlatform() {
   const [platform, setPlatform] = useState<ShortcutPlatform>("other");
@@ -36,20 +36,4 @@ export function shortcutPlatformValue(
   }
 
   return /Mac/i.test(platformText || userAgentText) ? "mac" : "other";
-}
-
-export function formatModifierShortcut(
-  platform: ShortcutPlatform,
-  key: string,
-  { shift = false }: { shift?: boolean } = {},
-) {
-  if (platform === "mac") {
-    return `${shift ? "⇧" : ""}⌘${key}`;
-  }
-
-  return `Ctrl+${shift ? "Shift+" : ""}${key}`;
-}
-
-export function withShortcut(label: string, shortcut?: string) {
-  return shortcut ? `${label} (${shortcut})` : label;
 }

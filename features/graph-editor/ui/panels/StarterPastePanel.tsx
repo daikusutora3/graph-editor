@@ -34,7 +34,7 @@ import {
   isStarterApplyShortcut,
 } from "../../workflows/starter/starter-input-status";
 import { SampleGraphPreview } from "../samples/SampleGraphPreview";
-import { useShortcutPlatform } from "../hooks/shortcut-platform";
+import { shortcutKeys, type ShortcutPlatform } from "../../i18n/shortcuts";
 import { surface } from "@/components/ui/surfaces";
 
 type StarterState = ReturnType<typeof useGraphStarterState>;
@@ -296,9 +296,11 @@ export function StarterPasteBody({
 }
 
 export function StarterPasteFooter({
+  platform,
   starter,
   onUseSample,
 }: {
+  platform: ShortcutPlatform;
   starter: StarterState;
   onUseSample: () => void;
 }) {
@@ -311,9 +313,7 @@ export function StarterPasteFooter({
       : messages.chrome.starterApply;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const platform = useShortcutPlatform();
-  const applyShortcut =
-    platform === "mac" ? "⌘↵" : platform === "other" ? "Ctrl+↵" : null;
+  const applyShortcut = shortcutKeys[platform]?.apply;
 
   useLayoutEffect(() => starter.cancelFileRead, [starter.cancelFileRead]);
 

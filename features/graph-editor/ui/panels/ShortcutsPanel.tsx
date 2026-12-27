@@ -4,58 +4,11 @@ import { textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
-import type { ShortcutPlatform } from "../hooks/shortcut-platform";
+import { shortcutGroups, type ShortcutPlatform } from "../../i18n/shortcuts";
 
 export function ShortcutsPanel({ platform }: { platform: ShortcutPlatform }) {
   const { messages } = useI18n();
-  const mac = platform === "mac";
-  const mod = mac ? "⌘" : "Ctrl+";
-  const shift = mac ? "⇧" : "Shift+";
-  const shiftMod = mac ? "⇧⌘" : "Ctrl+Shift+";
-  const altMod = mac ? "⌥⌘" : "Ctrl+Alt+";
-  const drag = messages.chrome.shortcutDrag;
-  const items = messages.chrome.shortcutItems;
-  const groups = [
-    {
-      title: messages.chrome.shortcutGroups.modes,
-      rows: [
-        [items.select, "V"],
-        [items.node, "N"],
-        [items.edge, "E"],
-        [items.escape, "Esc"],
-      ],
-    },
-    {
-      title: messages.chrome.shortcutGroups.edit,
-      rows: [
-        [items.delete, "⌫"],
-        [items.undo, `${mod}Z`],
-        [items.redo, `${shiftMod}Z`],
-        [items.selectAll, `${mod}A`],
-        [items.rangeAll, `${shift}${drag}`],
-        [items.rangeNodes, `${shiftMod}${drag}`],
-        [items.rangeEdges, `${altMod}${drag}`],
-        [items.copy, `${mod}C`],
-        [items.cut, `${mod}X`],
-        [items.paste, `${mod}V`],
-        [items.color, "C"],
-        [items.nudge, "←↑→↓"],
-        [items.nudgeLarge, `${shift}←↑→↓`],
-        [items.editLabel, "↵"],
-      ],
-    },
-    {
-      title: messages.chrome.shortcutGroups.view,
-      rows: [
-        [items.fit, `${shift}1`],
-        [items.resetZoom, `${mod}0`],
-        [items.layouts, "L"],
-        [items.settings, ","],
-        [items.tikz, "T"],
-        [items.shortcuts, "?"],
-      ],
-    },
-  ];
+  const groups = shortcutGroups(messages.chrome, platform);
 
   return (
     <div className="@container/shortcuts">
