@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { withDuplicateLabelA } from "@/tests/fixtures/webmcp-graphs";
+import {
+  webMcpNodes,
+  withDuplicateLabelA,
+} from "@/tests/fixtures/webmcp-graphs";
 import {
   createToolContext,
   executeTool,
@@ -29,11 +32,7 @@ const fixture = {
     weighted: true,
     allowMultiEdges: true,
   }),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 10, y: 20, color: "blue" as const },
-    { id: "b", label: "B", order: 1, x: 110, y: 80 },
-    { id: "c", label: "C", order: 2, x: 210, y: 140, color: "blue" as const },
-  ],
+  nodes: webMcpNodes({ yStep: 60, colorC: "blue" }),
   edges: [
     { id: "ab", source: "a", target: "b", weight: "10" },
     { id: "ac", source: "a", target: "c", weight: "11" },

@@ -15,12 +15,8 @@ import { createBatchEditTool } from "@/features/graph-editor/webmcp/batch-edit-t
 import { createFindElementsTool } from "@/features/graph-editor/webmcp/find-elements-tool";
 
 const fixture: GraphModel = {
-  ...createEmptyGraphModel({
-    directed: true,
-    weighted: true,
-    allowSelfLoops: true,
-    allowMultiEdges: true,
-  }),
+  ...weightedFilterGraph,
+  settings: { ...weightedFilterGraph.settings, allowSelfLoops: true },
   nodes: weightedFilterGraph.nodes.map((node) =>
     node.id === "d" ? { ...node, color: "red" } : node,
   ),

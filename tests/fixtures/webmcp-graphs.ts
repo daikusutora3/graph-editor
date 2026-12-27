@@ -1,4 +1,8 @@
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import type {
+  GraphColor,
+  GraphModel,
+  GraphNode,
+} from "@/features/graph-editor/core/graph/model";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 
 export const baseGraph = {
@@ -25,6 +29,24 @@ export function withDuplicateLabelA(graph: GraphModel): GraphModel {
   };
 }
 
+export function webMcpNodes({
+  yStep = 0,
+  colorC,
+}: { yStep?: number; colorC?: GraphColor } = {}): GraphNode[] {
+  return [
+    { id: "a", label: "A", order: 0, x: 10, y: 20, color: "blue" },
+    { id: "b", label: "B", order: 1, x: 110, y: 20 + yStep },
+    {
+      id: "c",
+      label: "C",
+      order: 2,
+      x: 210,
+      y: 20 + 2 * yStep,
+      ...(colorC ? { color: colorC } : {}),
+    },
+  ];
+}
+
 export const weightedFilterGraph: GraphModel = {
   ...createEmptyGraphModel({
     directed: true,
@@ -32,9 +54,7 @@ export const weightedFilterGraph: GraphModel = {
     allowMultiEdges: true,
   }),
   nodes: [
-    { id: "a", label: "A", order: 0, x: 10, y: 20, color: "blue" },
-    { id: "b", label: "B", order: 1, x: 110, y: 20 },
-    { id: "c", label: "C", order: 2, x: 210, y: 20, color: "blue" },
+    ...webMcpNodes({ colorC: "blue" }),
     { id: "d", label: "C", order: 3, x: 310, y: 20 },
   ],
   edges: [

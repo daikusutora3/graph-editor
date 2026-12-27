@@ -4,6 +4,7 @@ import {
   editWithRevision,
 } from "@/tests/fixtures/webmcp-session";
 import { weightedFilterGraph as fixture } from "@/tests/fixtures/webmcp-graphs";
+import type { SelectionState } from "@/features/graph-editor/core/view/types";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
 import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import {
@@ -19,11 +20,18 @@ const resultOf = editWithRevision(
   context.revision,
 );
 
+function undoDeletion(remaining: SelectionState) {
+  assert.deepEqual(store.get(selectionAtom), remaining);
+  assert.equal(store.get(historyAtom).length, 1);
+  store.set(undoAtom);
+  assert.deepEqual(store.get(graphAtom), fixture);
+  assert.equal(store.get(historyAtom).length, 0);
+}
+
 // Exact decimal filtering deletes only the intended edge and preserves unrelated selection.
 {
   store.set(selectionAtom, { nodeIds: ["d"], edgeIds: ["ab"] });
   const selection = structuredClone(store.get(selectionAtom));
-  const historyLength = store.get(historyAtom).length;
   const result = await resultOf({
     edgeFilter: { minWeight: "9007199254740993" },
   });
@@ -34,10 +42,7 @@ const resultOf = editWithRevision(
     store.get(graphAtom).edges.map((edge) => edge.id),
     ["ab", "bd"],
   );
-  assert.deepEqual(store.get(selectionAtom), selection);
-  assert.equal(store.get(historyAtom).length, historyLength + 1);
-  store.set(undoAtom);
-  assert.deepEqual(store.get(graphAtom), fixture);
+  undoDeletion(selection);
   assert.deepEqual(store.get(selectionAtom), selection);
 }
 
@@ -48,9 +53,7 @@ const resultOf = editWithRevision(
   assert.equal(result.ok, true);
   assert.equal(result.deletedNodes, 2);
   assert.equal(result.deletedEdges, 2);
-  assert.deepEqual(store.get(selectionAtom), { nodeIds: ["d"], edgeIds: [] });
-  store.set(undoAtom);
-  assert.deepEqual(store.get(graphAtom), fixture);
+  undoDeletion({ nodeIds: ["d"], edgeIds: [] });
 }
 
 // Filters and explicit selectors may be combined across distinct element types.
@@ -64,9 +67,7 @@ const resultOf = editWithRevision(
   assert.equal(result.deletedNodes, 1);
   assert.equal(result.deletedEdges, 2);
   assert.equal(result.nonNumericWeights, 1);
-  assert.deepEqual(store.get(selectionAtom), { nodeIds: ["d"], edgeIds: [] });
-  store.set(undoAtom);
-  assert.deepEqual(store.get(graphAtom), fixture);
+  undoDeletion({ nodeIds: ["d"], edgeIds: [] });
 }
 
 // Rejections and cancellation do not partially change the graph, selection or history.

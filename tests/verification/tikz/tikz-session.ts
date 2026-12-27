@@ -10,6 +10,7 @@ import {
 import type {
   GraphIntent,
   GraphModel,
+  GraphNode,
 } from "@/features/graph-editor/core/graph/model";
 import type { EdgeRoutes } from "@/features/graph-editor/core/layout/edge-routing";
 import {
@@ -49,6 +50,12 @@ import { createVerification } from "../assertions";
 const { expect, finish } = createVerification("TikZ session");
 
 let restoreStorage = () => {};
+
+function moveBy(node: GraphNode, dx: number, dy: number) {
+  return createMoveNodesCommand("Move", {
+    [node.id]: { x: node.x + dx, y: node.y + dy },
+  });
+}
 
 /** Start a fresh session or reopen the same storage with a saved graph. */
 async function openEditor(storage?: Map<string, string>, graph?: GraphModel) {
@@ -165,9 +172,7 @@ async function openPicture(storage?: Map<string, string>) {
 
   // Both directions in turn.
   const a = editor.node("A")!;
-  await editor.run(
-    createMoveNodesCommand("Move", { [a.id]: { x: a.x, y: a.y - 80 } }),
-  );
+  await editor.run(moveBy(a, 0, -80));
   expect(
     editor.text === PICTURE.replace("(a) at (0,0)", "(a) at (0,1)"),
     `moving a vertex should change its coordinate alone:\n${editor.text}`,
@@ -240,9 +245,7 @@ async function openPicture(storage?: Map<string, string>) {
   // Comments are no change of the graph, and undo does not lose them.
   const editor = await openPicture();
   const b = editor.node("B")!;
-  await editor.run(
-    createMoveNodesCommand("Move", { [b.id]: { x: b.x + 80, y: b.y } }),
-  );
+  await editor.run(moveBy(b, 80, 0));
   const steps = editor.store.get(historyAtom).length;
   await editor.edit((text) => text.replace("% the two ends", "% both ends"));
   expect(
@@ -281,9 +284,7 @@ async function openPicture(storage?: Map<string, string>) {
     "half-typed text should not change the graph",
   );
   const a = editor.node("A")!;
-  await editor.run(
-    createMoveNodesCommand("Move", { [a.id]: { x: a.x - 80, y: a.y } }),
-  );
+  await editor.run(moveBy(a, -80, 0));
   expect(
     editor.text.includes("(a) at (-1,0) {A}; % start") &&
       editor.text.includes("  \\node (c) at (1,\n"),
@@ -389,10 +390,7 @@ async function openPicture(storage?: Map<string, string>) {
   ]);
   expect(editor.node("C") === undefined, "text should wait for a drag to end");
   const a = editor.node("A")!;
-  editor.store.set(
-    executeCommandAtom,
-    createMoveNodesCommand("Move", { [a.id]: { x: a.x, y: a.y + 80 } }),
-  );
+  editor.store.set(executeCommandAtom, moveBy(a, 0, 80));
   released.resolve();
   await pending;
   await editor.sync();
@@ -497,9 +495,7 @@ async function openPicture(storage?: Map<string, string>) {
     "an opened text that cannot be read should leave the graph alone",
   );
   const a = editor.node("A")!;
-  await editor.run(
-    createMoveNodesCommand("Move", { [a.id]: { x: a.x, y: a.y - 80 } }),
-  );
+  await editor.run(moveBy(a, 0, -80));
   await editor.run(addNodeCommand({ id: "n", label: "D", x: 80, y: 160 }));
   expect(
     editor.text === broken,

@@ -21,6 +21,7 @@ import {
   syncExternalGraphAtom,
 } from "@/features/graph-editor/shell/state/graph-atoms";
 import { undoAtom } from "@/features/graph-editor/shell/state/history-atoms";
+import { webMcpNodes } from "@/tests/fixtures/webmcp-graphs";
 import { createWebMcpSession } from "@/tests/fixtures/webmcp-session";
 
 const fixture: GraphModel = {
@@ -29,11 +30,7 @@ const fixture: GraphModel = {
     weighted: true,
     allowMultiEdges: false,
   }),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 10, y: 20, color: "blue" },
-    { id: "b", label: "B", order: 1, x: 110, y: 20 },
-    { id: "c", label: "C", order: 2, x: 210, y: 20 },
-  ],
+  nodes: webMcpNodes(),
   edges: [
     { id: "ab", source: "a", target: "b", weight: "2", routing: { bowPx: 10 } },
     { id: "ba", source: "b", target: "a", weight: "3" },
