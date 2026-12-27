@@ -2,22 +2,24 @@ import { nanoid } from "nanoid";
 
 import { graphViewportInsets } from "../adapters/cytoscape/graph-canvas-viewport";
 import { addNodeCommand } from "../core/graph/graph-intents";
-import { isGraphCoordinate } from "../core/graph/graph-coordinates";
+import {
+  isGraphPosition,
+  type GraphPosition,
+} from "../core/graph/graph-coordinates";
 import type { GraphIntent, GraphModel } from "../core/graph/model";
 import {
   estimateNodeWidth,
   NODE_SIZE_PX,
   nodeGeometryWidth,
 } from "../core/graph/node-size";
-import type { EditorLayout } from "../core/view/types";
+import type { EditorLayout, RenderedPoint } from "../core/view/types";
 import type { CommandResult } from "../shell/state/history-atoms";
 
-type Position = { x: number; y: number };
 type NodeCreationViewport = {
   width: number;
   height: number;
 
-  pan: Position;
+  pan: RenderedPoint;
   zoom: number;
 };
 type NodeCreationMetrics = {
@@ -29,7 +31,7 @@ type NodeCreationMetrics = {
 
 export function createGraphNodeAtPosition(
   executeCommand: (command: GraphIntent) => CommandResult,
-  position: Position,
+  position: GraphPosition,
 ) {
   const id = nanoid();
   const result = executeCommand(addNodeCommand({ id, ...position }));
@@ -43,7 +45,7 @@ export function findNodeCreationPosition(
   viewport: NodeCreationViewport,
   layout: EditorLayout,
   metrics?: NodeCreationMetrics,
-): Position | null {
+): GraphPosition | null {
   const { width, height, pan, zoom } = viewport;
   const nodeSize = metrics?.nodeSize ?? NODE_SIZE_PX;
   const actionHeight = metrics?.actionHeight ?? 44;
@@ -102,7 +104,7 @@ export function findNodeCreationPosition(
     bottom: Math.max(center.y, height - insets.bottom - halfHeight - gap),
   };
   const step = Math.max(72, halfWidth * 2 + gap);
-  const candidates: Position[] = [];
+  const candidates: RenderedPoint[] = [];
 
   for (const y of candidateAxis(center.y, bounds.top, bounds.bottom, step / 2))
     for (const x of candidateAxis(
@@ -129,14 +131,13 @@ export function findNodeCreationPosition(
         zoom) /
       2,
   }));
-  let fallback: Position | null = null;
+  let fallback: GraphPosition | null = null;
   for (const candidate of candidates) {
     const position = {
       x: (candidate.x - pan.x) / zoom,
       y: (candidate.y - pan.y) / zoom,
     };
-    if (!isGraphCoordinate(position.x) || !isGraphCoordinate(position.y))
-      continue;
+    if (!isGraphPosition(position)) continue;
     fallback ??= position;
     if (
       nodes.every((node) => {

@@ -1,7 +1,10 @@
 import { nanoid } from "nanoid";
 
 import { withMeasuredNodeGeometry } from "../adapters/browser/node-geometry";
-import { isGraphCoordinate } from "../core/graph/graph-coordinates";
+import {
+  isGraphPosition,
+  type GraphPosition,
+} from "../core/graph/graph-coordinates";
 import { normalizeNodeLabelInput } from "../core/graph/edit-values";
 import { createNodeLabelAllocator } from "../core/graph/graph-factory";
 import { addNodeCommand } from "../core/graph/graph-intents";
@@ -11,12 +14,7 @@ import { nodeGeometryHeight, nodeGeometryWidth } from "../core/graph/node-size";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import { fail, isRecord, hasOnly } from "./tool-primitives";
-import {
-  isLabel,
-  isPosition,
-  coordinateSchema,
-  type Position,
-} from "./element-input";
+import { isLabel, isPosition, coordinateSchema } from "./element-input";
 import { editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
@@ -24,7 +22,7 @@ const GAP = 16;
 
 // Candidate positions touch a node's expanded bounding box. This preserves all
 // existing positions and bounds work by O(n²) for the editor's 1000-node limit.
-function findPosition(graph: GraphModel, label: string): Position | null {
+function findPosition(graph: GraphModel, label: string): GraphPosition | null {
   if (graph.nodes.length === 0) return { x: 0, y: 0 };
   const probe = { id: "webmcp-probe", label, order: 0, x: 0, y: 0 };
   const measured = withMeasuredNodeGeometry({
@@ -45,8 +43,7 @@ function findPosition(graph: GraphModel, label: string): Position | null {
       { x: anchor.x, y: anchor.y - dy },
     ];
     for (const candidate of candidates) {
-      if (!isGraphCoordinate(candidate.x) || !isGraphCoordinate(candidate.y))
-        continue;
+      if (!isGraphPosition(candidate)) continue;
       const clear = nodes.every(
         (node) =>
           Math.abs(candidate.x - node.x) >=
@@ -124,7 +121,7 @@ export function createAddNodeTool({
         typeof input.label === "string"
           ? normalizeNodeLabelInput(input.label)
           : nextLabel();
-      let position: Position | null;
+      let position: GraphPosition | null;
       try {
         position = input.position
           ? { x: input.position.x, y: input.position.y }

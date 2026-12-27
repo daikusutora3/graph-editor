@@ -1,6 +1,6 @@
 import { tryRustForceLayout } from "../compute/wasm-layouts";
 import { stableHypot } from "../compute/numeric";
-import type { GraphModel, NodeId } from "../core/graph/model";
+import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import {
   connectedComponents,
   indexComponents,
@@ -21,7 +21,7 @@ export const FORCE_LAYOUT_NODE_LIMIT = 300;
 
 export function* createForceLayoutTask(
   model: GraphModel,
-): Generator<void, Record<NodeId, { x: number; y: number }>> {
+): Generator<void, NodePositionMap> {
   const nodeIds = orderedNodeIds(model);
   if (nodeIds.length <= 1) return layoutCircle(nodeIds, 0);
 
@@ -49,7 +49,7 @@ export function* createForceLayoutTask(
     for (const edge of validEdges) {
       edgesByComponent[componentByNode.get(edge[0])!]!.push(edge);
     }
-    const groups: Array<Record<NodeId, { x: number; y: number }>> = [];
+    const groups: NodePositionMap[] = [];
     for (const [index, component] of components.entries()) {
       yield;
       const componentEdges = edgesByComponent[index]!;
@@ -69,7 +69,7 @@ export function* createForceLayoutTask(
 export function* createForceComponentTask(
   nodeIds: NodeId[],
   edges: ReadonlyArray<readonly [NodeId, NodeId]>,
-): Generator<void, Record<NodeId, { x: number; y: number }>> {
+): Generator<void, NodePositionMap> {
   const seedPositions = layoutCircle(
     nodeIds,
     layoutCircleRadius(nodeIds.length),

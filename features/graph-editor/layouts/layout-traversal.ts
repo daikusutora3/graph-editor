@@ -1,4 +1,5 @@
-import type { GraphModel, NodeId } from "../core/graph/model";
+import type { GraphPosition } from "../core/graph/graph-coordinates";
+import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import {
   connectedComponents,
   graphAdjacency,
@@ -9,6 +10,7 @@ import {
 } from "../core/graph/graph-analysis";
 import {
   circleRadiusForSpacing,
+  pointOnCircle,
   LAYOUT_NODE_CLEARANCE,
   normalizePositions,
   packPositionGroups,
@@ -44,7 +46,7 @@ export function layoutTree(model: GraphModel, rootNodeId?: NodeId) {
   const adjacency = graphAdjacency(model, false);
   const components = connectedComponents(model, adjacency);
   const order = orderIndex(nodeIds);
-  const positions = new Map<NodeId, { x: number; y: number }>();
+  const positions = new Map<NodeId, GraphPosition>();
   const leafGap = 112;
   const depthGap = 112;
   let nextComponentX = 0;
@@ -66,7 +68,7 @@ export function layoutTree(model: GraphModel, rootNodeId?: NodeId) {
     );
 
     let leafCursor = 0;
-    const local = new Map<NodeId, { x: number; y: number }>();
+    const local = new Map<NodeId, GraphPosition>();
 
     const place = (nodeId: NodeId, depth: number): number => {
       const childIds = children.get(nodeId) ?? [];
@@ -109,7 +111,7 @@ export function layoutRadial(model: GraphModel, rootNodeId?: NodeId) {
   const adjacency = graphAdjacency(model, false);
   const order = orderIndex(nodeIds);
   const visited = new Set<NodeId>();
-  const groups: Array<Record<NodeId, { x: number; y: number }>> = [];
+  const groups: NodePositionMap[] = [];
   const starts = prioritizeRoot(nodeIds, rootNodeId);
 
   for (const root of starts) {
@@ -121,7 +123,7 @@ export function layoutRadial(model: GraphModel, rootNodeId?: NodeId) {
       levels[depth].push(nodeId);
     });
 
-    const positions = new Map<NodeId, { x: number; y: number }>();
+    const positions = new Map<NodeId, GraphPosition>();
 
     let previousRadius = 0;
 
@@ -139,11 +141,7 @@ export function layoutRadial(model: GraphModel, rootNodeId?: NodeId) {
       previousRadius = radius;
 
       level.forEach((nodeId, index) => {
-        const angle = (Math.PI * 2 * index) / level.length - Math.PI / 2;
-        positions.set(nodeId, {
-          x: Math.round(Math.cos(angle) * radius),
-          y: Math.round(Math.sin(angle) * radius),
-        });
+        positions.set(nodeId, pointOnCircle(index, level.length, radius));
       });
     });
 

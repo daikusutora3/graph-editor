@@ -1,7 +1,9 @@
-import type { GraphModel, NodeId } from "../core/graph/model";
+import type { GraphPosition } from "../core/graph/graph-coordinates";
+import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import { degreeMap, orderedNodeIds } from "../core/graph/graph-analysis";
 import {
   circleRadiusForSpacing,
+  pointOnCircle,
   layoutCircle,
   LAYOUT_CIRCLE_MIN_RADIUS,
   LAYOUT_NODE_CLEARANCE,
@@ -18,51 +20,39 @@ export function layoutGrid(nodeIds: NodeId[]) {
         y: Math.floor(index / columns) * 104,
       },
     ]),
-  ) as Record<NodeId, { x: number; y: number }>;
+  ) as NodePositionMap;
 }
 
 export function layoutConcentric(model: GraphModel) {
   const nodeIds = orderedNodeIds(model);
-  const degree = degreeMap(model);
-  const positions = new Map<NodeId, { x: number; y: number }>();
-  const degreeValues = [
-    ...new Set(nodeIds.map((nodeId) => degree.get(nodeId)!)),
-  ].sort((a, b) => b - a);
-
   if (nodeIds.length <= 1) return layoutCircle(nodeIds, 0);
-  if (degreeValues.length <= 1) {
-    return layoutCircle(nodeIds, LAYOUT_CIRCLE_MIN_RADIUS);
+
+  const degree = degreeMap(model);
+  const shells = new Map<number, NodeId[]>();
+  for (const id of nodeIds) {
+    const value = degree.get(id)!;
+    const shell = shells.get(value);
+    if (shell) shell.push(id);
+    else shells.set(value, [id]);
   }
+  if (shells.size === 1) return layoutCircle(nodeIds, LAYOUT_CIRCLE_MIN_RADIUS);
 
-  let previousRadius = 0;
-  let hasPreviousShell = false;
-
-  degreeValues.forEach((degreeValue) => {
-    const shell = nodeIds.filter(
-      (nodeId) => degree.get(nodeId) === degreeValue,
-    );
-
-    if (!hasPreviousShell && shell.length === 1) {
+  const positions = new Map<NodeId, GraphPosition>();
+  let radius = 0;
+  const degrees = [...shells.keys()].sort((a, b) => b - a);
+  degrees.forEach((value, index) => {
+    const shell = shells.get(value)!;
+    if (index === 0 && shell.length === 1) {
       positions.set(shell[0], { x: 0, y: 0 });
-      hasPreviousShell = true;
       return;
     }
-
-    const effectiveRadius = Math.max(
-      hasPreviousShell ? previousRadius + LAYOUT_NODE_CLEARANCE : 80,
+    radius = Math.max(
+      index === 0 ? 80 : radius + LAYOUT_NODE_CLEARANCE,
       circleRadiusForSpacing(shell.length),
     );
-    previousRadius = effectiveRadius;
-    hasPreviousShell = true;
-
-    shell.forEach((nodeId, nodeIndex) => {
-      const angle = (Math.PI * 2 * nodeIndex) / shell.length - Math.PI / 2;
-
-      positions.set(nodeId, {
-        x: Math.round(Math.cos(angle) * effectiveRadius),
-        y: Math.round(Math.sin(angle) * effectiveRadius),
-      });
-    });
+    shell.forEach((id, i) =>
+      positions.set(id, pointOnCircle(i, shell.length, radius)),
+    );
   });
 
   return Object.fromEntries(positions);
@@ -78,5 +68,5 @@ export function layoutLine(model: GraphModel) {
         y: 0,
       },
     ]),
-  ) as Record<NodeId, { x: number; y: number }>;
+  ) as NodePositionMap;
 }

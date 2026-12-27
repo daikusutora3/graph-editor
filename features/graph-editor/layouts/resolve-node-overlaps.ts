@@ -2,7 +2,7 @@ import { runTask } from "../compute/run-in-slices";
 import type { GraphModel, NodePositionMap } from "../core/graph/model";
 import {
   GRAPH_MAX_ABS_COORDINATE,
-  isGraphCoordinate,
+  hasGraphCoordinatePositions,
 } from "../core/graph/graph-coordinates";
 import { NODE_SIZE_PX, nodeGeometryWidth } from "../core/graph/node-size";
 import { tryRustOverlaps } from "../compute/wasm-layouts";
@@ -169,12 +169,7 @@ function translateIntoCoordinateRange(
   snap: boolean,
 ) {
   const points = Object.values(positions);
-  if (
-    points.every(
-      (point) => isGraphCoordinate(point.x) && isGraphCoordinate(point.y),
-    )
-  )
-    return true;
+  if (hasGraphCoordinatePositions(points)) return true;
   const offset = (axis: "x" | "y") => {
     const values = points.map((point) => point[axis]);
     if (!values.every(Number.isFinite)) return null;
@@ -197,7 +192,5 @@ function translateIntoCoordinateRange(
     point.x += dx;
     point.y += dy;
   }
-  return points.every(
-    (point) => isGraphCoordinate(point.x) && isGraphCoordinate(point.y),
-  );
+  return hasGraphCoordinatePositions(points);
 }

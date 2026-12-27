@@ -1,6 +1,5 @@
-import type { NodeId } from "../core/graph/model";
-
-import type { GraphNode } from "../core/graph/model";
+import type { GraphPosition } from "../core/graph/graph-coordinates";
+import type { GraphNode, NodeId, NodePositionMap } from "../core/graph/model";
 import { nodeGeometryWidth, NODE_SIZE_PX } from "../core/graph/node-size";
 import { tryRustNodeClearance } from "../compute/wasm-layouts";
 
@@ -12,36 +11,32 @@ export function layoutCircle(nodeIds: NodeId[], minimumRadius: number) {
   if (nodeIds.length <= 1) {
     return Object.fromEntries(
       nodeIds.map((nodeId) => [nodeId, { x: 0, y: 0 }]),
-    ) as Record<NodeId, { x: number; y: number }>;
+    ) as NodePositionMap;
   }
 
-  const radius = Math.max(
-    minimumRadius,
-    nodeIds.length * 20,
-    circleRadiusForSpacing(nodeIds.length),
-  );
-
+  const radius = layoutCircleRadius(nodeIds.length, minimumRadius);
   return Object.fromEntries(
-    nodeIds.map((nodeId, index) => {
-      const angle = (Math.PI * 2 * index) / nodeIds.length - Math.PI / 2;
-
-      return [
-        nodeId,
-        {
-          x: Math.round(Math.cos(angle) * radius),
-          y: Math.round(Math.sin(angle) * radius),
-        },
-      ];
-    }),
-  ) as Record<NodeId, { x: number; y: number }>;
+    nodeIds.map((id, i) => [id, pointOnCircle(i, nodeIds.length, radius)]),
+  );
 }
 
-export function layoutCircleRadius(nodeCount: number) {
-  return Math.max(
-    LAYOUT_CIRCLE_MIN_RADIUS,
-    nodeCount * 20,
-    circleRadiusForSpacing(nodeCount),
-  );
+export function pointOnCircle(
+  index: number,
+  count: number,
+  radius: number,
+): GraphPosition {
+  const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
+  return {
+    x: Math.round(Math.cos(angle) * radius),
+    y: Math.round(Math.sin(angle) * radius),
+  };
+}
+
+export function layoutCircleRadius(
+  nodeCount: number,
+  minimum = LAYOUT_CIRCLE_MIN_RADIUS,
+) {
+  return Math.max(minimum, nodeCount * 20, circleRadiusForSpacing(nodeCount));
 }
 
 export function circleRadiusForSpacing(nodeCount: number) {
@@ -55,9 +50,7 @@ export function pseudoRandom(seed: number) {
   return value - Math.floor(value);
 }
 
-export function normalizePositions(
-  positions: Record<NodeId, { x: number; y: number }>,
-) {
+export function normalizePositions(positions: NodePositionMap) {
   const entries = Object.entries(positions);
   if (entries.length === 0) return positions;
 
@@ -77,11 +70,11 @@ export function normalizePositions(
         y: Math.round(point.y - center.y),
       },
     ]),
-  ) as Record<NodeId, { x: number; y: number }>;
+  ) as NodePositionMap;
 }
 
 export function normalizeForcePositions(
-  positions: Record<NodeId, { x: number; y: number }>,
+  positions: NodePositionMap,
   edges: ReadonlyArray<readonly [NodeId, NodeId]>,
   targetEdgeLength: number,
 ) {
@@ -121,9 +114,7 @@ export function normalizeForcePositions(
   return normalized;
 }
 
-export function packPositionGroups(
-  groups: Array<Record<NodeId, { x: number; y: number }>>,
-) {
+export function packPositionGroups(groups: NodePositionMap[]) {
   if (groups.length <= 1) {
     return normalizePositions(groups[0] ?? {});
   }
@@ -144,7 +135,7 @@ export function packPositionGroups(
 
   const columnOffsets = cumulativeOffsets(columnWidths, LAYOUT_COMPONENT_GAP);
   const rowOffsets = cumulativeOffsets(rowHeights, LAYOUT_COMPONENT_GAP);
-  const packed = new Map<NodeId, { x: number; y: number }>();
+  const packed = new Map<NodeId, GraphPosition>();
 
   groups.forEach((group, index) => {
     const column = index % columns;
@@ -154,19 +145,14 @@ export function packPositionGroups(
       columnOffsets[column] + (columnWidths[column] - bound.width) / 2;
     const offsetY = rowOffsets[row] + (rowHeights[row] - bound.height) / 2;
 
-    for (const [nodeId, point] of Object.entries(group)) {
-      packed.set(nodeId, {
-        x: Math.round(point.x - bound.minX + offsetX),
-        y: Math.round(point.y - bound.minY + offsetY),
-      });
-    }
+    placeGroup(packed, group, bound, offsetX, offsetY);
   });
 
   return normalizePositions(Object.fromEntries(packed));
 }
 
 export function packPositionColumns(
-  columns: Array<Array<Record<NodeId, { x: number; y: number }>>>,
+  columns: NodePositionMap[][],
   columnGap: number,
   rowGap: number,
 ) {
@@ -190,7 +176,7 @@ export function packPositionColumns(
     ),
   );
   const columnOffsets = cumulativeOffsets(columnWidths, columnGap);
-  const packed = new Map<NodeId, { x: number; y: number }>();
+  const packed = new Map<NodeId, GraphPosition>();
 
   visibleColumns.forEach((column, columnIndex) => {
     const bounds = columnBounds[columnIndex];
@@ -203,12 +189,7 @@ export function packPositionColumns(
         (columnWidths[columnIndex] - bound.width) / 2;
       const offsetY = nextY;
 
-      for (const [nodeId, point] of Object.entries(group)) {
-        packed.set(nodeId, {
-          x: Math.round(point.x - bound.minX + offsetX),
-          y: Math.round(point.y - bound.minY + offsetY),
-        });
-      }
+      placeGroup(packed, group, bound, offsetX, offsetY);
 
       nextY += bound.height + rowGap;
     });
@@ -217,10 +198,7 @@ export function packPositionColumns(
   return normalizePositions(Object.fromEntries(packed));
 }
 
-function scalePositions(
-  positions: Record<NodeId, { x: number; y: number }>,
-  scale: number,
-) {
+function scalePositions(positions: NodePositionMap, scale: number) {
   return Object.fromEntries(
     Object.entries(positions).map(([nodeId, point]) => [
       nodeId,
@@ -229,13 +207,13 @@ function scalePositions(
         y: point.y * scale,
       },
     ]),
-  ) as Record<NodeId, { x: number; y: number }>;
+  ) as NodePositionMap;
 }
 
 export function* createNodeClearanceTask(
-  positions: Record<NodeId, { x: number; y: number }>,
+  positions: NodePositionMap,
   nodes: readonly Pick<GraphNode, "id" | "label">[],
-): Generator<void, Record<NodeId, { x: number; y: number }>> {
+): Generator<void, NodePositionMap> {
   const halfHeight = NODE_SIZE_PX / 2;
   const gap = LAYOUT_NODE_CLEARANCE - NODE_SIZE_PX;
   const required = halfHeight * 2 + gap;
@@ -295,20 +273,38 @@ export function* createNodeClearanceTask(
   return scale > 1 ? scalePositions(positions, scale) : positions;
 }
 
-function positionBounds(positions: Record<NodeId, { x: number; y: number }>) {
+function placeGroup(
+  packed: Map<NodeId, GraphPosition>,
+  group: NodePositionMap,
+  bound: ReturnType<typeof positionBounds>,
+  offsetX: number,
+  offsetY: number,
+) {
+  for (const [nodeId, point] of Object.entries(group)) {
+    packed.set(nodeId, {
+      x: Math.round(point.x - bound.minX + offsetX),
+      y: Math.round(point.y - bound.minY + offsetY),
+    });
+  }
+}
+
+function positionBounds(positions: NodePositionMap) {
   const points = Object.values(positions);
 
   if (points.length === 0) {
     return { minX: 0, minY: 0, width: 0, height: 0 };
   }
 
-  const xs = points.map((point) => point.x);
-  const ys = points.map((point) => point.y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const { x, y } of points) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
   return {
     minX,
     minY,
@@ -339,9 +335,7 @@ function median(values: number[]) {
   return (values[middle - 1] + values[middle]) / 2;
 }
 
-function nearestNodeDistance(
-  positions: Record<NodeId, { x: number; y: number }>,
-) {
+function nearestNodeDistance(positions: NodePositionMap) {
   const points = Object.values(positions);
   let nearest = Number.POSITIVE_INFINITY;
 

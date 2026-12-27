@@ -4,7 +4,8 @@ import {
 } from "../core/graph/colors";
 import {
   GRAPH_MAX_ABS_COORDINATE,
-  isGraphCoordinate,
+  isGraphPosition,
+  type GraphPosition,
 } from "../core/graph/graph-coordinates";
 import {
   GRAPH_MAX_EDGES,
@@ -21,14 +22,9 @@ export const coordinateSchema = {
   maximum: GRAPH_MAX_ABS_COORDINATE,
 };
 
-export type Position = { x: number; y: number };
-
-export function isPosition(value: unknown): value is Position {
+export function isPosition(value: unknown): value is GraphPosition {
   return (
-    isRecord(value) &&
-    hasOnly(value, ["x", "y"]) &&
-    isGraphCoordinate(value.x) &&
-    isGraphCoordinate(value.y)
+    isRecord(value) && hasOnly(value, ["x", "y"]) && isGraphPosition(value)
   );
 }
 

@@ -1,9 +1,8 @@
+import type { GraphPosition } from "../core/graph/graph-coordinates";
 import { getRustKernelReady, runRustKernel } from "./rust-kernel";
 
-type Point = { x: number; y: number };
-
 export function tryRustForceLayout(
-  positions: readonly Point[],
+  positions: readonly GraphPosition[],
   edges: ReadonlyArray<readonly [number, number]>,
   collisionOffsets: readonly number[],
   ideal: number,
@@ -28,7 +27,7 @@ export function tryRustForceLayout(
 }
 
 export function tryRustNodeClearance(
-  positions: readonly Point[],
+  positions: readonly GraphPosition[],
   spans: readonly number[],
   required: number,
   maxRequiredSquared: number,
@@ -44,7 +43,7 @@ export function tryRustNodeClearance(
 }
 
 export function tryRustOverlaps(
-  positions: readonly Point[],
+  positions: readonly GraphPosition[],
   spans: readonly number[],
   snap: boolean,
 ): {
@@ -67,7 +66,10 @@ export function tryRustOverlaps(
   };
 }
 
-function packNodes(positions: readonly Point[], spans: readonly number[]) {
+function packNodes(
+  positions: readonly GraphPosition[],
+  spans: readonly number[],
+) {
   const result = new Float64Array(positions.length * 3);
   positions.forEach((point, index) => {
     result[index * 3] = point.x;

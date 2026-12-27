@@ -8,7 +8,8 @@ import {
 import { edgePairKey } from "../core/graph/edge-constraints";
 import {
   GRAPH_MAX_ABS_COORDINATE,
-  isGraphCoordinate,
+  isGraphPosition,
+  type GraphPosition,
 } from "../core/graph/graph-coordinates";
 import {
   normalizeEdgeLabelInput,
@@ -45,7 +46,6 @@ import {
   isNodeColor,
   isEdgeColor,
   hasBatchOptions,
-  type Position,
 } from "./element-input";
 import { editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
@@ -59,7 +59,7 @@ function placeAutomaticNodes(
   graph: GraphModel,
   newNodes: GraphNode[],
   automatic: boolean[],
-): Position[] | null {
+): GraphPosition[] | null {
   const automaticCount = automatic.filter(Boolean).length;
   if (!automaticCount) return [];
   const measured = withMeasuredNodeGeometry({
@@ -117,12 +117,7 @@ function placeAutomaticNodes(
       x: candidate.x + (index % cols) * candidate.dx,
       y: candidate.y + Math.floor(index / cols) * candidate.dy,
     }));
-    if (
-      positions.every(
-        ({ x, y }) => isGraphCoordinate(x) && isGraphCoordinate(y),
-      )
-    )
-      return positions;
+    if (positions.every(isGraphPosition)) return positions;
   }
   return null;
 }
@@ -268,7 +263,7 @@ export function createAddElementsTool({
           }),
         );
       }
-      let positions: Position[] | null;
+      let positions: GraphPosition[] | null;
       try {
         positions = placeAutomaticNodes(graph, nodes, automatic);
       } catch {

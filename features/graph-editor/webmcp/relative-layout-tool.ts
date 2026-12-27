@@ -1,5 +1,8 @@
 import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
-import { isGraphCoordinate } from "../core/graph/graph-coordinates";
+import {
+  isGraphCoordinate,
+  isGraphPosition,
+} from "../core/graph/graph-coordinates";
 import type { GraphNode, NodePositionMap } from "../core/graph/model";
 import { selectionAtom } from "../shell/state/editor-atoms";
 import { graphAtom } from "../shell/state/graph-atoms";
@@ -211,12 +214,13 @@ export function createRelativeLayoutTool({
             ? coordinate
             : node.y
           : origin.y + (input.dy as number);
-        if (!isGraphCoordinate(x) || !isGraphCoordinate(y))
+        const position = { x, y };
+        if (!isGraphPosition(position))
           return fail(
             "coordinate-out-of-range",
             "At least one resulting coordinate exceeds graph limits. No nodes were changed.",
           );
-        positions[node.id] = { x, y };
+        positions[node.id] = position;
       }
       if (options?.signal.aborted) return editCancelled();
       const result = store.set(

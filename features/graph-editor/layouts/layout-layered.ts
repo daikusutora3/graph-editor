@@ -1,4 +1,5 @@
-import type { GraphModel, NodeId } from "../core/graph/model";
+import type { GraphPosition } from "../core/graph/graph-coordinates";
+import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import {
   bipartiteColoring,
   connectedComponents,
@@ -136,7 +137,7 @@ export function layoutDag(model: GraphModel) {
 function currentPositions(model: GraphModel) {
   return Object.fromEntries(
     model.nodes.map((node) => [node.id, { x: node.x, y: node.y }]),
-  ) as Record<NodeId, { x: number; y: number }>;
+  ) as NodePositionMap;
 }
 
 export function groupByRank<T>(nodeIds: T[], rank: Map<T, number>) {
@@ -157,7 +158,7 @@ export function positionColumns(
 ) {
   const effectiveRowGap = Math.max(rowGap, LAYOUT_NODE_CLEARANCE);
   const visibleColumns = columns.filter((column) => column.length > 0);
-  const positions = new Map<NodeId, { x: number; y: number }>();
+  const positions = new Map<NodeId, GraphPosition>();
 
   visibleColumns.forEach((column, columnIndex) => {
     const x = (columnIndex - (visibleColumns.length - 1) / 2) * columnGap;

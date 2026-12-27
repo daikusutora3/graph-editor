@@ -8,6 +8,7 @@ import {
   withMeasuredNodeGeometry,
 } from "../adapters/browser/node-geometry";
 import { readCanvasPalette } from "../adapters/cytoscape/graph-canvas-viewport";
+import type { GraphPosition } from "../core/graph/graph-coordinates";
 import type { NodeId, GraphIntent, GraphModel } from "../core/graph/model";
 import {
   findNodeCreationPosition,
@@ -24,8 +25,6 @@ import type {
 } from "../core/view/types";
 import type { CommandResult } from "../shell/state/history-atoms";
 import { resolveEdgeCreation } from "./graph-canvas-edge-creation";
-
-type Position = { x: number; y: number };
 
 export function useGraphEditingActions({
   containerRef,
@@ -51,7 +50,7 @@ export function useGraphEditingActions({
   showEditFeedback: (nodeIds: NodeId[]) => void;
 }) {
   const addNodeAtGraphPosition = useCallback(
-    (position: Position) => {
+    (position: GraphPosition) => {
       const node = createGraphNodeAtPosition(executeCommand, position);
       if (node) showEditFeedback([node.id]);
       return node;
