@@ -2,6 +2,12 @@ import { addNodes, addSampleNode, addSampleEdge } from "../basic-samples";
 import { createEmptyGraphModel } from "../../core/graph/graph-factory";
 import type { GraphModel, GraphSettings } from "../../core/graph/model";
 
+export function cycleEdges(...vertices: [number, number, ...number[]]) {
+  return vertices.map(
+    (from, i) => [from, vertices[(i + 1) % vertices.length]!] as const,
+  );
+}
+
 export function indexPairs(nodeCount: number, offset = 0) {
   const edges: Array<readonly [number, number]> = [];
 

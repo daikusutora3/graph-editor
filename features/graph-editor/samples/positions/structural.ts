@@ -1,7 +1,7 @@
 import type { NodeId, NodePositionMap } from "../../core/graph/model";
 import { fixedPositions, layoutPoint } from "../basic-samples";
 import { PERMUTATION_ORDER } from "../generators/structural";
-import { doubleCirclePositions, pathPositions } from "./standard";
+import { pathPositions } from "./standard";
 
 export function gemPositions(nodeIds: NodeId[]): NodePositionMap {
   return {
@@ -24,18 +24,6 @@ export function dodecahedralPositions(nodeIds: NodeId[]): NodePositionMap {
         return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
       }),
     ),
-  );
-}
-
-export function clebschPositions(nodeIds: NodeId[]): NodePositionMap {
-  const outerIndexes = [0, 1, 3, 2, 6, 7, 5, 4];
-  const innerIndexes = outerIndexes.map((index) => 15 - index);
-
-  return doubleCirclePositions(
-    outerIndexes.map((index) => nodeIds[index]).filter(Boolean),
-    innerIndexes.map((index) => nodeIds[index]).filter(Boolean),
-    235,
-    112,
   );
 }
 

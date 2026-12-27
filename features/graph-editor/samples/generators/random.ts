@@ -7,7 +7,7 @@ import type {
   NodePositionMap,
 } from "../../core/graph/model";
 import type { GraphPosition } from "../../core/graph/graph-coordinates";
-import { layeredPositions } from "../positions/standard";
+import { columnPositions } from "../../layouts/node-positions";
 import { createGraphFromEdges } from "./construction";
 
 function seededRandom(seed: number): () => number {
@@ -142,7 +142,7 @@ export function createRandomDagGraph(
     () => [],
   );
   model.nodes.forEach((node, index) => layers[levels[index]].push(node.id));
-  return withNodePositions(model, layeredPositions(layers));
+  return withNodePositions(model, columnPositions(layers));
 }
 
 export function createRandomConnectedGraph(

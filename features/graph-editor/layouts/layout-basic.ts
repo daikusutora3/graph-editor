@@ -3,11 +3,11 @@ import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import { degreeMap, orderedNodeIds } from "../core/graph/graph-analysis";
 import {
   circleRadiusForSpacing,
-  pointOnCircle,
   layoutCircle,
   LAYOUT_CIRCLE_MIN_RADIUS,
   LAYOUT_NODE_CLEARANCE,
 } from "./layout-geometry";
+import { pointOnCircle } from "./node-positions";
 
 export function layoutGrid(nodeIds: NodeId[]) {
   const columns = Math.ceil(Math.sqrt(nodeIds.length));

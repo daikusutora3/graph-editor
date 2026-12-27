@@ -2,6 +2,7 @@ import type { GraphPosition } from "../core/graph/graph-coordinates";
 import type { GraphNode, NodeId, NodePositionMap } from "../core/graph/model";
 import { nodeGeometryWidth, NODE_SIZE_PX } from "../core/graph/node-size";
 import { tryRustNodeClearance } from "../compute/wasm-layouts";
+import { ringPositions } from "./node-positions";
 
 export const LAYOUT_NODE_CLEARANCE = 104;
 export const LAYOUT_COMPONENT_GAP = 180;
@@ -14,22 +15,10 @@ export function layoutCircle(nodeIds: NodeId[], minimumRadius: number) {
     ) as NodePositionMap;
   }
 
-  const radius = layoutCircleRadius(nodeIds.length, minimumRadius);
-  return Object.fromEntries(
-    nodeIds.map((id, i) => [id, pointOnCircle(i, nodeIds.length, radius)]),
+  return ringPositions(
+    nodeIds,
+    layoutCircleRadius(nodeIds.length, minimumRadius),
   );
-}
-
-export function pointOnCircle(
-  index: number,
-  count: number,
-  radius: number,
-): GraphPosition {
-  const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
-  return {
-    x: Math.round(Math.cos(angle) * radius),
-    y: Math.round(Math.sin(angle) * radius),
-  };
 }
 
 export function layoutCircleRadius(

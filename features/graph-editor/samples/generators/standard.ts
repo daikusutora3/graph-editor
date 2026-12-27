@@ -72,7 +72,7 @@ export function createCompleteMultipartiteGraph(
         addSampleEdge(model, source, target);
     }
   }
-  return withNodePositions(model, multipartitePositions(ids, partSizes));
+  return withNodePositions(model, multipartitePositions(parts));
 }
 
 export function createKnightGraph(

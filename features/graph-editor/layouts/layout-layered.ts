@@ -1,4 +1,3 @@
-import type { GraphPosition } from "../core/graph/graph-coordinates";
 import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import {
   bipartiteColoring,
@@ -18,6 +17,7 @@ import {
   packPositionGroups,
 } from "./layout-geometry";
 import { layoutGrid } from "./layout-basic";
+import { columnPositions } from "./node-positions";
 
 // Longest paths determine the horizontal layers for DAGs and condensed SCCs.
 function topologicalRanks<T>(outgoing: ReadonlyMap<T, ReadonlySet<T>>) {
@@ -94,7 +94,13 @@ export function layoutBipartite(model: GraphModel) {
       const left = ordered.filter((nodeId) => color.get(nodeId) === 0);
       const right = ordered.filter((nodeId) => color.get(nodeId) === 1);
 
-      return positionColumns([left, right], 180, 92);
+      return columnPositions(
+        [left, right].filter((column) => column.length),
+        {
+          columnGap: 180,
+          rowGap: LAYOUT_NODE_CLEARANCE,
+        },
+      );
     },
   );
 
@@ -131,7 +137,7 @@ export function layoutDag(model: GraphModel) {
     order,
   );
 
-  return positionColumns(columns, 150, 92);
+  return columnPositions(columns, { rowGap: LAYOUT_NODE_CLEARANCE });
 }
 
 function currentPositions(model: GraphModel) {
@@ -149,29 +155,6 @@ export function groupByRank<T>(nodeIds: T[], rank: Map<T, number>) {
   }
 
   return columns.filter((column) => column.length > 0);
-}
-
-export function positionColumns(
-  columns: NodeId[][],
-  columnGap: number,
-  rowGap: number,
-) {
-  const effectiveRowGap = Math.max(rowGap, LAYOUT_NODE_CLEARANCE);
-  const visibleColumns = columns.filter((column) => column.length > 0);
-  const positions = new Map<NodeId, GraphPosition>();
-
-  visibleColumns.forEach((column, columnIndex) => {
-    const x = (columnIndex - (visibleColumns.length - 1) / 2) * columnGap;
-
-    column.forEach((nodeId, rowIndex) => {
-      positions.set(nodeId, {
-        x,
-        y: (rowIndex - (column.length - 1) / 2) * effectiveRowGap,
-      });
-    });
-  });
-
-  return Object.fromEntries(positions);
 }
 
 function orderLayerColumns(

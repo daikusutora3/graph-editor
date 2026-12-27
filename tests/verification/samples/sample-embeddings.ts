@@ -19,8 +19,16 @@ for (const kind of sampleGraphKinds) {
   models.set(kind, model);
 
   const fixed = fixedSamplePoints[kind];
-  if (fixed && fixed.length !== model.nodes.length)
-    fail(`${kind} should specify one position per node`);
+  if (fixed) {
+    const nodes = nodesByOrder(model);
+    if (
+      fixed.length !== nodes.length ||
+      nodes.some((node, i) => fixed[i]?.x !== node.x || fixed[i]?.y !== node.y)
+    )
+      fail(
+        `${kind} should position every node at its fixed coordinates in node order`,
+      );
+  }
 
   const expectation = sampleExpectations[kind];
   if (!expectation) continue;

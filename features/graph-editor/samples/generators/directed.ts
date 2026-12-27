@@ -1,5 +1,9 @@
 import type { GraphModel, GraphSettings } from "../../core/graph/model";
-import { withNodeLabels, createGraphFromEdges } from "./construction";
+import {
+  withNodeLabels,
+  createGraphFromEdges,
+  cycleEdges,
+} from "./construction";
 
 export function createDagGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
@@ -23,15 +27,11 @@ export function createSccDemoGraph(
   return createGraphFromEdges(
     7,
     [
-      [0, 1],
-      [1, 2],
-      [2, 0],
+      ...cycleEdges(0, 1, 2),
       [2, 3],
-      [3, 4],
-      [4, 3],
+      ...cycleEdges(3, 4),
       [4, 5],
-      [5, 6],
-      [6, 5],
+      ...cycleEdges(5, 6),
     ],
     { ...settings, directed: true },
   );

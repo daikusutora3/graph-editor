@@ -6,7 +6,7 @@ import {
 import { createEmptyGraphModel } from "../../core/graph/graph-factory";
 import type { GraphModel, GraphSettings, NodeId } from "../../core/graph/model";
 import { bipartitePositions } from "../positions/standard";
-import { indexPairs, createGraphFromEdges } from "./construction";
+import { indexPairs, createGraphFromEdges, cycleEdges } from "./construction";
 
 export const PERMUTATION_ORDER = [2, 5, 6, 1, 3, 4] as const;
 
@@ -15,18 +15,7 @@ export function createChordalGraph(
 ): GraphModel {
   return createGraphFromEdges(
     6,
-    [
-      [0, 1],
-      [0, 2],
-      [0, 3],
-      [1, 2],
-      [1, 3],
-      [2, 3],
-      [1, 4],
-      [2, 4],
-      [2, 5],
-      [3, 5],
-    ],
+    [...indexPairs(4), [1, 4], [2, 4], [2, 5], [3, 5]],
     settings,
   );
 }
@@ -177,18 +166,7 @@ export function createDistanceHereditaryGraph(
 ): GraphModel {
   return createGraphFromEdges(
     8,
-    [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-      [3, 0],
-      [0, 4],
-      [2, 5],
-      [0, 6],
-      [2, 6],
-      [1, 7],
-      [3, 7],
-    ],
+    [...cycleEdges(0, 1, 2, 3), [0, 4], [2, 5], [0, 6], [2, 6], [1, 7], [3, 7]],
     settings,
   );
 }
@@ -199,19 +177,14 @@ export function createPlanarGraph(
   return createGraphFromEdges(
     7,
     [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-      [3, 0],
+      ...cycleEdges(0, 1, 2, 3),
       [0, 4],
       [1, 5],
       [2, 5],
       [2, 6],
       [3, 6],
       [3, 4],
-      [4, 5],
-      [5, 6],
-      [6, 4],
+      ...cycleEdges(4, 5, 6),
     ],
     settings,
   );
@@ -237,17 +210,7 @@ export function createOuterplanarGraph(
 export function createBlockGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     7,
-    [
-      [0, 1],
-      [1, 2],
-      [2, 0],
-      [2, 3],
-      [3, 4],
-      [4, 2],
-      [4, 5],
-      [5, 6],
-      [6, 4],
-    ],
+    [...cycleEdges(0, 1, 2), ...cycleEdges(2, 3, 4), ...cycleEdges(4, 5, 6)],
     settings,
   );
 }
@@ -258,17 +221,10 @@ export function createCactusGraph(
   return createGraphFromEdges(
     9,
     [
-      [0, 1],
-      [1, 2],
-      [2, 0],
-      [2, 3],
-      [3, 4],
-      [4, 5],
-      [5, 2],
+      ...cycleEdges(0, 1, 2),
+      ...cycleEdges(2, 3, 4, 5),
       [5, 6],
-      [6, 7],
-      [7, 8],
-      [8, 6],
+      ...cycleEdges(6, 7, 8),
     ],
     settings,
   );
@@ -300,9 +256,7 @@ export function createPartialKTreeGraph(
   return createGraphFromEdges(
     7,
     [
-      [0, 1],
-      [1, 2],
-      [2, 0],
+      ...cycleEdges(0, 1, 2),
       [0, 3],
       [1, 3],
       [1, 4],

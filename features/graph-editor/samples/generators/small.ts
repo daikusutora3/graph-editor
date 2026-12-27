@@ -1,5 +1,5 @@
 import type { GraphModel, GraphSettings } from "../../core/graph/model";
-import { indexPairs, createGraphFromEdges } from "./construction";
+import { indexPairs, createGraphFromEdges, cycleEdges } from "./construction";
 
 export function createDisconnectedGraph(
   settings: Partial<GraphSettings>,
@@ -13,13 +13,7 @@ export function createDisconnectedGraph(
       [255, 35],
       [85, 65],
     ],
-    [
-      [0, 1],
-      [1, 2],
-      [3, 4],
-      [4, 5],
-      [5, 3],
-    ],
+    [[0, 1], [1, 2], ...cycleEdges(3, 4, 5)],
     settings,
   );
 }
@@ -33,14 +27,7 @@ export function createHouseGraph(settings: Partial<GraphSettings>): GraphModel {
       [-120, -70],
       [0, -175],
     ],
-    [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-      [3, 0],
-      [3, 4],
-      [4, 2],
-    ],
+    [...cycleEdges(0, 1, 2, 3), [3, 4], [4, 2]],
     settings,
   );
 }
@@ -56,14 +43,7 @@ export function createButterflyGraph(
       [145, -95],
       [145, 95],
     ],
-    [
-      [0, 1],
-      [1, 2],
-      [2, 0],
-      [0, 3],
-      [3, 4],
-      [4, 0],
-    ],
+    [...cycleEdges(0, 1, 2), ...cycleEdges(0, 3, 4)],
     settings,
   );
 }
@@ -85,28 +65,13 @@ export function createDiamondGraph(
 }
 
 export function createPawGraph(settings: Partial<GraphSettings>): GraphModel {
-  return createGraphFromEdges(
-    4,
-    [
-      [0, 1],
-      [1, 2],
-      [2, 0],
-      [2, 3],
-    ],
-    settings,
-  );
+  return createGraphFromEdges(4, [...cycleEdges(0, 1, 2), [2, 3]], settings);
 }
 
 export function createBullGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     5,
-    [
-      [0, 1],
-      [1, 2],
-      [2, 0],
-      [0, 3],
-      [1, 4],
-    ],
+    [...cycleEdges(0, 1, 2), [0, 3], [1, 4]],
     settings,
   );
 }
@@ -132,16 +97,7 @@ export function createHouseXGraph(
 ): GraphModel {
   return createGraphFromEdges(
     5,
-    [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-      [3, 0],
-      [3, 4],
-      [4, 2],
-      [0, 2],
-      [1, 3],
-    ],
+    [...cycleEdges(0, 1, 2, 3), [3, 4], [4, 2], [0, 2], [1, 3]],
     settings,
   );
 }

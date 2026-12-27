@@ -1,3 +1,4 @@
+import { ringPositions } from "../layouts/node-positions";
 import {
   withNodePositions,
   gridPositions,
@@ -11,21 +12,17 @@ import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import type { SampleGraphKind } from "./sample-graphs";
 import {
   pathPositions,
-  doubleCirclePositions,
   starPositions,
-  splitPositions,
   fanPositions,
   friendshipPositions,
   hypercubePositions,
   caterpillarPositions,
   mycielskiPositions,
-  subsetPairPositions,
 } from "./positions/standard";
 import { fixedSamplePoints } from "./positions/fixed";
 import {
   gemPositions,
   dodecahedralPositions,
-  clebschPositions,
   petersenPositions,
   permutationPositions,
 } from "./positions/structural";
@@ -66,7 +63,6 @@ const sampleLayoutByKind: Partial<
   star: starPositions,
   claw: starPositions,
   tree: binaryTreePositions,
-  split: (nodeIds) => splitPositions(nodeIds.slice(0, 3), nodeIds.slice(3)),
   permutation: permutationPositions,
   grid: board,
   knight: board,
@@ -75,22 +71,24 @@ const sampleLayoutByKind: Partial<
   fan: fanPositions,
   friendship: (ids, { triangles }) => friendshipPositions(ids, triangles),
   hypercube: (ids, { dimension }) => hypercubePositions(ids, dimension),
-  clebsch: clebschPositions,
   circularArc: (nodeIds) => circlePositions(nodeIds, 190),
   petersen: petersenPositions,
   caterpillar: (ids, { spine }) => caterpillarPositions(ids, spine),
   mycielski: mycielskiPositions,
   grotzsch: mycielskiPositions,
   kneser: (nodeIds) => circlePositions(nodeIds, 240),
-  johnson: subsetPairPositions,
   generalizedPetersen: (ids, { outerNodes }) => {
     const radius = Math.max(210, outerNodes * 24);
-    return doubleCirclePositions(
-      ids.filter((id) => id.startsWith("o")),
-      ids.filter((id) => id.startsWith("i")),
-      radius,
-      radius / 2,
-    );
+    return {
+      ...ringPositions(
+        ids.filter((id) => id.startsWith("o")),
+        radius,
+      ),
+      ...ringPositions(
+        ids.filter((id) => id.startsWith("i")),
+        radius / 2,
+      ),
+    };
   },
   mobiusLadder: (nodeIds) => circlePositions(nodeIds, 210),
   dodecahedral: dodecahedralPositions,

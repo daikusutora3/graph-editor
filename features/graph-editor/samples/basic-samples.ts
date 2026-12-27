@@ -10,6 +10,7 @@ import type {
   NodePositionMap,
 } from "../core/graph/model";
 import type { GraphPosition } from "../core/graph/graph-coordinates";
+import { pointOnCircle } from "../layouts/node-positions";
 
 export function layoutPoint(
   index: number,
@@ -17,12 +18,7 @@ export function layoutPoint(
   minimumRadius = 170,
 ): GraphPosition {
   if (count <= 1) return { x: 0, y: 0 };
-  const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
-  const radius = Math.max(minimumRadius, count * 24);
-  return {
-    x: Math.round(Math.cos(angle) * radius),
-    y: Math.round(Math.sin(angle) * radius),
-  };
+  return pointOnCircle(index, count, Math.max(minimumRadius, count * 24));
 }
 
 export function withNodePositions(

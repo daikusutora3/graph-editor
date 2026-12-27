@@ -10,12 +10,12 @@ import {
 } from "../core/graph/graph-analysis";
 import {
   circleRadiusForSpacing,
-  pointOnCircle,
   LAYOUT_NODE_CLEARANCE,
   normalizePositions,
   packPositionGroups,
 } from "./layout-geometry";
-import { groupByRank, positionColumns } from "./layout-layered";
+import { groupByRank } from "./layout-layered";
+import { columnPositions, pointOnCircle } from "./node-positions";
 
 export function layoutBfs(model: GraphModel, rootNodeId?: NodeId) {
   const nodeIds = orderedNodeIds(model);
@@ -38,7 +38,9 @@ export function layoutBfs(model: GraphModel, rootNodeId?: NodeId) {
     componentOffset = componentMaxRank + 2;
   }
 
-  return positionColumns(groupByRank(nodeIds, rank), 150, 92);
+  return columnPositions(groupByRank(nodeIds, rank), {
+    rowGap: LAYOUT_NODE_CLEARANCE,
+  });
 }
 
 export function layoutTree(model: GraphModel, rootNodeId?: NodeId) {

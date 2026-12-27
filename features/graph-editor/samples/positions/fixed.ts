@@ -1,4 +1,5 @@
 import type { GraphPosition } from "../../core/graph/graph-coordinates";
+import { pointOnCircle } from "../../layouts/node-positions";
 import { UNIT_DISK_POINTS } from "../generators/geometric";
 import type { SampleGraphKind } from "../sample-graphs";
 
@@ -9,6 +10,18 @@ const triangle = [
   { x: 90, y: 70 },
   { x: 0, y: -85 },
 ];
+
+const clebschOuter = [0, 1, 3, 2, 6, 7, 5, 4];
+
+function ringPoints(...rings: [radius: number, order: number[]][]) {
+  const points: GraphPosition[] = [];
+  for (const [radius, order] of rings) {
+    order.forEach((nodeIndex, i) => {
+      points[nodeIndex] = pointOnCircle(i, order.length, radius);
+    });
+  }
+  return points;
+}
 
 // Points follow the sample's node order. The layout step copies them onto the nodes.
 export const fixedSamplePoints: Partial<
@@ -53,6 +66,10 @@ export const fixedSamplePoints: Partial<
     { x: -95, y: 55 },
     { x: 95, y: 55 },
   ],
+  clebsch: ringPoints(
+    [235, clebschOuter],
+    [112, clebschOuter.map((index) => 15 - index)],
+  ),
   cograph: [
     { x: -170, y: -85 },
     { x: -60, y: -145 },
@@ -131,6 +148,7 @@ export const fixedSamplePoints: Partial<
     { x: 190, y: -66 },
     { x: 310, y: 52 },
   ],
+  johnson: ringPoints([220, [0, 4, 7, 9, 3]], [105, [1, 5, 8, 6, 2]]),
   line: [
     { x: -240, y: -84 },
     { x: -80, y: -84 },
@@ -203,6 +221,15 @@ export const fixedSamplePoints: Partial<
     { x: 0, y: 135 },
     { x: 145, y: 135 },
     { x: 245, y: 0 },
+  ],
+  split: [
+    { x: -95, y: -90 },
+    { x: 95, y: -90 },
+    { x: 0, y: 20 },
+    { x: -180, y: 130 },
+    { x: -60, y: 155 },
+    { x: 60, y: 155 },
+    { x: 180, y: 130 },
   ],
   tetrahedral: [
     { x: -tetrahedronX, y: 100 },

@@ -1,4 +1,4 @@
-import { doubleCirclePositions } from "../positions/standard";
+import { ringPositions } from "../../layouts/node-positions";
 import {
   addSampleNode,
   addSampleEdge,
@@ -6,22 +6,12 @@ import {
 } from "../basic-samples";
 import { createEmptyGraphModel } from "../../core/graph/graph-factory";
 import type { GraphModel, GraphSettings, NodeId } from "../../core/graph/model";
-import { createGraphFromEdges } from "./construction";
+import { createGraphFromEdges, cycleEdges } from "./construction";
 
 export function createPrismGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     6,
-    [
-      [0, 1],
-      [1, 2],
-      [2, 0],
-      [3, 4],
-      [4, 5],
-      [5, 3],
-      [0, 3],
-      [1, 4],
-      [2, 5],
-    ],
+    [...cycleEdges(0, 1, 2), ...cycleEdges(3, 4, 5), [0, 3], [1, 4], [2, 5]],
     settings,
   );
 }
@@ -104,10 +94,10 @@ export function createHeawoodGraph(
     });
   });
 
-  return withNodePositions(
-    model,
-    doubleCirclePositions(pointIds, lineIds, 225, 112),
-  );
+  return withNodePositions(model, {
+    ...ringPositions(pointIds, 225),
+    ...ringPositions(lineIds, 112),
+  });
 }
 
 export function createGeneralizedPetersenGraph(
