@@ -1,26 +1,20 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { ArticleIndexPage } from "@/features/content/articles/ArticleIndexPage";
 import { articleCopy } from "@/features/content/articles/article-content";
-import { getAppLocaleFromParam } from "@/lib/site-paths";
 import { createArticleMetadata } from "@/lib/site-metadata";
+import {
+  requireRouteLocale,
+  routeLocale,
+  type LocalizedPageProps,
+} from "../route-locale";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const appLocale = getAppLocaleFromParam((await params).locale);
-  if (!appLocale) return {};
-  return createArticleMetadata(appLocale, articleCopy[appLocale]);
+export async function generateMetadata(
+  props: LocalizedPageProps,
+): Promise<Metadata> {
+  const locale = await routeLocale(props);
+  return locale ? createArticleMetadata(locale, articleCopy[locale]) : {};
 }
 
-export default async function LocalizedArticles({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
-  const appLocale = getAppLocaleFromParam((await params).locale);
-  if (!appLocale) notFound();
-  return <ArticleIndexPage locale={appLocale} />;
+export default async function LocalizedArticles(props: LocalizedPageProps) {
+  return <ArticleIndexPage locale={await requireRouteLocale(props)} />;
 }
