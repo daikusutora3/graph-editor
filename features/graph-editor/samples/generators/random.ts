@@ -1,6 +1,12 @@
-import { withNodePositions, gridPositions, type Point } from "../basic-samples";
+import { withNodePositions, gridPositions } from "../basic-samples";
 import { orderedNodeIds } from "../../core/graph/graph-analysis";
-import type { GraphModel, GraphSettings, NodeId } from "../../core/graph/model";
+import type {
+  GraphModel,
+  GraphSettings,
+  NodeId,
+  NodePositionMap,
+} from "../../core/graph/model";
+import type { GraphPosition } from "../../core/graph/graph-coordinates";
 import { layeredPositions } from "../positions/standard";
 import { createGraphFromEdges } from "./construction";
 
@@ -70,7 +76,7 @@ function randomSimpleEdges(
   return edges;
 }
 
-function treeLayerPositions(model: GraphModel): Record<NodeId, Point> {
+function treeLayerPositions(model: GraphModel): NodePositionMap {
   const ids = orderedNodeIds(model);
   const neighbors = new Map(ids.map((id) => [id, [] as NodeId[]]));
   for (const edge of model.edges) {
@@ -87,7 +93,7 @@ function treeLayerPositions(model: GraphModel): Record<NodeId, Point> {
       (neighbors.get(id) ?? []).filter((neighbor) => !seen.has(neighbor)),
     );
   }
-  const positions = new Map<NodeId, Point>();
+  const positions = new Map<NodeId, GraphPosition>();
   layers.forEach((layer, depth) => {
     layer.forEach((id, index) => {
       positions.set(id, {

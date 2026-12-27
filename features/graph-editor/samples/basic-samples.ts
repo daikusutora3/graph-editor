@@ -3,15 +3,19 @@ import {
   createEmptyGraphModel,
   createNode,
 } from "../core/graph/graph-factory";
-import type { GraphModel, GraphSettings, NodeId } from "../core/graph/model";
-
-export type Point = { x: number; y: number };
+import type {
+  GraphModel,
+  GraphSettings,
+  NodeId,
+  NodePositionMap,
+} from "../core/graph/model";
+import type { GraphPosition } from "../core/graph/graph-coordinates";
 
 export function layoutPoint(
   index: number,
   count: number,
   minimumRadius = 170,
-): Point {
+): GraphPosition {
   if (count <= 1) return { x: 0, y: 0 };
   const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
   const radius = Math.max(minimumRadius, count * 24);
@@ -23,7 +27,7 @@ export function layoutPoint(
 
 export function withNodePositions(
   model: GraphModel,
-  positions: Record<NodeId, Point>,
+  positions: NodePositionMap,
 ): GraphModel {
   return {
     ...model,
@@ -39,8 +43,8 @@ export function withNodePositions(
 
 export function fixedPositions(
   nodeIds: NodeId[],
-  points: readonly Point[],
-): Record<NodeId, Point> {
+  points: readonly GraphPosition[],
+): NodePositionMap {
   return Object.fromEntries(
     nodeIds.map((nodeId, index) => [
       nodeId,
@@ -52,7 +56,7 @@ export function fixedPositions(
 export function gridPositions(
   nodeIds: NodeId[],
   columns = Math.ceil(Math.sqrt(nodeIds.length || 1)),
-): Record<NodeId, Point> {
+): NodePositionMap {
   const rowGap = 104;
   const columnGap = 128;
   const rowCount = Math.ceil(nodeIds.length / columns);
@@ -76,7 +80,7 @@ export function gridPositions(
 export function circlePositions(
   nodeIds: NodeId[],
   minimumRadius = 150,
-): Record<NodeId, Point> {
+): NodePositionMap {
   return Object.fromEntries(
     nodeIds.map((nodeId, index) => [
       nodeId,
@@ -85,8 +89,8 @@ export function circlePositions(
   );
 }
 
-export function binaryTreePositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  const positions = new Map<NodeId, Point>();
+export function binaryTreePositions(nodeIds: NodeId[]): NodePositionMap {
+  const positions = new Map<NodeId, GraphPosition>();
   const levelGap = 112;
   const leafGap = 112;
 

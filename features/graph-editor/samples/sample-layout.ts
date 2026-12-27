@@ -4,10 +4,10 @@ import {
   circlePositions,
   binaryTreePositions,
   fixedPositions,
-  type Point,
 } from "./basic-samples";
 import { orderedNodeIds } from "../core/graph/graph-analysis";
-import type { GraphModel, NodeId } from "../core/graph/model";
+import type { GraphPosition } from "../core/graph/graph-coordinates";
+import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
 import type { SampleGraphKind } from "./sample-graphs";
 import {
   pathPositions,
@@ -21,47 +21,19 @@ import {
   mycielskiPositions,
   subsetPairPositions,
 } from "./positions/standard";
+import { fixedSamplePoints } from "./positions/fixed";
 import {
-  prismPositions,
-  tetrahedralPositions,
-  diamondPositions,
-  pawPositions,
-  bullPositions,
-  houseXPositions,
   gemPositions,
-  octahedralPositions,
-  icosahedralPositions,
-  moserSpindlePositions,
   dodecahedralPositions,
   clebschPositions,
   petersenPositions,
-} from "./positions/fixed";
-import {
-  chordalPositions,
-  intervalPositions,
-  cographPositions,
-  lineGraphPositions,
-  thresholdPositions,
-  dagPositions,
-  sccDemoPositions,
-  flowNetworkPositions,
-  weightedGraphPositions,
-  barbellPositions,
   permutationPositions,
-  comparabilityPositions,
-  distanceHereditaryPositions,
-  planarPositions,
-  blockPositions,
-  cactusPositions,
-  seriesParallelPositions,
-  partialKTreePositions,
 } from "./positions/structural";
-import { UNIT_DISK_POINTS } from "./generators/geometric";
 
 type SampleLayout = (
   ids: NodeId[],
   values: Readonly<Record<string, number>>,
-) => Record<NodeId, Point>;
+) => NodePositionMap;
 
 export function applyPreferredSampleLayout(
   kind: SampleGraphKind,
@@ -69,15 +41,22 @@ export function applyPreferredSampleLayout(
   values: Readonly<Record<string, number>>,
 ): GraphModel {
   const layout = sampleLayoutByKind[kind];
-  return layout
-    ? withNodePositions(model, layout(orderedNodeIds(model), values))
-    : model;
+  if (!layout) return model;
+  const ids = orderedNodeIds(model);
+  const positions =
+    typeof layout === "function"
+      ? layout(ids, values)
+      : fixedPositions(ids, layout);
+  return withNodePositions(model, positions);
 }
 
 const circle: SampleLayout = (ids) => circlePositions(ids);
 const board: SampleLayout = (ids, { columns }) => gridPositions(ids, columns);
 
-const sampleLayoutByKind: Partial<Record<SampleGraphKind, SampleLayout>> = {
+const sampleLayoutByKind: Partial<
+  Record<SampleGraphKind, SampleLayout | readonly GraphPosition[]>
+> = {
+  ...fixedSamplePoints,
   path: (ids) => pathPositions(ids),
   cycle: circle,
   complete: circle,
@@ -87,42 +66,16 @@ const sampleLayoutByKind: Partial<Record<SampleGraphKind, SampleLayout>> = {
   star: starPositions,
   claw: starPositions,
   tree: binaryTreePositions,
-  chordal: chordalPositions,
-  interval: intervalPositions,
-  threshold: thresholdPositions,
   split: (nodeIds) => splitPositions(nodeIds.slice(0, 3), nodeIds.slice(3)),
-  cograph: cographPositions,
-  line: lineGraphPositions,
   permutation: permutationPositions,
-  comparability: comparabilityPositions,
   grid: board,
   knight: board,
-  unitDisk: (ids) => fixedPositions(ids, UNIT_DISK_POINTS),
-  distanceHereditary: distanceHereditaryPositions,
-  planar: planarPositions,
   outerplanar: (nodeIds) => circlePositions(nodeIds, 210),
-  block: blockPositions,
-  cactus: cactusPositions,
-  seriesParallel: seriesParallelPositions,
-  partialKTree: partialKTreePositions,
-  prism: prismPositions,
-  dag: dagPositions,
-  sccDemo: sccDemoPositions,
-  flowNetwork: flowNetworkPositions,
-  weighted: weightedGraphPositions,
-  barbell: barbellPositions,
-  diamond: diamondPositions,
-  paw: pawPositions,
-  bull: bullPositions,
   gem: gemPositions,
   fan: fanPositions,
   friendship: (ids, { triangles }) => friendshipPositions(ids, triangles),
   hypercube: (ids, { dimension }) => hypercubePositions(ids, dimension),
   clebsch: clebschPositions,
-  houseX: houseXPositions,
-  tetrahedral: tetrahedralPositions,
-  octahedral: octahedralPositions,
-  icosahedral: icosahedralPositions,
   circularArc: (nodeIds) => circlePositions(nodeIds, 190),
   petersen: petersenPositions,
   caterpillar: (ids, { spine }) => caterpillarPositions(ids, spine),
@@ -141,5 +94,4 @@ const sampleLayoutByKind: Partial<Record<SampleGraphKind, SampleLayout>> = {
   },
   mobiusLadder: (nodeIds) => circlePositions(nodeIds, 210),
   dodecahedral: dodecahedralPositions,
-  moserSpindle: moserSpindlePositions,
 };

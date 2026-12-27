@@ -1,109 +1,147 @@
-import { fixedPositions, layoutPoint, type Point } from "../basic-samples";
-import type { NodeId } from "../../core/graph/model";
-import { pathPositions, doubleCirclePositions } from "./standard";
+import type { GraphPosition } from "../../core/graph/graph-coordinates";
+import { UNIT_DISK_POINTS } from "../generators/geometric";
+import type { SampleGraphKind } from "../sample-graphs";
 
-export function prismPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  return {
-    [nodeIds[0]]: { x: 0, y: -200 },
-    [nodeIds[1]]: { x: -190, y: 120 },
-    [nodeIds[2]]: { x: 190, y: 120 },
-    [nodeIds[3]]: { x: 0, y: -85 },
-    [nodeIds[4]]: { x: -82, y: 55 },
-    [nodeIds[5]]: { x: 82, y: 55 },
-  };
-}
+const tetrahedronX = Math.sqrt(3) * 100;
+const cos30 = Math.sqrt(3) / 2;
+const triangle = [
+  { x: -90, y: 70 },
+  { x: 90, y: 70 },
+  { x: 0, y: -85 },
+];
 
-export function tetrahedralPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  const x = Math.sqrt(3) * 100;
-  return fixedPositions(nodeIds, [
-    { x: -x, y: 100 },
-    { x, y: 100 },
-    { x: 0, y: -200 },
+// Points follow the sample's node order. The layout step copies them onto the nodes.
+export const fixedSamplePoints: Partial<
+  Record<SampleGraphKind, readonly GraphPosition[]>
+> = {
+  barbell: [
+    { x: -285, y: -100 },
+    { x: -285, y: 100 },
+    { x: -145, y: 0 },
+    { x: -230, y: 0 },
+    { x: 145, y: 0 },
+    { x: 285, y: -100 },
+    { x: 285, y: 100 },
+    { x: 230, y: 0 },
+  ],
+  block: [
+    { x: -210, y: 0 },
+    { x: -110, y: -105 },
+    { x: -90, y: 45 },
+    { x: 30, y: -70 },
+    { x: 70, y: 75 },
+    { x: 190, y: -15 },
+    { x: 205, y: 130 },
+  ],
+  bull: [...triangle, { x: -185, y: -80 }, { x: 185, y: -80 }],
+  cactus: [
+    { x: -235, y: 5 },
+    { x: -145, y: -100 },
+    { x: -95, y: 55 },
+    { x: 10, y: -95 },
+    { x: 120, y: -45 },
+    { x: 85, y: 85 },
+    { x: 190, y: 50 },
+    { x: 260, y: -45 },
+    { x: 330, y: 50 },
+  ],
+  chordal: [
+    { x: 0, y: -180 },
+    { x: -175, y: 120 },
+    { x: 0, y: 12 },
+    { x: 175, y: 120 },
+    { x: -95, y: 55 },
+    { x: 95, y: 55 },
+  ],
+  cograph: [
+    { x: -170, y: -85 },
+    { x: -60, y: -145 },
+    { x: -60, y: -25 },
+    { x: 120, y: -90 },
+    { x: 220, y: -90 },
+    { x: 45, y: 110 },
+  ],
+  comparability: [
+    { x: -145, y: 130 },
+    { x: 145, y: 130 },
+    { x: -220, y: 0 },
     { x: 0, y: 0 },
-  ]);
-}
-
-export function diamondPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  return {
-    [nodeIds[0]]: { x: -125, y: 0 },
-    [nodeIds[1]]: { x: 125, y: 0 },
-    [nodeIds[2]]: { x: 0, y: -135 },
-    [nodeIds[3]]: { x: 0, y: 135 },
-  };
-}
-
-export function pawPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  return {
-    [nodeIds[0]]: { x: -90, y: 70 },
-    [nodeIds[1]]: { x: 90, y: 70 },
-    [nodeIds[2]]: { x: 0, y: -85 },
-    [nodeIds[3]]: { x: 170, y: -150 },
-  };
-}
-
-export function bullPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  return {
-    [nodeIds[0]]: { x: -90, y: 70 },
-    [nodeIds[1]]: { x: 90, y: 70 },
-    [nodeIds[2]]: { x: 0, y: -85 },
-    [nodeIds[3]]: { x: -185, y: -80 },
-    [nodeIds[4]]: { x: 185, y: -80 },
-  };
-}
-
-export function houseXPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  return {
-    [nodeIds[0]]: { x: -150, y: 110 },
-    [nodeIds[1]]: { x: 150, y: 110 },
-    [nodeIds[2]]: { x: 150, y: -50 },
-    [nodeIds[3]]: { x: -150, y: -50 },
-    [nodeIds[4]]: { x: 0, y: -180 },
-  };
-}
-
-export function gemPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  return {
-    ...pathPositions(nodeIds.slice(0, 4), 116),
-    [nodeIds[4]]: { x: 0, y: -150 },
-  };
-}
-
-export function octahedralPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  const x = Math.sqrt(3) / 2;
-
-  return fixedPositions(nodeIds, [
-    { x: 0, y: -240 },
-    { x: x * 75, y: -37.5 },
-    { x: x * 240, y: 120 },
-    { x: 0, y: 75 },
-    { x: -x * 240, y: 120 },
-    { x: -x * 75, y: -37.5 },
-  ]);
-}
-
-export function icosahedralPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  const x = Math.sqrt(3) / 2;
-
-  return fixedPositions(nodeIds, [
+    { x: 220, y: 0 },
+    { x: -85, y: -135 },
+    { x: 85, y: -135 },
+  ],
+  dag: [
+    { x: -220, y: 0 },
+    { x: -80, y: -85 },
+    { x: -80, y: 85 },
+    { x: 80, y: -85 },
+    { x: 80, y: 85 },
+    { x: 220, y: 0 },
+  ],
+  diamond: [
+    { x: -125, y: 0 },
+    { x: 125, y: 0 },
+    { x: 0, y: -135 },
+    { x: 0, y: 135 },
+  ],
+  distanceHereditary: [
+    { x: -95, y: -95 },
+    { x: 95, y: -95 },
+    { x: 95, y: 95 },
+    { x: -95, y: 95 },
+    { x: -235, y: -95 },
+    { x: 235, y: 95 },
+    { x: 0, y: 185 },
+    { x: 0, y: -185 },
+  ],
+  flowNetwork: [
+    { x: -260, y: 0 },
+    { x: -90, y: -90 },
+    { x: -90, y: 90 },
+    { x: 90, y: -90 },
+    { x: 90, y: 90 },
+    { x: 260, y: 0 },
+  ],
+  houseX: [
+    { x: -150, y: 110 },
+    { x: 150, y: 110 },
+    { x: 150, y: -50 },
+    { x: -150, y: -50 },
+    { x: 0, y: -180 },
+  ],
+  icosahedral: [
     { x: 0, y: -320 },
-    { x: x * 320, y: 160 },
-    { x: -x * 320, y: 160 },
-    { x: -x * 115, y: -57.5 },
+    { x: cos30 * 320, y: 160 },
+    { x: -cos30 * 320, y: 160 },
+    { x: -cos30 * 115, y: -57.5 },
     { x: 0, y: -115 },
-    { x: x * 115, y: -57.5 },
+    { x: cos30 * 115, y: -57.5 },
     { x: 0, y: 115 },
-    { x: -x * 115, y: 57.5 },
-    { x: -x * 45, y: -22.5 },
-    { x: x * 45, y: -22.5 },
-    { x: x * 115, y: 57.5 },
+    { x: -cos30 * 115, y: 57.5 },
+    { x: -cos30 * 45, y: -22.5 },
+    { x: cos30 * 45, y: -22.5 },
+    { x: cos30 * 115, y: 57.5 },
     { x: 0, y: 45 },
-  ]);
-}
-
-export function moserSpindlePositions(
-  nodeIds: NodeId[],
-): Record<NodeId, Point> {
-  const points = [
+  ],
+  interval: [
+    { x: -210, y: -82 },
+    { x: -210, y: 82 },
+    { x: -75, y: 0 },
+    { x: 65, y: 0 },
+    { x: 190, y: -66 },
+    { x: 310, y: 52 },
+  ],
+  line: [
+    { x: -240, y: -84 },
+    { x: -80, y: -84 },
+    { x: 80, y: -84 },
+    { x: 240, y: -84 },
+    { x: -240, y: 84 },
+    { x: -80, y: 84 },
+    { x: 80, y: 84 },
+    { x: 240, y: 84 },
+  ],
+  moserSpindle: [
     { x: -156, y: -41 },
     { x: 0, y: -131 },
     { x: 0, y: 49 },
@@ -111,49 +149,82 @@ export function moserSpindlePositions(
     { x: -24, y: -30 },
     { x: 76, y: 120 },
     { x: -104, y: 131 },
-  ];
-
-  return fixedPositions(nodeIds, points);
-}
-
-export function dodecahedralPositions(
-  nodeIds: NodeId[],
-): Record<NodeId, Point> {
-  const rings = [
-    { count: 5, radius: 240, start: -Math.PI / 2 },
-    { count: 10, radius: 150, start: -Math.PI / 2 },
-    { count: 5, radius: 70, start: (-3 * Math.PI) / 10 },
-  ];
-  return fixedPositions(
-    nodeIds,
-    rings.flatMap(({ count, radius, start }) =>
-      Array.from({ length: count }, (_, index) => {
-        const angle = start + (index * 2 * Math.PI) / count;
-        return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
-      }),
-    ),
-  );
-}
-
-export function clebschPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  const outerIndexes = [0, 1, 3, 2, 6, 7, 5, 4];
-  const innerIndexes = outerIndexes.map((index) => 15 - index);
-
-  return doubleCirclePositions(
-    outerIndexes.map((index) => nodeIds[index]).filter(Boolean),
-    innerIndexes.map((index) => nodeIds[index]).filter(Boolean),
-    235,
-    112,
-  );
-}
-
-export function petersenPositions(ids: NodeId[]): Record<NodeId, Point> {
-  const points = Array.from({ length: 5 }, (_, index) => layoutPoint(index, 5));
-  return fixedPositions(
-    ids,
-    points.flatMap(({ x, y }) => [
-      { x, y },
-      { x: Math.round(x * 0.46), y: Math.round(y * 0.46) },
-    ]),
-  );
-}
+  ],
+  octahedral: [
+    { x: 0, y: -240 },
+    { x: cos30 * 75, y: -37.5 },
+    { x: cos30 * 240, y: 120 },
+    { x: 0, y: 75 },
+    { x: -cos30 * 240, y: 120 },
+    { x: -cos30 * 75, y: -37.5 },
+  ],
+  partialKTree: [
+    { x: 104, y: -41 },
+    { x: -17, y: 0 },
+    { x: -220, y: -81 },
+    { x: 64, y: 41 },
+    { x: -98, y: 41 },
+    { x: 185, y: -81 },
+    { x: -17, y: 122 },
+  ],
+  paw: [...triangle, { x: 170, y: -150 }],
+  planar: [
+    { x: -220, y: -145 },
+    { x: 220, y: -145 },
+    { x: 230, y: 150 },
+    { x: -230, y: 150 },
+    { x: -78, y: -35 },
+    { x: 78, y: -35 },
+    { x: 0, y: 82 },
+  ],
+  prism: [
+    { x: 0, y: -200 },
+    { x: -190, y: 120 },
+    { x: 190, y: 120 },
+    { x: 0, y: -85 },
+    { x: -82, y: 55 },
+    { x: 82, y: 55 },
+  ],
+  sccDemo: [
+    { x: -220, y: -70 },
+    { x: -280, y: 34 },
+    { x: -160, y: 34 },
+    { x: 0, y: -52 },
+    { x: 0, y: 52 },
+    { x: 220, y: -52 },
+    { x: 220, y: 52 },
+  ],
+  seriesParallel: [
+    { x: -245, y: 0 },
+    { x: -110, y: -135 },
+    { x: 105, y: -135 },
+    { x: 0, y: 0 },
+    { x: -145, y: 135 },
+    { x: 0, y: 135 },
+    { x: 145, y: 135 },
+    { x: 245, y: 0 },
+  ],
+  tetrahedral: [
+    { x: -tetrahedronX, y: 100 },
+    { x: tetrahedronX, y: 100 },
+    { x: 0, y: -200 },
+    { x: 0, y: 0 },
+  ],
+  threshold: [
+    { x: -155, y: -95 },
+    { x: 35, y: -115 },
+    { x: -215, y: 105 },
+    { x: -55, y: 25 },
+    { x: 135, y: 45 },
+    { x: 260, y: 150 },
+  ],
+  unitDisk: UNIT_DISK_POINTS,
+  weighted: [
+    { x: -245, y: 0 },
+    { x: -100, y: -115 },
+    { x: -95, y: 95 },
+    { x: 80, y: -86 },
+    { x: 95, y: 105 },
+    { x: 245, y: 0 },
+  ],
+};

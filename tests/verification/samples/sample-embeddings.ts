@@ -2,6 +2,7 @@ import {
   sampleGraphKinds,
   type SampleGraphKind,
 } from "@/features/graph-editor/samples/sample-graphs";
+import { fixedSamplePoints } from "@/features/graph-editor/samples/positions/fixed";
 import { sampleExpectations } from "@/tests/fixtures/sample-expectations";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
@@ -16,6 +17,10 @@ const models = new Map<SampleGraphKind, GraphModel>();
 for (const kind of sampleGraphKinds) {
   const model = createDefaultSample(kind);
   models.set(kind, model);
+
+  const fixed = fixedSamplePoints[kind];
+  if (fixed && fixed.length !== model.nodes.length)
+    fail(`${kind} should specify one position per node`);
 
   const expectation = sampleExpectations[kind];
   if (!expectation) continue;

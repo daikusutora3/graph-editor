@@ -1,11 +1,9 @@
-import { circlePositions, fixedPositions, type Point } from "../basic-samples";
-import type { NodeId } from "../../core/graph/model";
+import { circlePositions, fixedPositions } from "../basic-samples";
+import type { NodeId, NodePositionMap } from "../../core/graph/model";
+import type { GraphPosition } from "../../core/graph/graph-coordinates";
 import { hammingWeight } from "../generators/algebraic";
 
-export function pathPositions(
-  nodeIds: NodeId[],
-  gap = 128,
-): Record<NodeId, Point> {
+export function pathPositions(nodeIds: NodeId[], gap = 128): NodePositionMap {
   return Object.fromEntries(
     nodeIds.map((nodeId, index) => [
       nodeId,
@@ -22,8 +20,8 @@ export function doubleCirclePositions(
   innerIds: NodeId[],
   outerRadius = 210,
   innerRadius = 105,
-): Record<NodeId, Point> {
-  const positions = new Map<NodeId, Point>();
+): NodePositionMap {
+  const positions = new Map<NodeId, GraphPosition>();
 
   outerIds.forEach((nodeId, index) => {
     const angle = (Math.PI * 2 * index) / outerIds.length - Math.PI / 2;
@@ -44,10 +42,7 @@ export function doubleCirclePositions(
   return Object.fromEntries(positions);
 }
 
-export function starPositions([center, ...leaves]: NodeId[]): Record<
-  NodeId,
-  Point
-> {
+export function starPositions([center, ...leaves]: NodeId[]): NodePositionMap {
   return center
     ? { [center]: { x: 0, y: 0 }, ...circlePositions(leaves, 170) }
     : {};
@@ -56,7 +51,7 @@ export function starPositions([center, ...leaves]: NodeId[]): Record<
 export function bipartitePositions(
   leftIds: NodeId[],
   rightIds: NodeId[],
-): Record<NodeId, Point> {
+): NodePositionMap {
   const columnGap = 180;
   const rowGap = 92;
   const placeColumn = (nodeIds: NodeId[], x: number) =>
@@ -79,7 +74,7 @@ export function bipartitePositions(
 export function multipartitePositions(
   nodeIds: NodeId[],
   partSizes: number[],
-): Record<NodeId, Point> {
+): NodePositionMap {
   if (partSizes.join(",") === "1,2,3" && nodeIds.length >= 6) {
     return fixedPositions(nodeIds, [
       { x: 0, y: -180 },
@@ -91,7 +86,7 @@ export function multipartitePositions(
     ]);
   }
 
-  const positions = new Map<NodeId, Point>();
+  const positions = new Map<NodeId, GraphPosition>();
   const columnGap = 150;
   const rowGap = 96;
   let cursor = 0;
@@ -117,7 +112,7 @@ export function multipartitePositions(
 export function splitPositions(
   cliqueIds: NodeId[],
   independentIds: NodeId[],
-): Record<NodeId, Point> {
+): NodePositionMap {
   return fixedPositions(
     [...cliqueIds, ...independentIds],
     [
@@ -132,8 +127,8 @@ export function splitPositions(
   );
 }
 
-export function layeredPositions(columns: NodeId[][]): Record<NodeId, Point> {
-  const positions = new Map<NodeId, Point>();
+export function layeredPositions(columns: NodeId[][]): NodePositionMap {
+  const positions = new Map<NodeId, GraphPosition>();
   const columnGap = 150;
   const rowGap = 92;
 
@@ -151,7 +146,7 @@ export function layeredPositions(columns: NodeId[][]): Record<NodeId, Point> {
   return Object.fromEntries(positions);
 }
 
-export function fanPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
+export function fanPositions(nodeIds: NodeId[]): NodePositionMap {
   return {
     ...pathPositions(nodeIds.slice(0, -1), 108),
     [nodeIds[nodeIds.length - 1]]: { x: 0, y: -160 },
@@ -161,8 +156,8 @@ export function fanPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
 export function friendshipPositions(
   nodeIds: NodeId[],
   triangleCount: number,
-): Record<NodeId, Point> {
-  const positions = new Map<NodeId, Point>();
+): NodePositionMap {
+  const positions = new Map<NodeId, GraphPosition>();
   positions.set(nodeIds[0], { x: 0, y: 0 });
 
   for (let index = 0; index < triangleCount; index += 1) {
@@ -196,7 +191,7 @@ export function friendshipPositions(
 export function hypercubePositions(
   nodeIds: NodeId[],
   dimension: number,
-): Record<NodeId, Point> {
+): NodePositionMap {
   const layers: NodeId[][] = Array.from({ length: dimension + 1 }, () => []);
 
   nodeIds.forEach((nodeId, index) => {
@@ -210,8 +205,8 @@ export function hypercubePositions(
 export function caterpillarPositions(
   nodeIds: NodeId[],
   spineCount: number,
-): Record<NodeId, Point> {
-  const positions = new Map<NodeId, Point>();
+): NodePositionMap {
+  const positions = new Map<NodeId, GraphPosition>();
   const spineGap = 112;
 
   nodeIds.slice(0, spineCount).forEach((nodeId, index) => {
@@ -234,7 +229,7 @@ export function caterpillarPositions(
   return Object.fromEntries(positions);
 }
 
-export function mycielskiPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
+export function mycielskiPositions(nodeIds: NodeId[]): NodePositionMap {
   const baseCount = Math.floor((nodeIds.length - 1) / 2);
   const originalIds = nodeIds.slice(0, baseCount);
   const copyIds = nodeIds.slice(baseCount, baseCount * 2);
@@ -247,7 +242,7 @@ export function mycielskiPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
   };
 }
 
-export function subsetPairPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
+export function subsetPairPositions(nodeIds: NodeId[]): NodePositionMap {
   const outerIndexes = [0, 4, 7, 9, 3];
   const innerIndexes = [1, 5, 8, 6, 2];
   return doubleCirclePositions(
