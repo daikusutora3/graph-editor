@@ -1,4 +1,5 @@
-use crate::numeric::{routing_tolerance, LineSegment, Point};
+use crate::nodes::RoutingNodes;
+use crate::numeric::{coordinate_scale, routing_tolerance, LineSegment, Point};
 use std::slice;
 
 #[no_mangle]
@@ -10,8 +11,7 @@ pub unsafe extern "C" fn interactive_straight_reroutes(
     node_count: usize,
     edge_count: usize,
 ) {
-    let nodes = slice::from_raw_parts(nodes_ptr, node_count * 3);
-    let half_heights = slice::from_raw_parts(half_heights_ptr, node_count);
+    let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
     let edges = slice::from_raw_parts(edges_ptr, edge_count * 6);
     let output = slice::from_raw_parts_mut(output_ptr, edge_count);
     for (edge_index, edge) in edges.chunks_exact(6).enumerate() {
@@ -37,36 +37,20 @@ pub unsafe extern "C" fn interactive_straight_reroutes(
             output[edge_index] = 2.0;
             continue;
         }
-        let scale = 1.0_f64
-            .max(source.x.abs())
-            .max(source.y.abs())
-            .max(target.x.abs())
-            .max(target.y.abs());
+        let scale = coordinate_scale(source, target);
         let margin = 85.0 + f64::EPSILON * scale * 8.0;
         let x1 = source.x.min(target.x) - margin;
         let x2 = source.x.max(target.x) + margin;
         let y1 = source.y.min(target.y) - margin;
         let y2 = source.y.max(target.y) + margin;
-        for (node_index, node) in nodes.chunks_exact(3).enumerate() {
-            let extra = (half_heights[node_index] - 24.0).max(0.0);
-            let clearance = 60.0 + half_heights[node_index];
-            if node[0] + node[2] + extra < x1
-                || node[0] - node[2] - extra > x2
-                || node[1] + extra < y1
-                || node[1] - extra > y2
-            {
+        for (&[x, y, span], half_height) in nodes.iter() {
+            let extra = (half_height - 24.0).max(0.0);
+            let clearance = 60.0 + half_height;
+            if x + span + extra < x1 || x - span - extra > x2 || y + extra < y1 || y - extra > y2 {
                 continue;
             }
-            let left = Point {
-                x: node[0] - node[2],
-                y: node[1],
-            };
-            let right = Point {
-                x: node[0] + node[2],
-                y: node[1],
-            };
-            let distance = line.distance_to_spine(&LineSegment::new(left, right)) - error;
-            let coordinate_scale = scale.max(node[0].abs()).max(node[1].abs()).max(node[2]);
+            let distance = line.distance_to_spine(&LineSegment::spine(x, y, span)) - error;
+            let coordinate_scale = scale.max(x.abs()).max(y.abs()).max(span);
             let tolerance = routing_tolerance(coordinate_scale);
             if (distance - clearance).abs() <= tolerance || !distance.is_finite() {
                 output[edge_index] = 2.0;
@@ -84,22 +68,30 @@ pub unsafe extern "C" fn interactive_straight_reroutes(
 mod tests {
     use super::interactive_straight_reroutes;
 
+    const STRAIGHT: [f64; 6] = [0.0, 0.0, 120.0, 0.0, 0.5, 1.0];
+
+    fn reroutes(nodes: &[f64], heights: &[f64], edges: &[f64]) -> Vec<f64> {
+        assert_eq!(nodes.len(), heights.len() * 3);
+        assert_eq!(edges.len() % 6, 0);
+        let mut output = vec![0.0; edges.len() / 6];
+        unsafe {
+            interactive_straight_reroutes(
+                nodes.as_ptr(),
+                heights.as_ptr(),
+                edges.as_ptr(),
+                output.as_mut_ptr(),
+                heights.len(),
+                output.len(),
+            );
+        }
+        output
+    }
+
     #[test]
     fn later_node_writes_the_current_edge_result() {
-        let edges = [0.0, 0.0, 120.0, 0.0, 0.5, 1.0];
         for (y, expected) in [(83.0, 1.0), (84.0, 2.0), (85.0, 0.0)] {
             let nodes = [10000.0, 10000.0, 0.0, 60.0, y, 0.0];
-            let mut result = [0.0];
-            unsafe {
-                interactive_straight_reroutes(
-                    nodes.as_ptr(),
-                    [24.0, 24.0].as_ptr(),
-                    edges.as_ptr(),
-                    result.as_mut_ptr(),
-                    2,
-                    1,
-                );
-            }
+            let result = reroutes(&nodes, &[24.0; 2], &STRAIGHT);
             assert_eq!(result, [expected]);
         }
     }
@@ -117,17 +109,7 @@ mod tests {
         half_heights[127] = 36.0;
         for (y, expected) in [(95.0, 1.0), (96.0, 2.0), (97.0, 0.0)] {
             nodes[127 * 3..].copy_from_slice(&[60.0, y, 0.0]);
-            let mut result = [0.0; 8];
-            unsafe {
-                interactive_straight_reroutes(
-                    nodes.as_ptr(),
-                    half_heights.as_ptr(),
-                    edges.as_ptr(),
-                    result.as_mut_ptr(),
-                    128,
-                    8,
-                );
-            }
+            let result = reroutes(&nodes, &half_heights, &edges);
             let mut expected_results = [0.0; 8];
             expected_results[0] = expected;
             assert_eq!(result, expected_results);
@@ -136,19 +118,8 @@ mod tests {
 
     #[test]
     fn measured_height_updates_strict_interactive_clearance() {
-        let edges = [0.0, 0.0, 120.0, 0.0, 0.5, 1.0];
         for (y, expected) in [(95.0, 1.0), (96.0, 2.0), (97.0, 0.0)] {
-            let mut result = [0.0];
-            unsafe {
-                interactive_straight_reroutes(
-                    [60.0, y, 0.0].as_ptr(),
-                    [36.0].as_ptr(),
-                    edges.as_ptr(),
-                    result.as_mut_ptr(),
-                    1,
-                    1,
-                );
-            }
+            let result = reroutes(&[60.0, y, 0.0], &[36.0], &STRAIGHT);
             assert_eq!(result, [expected]);
         }
     }
@@ -159,36 +130,15 @@ mod tests {
         let edges = [
             0.0, 0.0, 120.0, 0.0, 0.5, 1.0, 1000.0, 0.0, 1120.0, 0.0, 0.5, 1.0,
         ];
-        let mut result = [0.0; 2];
-        unsafe {
-            interactive_straight_reroutes(
-                nodes.as_ptr(),
-                [24.0, 36.0].as_ptr(),
-                edges.as_ptr(),
-                result.as_mut_ptr(),
-                2,
-                2,
-            );
-        }
+        let result = reroutes(&nodes, &[24.0, 36.0], &edges);
         assert_eq!(result, [0.0, 1.0]);
     }
 
     #[test]
     fn strict_threshold_uses_js_and_distant_nodes_keep_the_route() {
-        let edges = [0.0, 0.0, 120.0, 0.0, 0.5, 1.0];
         for (y, expected) in [(83.0, 1.0), (84.0, 2.0), (85.0, 0.0), (10000.0, 0.0)] {
             let nodes = [60.0, y, 0.0];
-            let mut result = [0.0];
-            unsafe {
-                interactive_straight_reroutes(
-                    nodes.as_ptr(),
-                    vec![24.0; nodes.len() / 3].as_ptr(),
-                    edges.as_ptr(),
-                    result.as_mut_ptr(),
-                    1,
-                    1,
-                )
-            };
+            let result = reroutes(&nodes, &[24.0], &STRAIGHT);
             assert_eq!(result[0], expected);
         }
     }
@@ -199,17 +149,7 @@ mod tests {
         let edges = [
             0.0, 0.0, 120.0, 0.0, 0.5, 1.0, 0.0, 0.0, 120.0, 0.0, 0.5, 0.0,
         ];
-        let mut result = [0.0; 2];
-        unsafe {
-            interactive_straight_reroutes(
-                nodes.as_ptr(),
-                vec![24.0; nodes.len() / 3].as_ptr(),
-                edges.as_ptr(),
-                result.as_mut_ptr(),
-                1,
-                2,
-            )
-        };
+        let result = reroutes(&nodes, &[24.0], &edges);
         assert_eq!(result, [1.0, 0.0]);
     }
 }

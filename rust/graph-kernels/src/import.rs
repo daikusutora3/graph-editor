@@ -119,10 +119,7 @@ mod tests {
             3,
             9
         ));
-        assert_eq!(
-            &result[..HEADER_LENGTH],
-            &[1.0, 1.0, 1.0, 4.0, 2.0]
-        );
+        assert_eq!(&result[..HEADER_LENGTH], &[1.0, 1.0, 1.0, 4.0, 2.0]);
         assert_eq!(
             &result[HEADER_LENGTH..HEADER_LENGTH + 12],
             &[0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 2.0, -2.0, 2.0, 1.0, -2.0]

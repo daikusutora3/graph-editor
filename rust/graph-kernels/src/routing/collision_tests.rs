@@ -1,6 +1,61 @@
 use super::geometry::{samples, subdivide, Curve};
-use super::{hypot, routing_node_collisions, routing_node_shape};
+use super::{hypot, routing_node_collisions, routing_node_shape, seeded_random};
 use crate::numeric::Point;
+
+const STRAIGHT: [f64; 4] = [1.0, 1.0, 0.0, 0.5];
+const HORIZONTAL: [Point; 2] = [Point { x: -100.0, y: 0.0 }, Point { x: 100.0, y: 0.0 }];
+const NO_ENDPOINTS: [f64; 2] = [-1.0, -1.0];
+
+#[derive(Debug, Clone, Copy)]
+enum Check {
+    Candidate(f64),
+    Final,
+}
+
+fn run(
+    nodes: &[f64],
+    heights: &[f64],
+    curve: &[f64],
+    [source, target]: [Point; 2],
+    [from, to]: [f64; 2],
+    check: Check,
+) -> [f64; 3] {
+    assert_eq!(nodes.len(), heights.len() * 3);
+    assert_eq!(curve.len(), 2 + curve[0] as usize + curve[1] as usize);
+    let mut output = [0.0; 3];
+    unsafe {
+        match check {
+            Check::Candidate(clearance) => routing_node_shape(
+                nodes.as_ptr(),
+                heights.as_ptr(),
+                curve.as_ptr(),
+                output.as_mut_ptr(),
+                heights.len(),
+                from,
+                to,
+                source.x,
+                source.y,
+                target.x,
+                target.y,
+                clearance,
+            ),
+            Check::Final => routing_node_collisions(
+                nodes.as_ptr(),
+                heights.as_ptr(),
+                curve.as_ptr(),
+                output.as_mut_ptr(),
+                heights.len(),
+                from,
+                to,
+                source.x,
+                source.y,
+                target.x,
+                target.y,
+            ),
+        }
+    }
+    output
+}
 
 // Keep the full distance calculation independent of the optimized line and spine checks.
 fn point_segment_distance(p: Point, a: Point, b: Point) -> f64 {
@@ -33,9 +88,13 @@ fn reference(
     curve_data: &[f64],
     source: Point,
     target: Point,
-    clearance: f64,
-    final_route: bool,
+    check: Check,
 ) -> [f64; 3] {
+    let final_route = matches!(check, Check::Final);
+    let clearance = match check {
+        Check::Candidate(clearance) => clearance,
+        Check::Final => 30.0,
+    };
     let curve = unsafe { Curve::from_ptr(curve_data.as_ptr()) };
     let segments = curve.segments(source, target);
     let offset = curve.maximum_offset();
@@ -84,10 +143,12 @@ fn reference(
                 .max(node[1].abs())
                 .max(node[2].abs());
             let tolerance = 1e-7_f64.max(f64::EPSILON * node_scale * 32.0);
-            if (minimum - 30.0).abs() <= tolerance || (!pieces.is_empty() && !minimum.is_finite()) {
+            if (minimum - clearance).abs() <= tolerance
+                || (!pieces.is_empty() && !minimum.is_finite())
+            {
                 needs_js = true;
             }
-            if minimum < 30.0 {
+            if minimum < clearance {
                 collisions += 1.0;
             }
         } else {
@@ -124,13 +185,38 @@ fn reference(
     }
 }
 
+#[track_caller]
+fn assert_matches_reference(
+    nodes: &[f64],
+    curve: &[f64],
+    source: Point,
+    target: Point,
+    check: Check,
+) {
+    let heights = vec![24.0; nodes.len() / 3];
+    let actual = run(
+        nodes,
+        &heights,
+        curve,
+        [source, target],
+        NO_ENDPOINTS,
+        check,
+    );
+    let expected = reference(nodes, curve, source, target, check);
+    assert_eq!(
+        actual.map(f64::to_bits),
+        expected.map(f64::to_bits),
+        "source=({}, {}), target=({}, {}), curve={curve:?}, check={check:?}",
+        source.x,
+        source.y,
+        target.x,
+        target.y
+    );
+}
+
 #[test]
 fn prepared_distances_and_guarded_rejection_match_original_bits() {
-    let mut state = 731_u64;
-    let mut random = || {
-        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
-        (state >> 11) as f64 / (1_u64 << 53) as f64
-    };
+    let mut random = seeded_random(731);
     for shift in [0.0, -1e9, 1e12] {
         for fixture in 0..48 {
             let source = Point {
@@ -165,46 +251,8 @@ fn prepared_distances_and_guarded_rejection_match_original_bits() {
                     },
                 ]);
             }
-            for final_route in [false, true] {
-                let expected = reference(&nodes, &curve, source, target, 30.0, final_route);
-                let mut actual = [0.0; 3];
-                unsafe {
-                    if final_route {
-                        routing_node_collisions(
-                            nodes.as_ptr(),
-                            vec![24.0; nodes.len() / 3].as_ptr(),
-                            curve.as_ptr(),
-                            actual.as_mut_ptr(),
-                            nodes.len() / 3,
-                            -1.0,
-                            -1.0,
-                            source.x,
-                            source.y,
-                            target.x,
-                            target.y,
-                        );
-                    } else {
-                        routing_node_shape(
-                            nodes.as_ptr(),
-                            vec![24.0; nodes.len() / 3].as_ptr(),
-                            curve.as_ptr(),
-                            actual.as_mut_ptr(),
-                            nodes.len() / 3,
-                            -1.0,
-                            -1.0,
-                            source.x,
-                            source.y,
-                            target.x,
-                            target.y,
-                            30.0,
-                        );
-                    }
-                }
-                assert_eq!(
-                    actual.map(f64::to_bits),
-                    expected.map(f64::to_bits),
-                    "shift={shift}, fixture={fixture}, final={final_route}"
-                );
+            for check in [Check::Candidate(30.0), Check::Final] {
+                assert_matches_reference(&nodes, &curve, source, target, check);
             }
         }
     }
@@ -247,30 +295,14 @@ fn candidate_unbounded_coordinates_and_widths_match_original() {
             f64::INFINITY,
             24.0,
         ];
-        for curve in [&[1.0, 1.0, 0.0, 0.5][..], &[0.0, 0.0][..]] {
+        for curve in [&STRAIGHT[..], &[0.0, 0.0][..]] {
             for clearance in [0.0, 30.0, f64::INFINITY, f64::NAN] {
-                let expected = reference(&nodes, curve, source, target, clearance, false);
-                let mut actual = [0.0; 3];
-                unsafe {
-                    routing_node_shape(
-                        nodes.as_ptr(),
-                        vec![24.0; nodes.len() / 3].as_ptr(),
-                        curve.as_ptr(),
-                        actual.as_mut_ptr(),
-                        nodes.len() / 3,
-                        -1.0,
-                        -1.0,
-                        source.x,
-                        source.y,
-                        target.x,
-                        target.y,
-                        clearance,
-                    );
-                }
-                assert_eq!(
-                    actual.map(f64::to_bits),
-                    expected.map(f64::to_bits),
-                    "shift={shift}, clearance={clearance}, curve={curve:?}"
+                assert_matches_reference(
+                    &nodes,
+                    curve,
+                    source,
+                    target,
+                    Check::Candidate(clearance),
                 );
             }
         }
@@ -295,29 +327,8 @@ fn threshold_bands_and_adaptive_split_ties_keep_fallback_flags() {
                 nodes.extend([shift + 200.0, shift + offset, width]);
             }
         }
-        for curve in [&[1.0, 1.0, 0.0, 0.5][..], &[1.0, 1.0, 0.5, 0.5][..]] {
-            let expected = reference(&nodes, curve, source, target, 30.0, true);
-            let mut actual = [0.0; 3];
-            unsafe {
-                routing_node_collisions(
-                    nodes.as_ptr(),
-                    vec![24.0; nodes.len() / 3].as_ptr(),
-                    curve.as_ptr(),
-                    actual.as_mut_ptr(),
-                    nodes.len() / 3,
-                    -1.0,
-                    -1.0,
-                    source.x,
-                    source.y,
-                    target.x,
-                    target.y,
-                );
-            }
-            assert_eq!(
-                actual.map(f64::to_bits),
-                expected.map(f64::to_bits),
-                "shift={shift}, curve={curve:?}"
-            );
+        for curve in [&STRAIGHT[..], &[1.0, 1.0, 0.5, 0.5][..]] {
+            assert_matches_reference(&nodes, curve, source, target, Check::Final);
         }
     }
 }
@@ -328,62 +339,70 @@ fn final_route_threshold_and_pruning_work_are_independent() {
         -100.0, 0.0, 24.0, 100.0, 0.0, 24.0, 0.0, 29.99, 24.0, 0.0, 30.0, 24.0, 0.0, 48.0, 24.0,
         0.0, 48.0000001, 24.0,
     ];
-    let curve = [1.0, 1.0, 0.0, 0.5];
-    let mut out = [0.0; 3];
-    unsafe {
-        routing_node_collisions(
-            nodes.as_ptr(),
-            vec![24.0; nodes.len() / 3].as_ptr(),
-            curve.as_ptr(),
-            out.as_mut_ptr(),
-            6,
-            0.0,
-            1.0,
-            -100.0,
-            0.0,
-            100.0,
-            0.0,
-        );
-    }
+    let out = run(
+        &nodes,
+        &[24.0; 6],
+        &STRAIGHT,
+        HORIZONTAL,
+        [0.0, 1.0],
+        Check::Final,
+    );
     assert_eq!(out, [1.0, 3.0, 1.0]);
 }
 
 #[test]
 fn wide_capsules_and_empty_curves_preserve_counts() {
     let nodes = [-100.0, 0.0, 24.0, 100.0, 0.0, 24.0, 200.0, 0.0, 100.0];
-    let straight = [1.0, 1.0, 0.0, 0.5];
-    let empty = [0.0, 0.0];
-    let mut out = [0.0; 3];
-    unsafe {
-        routing_node_collisions(
-            nodes.as_ptr(),
-            vec![24.0; nodes.len() / 3].as_ptr(),
-            straight.as_ptr(),
-            out.as_mut_ptr(),
-            3,
-            0.0,
-            1.0,
-            -100.0,
-            0.0,
-            100.0,
-            0.0,
+    for (curve, expected) in [
+        (&STRAIGHT[..], [1.0, 1.0, 0.0]),
+        (&[0.0, 0.0][..], [0.0, 1.0, 0.0]),
+    ] {
+        let out = run(
+            &nodes,
+            &[24.0; 3],
+            curve,
+            HORIZONTAL,
+            [0.0, 1.0],
+            Check::Final,
         );
+        assert_eq!(out, expected);
     }
-    assert_eq!(out, [1.0, 1.0, 0.0]);
-    unsafe {
-        routing_node_collisions(
-            nodes.as_ptr(),
-            vec![24.0; nodes.len() / 3].as_ptr(),
-            empty.as_ptr(),
-            out.as_mut_ptr(),
-            3,
-            0.0,
-            1.0,
-            -100.0,
-            0.0,
-            100.0,
-            0.0,
+}
+
+#[test]
+fn enlarged_circle_keeps_final_collision_ties_on_the_reference_path() {
+    for (y, expected_count, expected_fallback) in
+        [(41.99, 1.0, 0.0), (42.0, 0.0, 1.0), (42.01, 0.0, 0.0)]
+    {
+        let output = run(
+            &[0.0, y, 36.0],
+            &[36.0],
+            &STRAIGHT,
+            HORIZONTAL,
+            NO_ENDPOINTS,
+            Check::Final,
         );
+        assert_eq!(output, [expected_count, 1.0, expected_fallback]);
     }
-    assert_eq!(out, [0.0, 1.0, 0.0]);
+}
+
+#[test]
+fn mixed_heights_preserve_the_candidate_gap_and_score() {
+    let nodes = [-20.0, 35.0, 36.0, 20.0, 35.0, 24.0];
+    let measure = |check| {
+        run(
+            &nodes,
+            &[36.0, 24.0],
+            &STRAIGHT,
+            HORIZONTAL,
+            NO_ENDPOINTS,
+            check,
+        )
+    };
+    let output = measure(Check::Candidate(30.0));
+    assert_eq!(output[0], 1.0);
+    assert!((output[1] - 1_049_000.4).abs() < 1e-8);
+    assert_eq!(output[2], 2.0);
+    let output = measure(Check::Final);
+    assert_eq!(output, [1.0, 2.0, 0.0]);
 }

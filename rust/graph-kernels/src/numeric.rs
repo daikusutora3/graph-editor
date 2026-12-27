@@ -20,10 +20,26 @@ pub(crate) fn routing_tolerance(scale: f64) -> f64 {
     1e-7_f64.max(f64::EPSILON * scale * 32.0)
 }
 
+pub(crate) fn js_sign(value: f64) -> f64 {
+    if value == 0.0 {
+        value
+    } else {
+        value.signum()
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Point {
     pub(crate) x: f64,
     pub(crate) y: f64,
+}
+
+pub(crate) fn coordinate_scale(start: Point, end: Point) -> f64 {
+    1.0_f64
+        .max(start.x.abs())
+        .max(start.y.abs())
+        .max(end.x.abs())
+        .max(end.y.abs())
 }
 
 pub(crate) struct LineSegment {
@@ -35,6 +51,10 @@ pub(crate) struct LineSegment {
 }
 
 impl LineSegment {
+    pub(crate) fn spine(x: f64, y: f64, span: f64) -> Self {
+        Self::new(Point { x: x - span, y }, Point { x: x + span, y })
+    }
+
     pub(crate) fn new(start: Point, end: Point) -> Self {
         let dx = end.x - start.x;
         let dy = end.y - start.y;

@@ -4,8 +4,12 @@ The [TypeScript compute layer](../features/graph-editor/compute/) owns worker
 messages and conversion of graph data. The [Rust kernels](../rust/graph-kernels/src/)
 batch numeric work for layout, collision and obstacle checks, interactive routing
 and import. Keep graph IDs, history, DOM measurement and rendering in TypeScript.
-The [routing entry points](../rust/graph-kernels/src/routing.rs) handle Wasm
-buffers and scoring. The [geometry module](../rust/graph-kernels/src/routing/geometry.rs)
+The [routing entry points](../rust/graph-kernels/src/routing.rs) handle scoring.
+[RoutingNodes](../rust/graph-kernels/src/nodes.rs) pairs each three-value row
+with its measured half-height before filtering out edge endpoints. The third
+value is the horizontal spine span for interactive rerouting and the node's
+half-width for collision scoring and obstacle projection.
+The [geometry module](../rust/graph-kernels/src/routing/geometry.rs)
 subdivides curves for candidate and final routes. The [numeric module](../rust/graph-kernels/src/numeric.rs)
 computes distances to node shapes for both interactive and final routing.
 
@@ -26,6 +30,11 @@ Small differences can accumulate across iterations. Test exact coordinates on
 the force fixtures. Overlap coordinates and routing scores have bounded
 floating-point tolerances. Statuses, work accounting, snapped coordinates and
 route choices must agree exactly.
+
+Keep the [collision reference](../rust/graph-kernels/src/routing/collision_tests.rs)
+and [loop reference](../rust/graph-kernels/src/routing/loop_tests.rs) independent
+of the distance and pruning optimizations they verify. Share the input fixtures
+and buffer handling when adding cases.
 
 ## Rebuild after Rust changes
 

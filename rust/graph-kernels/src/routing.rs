@@ -1,46 +1,43 @@
 mod geometry;
 
-use crate::numeric::{hypot, routing_tolerance, Point};
-use geometry::{curve_midpoint, minimum_node_distance, samples, subdivide, Curve};
+use crate::nodes::RoutingNodes;
+use crate::numeric::{coordinate_scale, hypot, routing_tolerance, Point};
+use geometry::{curve_midpoint, minimum_node_distance, sample_lengths, samples, subdivide, Curve};
 use std::slice;
 
 #[cfg(test)]
 mod collision_tests;
 #[cfg(test)]
 mod loop_tests;
+
 #[cfg(test)]
-mod measured_height_tests;
+fn seeded_random(mut state: u64) -> impl FnMut() -> f64 {
+    move || {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (state >> 11) as f64 / (1_u64 << 53) as f64
+    }
+}
 
 fn candidate_nodes<'a>(
-    nodes: &'a [f64],
-    half_heights: &'a [f64],
+    nodes: RoutingNodes<'a>,
     source: Point,
     target: Point,
     source_index: f64,
     target_index: f64,
     reach: f64,
-) -> impl Iterator<Item = (&'a [f64], f64)> {
+) -> impl Iterator<Item = (&'a [f64; 3], f64)> {
     let min_x = source.x.min(target.x) - reach;
     let max_x = source.x.max(target.x) + reach;
     let min_y = source.y.min(target.y) - reach;
     let max_y = source.y.max(target.y) + reach;
     nodes
-        .chunks_exact(3)
-        .zip(half_heights)
-        .enumerate()
-        .filter_map(move |(i, (node, &half_height))| {
-            if i as f64 == source_index || i as f64 == target_index {
-                return None;
-            }
+        .excluding(source_index, target_index)
+        .filter(move |&(node, half_height)| {
             let extra = (half_height - 24.0).max(0.0);
-            if node[0] + node[2] < min_x
+            !(node[0] + node[2] < min_x
                 || node[0] - node[2] > max_x
                 || node[1] + extra < min_y
-                || node[1] - extra > max_y
-            {
-                return None;
-            }
-            Some((node, half_height))
+                || node[1] - extra > max_y)
         })
 }
 
@@ -59,8 +56,7 @@ pub unsafe extern "C" fn routing_node_shape(
     ty: f64,
     clearance: f64,
 ) {
-    let nodes = slice::from_raw_parts(nodes_ptr, node_count * 3);
-    let half_heights = slice::from_raw_parts(half_heights_ptr, node_count);
+    let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
     let curve = Curve::from_ptr(curve_ptr);
     let source = Point { x: sx, y: sy };
     let target = Point { x: tx, y: ty };
@@ -72,7 +68,6 @@ pub unsafe extern "C" fn routing_node_shape(
     let mut units = 0.0;
     for (node, half_height) in candidate_nodes(
         nodes,
-        half_heights,
         source,
         target,
         source_index,
@@ -89,10 +84,7 @@ pub unsafe extern "C" fn routing_node_shape(
         }
     }
     let points = samples(&segments, source, target, 12);
-    let mut length = 0.0;
-    for pair in points.windows(2) {
-        length += hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y);
-    }
+    let length: f64 = sample_lengths(&points).sum();
     let extra = (length - hypot(tx - sx, ty - sy)).max(0.0);
     let out = slice::from_raw_parts_mut(output_ptr, 3);
     out[0] = collisions;
@@ -119,25 +111,18 @@ pub unsafe extern "C" fn routing_node_collisions(
     tx: f64,
     ty: f64,
 ) {
-    let nodes = slice::from_raw_parts(nodes_ptr, node_count * 3);
-    let half_heights = slice::from_raw_parts(half_heights_ptr, node_count);
+    let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
     let curve = Curve::from_ptr(curve_ptr);
     let source = Point { x: sx, y: sy };
     let target = Point { x: tx, y: ty };
     let offset = curve.maximum_offset();
-    let coordinate_scale = 1.0_f64
-        .max(sx.abs())
-        .max(sy.abs())
-        .max(tx.abs())
-        .max(ty.abs())
-        .max(offset);
+    let coordinate_scale = coordinate_scale(source, target).max(offset);
     let tolerance = routing_tolerance(coordinate_scale);
     let (pieces, mut needs_js) = subdivide(&curve.segments(source, target), Some(tolerance));
     let mut collisions = 0.0;
     let mut units = 0.0;
     for (node, half_height) in candidate_nodes(
         nodes,
-        half_heights,
         source,
         target,
         source_index,
@@ -212,17 +197,16 @@ pub unsafe extern "C" fn routing_loop_obstacles(
     max_y: f64,
     pill_nodes: u32,
 ) {
-    let nodes = slice::from_raw_parts(nodes_ptr, node_count * 3);
-    let half_heights = slice::from_raw_parts(half_heights_ptr, node_count);
+    let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
     let points = slice::from_raw_parts(points_ptr, point_count * 2);
     let out = slice::from_raw_parts_mut(output_ptr, node_count * 3);
     let point_scale = points
         .iter()
         .fold(1.0_f64, |scale, coordinate| scale.max(coordinate.abs()));
     let mut needs_js = false;
-    for (index, node) in nodes.chunks_exact(3).enumerate() {
-        let extra = (half_heights[index] - 24.0).max(0.0);
-        let node_clearance = (clearance + half_heights[index] - 24.0).max(0.0);
+    for (index, (node, half_height)) in nodes.iter().enumerate() {
+        let extra = (half_height - 24.0).max(0.0);
+        let node_clearance = (clearance + half_height - 24.0).max(0.0);
         let mut score = 0.0;
         let mut units = 0.0;
         let mut collisions = 0.0;
@@ -235,7 +219,7 @@ pub unsafe extern "C" fn routing_loop_obstacles(
             || node[1] - extra > max_y)
         {
             let span = if pill_nodes != 0 {
-                (node[2] - half_heights[index]).max(0.0)
+                (node[2] - half_height).max(0.0)
             } else {
                 0.0
             };

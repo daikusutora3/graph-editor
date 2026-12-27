@@ -1,4 +1,4 @@
-use crate::numeric::{hypot, LineSegment, Point};
+use crate::numeric::{coordinate_scale, hypot, js_sign, LineSegment, Point};
 use std::slice;
 
 #[derive(Clone, Copy)]
@@ -27,11 +27,7 @@ impl Piece {
             max_x: start.x.max(end.x),
             min_y: start.y.min(end.y),
             max_y: start.y.max(end.y),
-            coordinate_scale: 1.0_f64
-                .max(start.x.abs())
-                .max(start.y.abs())
-                .max(end.x.abs())
-                .max(end.y.abs()),
+            coordinate_scale: coordinate_scale(start, end),
         }
     }
 
@@ -103,7 +99,7 @@ impl<'a> Curve<'a> {
     pub(super) fn zigzag(&self) -> f64 {
         let mut score = 0.0;
         for pair in self.distances.windows(2) {
-            if sign(pair[0]) != sign(pair[1]) {
+            if js_sign(pair[0]) != js_sign(pair[1]) {
                 score += (pair[0] - pair[1]).abs() * 2.0;
             }
         }
@@ -111,13 +107,6 @@ impl<'a> Curve<'a> {
     }
 }
 
-fn sign(value: f64) -> f64 {
-    if value == 0.0 {
-        0.0
-    } else {
-        value.signum()
-    }
-}
 fn midpoint(a: Point, b: Point) -> Point {
     Point {
         x: (a.x + b.x) / 2.0,
@@ -200,12 +189,18 @@ fn subdivide_segment(
     ambiguous || first || second
 }
 
+pub(super) fn sample_lengths(points: &[Point]) -> impl Iterator<Item = f64> + '_ {
+    points
+        .windows(2)
+        .map(|pair| hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y))
+}
+
 pub(super) fn curve_midpoint(segments: &[Segment], source: Point, target: Point) -> Point {
     let points = samples(segments, source, target, 16);
     let mut lengths = Vec::with_capacity(points.len() - 1);
     let mut total = 0.0;
-    for pair in points.windows(2) {
-        total += hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y);
+    for distance in sample_lengths(&points) {
+        total += distance;
         lengths.push(total);
     }
     let target_length = total / 2.0;
@@ -230,22 +225,14 @@ pub(super) fn curve_midpoint(segments: &[Segment], source: Point, target: Point)
 // tolerance band so a near tie can be sent back to the JavaScript reference.
 pub(super) fn minimum_node_distance(
     pieces: &[Piece],
-    node: &[f64],
+    node: &[f64; 3],
     half_height: f64,
     mut minimum: f64,
 ) -> f64 {
     let span = (node[2] - half_height).max(0.0);
-    let left = Point {
-        x: node[0] - span,
-        y: node[1],
-    };
-    let right = Point {
-        x: node[0] + span,
-        y: node[1],
-    };
-    let spine = LineSegment::new(left, right);
+    let spine = LineSegment::spine(node[0], node[1], span);
     for piece in pieces {
-        if !piece.cannot_improve(left, right, minimum) {
+        if !piece.cannot_improve(spine.start, spine.end, minimum) {
             minimum = minimum.min(piece.line.distance_to_spine(&spine) - piece.error);
         }
     }

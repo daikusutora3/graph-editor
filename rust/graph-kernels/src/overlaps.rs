@@ -1,3 +1,5 @@
+use crate::numeric::js_sign;
+
 const REQUIRED: f64 = 60.0;
 const EPSILON: f64 = 0.00001;
 const GRID: f64 = 24.0;
@@ -40,14 +42,6 @@ fn count_pairs(nodes: &[Node], limit: usize) -> usize {
         }
     }
     remaining
-}
-
-fn js_sign(value: f64) -> f64 {
-    if value == 0.0 {
-        value
-    } else {
-        value.signum()
-    }
 }
 
 fn js_round(value: f64) -> f64 {
@@ -187,6 +181,7 @@ mod tests {
         assert!(js_round(-0.5).is_sign_negative());
         assert_eq!(js_round(0.5), 1.0);
         assert_eq!(js_sign(0.0), 0.0);
+        assert!(js_sign(-0.0).is_sign_negative());
     }
 
     #[test]
