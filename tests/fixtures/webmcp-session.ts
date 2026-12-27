@@ -8,6 +8,11 @@ import {
   syncExternalGraphAtom,
 } from "@/features/graph-editor/shell/state/graph-atoms";
 import {
+  historyAtom,
+  redoAtom,
+  undoAtom,
+} from "@/features/graph-editor/shell/state/history-atoms";
+import {
   registerGraphWebMcp,
   type GraphModelContext,
 } from "@/features/graph-editor/webmcp/graph-webmcp";
@@ -22,6 +27,35 @@ export type ToolResult = {
   revision?: string;
   [key: string]: unknown;
 };
+
+export async function executeTool(
+  tool: WebMcpTool,
+  input: unknown,
+  signal?: AbortSignal,
+) {
+  return (await tool.execute(
+    input,
+    signal ? { signal } : undefined,
+  )) as ToolResult;
+}
+
+// Read at call time and let tests supply an explicitly stale revision.
+export function editWithRevision(tool: WebMcpTool, revision: () => string) {
+  return (input: Record<string, unknown>, signal?: AbortSignal) =>
+    executeTool(tool, { expectedRevision: revision(), ...input }, signal);
+}
+
+export function assertSingleHistoryStep(
+  store: WebMcpToolContext["store"],
+  before: GraphModel,
+) {
+  const after = structuredClone(store.get(graphAtom));
+  assert.equal(store.get(historyAtom).length, 1);
+  store.set(undoAtom);
+  assert.deepEqual(store.get(graphAtom), before);
+  store.set(redoAtom);
+  assert.deepEqual(store.get(graphAtom), after);
+}
 
 // Direct tool tests exercise the handler's own cancellation and revision checks.
 export function createToolContext(initial?: GraphModel): WebMcpToolContext {
@@ -65,11 +99,8 @@ export async function createWebMcpSession(
     assert(found, `Expected registered WebMCP tool ${name}`);
     return found;
   }
-  async function call(name: string, input: unknown, signal?: AbortSignal) {
-    return (await getTool(name).execute(
-      input,
-      signal ? { signal } : undefined,
-    )) as ToolResult;
+  function call(name: string, input: unknown, signal?: AbortSignal) {
+    return executeTool(getTool(name), input, signal);
   }
   const read = async () =>
     (await call("get_graph", {})) as ToolResult & {
@@ -77,16 +108,37 @@ export async function createWebMcpSession(
       graph: string;
     };
 
-  const summary = async () =>
-    (await call("get_graph_summary", {})) as ToolResult & {
+  async function summary() {
+    const result = (await call("get_graph_summary", {})) as ToolResult & {
       revision: string;
-      selection: { revision: string };
+      selection: {
+        revision: string;
+        nodeCount: number;
+        edgeCount: number;
+        nodeIdsTruncated: boolean;
+        edgeIdsTruncated: boolean;
+      };
+      history: {
+        canUndo: boolean;
+        canRedo: boolean;
+        undoLabel: string | null;
+        redoLabel: string | null;
+      };
     };
-  async function revision() {
-    const result = await summary();
     assert.equal(result.ok, true);
     assert.equal(typeof result.revision, "string");
-    return result.revision;
+    assert.equal(typeof result.selection.revision, "string");
+    return result;
+  }
+  async function revision() {
+    return (await summary()).revision;
+  }
+  async function selectionRevisions() {
+    const result = await summary();
+    return {
+      expectedRevision: result.revision,
+      expectedSelectionRevision: result.selection.revision,
+    };
   }
   async function install(model: GraphModel) {
     const result = await call("replace_graph", {
@@ -107,6 +159,7 @@ export async function createWebMcpSession(
     read,
     summary,
     revision,
+    selectionRevisions,
     install,
     getTool,
   };

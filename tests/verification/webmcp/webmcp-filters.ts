@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { createToolContext } from "@/tests/fixtures/webmcp-session";
+import { weightedFilterGraph } from "@/tests/fixtures/webmcp-graphs";
+import {
+  createToolContext,
+  editWithRevision,
+} from "@/tests/fixtures/webmcp-session";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
@@ -17,12 +21,9 @@ const fixture: GraphModel = {
     allowSelfLoops: true,
     allowMultiEdges: true,
   }),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 10, y: 20, color: "blue" },
-    { id: "b", label: "B", order: 1, x: 110, y: 20 },
-    { id: "c", label: "C", order: 2, x: 210, y: 20, color: "blue" },
-    { id: "d", label: "C", order: 3, x: 310, y: 20, color: "red" },
-  ],
+  nodes: weightedFilterGraph.nodes.map((node) =>
+    node.id === "d" ? { ...node, color: "red" } : node,
+  ),
   edges: [
     { id: "ab", source: "a", target: "b", weight: "3" },
     { id: "ba", source: "b", target: "a", weight: "10", color: "red" },
@@ -34,18 +35,7 @@ const fixture: GraphModel = {
 };
 const ctx = createToolContext(fixture);
 const { store } = ctx;
-const tool = createBatchEditTool(ctx);
-const call = async (input: Record<string, unknown>, signal?: AbortSignal) =>
-  (await tool.execute(
-    { expectedRevision: ctx.revision(), ...input },
-    signal ? { signal } : undefined,
-  )) as {
-    ok: boolean;
-    code?: string;
-    nodeCount?: number;
-    edgeCount?: number;
-    nonNumericWeights?: number;
-  };
+const call = editWithRevision(createBatchEditTool(ctx), ctx.revision);
 const before = () => structuredClone(store.get(graphAtom));
 const undo = (initial: GraphModel) => {
   store.set(undoAtom);
@@ -313,91 +303,32 @@ const undo = (initial: GraphModel) => {
   };
   store.set(syncExternalGraphAtom, graph);
   const initial = before();
-  const exact = await call({
-    edgeFilter: {
-      minWeight: "9007199254740993",
-      maxWeight: "9007199254740993",
-    },
-    edgeColor: "blue",
-  });
-  assert.equal(exact.edgeCount, 1);
-  assert.equal(exact.nonNumericWeights, 2);
-  assert.deepEqual(
-    store
-      .get(graphAtom)
-      .edges.filter((e) => e.color === "blue")
-      .map((e) => e.id),
-    ["e0"],
-  );
-  undo(initial);
-  const bound = await call({
-    edgeFilter: { minWeight: "9007199254740992", maxWeight: 9007199254740992 },
-    edgeColor: "blue",
-  });
-  assert.deepEqual(
-    store
-      .get(graphAtom)
-      .edges.filter((e) => e.color === "blue")
-      .map((e) => e.id),
-    ["e1"],
-  );
-  assert.equal(bound.edgeCount, 1);
-  undo(initial);
-  const small = await call({
-    edgeFilter: {
-      minWeight: "0.10000000000000001",
-      maxWeight: "0.10000000000000001",
-    },
-    edgeColor: "blue",
-  });
-  assert.equal(small.edgeCount, 1);
-  assert.deepEqual(
-    store
-      .get(graphAtom)
-      .edges.filter((e) => e.color === "blue")
-      .map((e) => e.id),
-    ["e2"],
-  );
-  undo(initial);
-  const exponential = await call({
-    edgeFilter: { minWeight: "1000", maxWeight: "1e3" },
-    edgeColor: "blue",
-  });
-  assert.equal(exponential.edgeCount, 1);
-  assert.deepEqual(
-    store
-      .get(graphAtom)
-      .edges.filter((e) => e.color === "blue")
-      .map((e) => e.id),
-    ["e4"],
-  );
-  undo(initial);
-  const negative = await call({
-    edgeFilter: { minWeight: "-.03", maxWeight: "-0.0300" },
-    edgeColor: "blue",
-  });
-  assert.equal(negative.edgeCount, 1);
-  assert.deepEqual(
-    store
-      .get(graphAtom)
-      .edges.filter((e) => e.color === "blue")
-      .map((e) => e.id),
-    ["e7"],
-  );
-  undo(initial);
-  const tiny = await call({
-    edgeFilter: { minWeight: "1e-10000", maxWeight: "1e-10000" },
-    edgeColor: "blue",
-  });
-  assert.equal(tiny.edgeCount, 1);
-  assert.deepEqual(
-    store
-      .get(graphAtom)
-      .edges.filter((e) => e.color === "blue")
-      .map((e) => e.id),
-    ["e8"],
-  );
-  undo(initial);
+  for (const [minWeight, maxWeight, id] of [
+    ["9007199254740993", "9007199254740993", "e0"],
+    ["9007199254740992", 9007199254740992, "e1"],
+    ["0.10000000000000001", "0.10000000000000001", "e2"],
+    ["1000", "1e3", "e4"],
+    ["-.03", "-0.0300", "e7"],
+    ["1e-10000", "1e-10000", "e8"],
+  ] as const) {
+    // Undo before the next comparison so each filter sees the original colors.
+    // oxlint-disable-next-line no-await-in-loop
+    const result = await call({
+      edgeFilter: { minWeight, maxWeight },
+      edgeColor: "blue",
+    });
+    assert.equal(result.ok, true, id);
+    assert.equal(result.edgeCount, 1, id);
+    assert.equal(result.nonNumericWeights, 2, id);
+    assert.deepEqual(
+      store
+        .get(graphAtom)
+        .edges.filter((edge) => edge.color === "blue")
+        .map((edge) => edge.id),
+      [id],
+    );
+    undo(initial);
+  }
   for (const invalidBound of [
     "0x10",
     "1e10001",

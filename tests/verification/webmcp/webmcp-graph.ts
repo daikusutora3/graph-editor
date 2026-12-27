@@ -16,12 +16,12 @@ const {
   dispose,
   call,
   read,
+  summary,
   getTool,
 } = await createWebMcpSession(undefined, () => fits++);
 assert.deepEqual([...registered.keys()].sort(), webMcpToolNames);
 const get = getTool("get_graph");
 const replace = getTool("replace_graph");
-const summary = getTool("get_graph_summary");
 const deleteElements = getTool("delete_graph_elements");
 const history = getTool("edit_history");
 const selectElements = getTool("select_graph_elements");
@@ -51,14 +51,7 @@ const inherited = {
   action: "undo",
 };
 assert.equal((await call("edit_history", inherited)).code, "invalid-input");
-const emptyHistory = (await summary.execute({})) as {
-  history: {
-    canUndo: boolean;
-    canRedo: boolean;
-    undoLabel: string | null;
-    redoLabel: string | null;
-  };
-};
+const emptyHistory = await summary();
 assert.deepEqual(emptyHistory.history, {
   canUndo: false,
   canRedo: false,
@@ -85,14 +78,7 @@ assert.equal(applied.ok, true);
 assert.equal(fits, 1);
 assert.deepEqual(store.get(graphAtom), baseGraph);
 assert.notEqual(applied.revision, before.revision);
-const appliedHistory = (await summary.execute({})) as {
-  history: {
-    canUndo: boolean;
-    canRedo: boolean;
-    undoLabel: string | null;
-    redoLabel: string | null;
-  };
-};
+const appliedHistory = await summary();
 assert.deepEqual(appliedHistory.history, {
   canUndo: true,
   canRedo: false,
@@ -142,14 +128,7 @@ const historyUndo = (await history.execute({
 assert.equal(historyUndo.ok, true);
 const afterUndo = await read();
 assert.equal(historyUndo.revision, afterUndo.revision);
-const afterUndoHistory = (await summary.execute({})) as {
-  history: {
-    canUndo: boolean;
-    canRedo: boolean;
-    undoLabel: string | null;
-    redoLabel: string | null;
-  };
-};
+const afterUndoHistory = await summary();
 assert.deepEqual(afterUndoHistory.history, {
   canUndo: false,
   canRedo: true,

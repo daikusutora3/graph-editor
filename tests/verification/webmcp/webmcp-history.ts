@@ -16,13 +16,13 @@ import { createWebMcpSession } from "@/tests/fixtures/webmcp-session";
 const {
   store,
   read,
+  summary,
   install,
   getTool,
   tools: registered,
   dispose,
 } = await createWebMcpSession();
 const replace = getTool("replace_graph");
-const summary = getTool("get_graph_summary");
 const updateElements = getTool("update_graph_elements");
 const layout = getTool("apply_layout");
 const deleteElements = getTool("delete_graph_elements");
@@ -94,10 +94,7 @@ const userEdit = store.set(
   updateNodeCommand("a", { label: "User edit" }),
 );
 assert.equal(userEdit.status, "applied");
-const afterUserEdit = (await summary.execute({})) as {
-  revision: string;
-  history: { canUndo: boolean; undoLabel: string | null };
-};
+const afterUserEdit = await summary();
 assert.equal(afterUserEdit.history.canUndo, true);
 assert.equal(afterUserEdit.history.undoLabel, "Update node");
 const undoUserEdit = (await history.execute({

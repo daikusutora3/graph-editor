@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { editWithRevision } from "@/tests/fixtures/webmcp-session";
 import { createStore } from "jotai/vanilla";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
@@ -19,17 +20,7 @@ const tool = createRelativeLayoutTool({
   selectionRevision: () => selectionRevision,
   requestFit() {},
 });
-type Result = {
-  ok: boolean;
-  code?: string;
-  status?: string;
-  alignmentCoordinate?: number;
-};
-const call = async (args: Record<string, unknown>, signal?: AbortSignal) =>
-  (await tool.execute(
-    { expectedRevision: revision(), ...args },
-    signal ? { signal } : undefined,
-  )) as Result;
+const call = editWithRevision(tool, revision);
 const graph = {
   ...createEmptyGraphModel(),
   nodes: [

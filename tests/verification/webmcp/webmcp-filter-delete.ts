@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { createToolContext } from "@/tests/fixtures/webmcp-session";
+import {
+  createToolContext,
+  editWithRevision,
+} from "@/tests/fixtures/webmcp-session";
 import { weightedFilterGraph as fixture } from "@/tests/fixtures/webmcp-graphs";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
 import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
@@ -11,18 +14,10 @@ import { createBatchDeleteTool } from "@/features/graph-editor/webmcp/batch-dele
 
 const context = createToolContext(fixture);
 const { store } = context;
-const remove = createBatchDeleteTool(context);
-const resultOf = async (input: Record<string, unknown>, signal?: AbortSignal) =>
-  (await remove.execute(
-    { expectedRevision: context.revision(), ...input },
-    signal ? { signal } : undefined,
-  )) as {
-    ok: boolean;
-    code?: string;
-    deletedNodes?: number;
-    deletedEdges?: number;
-    nonNumericWeights?: number;
-  };
+const resultOf = editWithRevision(
+  createBatchDeleteTool(context),
+  context.revision,
+);
 
 // Exact decimal filtering deletes only the intended edge and preserves unrelated selection.
 {

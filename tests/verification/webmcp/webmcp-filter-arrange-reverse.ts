@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { createToolContext } from "@/tests/fixtures/webmcp-session";
+import {
+  createToolContext,
+  executeTool,
+} from "@/tests/fixtures/webmcp-session";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { GRAPH_MAX_ABS_COORDINATE } from "@/features/graph-editor/core/graph/graph-coordinates";
 import {
@@ -15,23 +18,11 @@ const context = createToolContext();
 const { store, revision } = context;
 const arrange = createRelativeLayoutTool(context);
 const reverse = createReverseEdgesTool(context);
-type Result = {
-  ok: boolean;
-  code?: string;
-  nodeCount?: number;
-  reversedEdges?: number;
-  nonNumericWeights?: number;
-  status?: string;
-};
-const call = async (
+const call = (
   tool: typeof arrange,
   input: Record<string, unknown>,
   signal?: AbortSignal,
-) =>
-  (await tool.execute(
-    { expectedRevision: revision(), ...input },
-    signal ? { signal } : undefined,
-  )) as Result;
+) => executeTool(tool, { expectedRevision: revision(), ...input }, signal);
 
 const fixture = {
   ...createEmptyGraphModel({
@@ -58,7 +49,7 @@ const initialSelection = structuredClone(store.get(selectionAtom));
 const initialSelectionRevision = context.selectionRevision();
 
 // Single-kind tools must not resolve an inherited filter for the other kind.
-const translateAll = await arrange.execute({
+const translateAll = await executeTool(arrange, {
   __proto__: { edgeFilter: {} },
   operation: "translate",
   allNodes: true,
@@ -66,13 +57,13 @@ const translateAll = await arrange.execute({
   dy: 0,
   expectedRevision: revision(),
 });
-assert.equal((translateAll as Result).nodeCount, initial.nodes.length);
-const reverseAll = await reverse.execute({
+assert.equal(translateAll.nodeCount, initial.nodes.length);
+const reverseAll = await executeTool(reverse, {
   __proto__: { nodeFilter: {} },
   allEdges: true,
   expectedRevision: revision(),
 });
-assert.equal((reverseAll as Result).reversedEdges, initial.edges.length);
+assert.equal(reverseAll.reversedEdges, initial.edges.length);
 store.set(undoAtom);
 assert.deepEqual(store.get(graphAtom), initial);
 

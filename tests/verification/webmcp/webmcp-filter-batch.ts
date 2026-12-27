@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { createToolContext } from "@/tests/fixtures/webmcp-session";
+import {
+  createToolContext,
+  editWithRevision,
+} from "@/tests/fixtures/webmcp-session";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
@@ -25,20 +28,9 @@ const fixture: GraphModel = {
 const ctx = createToolContext(fixture);
 const { store } = ctx;
 store.set(selectionAtom, { nodeIds: ["d"], edgeIds: ["bc"] });
-const tool = createBatchEditTool(ctx);
 const initialSelection = structuredClone(store.get(selectionAtom));
 const initialSelectionRevision = ctx.selectionRevision();
-const execute = async (input: Record<string, unknown>, signal?: AbortSignal) =>
-  (await tool.execute(
-    { expectedRevision: ctx.revision(), ...input },
-    signal ? { signal } : undefined,
-  )) as {
-    ok: boolean;
-    code?: string;
-    nodeCount?: number;
-    edgeCount?: number;
-    nonNumericWeights?: number;
-  };
+const execute = editWithRevision(createBatchEditTool(ctx), ctx.revision);
 
 // The filters are resolved on the graph snapshot and committed together.
 const result = await execute({

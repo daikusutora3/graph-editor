@@ -204,6 +204,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     ),
     "webmcp-batch.ts",
     "webmcp-large.ts",
+    "webmcp-selected-targets.ts",
     "webmcp-incident.ts",
     "webmcp-add-elements.ts",
     "webmcp-workflows.ts",

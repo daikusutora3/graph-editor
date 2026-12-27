@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import {
+  assertSingleHistoryStep,
+  executeTool,
+} from "@/tests/fixtures/webmcp-session";
 import { createStore } from "jotai/vanilla";
 
 import {
@@ -14,7 +18,6 @@ import {
 } from "@/features/graph-editor/shell/state/graph-atoms";
 import {
   historyAtom,
-  redoAtom,
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 import { createAddElementsTool } from "@/features/graph-editor/webmcp/add-elements-tool";
@@ -53,12 +56,8 @@ function setup(graph: GraphModel = initial) {
     selectionRevision: () => "selection",
     requestFit: () => fits++,
   });
-  const call = async (input: unknown, signal?: AbortSignal) =>
-    (await tool.execute(input, signal ? { signal } : undefined)) as {
-      ok: boolean;
-      code?: string;
-      [key: string]: unknown;
-    };
+  const call = (input: unknown, signal?: AbortSignal) =>
+    executeTool(tool, input, signal);
   return { store, call, fits: () => fits };
 }
 
@@ -101,12 +100,7 @@ const good = {
   assert.equal(graph.edges[2]?.source, graph.nodes[2]?.id);
   assert.equal(graph.edges[2]?.target, graph.nodes[3]?.id);
   assert.equal(graph.edges[2]?.weight, "7");
-  assert.equal(store.get(historyAtom).length, 1);
-  const after = structuredClone(graph);
-  store.set(undoAtom);
-  assert.deepEqual(store.get(graphAtom), before);
-  store.set(redoAtom);
-  assert.deepEqual(store.get(graphAtom), after);
+  assertSingleHistoryStep(store, before);
 }
 
 // Custom labels reserve numbers independently of gaps in the stored order.

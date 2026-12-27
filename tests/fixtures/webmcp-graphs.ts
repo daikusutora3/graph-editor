@@ -33,3 +33,24 @@ export const weightedFilterGraph: GraphModel = {
     { id: "bd", source: "b", target: "d", weight: "unknown" },
   ],
 };
+
+export function largeWebMcpGraph(): GraphModel {
+  return {
+    ...createEmptyGraphModel({ weighted: true, indexBase: 1 }),
+    nodes: Array.from({ length: 1_000 }, (_, index) => ({
+      id: `n${index + 1}`,
+      label: index === 999 ? "997" : String(index + 1),
+      order: index,
+      x: index * 100,
+      y: index % 2 ? 100 : 0,
+      ...(index === 20 ? { color: "blue" as const } : {}),
+    })),
+    edges: Array.from({ length: 5_000 }, (_, index) => ({
+      id: `e${index + 1}`,
+      source: `n${(index % 1_000) + 1}`,
+      target: `n${((index + 1) % 1_000) + 1}`,
+      weight: String(index % 7),
+      ...(index === 123 ? { routing: { bowPx: 24 } } : {}),
+    })),
+  };
+}

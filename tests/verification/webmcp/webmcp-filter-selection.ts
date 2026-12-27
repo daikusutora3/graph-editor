@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { createToolContext } from "@/tests/fixtures/webmcp-session";
+import {
+  createToolContext,
+  executeTool,
+} from "@/tests/fixtures/webmcp-session";
 import { weightedFilterGraph as fixture } from "@/tests/fixtures/webmcp-graphs";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
 import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
@@ -14,23 +17,16 @@ const select = createFilterSelectionTool(context);
 const move = createRelativeLayoutTool(context);
 const remove = createBatchDeleteTool(context);
 store.set(selectionAtom, { nodeIds: ["d"], edgeIds: ["ab"] });
-const call = async (input: Record<string, unknown>, signal?: AbortSignal) =>
-  (await select.execute(
+const call = (input: Record<string, unknown>, signal?: AbortSignal) =>
+  executeTool(
+    select,
     {
       expectedRevision: context.revision(),
       expectedSelectionRevision: context.selectionRevision(),
       ...input,
     },
-    signal ? { signal } : undefined,
-  )) as {
-    ok: boolean;
-    code?: string;
-    nodeCount?: number;
-    edgeCount?: number;
-    selectionRevision?: string;
-    nonNumericWeights?: number;
-    status?: string;
-  };
+    signal,
+  );
 
 // Replace both selected types, return the new revision, then move in one undo step.
 {
