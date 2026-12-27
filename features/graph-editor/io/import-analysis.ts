@@ -1,6 +1,9 @@
-import { GRAPH_MAX_JSON_CHARS } from "../core/graph/graph-limits";
+import {
+  GRAPH_MAX_INPUT_CHARS,
+  GRAPH_MAX_JSON_CHARS,
+  GRAPH_MAX_NODES,
+} from "../core/graph/graph-limits";
 import { edgePairKey } from "../core/graph/edge-constraints";
-import { MAX_IMPORT_ADJACENCY_ENTRIES, MAX_IMPORT_NODES } from "./import-utils";
 import type { GraphModel } from "../core/graph/model";
 import {
   looksLikeGraphJson,
@@ -11,24 +14,23 @@ import type {
   ImportCandidate,
   ImportFormatKind,
   ImportMatchStrength,
+  ImportWarning,
 } from "./import-types";
 import {
-  MAX_IMPORT_INPUT_CHARS,
+  MAX_IMPORT_ADJACENCY_ENTRIES,
   type ImportOptions,
   readLines,
 } from "./import-utils";
+import { importCandidate } from "./import-candidates";
+import { describeImportWarning } from "./import-warning-text";
 import { importTikz, isTikzInput } from "./import-tikz";
 import {
   createImportSource,
   looksLikeWeightedEdgePairs,
-  isStructuredEdgeListHeader,
   parseAdjacencyTarget,
   type ImportSource,
 } from "./import-source";
-import {
-  isRootedParentTreeLabels,
-  isUndirectedTreeLabels,
-} from "./import-tree-validation";
+import type { TreeFormat } from "./import-tree";
 
 const strengthRank: Record<ImportMatchStrength, number> = {
   exact: 3,
@@ -48,30 +50,52 @@ const compatibilityOrder: ImportFormatKind[] = [
   "tikz",
 ];
 
+export function inspectImportInput(input: string, options: ImportOptions) {
+  const jsonInput =
+    options.format === "json" ||
+    ((options.format ?? "auto") === "auto" && looksLikeGraphJson(input));
+  const limit = jsonInput ? GRAPH_MAX_JSON_CHARS : GRAPH_MAX_INPUT_CHARS;
+  if (input.length > limit) {
+    const warning = {
+      code: "too-large",
+      kind: "input",
+      count: input.length,
+      limit,
+    } as const;
+    return { jsonInput, warning, analysis: failedAnalysis(warning) };
+  }
+  return { jsonInput };
+}
+
+function failedAnalysis(warning: ImportWarning): ImportAnalysis {
+  const limit = warning.code === "too-large";
+  return {
+    status: limit ? "limit" : "invalid",
+    candidates: [],
+    diagnostics: [
+      {
+        code: limit
+          ? "input-limit"
+          : warning.code === "empty-input"
+            ? "empty-input"
+            : "invalid-format",
+        severity: "error",
+        message: describeImportWarning(warning),
+      },
+    ],
+  };
+}
+
 export function analyzeGraphInput(
   input: string,
   options: ImportOptions = {},
 ): ImportAnalysis {
-  const inputLimit =
-    options.format === "json" ||
-    ((options.format ?? "auto") === "auto" && looksLikeGraphJson(input))
-      ? GRAPH_MAX_JSON_CHARS
-      : MAX_IMPORT_INPUT_CHARS;
-  if (input.length > inputLimit) {
-    return {
-      status: "limit",
-      candidates: [],
-      diagnostics: [
-        {
-          code: "input-limit",
-          severity: "error",
-          message: `Import is too large: ${input.length.toLocaleString("en-US")} input characters, maximum is ${inputLimit.toLocaleString("en-US")}.`,
-        },
-      ],
-    };
-  }
-
-  if (options.format === "json" || looksLikeGraphJson(input)) {
+  const { analysis, jsonInput } = inspectImportInput(input, options);
+  if (analysis) return analysis;
+  if (
+    jsonInput ||
+    (options.format && options.format !== "auto" && looksLikeGraphJson(input))
+  ) {
     return analyzeGraphJsonModel(parseGraphModelJson(input));
   }
 
@@ -85,20 +109,7 @@ export function analyzeGraphSource(
   source: ImportSource,
   options: ImportOptions = {},
 ): ImportAnalysis {
-  const { lines } = source;
-  if (lines.length === 0) {
-    return {
-      status: "invalid",
-      candidates: [],
-      diagnostics: [
-        {
-          code: "empty-input",
-          severity: "error",
-          message: "Empty input.",
-        },
-      ],
-    };
-  }
+  if (!source.lines.length) return failedAnalysis({ code: "empty-input" });
 
   const candidates = collectCandidates(source, options).sort(
     (left, right) =>
@@ -109,19 +120,7 @@ export function analyzeGraphSource(
 
   const best = candidates[0];
 
-  if (!best) {
-    return {
-      status: "invalid",
-      candidates: [],
-      diagnostics: [
-        {
-          code: "invalid-format",
-          severity: "error",
-          message: "Input does not match a supported graph format.",
-        },
-      ],
-    };
-  }
+  if (!best) return failedAnalysis({ code: "unsupported-format" });
 
   const strongestRank = strengthRank[best.strength];
   const strongest = candidates.filter(
@@ -155,27 +154,16 @@ export function analyzeGraphJsonModel(
         status: "detected",
         recommendedFormat: "json",
         candidates: [
-          {
-            formatKind: "json",
-            strength: "exact",
-            evidence: ["json-document"],
-            nodeCount: model.nodes.length,
-            edgeCount: model.edges.length,
-          },
+          importCandidate(
+            "json",
+            "exact",
+            model.nodes.length,
+            model.edges.length,
+          ),
         ],
         diagnostics: [],
       }
-    : {
-        status: "invalid",
-        candidates: [],
-        diagnostics: [
-          {
-            code: "invalid-format",
-            severity: "error",
-            message: "Input is not a valid Graph Editor JSON document.",
-          },
-        ],
-      };
+    : failedAnalysis({ code: "invalid-format", formatKind: "json" });
 }
 
 function collectCandidates(
@@ -185,9 +173,9 @@ function collectCandidates(
   return [
     probeAdjacencyList(source, options),
     probeAdjacencyMatrix(source, options),
-    probeParentList(source, options),
-    probeTreeEdgeList(source, options),
-    probeWeightedParentList(source, options),
+    probeTree(source, "parent-list"),
+    probeTree(source, "tree-edge-list"),
+    probeTree(source, "weighted-parent-list"),
     probeStructuredEdgeList(source),
     probeLooseEdgeList(source),
   ].filter((candidate): candidate is ImportCandidate => candidate !== null);
@@ -236,19 +224,13 @@ function probeAdjacencyList(
     }
   }
 
-  return {
-    formatKind: "adjacency-list",
-    strength: "exact",
-    evidence: ["adjacency-syntax"],
-    nodeCount: labels.size,
-
-    edgeCount:
-      entryCount > MAX_IMPORT_ADJACENCY_ENTRIES
-        ? undefined
-        : options.directed || expectedSeparator === "->"
-          ? entryCount
-          : undirectedPairs.size,
-  };
+  const edgeCount =
+    entryCount > MAX_IMPORT_ADJACENCY_ENTRIES
+      ? undefined
+      : options.directed || expectedSeparator === "->"
+        ? entryCount
+        : undirectedPairs.size;
+  return importCandidate("adjacency-list", "exact", labels.size, edgeCount);
 }
 
 function probeAdjacencyMatrix(
@@ -273,183 +255,94 @@ function probeAdjacencyMatrix(
     return null;
   }
 
-  const directed = !isSymmetric;
-  const edgeCount = directed
-    ? matrix.directedEdgeCount
-    : matrix.undirectedEdgeCount;
-
-  return {
-    formatKind: "adjacency-matrix",
-    strength: "strong",
-    evidence: ["square-numeric-matrix"],
-    nodeCount: size,
-    edgeCount,
-  };
-}
-
-function probeParentList(
-  source: ImportSource,
-  options: ImportOptions,
-): ImportCandidate | null {
-  const nodeCount = readSingleCountHeader(source);
-  if (nodeCount != null && nodeCount > MAX_IMPORT_NODES) {
-    return null;
-  }
-
-  if (
-    nodeCount == null ||
-    nodeCount < 2 ||
-    source.lines.length !== 2 ||
-    source.rows[1]?.length !== nodeCount - 1
-  ) {
-    return null;
-  }
-
-  const parents = source.rows[1].map(Number);
-  if (
-    parents.some((value) => !Number.isInteger(value)) ||
-    !isRootedParentTreeLabels(parents, nodeCount, options.indexBase)
-  ) {
-    return null;
-  }
-
-  return {
-    formatKind: "parent-list",
-    strength: "exact",
-    evidence: ["parent-row"],
-    nodeCount,
-    edgeCount: nodeCount - 1,
-  };
-}
-
-function probeTreeEdgeList(
-  source: ImportSource,
-  options: ImportOptions,
-): ImportCandidate | null {
-  const nodeCount = readSingleCountHeader(source);
-  if (nodeCount != null && nodeCount > MAX_IMPORT_NODES) {
-    return null;
-  }
-
-  if (nodeCount == null || nodeCount < 1 || source.lines.length !== nodeCount) {
-    return null;
-  }
-
-  const rows = source.rows.slice(1);
-  if (rows.some((row) => row.length !== 2)) return null;
-  const endpoints = rows.map(
-    ([left, right]) => [Number(left), Number(right)] as const,
+  return importCandidate(
+    "adjacency-matrix",
+    "strong",
+    size,
+    isSymmetric ? matrix.undirectedEdgeCount : matrix.directedEdgeCount,
   );
-  if (
-    endpoints.some(
-      ([left, right]) => !Number.isInteger(left) || !Number.isInteger(right),
-    ) ||
-    !isUndirectedTreeLabels(endpoints, nodeCount, options.indexBase)
-  ) {
-    return null;
-  }
-
-  return {
-    formatKind: "tree-edge-list",
-    strength: "strong",
-    evidence: ["tree-edge-rows"],
-    nodeCount,
-    edgeCount: nodeCount - 1,
-  };
 }
 
-function probeWeightedParentList(
+function probeTree(
   source: ImportSource,
-  options: ImportOptions,
+  formatKind: TreeFormat,
 ): ImportCandidate | null {
-  const nodeCount = readSingleCountHeader(source);
-  if (nodeCount != null && nodeCount > MAX_IMPORT_NODES) {
-    return null;
-  }
-
-  if (nodeCount == null || nodeCount < 1 || source.lines.length !== nodeCount) {
-    return null;
-  }
-
-  const rows = source.rows.slice(1);
-  if (rows.some((row) => row.length !== 2)) return null;
-  const parents = rows.map((row) => Number(row[0]));
+  if (Number(source.firstRow[0]) > GRAPH_MAX_NODES) return null;
+  const tree = source.readTree(formatKind);
+  if (!tree?.edges) return null;
+  // Explicit weighted imports retain text. Detection requires numeric evidence.
   if (
-    parents.some((value) => !Number.isInteger(value)) ||
-    rows.some((row) => !Number.isFinite(Number(row[1]))) ||
-    !isRootedParentTreeLabels(parents, nodeCount, options.indexBase)
-  ) {
+    formatKind === "weighted-parent-list" &&
+    tree.edges.some((edge) => !Number.isFinite(Number(edge.weight)))
+  )
     return null;
-  }
-
-  return {
-    formatKind: "weighted-parent-list",
-    strength: "strong",
-    evidence: ["weighted-parent-rows"],
-    nodeCount,
-    edgeCount: nodeCount - 1,
-  };
+  return importCandidate(
+    formatKind,
+    formatKind === "parent-list" ? "exact" : "strong",
+    tree.nodeCount,
+    tree.edges.length,
+  );
 }
 
 function probeStructuredEdgeList(source: ImportSource): ImportCandidate | null {
-  const header = source.firstRow;
-  const nodeCount = Number(header?.[0]);
-  const edgeCount = Number(header?.[1]);
-  const rows = source.rows.slice(1);
+  const list = source.structuredEdgeList;
   if (
-    !isStructuredEdgeListHeader(header, rows) ||
-    !Number.isInteger(nodeCount) ||
-    !Number.isInteger(edgeCount) ||
-    nodeCount < 0 ||
-    edgeCount < 0 ||
-    rows.some((row) => row.length < 2 || row.length > 3)
-  ) {
+    list.warning ||
+    source.dataRows.some((row) => row.length < 2 || row.length > 3)
+  )
     return null;
-  }
-
-  const dataRows = rows.slice(0, edgeCount);
+  const { nodeCount, edgeCount, edgeRows: dataRows } = list;
   if (edgeCount > 0 && dataRows.length === 0) {
     return null;
   }
-  const validRowCount = Math.max(
-    countRowsInRange(dataRows, 0, nodeCount - 1),
-    countRowsInRange(dataRows, 1, nodeCount),
-  );
+  let zeroBased = 0;
+  let oneBased = 0;
+  for (const row of dataRows) {
+    if (endpointsInRange(row, 0, nodeCount - 1)) zeroBased++;
+    if (endpointsInRange(row, 1, nodeCount)) oneBased++;
+  }
+  const validRowCount = Math.max(zeroBased, oneBased);
   const complete = source.lines.length - 1 === edgeCount;
   if (validRowCount < dataRows.length) {
     // The first line still looks like "N M", so a few bad rows should not turn it
     // into an edge. The equal strength makes the user choose between the formats.
     const likelyHeader =
-      header.length === 2 && complete && validRowCount * 2 >= dataRows.length;
+      source.firstRow.length === 2 &&
+      complete &&
+      validRowCount * 2 >= dataRows.length;
     return likelyHeader
-      ? {
-          formatKind: "contest-edge-list",
-          strength: "fallback",
-          evidence: ["structured-header"],
+      ? importCandidate(
+          "contest-edge-list",
+          "fallback",
           nodeCount,
-          edgeCount: validRowCount,
-        }
+          validRowCount,
+        )
       : null;
   }
 
-  return {
-    formatKind: "contest-edge-list",
-    strength: complete ? "exact" : "strong",
-    evidence: ["structured-header"],
+  return importCandidate(
+    "contest-edge-list",
+    complete ? "exact" : "strong",
     nodeCount,
-    edgeCount: Math.min(edgeCount, source.lines.length - 1),
-  };
+    Math.min(edgeCount, source.dataRows.length),
+  );
 }
 
-function countRowsInRange(rows: string[][], minimum: number, maximum: number) {
-  return rows.filter((row) => endpointsInRange(row, minimum, maximum)).length;
-}
-
-function endpointsInRange(row: string[], minimum: number, maximum: number) {
-  return row.slice(0, 2).every((token) => {
-    const value = Number(token);
-    return Number.isInteger(value) && value >= minimum && value <= maximum;
-  });
+function endpointsInRange(
+  [left, right]: string[],
+  minimum: number,
+  maximum: number,
+) {
+  const from = Number(left);
+  const to = Number(right);
+  return (
+    Number.isInteger(from) &&
+    Number.isInteger(to) &&
+    from >= minimum &&
+    from <= maximum &&
+    to >= minimum &&
+    to <= maximum
+  );
 }
 
 function probeLooseEdgeList(source: ImportSource): ImportCandidate | null {
@@ -475,17 +368,10 @@ function probeLooseEdgeList(source: ImportSource): ImportCandidate | null {
     (source.rows.every((row) => endpointsInRange(row, 0, 2)) ||
       source.rows.every((row) => endpointsInRange(row, 1, 3)));
 
-  return {
-    formatKind: "edge-pairs",
-    strength: couldBeWeightedSquareRows ? "strong" : "fallback",
-    evidence: ["edge-rows"],
-    nodeCount: labels.size,
-    edgeCount: source.rows.length,
-  };
-}
-
-function readSingleCountHeader(source: ImportSource) {
-  const header = source.firstRow;
-  const nodeCount = Number(header?.[0]);
-  return header?.length === 1 && Number.isInteger(nodeCount) ? nodeCount : null;
+  return importCandidate(
+    "edge-pairs",
+    couldBeWeightedSquareRows ? "strong" : "fallback",
+    labels.size,
+    source.rows.length,
+  );
 }

@@ -1,19 +1,15 @@
+import { GRAPH_MAX_EDGES, GRAPH_MAX_NODES } from "../core/graph/graph-limits";
+import { createEdge, createEmptyGraphModel } from "../core/graph/graph-factory";
 import {
-  createEdge,
-  createEmptyGraphModel,
-  createNode,
-} from "../core/graph/graph-factory";
-import {
+  createIndexedNodes,
   importLimitFailure,
   importFailure,
-  MAX_IMPORT_EDGES,
-  MAX_IMPORT_NODES,
   readImportSettings,
   type ImportOptions,
 } from "./import-utils";
 import type { ImportResult, ImportWarning } from "./import-types";
 import { importTextLimitWarning } from "./import-text-limits";
-import { isStructuredEdgeListHeader, type ImportSource } from "./import-source";
+import { readStructuredEdgeList, type ImportSource } from "./import-source";
 
 export function importStructuredEdgeList(
   source: ImportSource,
@@ -22,57 +18,39 @@ export function importStructuredEdgeList(
   const warnings: ImportWarning[] = [];
   const settings = readImportSettings(options);
   const { lines } = source;
-  const header = lines[0]?.text.split(/\s+/) ?? [];
-  const nodeCount = Number(header[0]);
-  const edgeCount = Number(header[1]);
-
-  if (!isStructuredEdgeListHeader(header, source.rows.slice(1))) {
-    return {
-      model: createEmptyGraphModel(settings),
-      warnings: [
-        {
-          code: "expected-header",
-          line: lines[0]?.number ?? 1,
-          got: lines[0]?.text ?? "",
-        },
-      ],
-    };
-  }
-  if (!Number.isInteger(nodeCount) || nodeCount < 0) {
-    return {
-      model: createEmptyGraphModel(settings),
-      warnings: [{ code: "invalid-node-count", line: lines[0]?.number ?? 1 }],
-    };
-  }
-  if (!Number.isInteger(edgeCount) || edgeCount < 0) {
-    return {
-      model: createEmptyGraphModel(settings),
-      warnings: [{ code: "invalid-edge-count", line: lines[0]?.number ?? 1 }],
-    };
-  }
-  if (nodeCount > MAX_IMPORT_NODES) {
+  // A structured header requires whitespace, even when edge rows use commas.
+  const list = lines[0]?.text.includes(",")
+    ? readStructuredEdgeList(
+        lines[0].text.split(/\s+/),
+        source.dataRows,
+        lines[0],
+      )
+    : source.structuredEdgeList;
+  if (list.warning)
+    return { model: createEmptyGraphModel(settings), warnings: [list.warning] };
+  const { nodeCount, edgeCount } = list;
+  if (nodeCount > GRAPH_MAX_NODES) {
     return importLimitFailure(
       "nodes",
       nodeCount,
-      MAX_IMPORT_NODES,
+      GRAPH_MAX_NODES,
       options,
       "Contest edge list",
       "contest-edge-list",
     );
   }
-  if (edgeCount > MAX_IMPORT_EDGES) {
+  if (edgeCount > GRAPH_MAX_EDGES) {
     return importLimitFailure(
       "edges",
       edgeCount,
-      MAX_IMPORT_EDGES,
+      GRAPH_MAX_EDGES,
       options,
       "Contest edge list",
       "contest-edge-list",
     );
   }
 
-  const dataLines = lines.slice(1);
-  const dataRows = source.rows.slice(1);
+  const dataRows = source.dataRows;
 
   if (settings.weighted) {
     for (const [index, parts] of dataRows.entries()) {
@@ -80,7 +58,7 @@ export function importStructuredEdgeList(
       const warning = importTextLimitWarning(
         parts[2],
         "edge-weight",
-        dataLines[index]!.number,
+        lines[index + 1]!.number,
       );
       if (warning)
         return importFailure(
@@ -92,7 +70,7 @@ export function importStructuredEdgeList(
     }
   }
   const inputIndexBase = inferStructuredEdgeListIndexBase(
-    dataRows.slice(0, edgeCount),
+    list.edgeRows,
     nodeCount,
     settings.indexBase,
   );
@@ -100,41 +78,25 @@ export function importStructuredEdgeList(
     ...settings,
     indexBase: inputIndexBase,
   });
-  const radius = Math.max(170, nodeCount * 26);
-  model.nodes = Array.from({ length: nodeCount }, (_, index) => {
-    const angle = (Math.PI * 2 * index) / nodeCount;
-    return createNode({
-      id: `n${index}`,
-      label: String(index + inputIndexBase),
-      order: index,
-      x: Math.round(Math.cos(angle) * radius),
-      y: Math.round(Math.sin(angle) * radius),
-    });
-  });
+  model.nodes = createIndexedNodes(nodeCount, inputIndexBase);
 
-  if (dataLines.length < edgeCount) {
+  if (dataRows.length < edgeCount) {
     warnings.push({
       code: "missing-edges",
       expected: edgeCount,
-      found: dataLines.length,
+      found: dataRows.length,
     });
   }
-  if (dataLines.length > edgeCount) {
+  if (dataRows.length > edgeCount) {
     warnings.push({
       code: "extra-edge-lines",
-      count: dataLines.length - edgeCount,
+      count: dataRows.length - edgeCount,
     });
   }
 
-  for (
-    let index = 0;
-    index < Math.min(edgeCount, dataLines.length);
-    index += 1
-  ) {
-    const line = dataLines[index]!;
-    const parts = dataRows[index]!;
-    const expectedColumns = settings.weighted ? 3 : 2;
-
+  const expectedColumns = settings.weighted ? 3 : 2;
+  for (const [index, parts] of list.edgeRows.entries()) {
+    const line = lines[index + 1]!;
     if (parts.length !== expectedColumns) {
       warnings.push({
         code: "expected-integers",
@@ -190,37 +152,13 @@ function inferStructuredEdgeListIndexBase(
   nodeCount: number,
   fallback: 0 | 1,
 ) {
-  const endpoints = edgeRows
-    .flatMap((row) => row.slice(0, 2))
-    .map((value) => Number(value))
-    .filter((value) => Number.isInteger(value));
-
-  if (endpoints.length === 0) {
-    return fallback;
+  // Endpoints between 1 and N-1 fit both bases. Zero wins if bad rows contain both boundaries.
+  let base = fallback;
+  for (const [left, right] of edgeRows) {
+    const from = Number(left);
+    const to = Number(right);
+    if (from === 0 || to === 0) return 0;
+    if (from === nodeCount || to === nodeCount) base = 1;
   }
-
-  const allZeroBased = endpoints.every(
-    (value) => value >= 0 && value < nodeCount,
-  );
-  const allOneBased = endpoints.every(
-    (value) => value >= 1 && value <= nodeCount,
-  );
-
-  if (allOneBased && !allZeroBased) {
-    return 1;
-  }
-
-  if (allZeroBased && !allOneBased) {
-    return 0;
-  }
-
-  if (endpoints.includes(0)) {
-    return 0;
-  }
-
-  if (endpoints.includes(nodeCount)) {
-    return 1;
-  }
-
-  return fallback;
+  return base;
 }

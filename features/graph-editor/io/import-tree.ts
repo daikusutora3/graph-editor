@@ -1,247 +1,148 @@
+import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { createEdge, createEmptyGraphModel } from "../core/graph/graph-factory";
-import {
-  arrangeNodes,
-  createIndexedNodes,
-  importLimitFailure,
-  importFailure,
-  MAX_IMPORT_NODES,
-  readImportSettings,
-  splitTokens,
-  type ImportOptions,
-  type ParsedLine,
-} from "./import-utils";
-import type { ImportResult } from "./import-types";
+import type { ImportSource } from "./import-source";
 import { importTextLimitWarning } from "./import-text-limits";
+import type { ImportResult } from "./import-types";
 import {
-  inferTreeIndexBase,
-  isRootedParentTreeLabels,
-  isUndirectedTreeLabels,
-} from "./import-tree-validation";
+  createIndexedNodes,
+  importFailure,
+  importLimitFailure,
+  readImportSettings,
+  type ImportOptions,
+} from "./import-utils";
 
-export function tryImportTreeEdgeList(
-  lines: ParsedLine[],
-  options: ImportOptions,
-): ImportResult | null {
-  const header = splitTokens(lines[0]?.text ?? "");
-  const nodeCount = Number(header[0]);
+const treeNames = {
+  "parent-list": "Parent list",
+  "weighted-parent-list": "Weighted parent list",
+  "tree-edge-list": "Tree edge list",
+};
 
+export type TreeFormat = keyof typeof treeNames;
+
+type TreeEdge = { source: number; target: number; weight?: string };
+
+export function readTreeInput(
+  source: ImportSource,
+  kind: TreeFormat,
+):
+  | { nodeCount: number; edges: null }
+  | { nodeCount: number; edges: TreeEdge[]; indexBase: 0 | 1 }
+  | null {
+  const nodeCount = Number(source.firstRow[0]);
   if (
-    header.length !== 1 ||
+    source.firstRow.length !== 1 ||
     !Number.isInteger(nodeCount) ||
-    nodeCount < 1 ||
-    lines.length !== nodeCount
-  ) {
+    nodeCount < 1
+  )
     return null;
+
+  let sources: number[];
+  let targets: number[] | undefined;
+  if (kind === "parent-list") {
+    if (
+      nodeCount < 2 ||
+      source.lines.length !== 2 ||
+      source.rows[1]!.length !== nodeCount - 1
+    )
+      return null;
+    sources = source.rows[1]!.map(Number);
+    if (sources.some((value) => !Number.isInteger(value))) return null;
+    if (nodeCount > GRAPH_MAX_NODES) return { nodeCount, edges: null };
+  } else {
+    if (source.lines.length !== nodeCount) return null;
+    const rows = source.dataRows;
+    if (rows.some((row) => row.length !== 2)) return null;
+    if (nodeCount > GRAPH_MAX_NODES) return { nodeCount, edges: null };
+    sources = rows.map(([from]) => Number(from));
+    if (kind === "tree-edge-list") targets = rows.map(([, to]) => Number(to));
   }
 
-  const edgeRows = lines.slice(1).map((line) => splitTokens(line.text));
-  if (edgeRows.some((row) => row.length !== 2)) {
-    return null;
-  }
-
-  if (nodeCount > MAX_IMPORT_NODES) {
-    return importLimitFailure(
-      "nodes",
-      nodeCount,
-      MAX_IMPORT_NODES,
-      options,
-      "Tree edge list",
-      "tree-edge-list",
-    );
-  }
-
-  const edges = edgeRows.map(
-    ([sourceText, targetText]) =>
-      [Number(sourceText), Number(targetText)] as const,
-  );
-  const endpoints = edges.flat();
-  if (endpoints.some((value) => !Number.isInteger(value))) {
-    return null;
-  }
-
-  const indexBase = inferTreeIndexBase(endpoints, nodeCount, options.indexBase);
-  if (!isUndirectedTreeLabels(edges, nodeCount, options.indexBase)) {
-    return null;
-  }
-  const model = createEmptyGraphModel(
-    readImportSettings({ ...options, indexBase }),
-  );
-
-  model.nodes = createIndexedNodes(nodeCount, indexBase);
-  edges.forEach(([source, target]) => {
-    const sourceIndex = source - indexBase;
-    const targetIndex = target - indexBase;
-
-    model.edges.push(
-      createEdge({
-        id: `e${model.edges.length}`,
-        source: model.nodes[sourceIndex]!.id,
-        target: model.nodes[targetIndex]!.id,
-      }),
-    );
-  });
-
-  arrangeNodes(model);
-  return {
-    model,
-    warnings: [],
-    format: "Tree edge list",
-    formatKind: "tree-edge-list",
-  };
+  // Without an explicit zero, labels start at 1, even for a single vertex.
+  const indexBase: 0 | 1 = sources.includes(0) || targets?.includes(0) ? 0 : 1;
+  const edges: TreeEdge[] = sources.map((from, index) => ({
+    source: from - indexBase,
+    target: targets ? targets[index]! - indexBase : index + 1,
+    weight:
+      kind === "weighted-parent-list" ? source.rows[index + 1]![1] : undefined,
+  }));
+  if (!isTree(edges, nodeCount)) return null;
+  return { nodeCount, indexBase, edges };
 }
 
-export function tryImportParentList(
-  lines: ParsedLine[],
-  options: ImportOptions,
-): ImportResult | null {
-  const header = splitTokens(lines[0]?.text ?? "");
-  const nodeCount = Number(header[0]);
-
-  if (
-    header.length !== 1 ||
-    !Number.isInteger(nodeCount) ||
-    nodeCount < 2 ||
-    lines.length !== 2
-  ) {
-    return null;
+// All formats supply N-1 edges. In a parent list each non-root node also
+// has exactly one incoming edge, so the same cycle check proves rootedness.
+function isTree(edges: TreeEdge[], nodeCount: number) {
+  const parents = Array.from({ length: nodeCount }, (_, index) => index);
+  function find(node: number) {
+    while (parents[node] !== node) {
+      parents[node] = parents[parents[node]!]!;
+      node = parents[node]!;
+    }
+    return node;
   }
 
-  const parents = splitTokens(lines[1]?.text ?? "").map(Number);
-  if (
-    parents.length !== nodeCount - 1 ||
-    parents.some((value) => !Number.isInteger(value))
-  ) {
-    return null;
+  for (const { source, target } of edges) {
+    if (
+      !Number.isInteger(source) ||
+      !Number.isInteger(target) ||
+      source < 0 ||
+      source >= nodeCount ||
+      target < 0 ||
+      target >= nodeCount
+    )
+      return false;
+    const left = find(source);
+    const right = find(target);
+    if (left === right) return false;
+    parents[left] = right;
   }
-
-  if (nodeCount > MAX_IMPORT_NODES) {
-    return importLimitFailure(
-      "nodes",
-      nodeCount,
-      MAX_IMPORT_NODES,
-      options,
-      "Parent list",
-      "parent-list",
-    );
-  }
-
-  const indexBase = inferTreeIndexBase(parents, nodeCount, options.indexBase);
-  if (!isRootedParentTreeLabels(parents, nodeCount, options.indexBase)) {
-    return null;
-  }
-
-  const model = createEmptyGraphModel(
-    readImportSettings({ ...options, indexBase, directed: true }),
-  );
-
-  model.nodes = createIndexedNodes(nodeCount, indexBase);
-  parents.forEach((parentLabel, index) => {
-    const parentIndex = parentLabel - indexBase;
-    const childIndex = index + 1;
-    model.edges.push(
-      createEdge({
-        id: `e${model.edges.length}`,
-        source: model.nodes[parentIndex]!.id,
-        target: model.nodes[childIndex]!.id,
-      }),
-    );
-  });
-
-  arrangeNodes(model);
-  return {
-    model,
-    warnings: [],
-    format: "Parent list",
-    formatKind: "parent-list",
-  };
+  return true;
 }
 
-export function tryImportWeightedParentList(
-  lines: ParsedLine[],
+export function tryImportTree(
+  source: ImportSource,
+  formatKind: TreeFormat,
   options: ImportOptions,
 ): ImportResult | null {
-  const header = splitTokens(lines[0]?.text ?? "");
-  const nodeCount = Number(header[0]);
-
-  if (
-    header.length !== 1 ||
-    !Number.isInteger(nodeCount) ||
-    nodeCount < 1 ||
-    lines.length !== nodeCount
-  ) {
-    return null;
-  }
-
-  const rows = lines.slice(1).map((line) => splitTokens(line.text));
-  if (rows.some((row) => row.length !== 2)) {
-    return null;
-  }
-
-  if (nodeCount > MAX_IMPORT_NODES) {
+  const input = source.readTree(formatKind);
+  if (!input) return null;
+  const format = treeNames[formatKind];
+  const { nodeCount, edges } = input;
+  if (!edges)
     return importLimitFailure(
       "nodes",
       nodeCount,
-      MAX_IMPORT_NODES,
+      GRAPH_MAX_NODES,
       options,
-      "Weighted parent list",
-      "weighted-parent-list",
+      format,
+      formatKind,
     );
+
+  const settings = readImportSettings(options);
+  settings.indexBase = input.indexBase;
+  if (formatKind !== "tree-edge-list") settings.directed = true;
+  if (formatKind === "weighted-parent-list") {
+    settings.weighted = true;
+    settings.weightKind = "number";
+    for (const [index, edge] of edges.entries()) {
+      const warning = importTextLimitWarning(
+        edge.weight!,
+        "edge-weight",
+        source.lines[index + 1]!.number,
+      );
+      if (warning) return importFailure(warning, options, format, formatKind);
+    }
   }
 
-  const parents = rows.map(([parent]) => Number(parent));
-  if (parents.some((value) => !Number.isInteger(value))) {
-    return null;
-  }
-
-  const indexBase = inferTreeIndexBase(parents, nodeCount, options.indexBase);
-  if (!isRootedParentTreeLabels(parents, nodeCount, options.indexBase)) {
-    return null;
-  }
-
-  const model = createEmptyGraphModel(
-    readImportSettings({
-      ...options,
-      indexBase,
-      weightKind: "number",
-      directed: true,
-      weighted: true,
+  const model = createEmptyGraphModel(settings);
+  model.nodes = createIndexedNodes(nodeCount, settings.indexBase);
+  model.edges = edges.map((edge, index) =>
+    createEdge({
+      id: `e${index}`,
+      source: model.nodes[edge.source]!.id,
+      target: model.nodes[edge.target]!.id,
+      weight: edge.weight,
     }),
   );
-
-  for (const [index, row] of rows.entries()) {
-    const warning = importTextLimitWarning(
-      row[1]!,
-      "edge-weight",
-      lines[index + 1]!.number,
-    );
-    if (warning)
-      return importFailure(
-        warning,
-        options,
-        "Weighted parent list",
-        "weighted-parent-list",
-      );
-  }
-
-  model.nodes = createIndexedNodes(nodeCount, indexBase);
-  rows.forEach(([, weight], index) => {
-    const parentIndex = parents[index]! - indexBase;
-    const childIndex = index + 1;
-    model.edges.push(
-      createEdge({
-        id: `e${model.edges.length}`,
-        source: model.nodes[parentIndex]!.id,
-        target: model.nodes[childIndex]!.id,
-        weight,
-      }),
-    );
-  });
-
-  arrangeNodes(model);
-  return {
-    model,
-    warnings: [],
-    format: "Weighted parent list",
-    formatKind: "weighted-parent-list",
-  };
+  return { model, warnings: [], format, formatKind };
 }

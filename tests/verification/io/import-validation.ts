@@ -1,13 +1,13 @@
+import {
+  GRAPH_MAX_EDGES,
+  GRAPH_MAX_NODES,
+} from "@/features/graph-editor/core/graph/graph-limits";
 import { formatImportWarning } from "@/features/graph-editor/i18n/import-warning-messages";
 import {
   evaluateGraphInput,
   MULTIPLE_FORMATS_AMBIGUITY_WARNING,
   WEIGHTED_PARENT_LIST_AMBIGUITY_WARNING,
 } from "@/features/graph-editor/io/import-graph";
-import {
-  MAX_IMPORT_EDGES,
-  MAX_IMPORT_NODES,
-} from "@/features/graph-editor/io/import-utils";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Import validation");
@@ -36,8 +36,8 @@ for (let caseIndex = 0; caseIndex < 250; caseIndex += 1) {
 
   expect(
     firstSignature === secondSignature &&
-      first.result.model.nodes.length <= MAX_IMPORT_NODES &&
-      first.result.model.edges.length <= MAX_IMPORT_EDGES,
+      first.result.model.nodes.length <= GRAPH_MAX_NODES &&
+      first.result.model.edges.length <= GRAPH_MAX_EDGES,
     `detector fuzz case ${caseIndex} should be deterministic and bounded`,
   );
 }

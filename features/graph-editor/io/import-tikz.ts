@@ -1,7 +1,7 @@
 import { createEmptyGraphModel } from "../core/graph/graph-factory";
 import type {
-  ImportAnalysis,
   ImportEvaluation,
+  ImportResult,
   ImportWarning,
 } from "./import-types";
 import {
@@ -9,7 +9,7 @@ import {
   readImportSettings,
   type ImportOptions,
 } from "./import-utils";
-import { describeImportWarning } from "./import-warning-text";
+import { analysisForRequestedFormat } from "./import-candidates";
 import { lineAt } from "./tikz/tikz-lines";
 import { openTikzText, pinEdgeShapes } from "./tikz/tikz-merge";
 import type { TikzPicture } from "./tikz/tikz-picture";
@@ -42,16 +42,11 @@ export function importTikz(
             } as const,
           ]
         : [];
-  const isValid = model.nodes.length > 0;
-  return {
-    analysis: tikzAnalysis(isValid, warnings, model),
-    result: isValid
+  const result: ImportResult =
+    model.nodes.length > 0
       ? { model, warnings, formatKind: "tikz", format: "TikZ" }
-      : {
-          ...importFailure(warnings[0]!, options, "TikZ", "tikz"),
-          warnings,
-        },
-  };
+      : { ...importFailure(warnings[0]!, options, "TikZ", "tikz"), warnings };
+  return { analysis: analysisForRequestedFormat("tikz", result), result };
 }
 
 function readTikzModel(input: string, options: ImportOptions) {
@@ -72,31 +67,4 @@ function problemWarnings({ problems, text }: TikzPicture): ImportWarning[] {
     // Limits are about the whole picture, not about one of its lines.
     ...(end > 0 ? { line: lineAt(text, start) + 1 } : {}),
   }));
-}
-
-function tikzAnalysis(
-  isValid: boolean,
-  warnings: readonly ImportWarning[],
-  { edges, nodes }: ImportEvaluation["result"]["model"],
-): ImportAnalysis {
-  return {
-    status: isValid ? "detected" : "invalid",
-    recommendedFormat: isValid ? "tikz" : undefined,
-    candidates: isValid
-      ? [
-          {
-            formatKind: "tikz",
-            strength: "exact",
-            evidence: ["tikz-picture"],
-            nodeCount: nodes.length,
-            edgeCount: edges.length,
-          },
-        ]
-      : [],
-    diagnostics: warnings.map((warning) => ({
-      code: isValid ? "partial-import" : "invalid-format",
-      severity: isValid ? "warning" : "error",
-      message: describeImportWarning(warning),
-    })),
-  };
 }

@@ -1,8 +1,4 @@
-import {
-  GRAPH_MAX_INPUT_CHARS,
-  GRAPH_MAX_NODES,
-  GRAPH_MAX_EDGES,
-} from "../core/graph/graph-limits";
+import { GRAPH_MAX_EDGES } from "../core/graph/graph-limits";
 import {
   createEmptyGraphModel,
   createNode,
@@ -26,11 +22,7 @@ export type ParsedLine = {
   text: string;
 };
 
-export const MAX_IMPORT_INPUT_CHARS = GRAPH_MAX_INPUT_CHARS;
-export const MAX_IMPORT_NODES = GRAPH_MAX_NODES;
-export const MAX_IMPORT_EDGES = GRAPH_MAX_EDGES;
-
-export const MAX_IMPORT_ADJACENCY_ENTRIES = MAX_IMPORT_EDGES * 2;
+export const MAX_IMPORT_ADJACENCY_ENTRIES = GRAPH_MAX_EDGES * 2;
 
 export function readLines(input: string): ParsedLine[] {
   const lines: ParsedLine[] = [];
@@ -58,26 +50,27 @@ export function createIndexedNodes(nodeCount: number, indexBase: 0 | 1) {
       id: `n${index}`,
       label: String(index + indexBase),
       order: index,
+      ...nodePosition(index, nodeCount),
     }),
   );
 }
 
+function nodePosition(index: number, count: number) {
+  const radius = Math.max(170, count * 26);
+  const angle = (Math.PI * 2 * index) / count;
+  return {
+    x: Math.round(Math.cos(angle) * radius),
+    y: Math.round(Math.sin(angle) * radius),
+  };
+}
+
 export function arrangeNodes(model: GraphModel) {
   const count = model.nodes.length;
-  const radius = Math.max(170, count * 26);
-
-  model.nodes = model.nodes.map((node, index) => {
-    if (node.x !== 0 || node.y !== 0) {
-      return node;
-    }
-
-    const angle = count <= 1 ? 0 : (Math.PI * 2 * index) / count;
-    return {
-      ...node,
-      x: Math.round(Math.cos(angle) * radius),
-      y: Math.round(Math.sin(angle) * radius),
-    };
-  });
+  model.nodes = model.nodes.map((node, index) =>
+    node.x !== 0 || node.y !== 0
+      ? node
+      : { ...node, ...nodePosition(index, count) },
+  );
 }
 
 export function readImportSettings(options: ImportOptions): GraphSettings {

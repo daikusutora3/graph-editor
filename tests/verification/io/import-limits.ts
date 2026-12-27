@@ -1,13 +1,13 @@
+import {
+  GRAPH_MAX_EDGES,
+  GRAPH_MAX_INPUT_CHARS,
+  GRAPH_MAX_NODES,
+} from "@/features/graph-editor/core/graph/graph-limits";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { exportGraph } from "@/features/graph-editor/io/export-graph";
 import { formatImportWarning } from "@/features/graph-editor/i18n/import-warning-messages";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
-import {
-  MAX_IMPORT_EDGES,
-  MAX_IMPORT_ADJACENCY_ENTRIES,
-  MAX_IMPORT_INPUT_CHARS,
-  MAX_IMPORT_NODES,
-} from "@/features/graph-editor/io/import-utils";
+import { MAX_IMPORT_ADJACENCY_ENTRIES } from "@/features/graph-editor/io/import-utils";
 import { createVerification } from "../assertions";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 
@@ -23,12 +23,12 @@ const limitAdjacencyNodes = Array.from({ length: 101 }, (_, order) => ({
 const limitAdjacencyEdges: GraphModel["edges"] = [];
 for (
   let source = 0;
-  source < 101 && limitAdjacencyEdges.length <= MAX_IMPORT_EDGES;
+  source < 101 && limitAdjacencyEdges.length <= GRAPH_MAX_EDGES;
   source += 1
 )
   for (
     let target = source + 1;
-    target < 101 && limitAdjacencyEdges.length <= MAX_IMPORT_EDGES;
+    target < 101 && limitAdjacencyEdges.length <= GRAPH_MAX_EDGES;
     target += 1
   )
     limitAdjacencyEdges.push({
@@ -36,7 +36,7 @@ for (
       source: `n${source}`,
       target: `n${target}`,
     });
-for (const edgeCount of [2501, MAX_IMPORT_EDGES]) {
+for (const edgeCount of [2501, GRAPH_MAX_EDGES]) {
   const model: GraphModel = {
     ...createEmptyGraphModel(),
     nodes: limitAdjacencyNodes,
@@ -72,8 +72,8 @@ expect(
         {
           code: "too-large",
           kind: "edges",
-          count: MAX_IMPORT_EDGES + 1,
-          limit: MAX_IMPORT_EDGES,
+          count: GRAPH_MAX_EDGES + 1,
+          limit: GRAPH_MAX_EDGES,
         },
       ]),
   "a larger entry budget cannot admit more than 5000 actual directed edges",
@@ -153,7 +153,7 @@ expect(
 );
 
 const oversizedStructuredEdgeList = evaluateGraphInput(
-  `${MAX_IMPORT_NODES + 1} 0`,
+  `${GRAPH_MAX_NODES + 1} 0`,
 ).result;
 
 expect(
@@ -164,7 +164,7 @@ expect(
 
 const oversizedLooseEdgeList = evaluateGraphInput(
   Array.from(
-    { length: MAX_IMPORT_EDGES + 1 },
+    { length: GRAPH_MAX_EDGES + 1 },
     (_, index) => `${index} ${index + 1}`,
   ).join("\n"),
 ).result;
@@ -176,7 +176,7 @@ expect(
 );
 
 const oversizedRawInput = evaluateGraphInput(
-  "0 1\n".repeat(Math.ceil(MAX_IMPORT_INPUT_CHARS / 4) + 1),
+  "0 1\n".repeat(Math.ceil(GRAPH_MAX_INPUT_CHARS / 4) + 1),
 ).result;
 
 expect(

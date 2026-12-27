@@ -1,3 +1,4 @@
+import { GRAPH_MAX_EDGES, GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { createEdge, createEmptyGraphModel } from "../core/graph/graph-factory";
 import {
   arrangeNodes,
@@ -7,8 +8,6 @@ import {
   importLimitFailure,
   importFailure,
   MAX_IMPORT_ADJACENCY_ENTRIES,
-  MAX_IMPORT_EDGES,
-  MAX_IMPORT_NODES,
   type ImportOptions,
   readImportSettings,
 } from "./import-utils";
@@ -25,12 +24,12 @@ export function tryImportAdjacencyMatrix(
   if (lines.length < 1 || source.firstRow.length !== lines.length) {
     return null;
   }
-  if (lines.length > MAX_IMPORT_NODES) {
+  if (lines.length > GRAPH_MAX_NODES) {
     if (source.rows.some((row) => row.length !== lines.length)) return null;
     return importLimitFailure(
       "nodes",
       lines.length,
-      MAX_IMPORT_NODES,
+      GRAPH_MAX_NODES,
       options,
       "Adjacency matrix",
       "adjacency-matrix",
@@ -47,11 +46,11 @@ export function tryImportAdjacencyMatrix(
     ? matrix.directedEdgeCount
     : matrix.undirectedEdgeCount;
 
-  if (edgeCount > MAX_IMPORT_EDGES) {
+  if (edgeCount > GRAPH_MAX_EDGES) {
     return importLimitFailure(
       "edges",
       edgeCount,
-      MAX_IMPORT_EDGES,
+      GRAPH_MAX_EDGES,
       options,
       "Adjacency matrix",
       "adjacency-matrix",
@@ -66,7 +65,6 @@ export function tryImportAdjacencyMatrix(
   const model = createEmptyGraphModel(settings);
 
   model.nodes = createIndexedNodes(size, settings.indexBase);
-  arrangeNodes(model);
 
   const addMatrixEdge = (
     sourceIndex: number,
@@ -164,11 +162,11 @@ export function tryImportAdjacencyList(
   const adjacencySeparator = separator;
   const nodeCount = uniqueLabels.size;
 
-  if (nodeCount > MAX_IMPORT_NODES) {
+  if (nodeCount > GRAPH_MAX_NODES) {
     return importLimitFailure(
       "nodes",
       nodeCount,
-      MAX_IMPORT_NODES,
+      GRAPH_MAX_NODES,
       options,
       "Adjacency list",
       "adjacency-list",
@@ -239,11 +237,11 @@ export function tryImportAdjacencyList(
     });
   });
 
-  if (model.edges.length > MAX_IMPORT_EDGES) {
+  if (model.edges.length > GRAPH_MAX_EDGES) {
     return importLimitFailure(
       "edges",
       model.edges.length,
-      MAX_IMPORT_EDGES,
+      GRAPH_MAX_EDGES,
       options,
       "Adjacency list",
       "adjacency-list",

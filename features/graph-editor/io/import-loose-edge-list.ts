@@ -1,3 +1,4 @@
+import { GRAPH_MAX_EDGES, GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { createEdge, createEmptyGraphModel } from "../core/graph/graph-factory";
 import {
   arrangeNodes,
@@ -5,8 +6,6 @@ import {
   ensureNodeByLabel,
   importLimitFailure,
   importFailure,
-  MAX_IMPORT_EDGES,
-  MAX_IMPORT_NODES,
   type ImportOptions,
   readImportSettings,
 } from "./import-utils";
@@ -28,11 +27,11 @@ export function tryImportLooseEdgeList(
     return null;
   }
 
-  if (rows.length > MAX_IMPORT_EDGES) {
+  if (rows.length > GRAPH_MAX_EDGES) {
     return importLimitFailure(
       "edges",
       rows.length,
-      MAX_IMPORT_EDGES,
+      GRAPH_MAX_EDGES,
       options,
       "Edge list",
       "edge-pairs",
@@ -56,11 +55,11 @@ export function tryImportLooseEdgeList(
   }
   const nodeCount = uniqueLabels.size;
 
-  if (nodeCount > MAX_IMPORT_NODES) {
+  if (nodeCount > GRAPH_MAX_NODES) {
     return importLimitFailure(
       "nodes",
       nodeCount,
-      MAX_IMPORT_NODES,
+      GRAPH_MAX_NODES,
       options,
       "Edge list",
       "edge-pairs",

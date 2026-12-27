@@ -1,5 +1,4 @@
-import { GRAPH_MAX_JSON_CHARS } from "../core/graph/graph-limits";
-import { describeImportWarning } from "./import-warning-text";
+import { analysisForRequestedFormat } from "./import-candidates";
 import {
   tryImportAdjacencyList,
   tryImportAdjacencyMatrix,
@@ -7,36 +6,21 @@ import {
 import { importStructuredEdgeList } from "./import-edge-list";
 import { tryImportLooseEdgeList } from "./import-loose-edge-list";
 import { importTikz, isTikzInput } from "./import-tikz";
+import { tryImportTree } from "./import-tree";
+import { importFailure, type ImportOptions, readLines } from "./import-utils";
 import {
-  tryImportParentList,
-  tryImportTreeEdgeList,
-  tryImportWeightedParentList,
-} from "./import-tree";
-import {
-  importFailure,
-  importLimitFailure,
-  MAX_IMPORT_INPUT_CHARS,
-  type ImportOptions,
-  readLines,
-} from "./import-utils";
-import {
-  analyzeGraphInput,
+  inspectImportInput,
   analyzeGraphJsonModel,
   analyzeGraphSource,
 } from "./import-analysis";
 import {
   createImportSource,
   inferEdgeListWeightKind,
-  isStructuredEdgeListHeader,
   type ImportSource,
 } from "./import-source";
-import {
-  looksLikeGraphJson,
-  parseGraphModelJson,
-} from "../core/graph/graph-json";
+import { parseGraphModelJson } from "../core/graph/graph-json";
 import type {
   ImportAnalysis,
-  ImportCandidate,
   ImportEvaluation,
   ImportFormatKind,
   ImportResult,
@@ -55,22 +39,13 @@ function evaluateGraphInputInternal(
   input: string,
   options: ImportOptions,
 ): ImportEvaluation {
-  const jsonInput =
-    options.format === "json" ||
-    ((options.format ?? "auto") === "auto" && looksLikeGraphJson(input));
-  const inputLimit = jsonInput ? GRAPH_MAX_JSON_CHARS : MAX_IMPORT_INPUT_CHARS;
-  if (input.length > inputLimit) {
-    const result = importLimitFailure(
-      "input",
-      input.length,
-      inputLimit,
-      options,
-    );
-    return {
-      analysis: analyzeGraphInput(input, options),
-      result,
-    };
-  }
+  const {
+    jsonInput,
+    warning,
+    analysis: limitAnalysis,
+  } = inspectImportInput(input, options);
+  if (warning)
+    return { analysis: limitAnalysis, result: importFailure(warning, options) };
 
   if (jsonInput) {
     const model = parseGraphModelJson(input);
@@ -106,13 +81,9 @@ function evaluateGraphInputInternal(
   const analysis = analyzeGraphSource(source, options);
   const recommendedFormat = analysis.recommendedFormat;
   if (!recommendedFormat) {
-    const warning: ImportWarning =
-      analysis.diagnostics[0]?.code === "empty-input"
-        ? { code: "empty-input" }
-        : { code: "unsupported-format" };
     return {
       analysis,
-      result: importFailure(warning, options),
+      result: importFailure({ code: "unsupported-format" }, options),
     };
   }
 
@@ -135,7 +106,6 @@ function parseRequestedFormat(
   options: ImportOptions,
 ): ImportResult {
   const formatOptions = { ...options, format: requestedFormat };
-  const { lines } = source;
 
   if (requestedFormat === "contest-edge-list") {
     return importStructuredEdgeList(
@@ -156,13 +126,9 @@ function parseRequestedFormat(
       result = tryImportLooseEdgeList(source, formatOptions);
       break;
     case "tree-edge-list":
-      result = tryImportTreeEdgeList(lines, formatOptions);
-      break;
     case "parent-list":
-      result = tryImportParentList(lines, formatOptions);
-      break;
     case "weighted-parent-list":
-      result = tryImportWeightedParentList(lines, formatOptions);
+      result = tryImportTree(source, requestedFormat, formatOptions);
       break;
     default:
       return importFailure({ code: "unsupported-format" }, formatOptions);
@@ -174,34 +140,6 @@ function parseRequestedFormat(
       formatOptions,
     )
   );
-}
-
-function analysisForRequestedFormat(
-  requestedFormat: ImportFormatKind,
-  result: ImportResult,
-): ImportAnalysis {
-  const hasContent =
-    result.warnings.length === 0 ||
-    result.model.nodes.length > 0 ||
-    result.model.edges.length > 0;
-  const candidate: ImportCandidate = {
-    formatKind: requestedFormat,
-    strength: "exact",
-    evidence: evidenceForFormat(requestedFormat),
-    nodeCount: result.model.nodes.length,
-    edgeCount: result.model.edges.length,
-  };
-
-  return {
-    status: hasContent ? "detected" : "invalid",
-    recommendedFormat: hasContent ? requestedFormat : undefined,
-    candidates: hasContent ? [candidate] : [],
-    diagnostics: result.warnings.map((warning) => ({
-      code: hasContent ? "partial-import" : "invalid-format",
-      severity: hasContent ? "warning" : "error",
-      message: describeImportWarning(warning),
-    })),
-  };
 }
 
 function withAmbiguityWarning(
@@ -226,46 +164,15 @@ function withAmbiguityWarning(
   };
 }
 
-function evidenceForFormat(format: ImportFormatKind) {
-  return [
-    {
-      "adjacency-list": "adjacency-syntax",
-      "adjacency-matrix": "square-numeric-matrix",
-      "contest-edge-list": "structured-header",
-      "parent-list": "parent-row",
-      "weighted-parent-list": "weighted-parent-rows",
-      "tree-edge-list": "tree-edge-rows",
-      "edge-pairs": "edge-rows",
-      json: "json-document",
-      tikz: "tikz-picture",
-    }[format],
-  ] as ImportCandidate["evidence"];
-}
-
 function detectStructuredEdgeListOptions(
   source: ImportSource,
   options: ImportOptions,
 ): ImportOptions {
-  const header = source.firstRow;
-  const nodeCount = Number(header[0]);
-  const edgeCount = Number(header[1]);
-
-  if (
-    !isStructuredEdgeListHeader(header, source.rows.slice(1)) ||
-    !Number.isInteger(nodeCount) ||
-    !Number.isInteger(edgeCount) ||
-    nodeCount < 0 ||
-    edgeCount < 0
-  ) {
-    return options;
-  }
-
-  const edgeRows = source.rows.slice(1, edgeCount + 1);
-  const hasWeightedEdgeRow = edgeRows.some((row) => row.length === 3);
-
+  if (source.structuredEdgeList.warning) return options;
+  const { edgeRows } = source.structuredEdgeList;
   return {
     ...options,
-    weighted: hasWeightedEdgeRow,
+    weighted: edgeRows.some((row) => row.length === 3),
     weightKind: inferEdgeListWeightKind(edgeRows, options.weightKind),
   };
 }

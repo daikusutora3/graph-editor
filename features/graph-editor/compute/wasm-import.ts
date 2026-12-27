@@ -1,10 +1,6 @@
+import { GRAPH_MAX_EDGES, GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { getRustKernelReady, runRustKernel } from "./rust-kernel";
-import {
-  MAX_IMPORT_EDGES,
-  MAX_IMPORT_NODES,
-  type ParsedLine,
-} from "../io/import-utils";
-
+import type { ParsedLine } from "../io/import-utils";
 import type { NumericImportMatrix } from "../io/import-types";
 
 const encoder = new TextEncoder();
@@ -14,7 +10,7 @@ export function readRustNumericMatrix(
   lines: ParsedLine[],
 ): NumericImportMatrix | null {
   const size = lines.length;
-  if (!getRustKernelReady() || size < 128 || size > MAX_IMPORT_NODES)
+  if (!getRustKernelReady() || size < 128 || size > GRAPH_MAX_NODES)
     return null;
   if (lines.some((line) => line.text.includes("\n"))) return null;
   const text = lines.map((line) => line.text).join("\n");
@@ -33,7 +29,7 @@ export function readRustNumericMatrix(
     new Uint8Array(data.buffer),
   );
   if (read !== text.length || written !== text.length) return null;
-  const capacity = Math.min(size * size, MAX_IMPORT_EDGES * 2);
+  const capacity = Math.min(size * size, GRAPH_MAX_EDGES * 2);
   const output = runRustKernel(
     "import_integer_matrix",
     [data],

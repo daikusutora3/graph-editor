@@ -1,7 +1,8 @@
+import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { readRustNumericMatrix } from "../compute/wasm-import";
 import type { NumericImportMatrix } from "./import-types";
+import { readTreeInput, type TreeFormat } from "./import-tree";
 import {
-  MAX_IMPORT_NODES,
   type ImportOptions,
   type ParsedLine,
   splitTokens,
@@ -19,14 +20,13 @@ export function createImportSource(lines: ParsedLine[]) {
   let firstRow: string[] | undefined;
   let rows: string[][] | undefined;
   let matrix: NumericImportMatrix | null | undefined;
+  let dataRows: string[][] | undefined;
+  const trees: Partial<Record<TreeFormat, ReturnType<typeof readTreeInput>>> =
+    {};
+  let edgeList: ReturnType<typeof readStructuredEdgeList> | undefined;
   const adjacencyRows = new Map<string, AdjacencyRow | null>();
   let previousAdjacencyText: string | undefined;
   let previousAdjacencyRow: AdjacencyRow | null = null;
-  const readFirstRow = () => (firstRow ??= splitTokens(lines[0]?.text ?? ""));
-  const readRows = () =>
-    (rows ??= lines.map((line, index) =>
-      index === 0 ? readFirstRow() : splitTokens(line.text),
-    ));
   return {
     lines,
     readAdjacencyRow(text: string) {
@@ -35,21 +35,38 @@ export function createImportSource(lines: ParsedLine[]) {
       if (row === undefined) {
         row = readAdjacencyRow(text);
 
-        if (adjacencyRows.size < MAX_IMPORT_NODES) adjacencyRows.set(text, row);
+        if (adjacencyRows.size < GRAPH_MAX_NODES) adjacencyRows.set(text, row);
       }
       previousAdjacencyText = text;
       previousAdjacencyRow = row;
       return row;
     },
     get firstRow() {
-      return readFirstRow();
+      return (firstRow ??= splitTokens(lines[0]?.text ?? ""));
     },
     get rows() {
-      return readRows();
+      return (rows ??= lines.map((line, index) =>
+        index === 0 ? this.firstRow : splitTokens(line.text),
+      ));
+    },
+    get dataRows() {
+      return (dataRows ??= this.rows.slice(1));
+    },
+    readTree(kind: TreeFormat) {
+      return (trees[kind] ??= readTreeInput(this, kind));
+    },
+    get structuredEdgeList() {
+      if (edgeList === undefined)
+        edgeList = readStructuredEdgeList(
+          this.firstRow,
+          this.dataRows,
+          lines[0],
+        );
+      return edgeList;
     },
     get matrix() {
       if (matrix === undefined)
-        matrix = readRustNumericMatrix(lines) ?? readNumericMatrix(readRows());
+        matrix = readRustNumericMatrix(lines) ?? readNumericMatrix(this.rows);
       return matrix;
     },
   };
@@ -57,10 +74,34 @@ export function createImportSource(lines: ParsedLine[]) {
 
 export type ImportSource = ReturnType<typeof createImportSource>;
 
-export function isStructuredEdgeListHeader(
+export function readStructuredEdgeList(
   header: string[],
-  dataRows: string[][],
+  rows: string[][],
+  first: ParsedLine | undefined,
 ) {
+  const line = first?.number ?? 1;
+  const nodeCount = Number(header[0]);
+  const edgeCount = Number(header[1]);
+  if (!isStructuredEdgeListHeader(header, rows))
+    return {
+      warning: {
+        code: "expected-header",
+        line,
+        got: first?.text ?? "",
+      } as const,
+    };
+  if (!Number.isInteger(nodeCount) || nodeCount < 0)
+    return { warning: { code: "invalid-node-count", line } as const };
+  if (!Number.isInteger(edgeCount) || edgeCount < 0)
+    return { warning: { code: "invalid-edge-count", line } as const };
+  return {
+    nodeCount,
+    edgeCount,
+    edgeRows: rows.length === edgeCount ? rows : rows.slice(0, edgeCount),
+  };
+}
+
+function isStructuredEdgeListHeader(header: string[], dataRows: string[][]) {
   if (header.length === 2) return true;
   return (
     header.length === 3 &&

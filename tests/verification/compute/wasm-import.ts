@@ -1,3 +1,4 @@
+import { GRAPH_MAX_EDGES } from "@/features/graph-editor/core/graph/graph-limits";
 import { readFileSync } from "node:fs";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
@@ -9,7 +10,6 @@ import type { NumericImportMatrix } from "@/features/graph-editor/io/import-type
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import { createImportSource } from "@/features/graph-editor/io/import-source";
 import {
-  MAX_IMPORT_EDGES,
   type ImportOptions,
   readLines,
   splitTokens,
@@ -45,7 +45,7 @@ function reference(input: string): NumericImportMatrix | null {
         directedEdgeCount++;
         if (target >= source) undirectedEdgeCount++;
         if (value !== 1) hasWeightedValue = true;
-        if (entries.length < MAX_IMPORT_EDGES * 2)
+        if (entries.length < GRAPH_MAX_EDGES * 2)
           entries.push({ source, target, value });
       }
     }
@@ -70,7 +70,7 @@ function signature(result: NumericImportMatrix | null) {
       for (let target = 0; target < result.size; target++) {
         const value = result.values![source]![target]!;
         if (value !== 0) entries.push({ source, target, value });
-        if (entries.length === MAX_IMPORT_EDGES * 2) break outer;
+        if (entries.length === GRAPH_MAX_EDGES * 2) break outer;
       }
     }
   }
@@ -246,12 +246,12 @@ const allowed = matrix(128, (source, target) => {
   const high = Math.max(source, target);
   for (let row = 0; row < low; row++) rank += 127 - row;
   rank += high - low - 1;
-  return rank < MAX_IMPORT_EDGES ? "1" : "0";
+  return rank < GRAPH_MAX_EDGES ? "1" : "0";
 });
 check("exact symmetric edge storage cap", allowed, true);
 expect(
   evaluateGraphInput(allowed, { format: "adjacency-matrix" }).result.model.edges
-    .length === MAX_IMPORT_EDGES,
+    .length === GRAPH_MAX_EDGES,
   "all allowed upper-triangle edges survive the stored-entry capacity",
 );
 

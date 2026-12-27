@@ -11,12 +11,11 @@ import { importStructuredEdgeList } from "@/features/graph-editor/io/import-edge
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import { exportEdgeList } from "@/features/graph-editor/io/export-edge-list";
 import { tryImportLooseEdgeList } from "@/features/graph-editor/io/import-loose-edge-list";
-import { createImportSource } from "@/features/graph-editor/io/import-source";
-import { tryImportWeightedParentList } from "@/features/graph-editor/io/import-tree";
-import type {
-  ImportFormatKind,
-  ImportResult,
-} from "@/features/graph-editor/io/import-types";
+import {
+  createImportSource,
+  type ImportSource,
+} from "@/features/graph-editor/io/import-source";
+import { tryImportTree } from "@/features/graph-editor/io/import-tree";
 import {
   readLines,
   type ImportOptions,
@@ -27,13 +26,20 @@ import {
   getStarterInputStatus,
 } from "@/features/graph-editor/workflows/starter/starter-input-status";
 
+const parsers = {
+  "contest-edge-list": importStructuredEdgeList,
+  "edge-pairs": tryImportLooseEdgeList,
+  "adjacency-list": tryImportAdjacencyList,
+  "weighted-parent-list": (source: ImportSource, options: ImportOptions) =>
+    tryImportTree(source, "weighted-parent-list", options),
+};
+
 const fixtures: {
   name: string;
-  format: ImportFormatKind;
+  format: keyof typeof parsers;
   field: "node-label" | "edge-weight";
   line: number;
   input: (text: string) => string;
-  direct: (input: string, options: ImportOptions) => ImportResult | null;
 }[] = [
   {
     name: "contest weight",
@@ -41,8 +47,6 @@ const fixtures: {
     field: "edge-weight",
     line: 4,
     input: (text) => `# comment\n\n2 1\n0 1 ${text}`,
-    direct: (input, options) =>
-      importStructuredEdgeList(createImportSource(readLines(input)), options),
   },
   {
     name: "edge-pair source",
@@ -50,8 +54,6 @@ const fixtures: {
     field: "node-label",
     line: 3,
     input: (text) => `# comment\n\n${text} b`,
-    direct: (input, options) =>
-      tryImportLooseEdgeList(createImportSource(readLines(input)), options),
   },
   {
     name: "edge-pair target",
@@ -59,8 +61,6 @@ const fixtures: {
     field: "node-label",
     line: 3,
     input: (text) => `# comment\n\na ${text}`,
-    direct: (input, options) =>
-      tryImportLooseEdgeList(createImportSource(readLines(input)), options),
   },
   {
     name: "edge-pair weight",
@@ -68,8 +68,6 @@ const fixtures: {
     field: "edge-weight",
     line: 3,
     input: (text) => `# comment\n\na b ${text}`,
-    direct: (input, options) =>
-      tryImportLooseEdgeList(createImportSource(readLines(input)), options),
   },
   {
     name: "adjacency source",
@@ -77,8 +75,6 @@ const fixtures: {
     field: "node-label",
     line: 3,
     input: (text) => `# comment\n\n${text}: b`,
-    direct: (input, options) =>
-      tryImportAdjacencyList(createImportSource(readLines(input)), options),
   },
   {
     name: "adjacency target",
@@ -86,8 +82,6 @@ const fixtures: {
     field: "node-label",
     line: 3,
     input: (text) => `# comment\n\na: ${text}`,
-    direct: (input, options) =>
-      tryImportAdjacencyList(createImportSource(readLines(input)), options),
   },
   {
     name: "adjacency weight",
@@ -95,8 +89,6 @@ const fixtures: {
     field: "edge-weight",
     line: 3,
     input: (text) => `# comment\n\na: b(${text})`,
-    direct: (input, options) =>
-      tryImportAdjacencyList(createImportSource(readLines(input)), options),
   },
   {
     name: "weighted parent weight",
@@ -104,8 +96,6 @@ const fixtures: {
     field: "edge-weight",
     line: 4,
     input: (text) => `# comment\n\n2\n0 ${text}`,
-    direct: (input, options) =>
-      tryImportWeightedParentList(readLines(input), options),
   },
 ];
 
@@ -191,10 +181,13 @@ for (const unit of ["x", "界", "😀", "e\u0301", "\ud800"]) {
             );
           }
         }
-        const direct = fixture.direct(input, {
-          ...options,
-          format: fixture.format,
-        });
+        const direct = parsers[fixture.format](
+          createImportSource(readLines(input)),
+          {
+            ...options,
+            format: fixture.format,
+          },
+        );
         assert(direct);
         assert.deepEqual(
           direct.model,

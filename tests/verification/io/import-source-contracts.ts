@@ -1,8 +1,8 @@
+import { GRAPH_MAX_INPUT_CHARS } from "@/features/graph-editor/core/graph/graph-limits";
 import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import {
   MAX_IMPORT_ADJACENCY_ENTRIES,
-  MAX_IMPORT_INPUT_CHARS,
   readLines,
   splitTokens,
 } from "@/features/graph-editor/io/import-utils";
@@ -72,7 +72,7 @@ for (const [input, expected] of [
   );
 }
 
-const blankNearLimitInput = "\n".repeat(MAX_IMPORT_INPUT_CHARS - 1);
+const blankNearLimitInput = "\n".repeat(GRAPH_MAX_INPUT_CHARS - 1);
 const blankEvaluation = evaluateGraphInput(blankNearLimitInput);
 expect(
   blankEvaluation.result.status === "failure" &&
@@ -82,7 +82,7 @@ expect(
   "a near-limit blank import should preserve empty-input analysis and diagnostics",
 );
 const repeatedSourceEvaluation = evaluateGraphInput(
-  "a:\n".repeat(Math.floor(MAX_IMPORT_INPUT_CHARS / 3)),
+  "a:\n".repeat(Math.floor(GRAPH_MAX_INPUT_CHARS / 3)),
 );
 expect(
   repeatedSourceEvaluation.result.status === "success" &&

@@ -52,6 +52,32 @@ for (const format of ["auto", "contest-edge-list"]) {
   );
 }
 
+for (const [kind, input] of [
+  ["tree-edge-list", "4\n1 2\n2 3\n3 4"],
+  ["parent-list", "4\n3 1 3"],
+  ["weighted-parent-list", "4\n3 8\n1 5\n3 6"],
+]) {
+  const preparedTree = createImportSource(readOriginalLines(input));
+  const tree = preparedTree.readTree(kind);
+  expect(
+    tree?.edges?.length === 3 && tree === preparedTree.readTree(kind),
+    `${kind}: validated edges are reused for this input`,
+  );
+  for (const format of ["auto", kind]) {
+    lineReads = 0;
+    tokenReads = 0;
+    const { result } = evaluateGraphInput(input, { format });
+    expect(
+      result.formatKind === kind && result.model.edges.length === 3,
+      `${format}: imports the complete ${kind}`,
+    );
+    expect(
+      lineReads === 1 && tokenReads === input.split("\n").length,
+      `${format}: detection and import share tokenized ${kind} rows`,
+    );
+  }
+}
+
 const partialInput = "3 3\n# skipped comment\n0 1 8\n1 2\n0 4 5\n2 0 9\n";
 const partialOptions = { weighted: true, indexBase: 0 };
 const source = createImportSource(readOriginalLines(partialInput));
