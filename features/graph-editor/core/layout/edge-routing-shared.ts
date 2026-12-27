@@ -1,5 +1,5 @@
 import { clamp } from "../graph/graph-utils";
-import type { EdgeId, GraphEdge } from "../graph/model";
+import type { EdgeId, GraphEdge, GraphNode, NodeId } from "../graph/model";
 import {
   reverseEdgeCurve,
   type EdgeCurveGeometry,
@@ -18,6 +18,19 @@ export type EdgeRoutingMeta = EdgeCurveGeometry & {
 };
 
 export type EdgeRoutes = ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+
+export function routedEdgeGeometry(
+  edge: GraphEdge,
+  nodesById: ReadonlyMap<NodeId, GraphNode>,
+  routes: EdgeRoutes,
+) {
+  if (edge.source === edge.target) return null;
+  const curve = routes.get(edge.id);
+  if (!curve) return null;
+  const source = nodesById.get(edge.source);
+  const target = nodesById.get(edge.target);
+  return source && target ? { source, target, curve } : null;
+}
 
 export type EdgeRoutingMode = "simple" | "parallel" | "quality";
 

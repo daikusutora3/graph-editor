@@ -84,6 +84,17 @@ for (const count of [3, 31, 32, 50, 1000]) {
     }
   }
 }
+{
+  // For 32 nodes the sampler sees the even indices, including the source at 0.
+  const { curve, source, target, nodes } = collisionFixture(32, 1, false);
+  const dispatchesToRust = () =>
+    shouldUseRustCurveNodeCollisions(curve, source, target, nodes);
+  for (const i of [2, 4, 29]) Object.assign(nodes[i]!, { x: 0, y: 0 });
+  expect(!dispatchesToRust(), "three sampled obstacles keep the sparse path");
+  Object.assign(nodes[30]!, { x: 0, y: 0 });
+  expect(dispatchesToRust(), "a fourth hit at the final sample enables Wasm");
+}
+
 const fixture = collisionFixture(50, 3, true);
 for (const curve of [
   { controlPointDistancesPx: [], controlPointWeights: [] },

@@ -11,6 +11,22 @@ import type {
 } from "../core/layout/edge-route-geometry";
 import { getRustKernelReady, runRustKernel } from "./rust-kernel";
 
+// Callers gate on workload size first. Avoid packing sparse work for Wasm.
+export function hasDenseRoutingSample<T>(
+  items: readonly T[],
+  eligible: (item: T) => boolean,
+) {
+  const sampleSize = 16;
+  if (items.length < sampleSize) return false;
+  let matches = 0;
+  for (let i = 0; i < sampleSize; i++) {
+    const item = items[Math.floor((i * items.length) / sampleSize)]!;
+    if (eligible(item)) matches++;
+    if (matches === 4) return true;
+  }
+  return false;
+}
+
 type NodeSnapshot = {
   data: Float64Array;
   halfHeights: Float64Array;
@@ -305,18 +321,17 @@ export function scoreRustLoopObstacles(
     if (nodes.length < 16) return null;
   } else {
     if (nodes.length < 64) return null;
-    let inside = 0;
-    for (let index = 0; index < 16; index++) {
-      const node = nodes[Math.floor((index * nodes.length) / 16)]!;
-      if (
-        node.x >= bounds.x1 &&
-        node.x <= bounds.x2 &&
-        node.y >= bounds.y1 &&
-        node.y <= bounds.y2
+    if (
+      !hasDenseRoutingSample(
+        nodes,
+        (node) =>
+          node.x >= bounds.x1 &&
+          node.x <= bounds.x2 &&
+          node.y >= bounds.y1 &&
+          node.y <= bounds.y2,
       )
-        inside++;
-    }
-    if (inside < 4) return null;
+    )
+      return null;
   }
   const data = new Float64Array(points.length * 2);
   points.forEach((point, index) => {

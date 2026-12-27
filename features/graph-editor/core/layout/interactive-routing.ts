@@ -4,6 +4,7 @@ import {
   createRustInteractiveRerouteBatch,
   type InteractiveRoutingCandidate,
 } from "../../compute/wasm-interactive-routing";
+import { hasDenseRoutingSample } from "../../compute/wasm-routing";
 import type {
   EdgeId,
   GraphEdge,
@@ -18,7 +19,7 @@ import {
   NODE_SIZE_PX,
 } from "../graph/node-size";
 import { createCurveNodeDistance } from "./edge-route-geometry";
-import type { EdgeRoutes } from "./edge-routing-shared";
+import { routedEdgeGeometry, type EdgeRoutes } from "./edge-routing-shared";
 
 type Bounds = { x1: number; x2: number; y1: number; y2: number };
 
@@ -79,29 +80,25 @@ export function* interactiveRerouteEdgeIdsTask(
   let rustBatch: ReturnType<typeof createRustInteractiveRerouteBatch> = null;
   if (
     movedNodes.length !== model.nodes.length &&
-    canRustBatchInteractiveReroutes(movedNodes.length, model.edges.length)
-  ) {
-    let eligible = 0;
-    for (let index = 0; index < 16; index++) {
-      const edge = model.edges[Math.floor((index * model.edges.length) / 16)]!;
+    canRustBatchInteractiveReroutes(movedNodes.length, model.edges.length) &&
+    hasDenseRoutingSample(model.edges, (edge) => {
       const candidate = routeCandidate(
         edge,
         nodesById,
         previousMeta,
         movedNodeIds,
       );
-      if (
-        candidate &&
+      return (
+        candidate !== null &&
         canRustSelectInteractiveRoute(candidate) &&
         !outside(bounds, straightBounds(candidate))
-      )
-        eligible++;
-    }
-    if (eligible >= 4)
-      rustBatch = createRustInteractiveRerouteBatch(
-        movedNodes,
-        model.edges.length,
       );
+    })
+  ) {
+    rustBatch = createRustInteractiveRerouteBatch(
+      movedNodes,
+      model.edges.length,
+    );
   }
 
   if (rustBatch) {
@@ -170,22 +167,19 @@ function routeCandidate(
   previousMeta: EdgeRoutes,
   movedNodeIds: ReadonlySet<NodeId>,
 ): InteractiveRoutingCandidate | null {
-  const previous = previousMeta.get(edge.id);
+  if (movedNodeIds.has(edge.source) || movedNodeIds.has(edge.target))
+    return null;
+  const geometry = routedEdgeGeometry(edge, nodesById, previousMeta);
+  if (!geometry) return null;
+  const { curve } = geometry;
   if (
-    movedNodeIds.has(edge.source) ||
-    movedNodeIds.has(edge.target) ||
-    edge.source === edge.target ||
-    previous?.status === "pending" ||
-    previous?.status === "unresolved" ||
-    (previous?.controlPointWeights.length ?? 0) > 1 ||
-    (previous?.bowPx ?? 0) !== 0
+    curve.status === "pending" ||
+    curve.status === "unresolved" ||
+    curve.controlPointWeights.length > 1 ||
+    curve.bowPx !== 0
   )
     return null;
-  const source = nodesById.get(edge.source);
-  const target = nodesById.get(edge.target);
-  return source && target && previous
-    ? { source, target, curve: previous }
-    : null;
+  return geometry;
 }
 
 function straightBounds({

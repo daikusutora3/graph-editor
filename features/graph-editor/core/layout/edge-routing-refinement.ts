@@ -4,6 +4,7 @@ import {
   canonicalPreviousBow,
   type EdgeRoutingMeta,
   representativeBow,
+  routedEdgeGeometry,
   clampCurveDistances,
 } from "./edge-routing-shared";
 import { countCurveNodeCollisions as nodeCollisions } from "./edge-routing-collisions";
@@ -37,10 +38,9 @@ export function* resolveGroupCollisions(
     );
     for (const edge of edges) {
       yield;
-      const route = meta.get(edge.id);
-      const source = nodesById.get(edge.source),
-        target = nodesById.get(edge.target);
-      if (!route || !source || !target || edge.source === edge.target) continue;
+      const geometry = routedEdgeGeometry(edge, nodesById, meta);
+      if (!geometry) continue;
+      const { source, target, curve: route } = geometry;
       if (pending) {
         meta.set(edge.id, { ...route, status: "pending" });
         continue;
@@ -119,19 +119,15 @@ export function* simplifyFinishedRoutes(
       yield;
       if (edges.length !== 1) continue;
       const edge = edges[0]!;
-      const route = meta.get(edge.id);
-      const source = nodesById.get(edge.source),
-        target = nodesById.get(edge.target);
+      const geometry = routedEdgeGeometry(edge, nodesById, meta);
       if (
-        !route ||
-        !source ||
-        !target ||
-        edge.source === edge.target ||
+        !geometry ||
         edge.routing?.bowPx !== undefined ||
         options.retainedMeta?.has(edge.id) ||
-        route.controlPointDistancesPx.every((d) => d === 0)
+        geometry.curve.controlPointDistancesPx.every((d) => d === 0)
       )
         continue;
+      const { source, target, curve: route } = geometry;
       const straight = singleBowCurve(0);
       if (
         nodeCollisions(

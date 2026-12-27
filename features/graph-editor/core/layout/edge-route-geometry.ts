@@ -21,16 +21,21 @@ export type QuadraticCurveSegment = {
 const MIN_BOW_WEIGHT = 0.05;
 const MAX_BOW_WEIGHT = 0.95;
 
+export type EdgeChord = ReturnType<typeof edgeChord>;
+
+export function edgeChord(start: EdgeCurvePoint, end: EdgeCurvePoint) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  // At coincident endpoints the direction stays zero without dividing by zero.
+  return { start, dx, dy, length: Math.hypot(dx, dy) || 1 };
+}
+
 export function quadraticControlThroughPoint(
-  p0: EdgeCurvePoint,
-  p2: EdgeCurvePoint,
+  { start, dx, dy, length }: EdgeChord,
   point: EdgeCurvePoint,
 ): EdgeCurvePoint {
-  const dx = p2.x - p0.x;
-  const dy = p2.y - p0.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const px = point.x - p0.x;
-  const py = point.y - p0.y;
+  const px = point.x - start.x;
+  const py = point.y - start.y;
   const along = (px * dx + py * dy) / length;
   const perpendicular = (px * -dy + py * dx) / length;
   const weight = clampWeight(along / length);
@@ -41,48 +46,40 @@ export function quadraticControlThroughPoint(
   const distance = perpendicular / (2 * u * (1 - u));
 
   return {
-    x: p0.x + (dx / length) * weight * length + (-dy / length) * distance,
-    y: p0.y + (dy / length) * weight * length + (dx / length) * distance,
+    x: start.x + (dx / length) * weight * length + (-dy / length) * distance,
+    y: start.y + (dy / length) * weight * length + (dx / length) * distance,
   };
 }
 
 export function curveFromControlPoint(
-  p0: EdgeCurvePoint,
-  p2: EdgeCurvePoint,
+  { start, dx, dy, length }: EdgeChord,
   control: EdgeCurvePoint,
   { limitBow = true }: { limitBow?: boolean } = {},
 ): EdgeCurveGeometry {
-  const dx = p2.x - p0.x;
-  const dy = p2.y - p0.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const cx = control.x - p0.x;
-  const cy = control.y - p0.y;
+  const cx = control.x - start.x;
+  const cy = control.y - start.y;
   const distance = (cx * -dy + cy * dx) / length;
 
-  return {
-    controlPointDistancesPx: [limitBow ? clampBow(distance) : distance],
-    controlPointWeights: [clampWeight((cx * dx + cy * dy) / (length * length))],
-  };
+  return singleBowCurve(
+    limitBow ? clampBow(distance) : distance,
+    clampWeight((cx * dx + cy * dy) / (length * length)),
+  );
 }
 
 export function curveThroughChordOffset(
-  p0: EdgeCurvePoint,
-  p2: EdgeCurvePoint,
+  chord: EdgeChord,
   weight: number,
   offsetPx: number,
 ): EdgeCurveGeometry {
-  const dx = p2.x - p0.x;
-  const dy = p2.y - p0.y;
-  const length = Math.hypot(dx, dy) || 1;
+  const { start, dx, dy, length } = chord;
   const point = {
-    x: p0.x + dx * weight + (-dy / length) * offsetPx,
-    y: p0.y + dy * weight + (dx / length) * offsetPx,
+    x: start.x + dx * weight + (-dy / length) * offsetPx,
+    y: start.y + dy * weight + (dx / length) * offsetPx,
   };
 
   return curveFromControlPoint(
-    p0,
-    p2,
-    quadraticControlThroughPoint(p0, p2, point),
+    chord,
+    quadraticControlThroughPoint(chord, point),
   );
 }
 
@@ -188,21 +185,28 @@ export function sampleEdgeCurve(
     return [source, target];
   }
 
-  return segments.flatMap((segment, segmentIndex) =>
-    Array.from(
-      { length: Math.max(2, samplesPerSegment) + 1 },
-      (_, sampleIndex) => {
-        if (segmentIndex > 0 && sampleIndex === 0) {
-          return null;
-        }
+  const steps = Math.max(2, samplesPerSegment);
+  return segments.flatMap((segment, index) => {
+    // Adjacent segments share their endpoint.
+    const first = index === 0 ? 0 : 1;
+    return Array.from({ length: steps + 1 - first }, (_, i) =>
+      quadraticPoint(segment, (i + first) / steps),
+    );
+  });
+}
 
-        return quadraticPoint(
-          segment,
-          sampleIndex / Math.max(2, samplesPerSegment),
-        );
-      },
-    ).filter((point): point is EdgeCurvePoint => point !== null),
-  );
+function sampledLength(
+  samples: readonly EdgeCurvePoint[],
+  cumulative?: number[],
+) {
+  let totalLength = 0;
+  for (let index = 1; index < samples.length; index += 1) {
+    const previous = samples[index - 1]!;
+    const current = samples[index]!;
+    totalLength += Math.hypot(current.x - previous.x, current.y - previous.y);
+    cumulative?.push(totalLength);
+  }
+  return totalLength;
 }
 
 export function edgeCurveMidpoint(
@@ -212,16 +216,7 @@ export function edgeCurveMidpoint(
 ) {
   const samples = sampleEdgeCurve(source, target, curve, 16);
   const lengths: number[] = [];
-  let totalLength = 0;
-
-  for (let index = 1; index < samples.length; index += 1) {
-    const previous = samples[index - 1] ?? source;
-    const current = samples[index] ?? target;
-    totalLength += Math.hypot(current.x - previous.x, current.y - previous.y);
-    lengths.push(totalLength);
-  }
-
-  const targetLength = totalLength / 2;
+  const targetLength = sampledLength(samples, lengths) / 2;
   const segmentIndex = lengths.findIndex((length) => length >= targetLength);
 
   if (segmentIndex < 0) {
@@ -389,16 +384,7 @@ export function approximateCurveLength(
   target: EdgeCurvePoint,
   curve: EdgeCurveGeometry,
 ) {
-  const samples = sampleEdgeCurve(source, target, curve, 12);
-  let length = 0;
-
-  for (let index = 1; index < samples.length; index += 1) {
-    const previous = samples[index - 1] ?? source;
-    const current = samples[index] ?? target;
-    length += Math.hypot(current.x - previous.x, current.y - previous.y);
-  }
-
-  return length;
+  return sampledLength(sampleEdgeCurve(source, target, curve));
 }
 
 export function quadraticPoint(

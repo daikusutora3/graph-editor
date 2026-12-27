@@ -3,6 +3,7 @@ import type { EdgeLabelHitbox } from "../adapters/cytoscape/graph-canvas-hitboxe
 import {
   clampBow,
   curveFromControlPoint,
+  edgeChord,
   edgeCurveSvgPath,
   quadraticControlThroughPoint,
 } from "../core/layout/edge-route-geometry";
@@ -26,9 +27,7 @@ function boundaryTowards(
   widthPx: number,
   heightPx: number,
 ): RenderedPoint {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const length = Math.hypot(dx, dy) || 1;
+  const { dx, dy, length } = edgeChord(from, to);
   const reach = pillExtentTowards(widthPx / 2, heightPx / 2, dx, dy);
 
   return {
@@ -45,18 +44,19 @@ export function edgeBendFromRenderedPointer(
   const source = { x: edge.sourceX, y: edge.sourceY };
   const target = { x: edge.targetX, y: edge.targetY };
 
-  if (Math.hypot(target.x - source.x, target.y - source.y) === 0 || zoom <= 0) {
+  const chord = edgeChord(source, target);
+  if ((chord.dx === 0 && chord.dy === 0) || zoom <= 0) {
     return { bowPx: 0, bowT: 0.5 };
   }
 
-  let control = quadraticControlThroughPoint(source, target, pointer);
+  let control = quadraticControlThroughPoint(chord, pointer);
   const height = edge.nodeHeight ?? 0;
 
   if (height > 0) {
     const border = 2 * zoom;
 
     for (let step = 0; step < 4; step += 1) {
-      control = quadraticControlThroughPoint(
+      const visibleChord = edgeChord(
         boundaryTowards(
           source,
           control,
@@ -69,12 +69,12 @@ export function edgeBendFromRenderedPointer(
           (edge.targetWidth ?? height) + border,
           height + border,
         ),
-        pointer,
       );
+      control = quadraticControlThroughPoint(visibleChord, pointer);
     }
   }
 
-  const curve = curveFromControlPoint(source, target, control, {
+  const curve = curveFromControlPoint(chord, control, {
     limitBow: false,
   });
 

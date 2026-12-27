@@ -17,7 +17,9 @@ import {
 import type { GraphEdge, GraphNode, NodeId } from "../graph/model";
 import {
   curveThroughChordOffset,
+  edgeChord,
   singleBowCurve,
+  type EdgeChord,
   type EdgeCurveGeometry,
 } from "./edge-route-geometry";
 import {
@@ -85,9 +87,10 @@ export function* chooseEdgeCurve(
     .map((bowPx) => singleBowCurve(bowPx));
 
   if (obstacles.length > 0) {
+    const chord = edgeChord(source, target);
     candidates.push(
-      ...createObstacleAvoidingCurves(source, target, obstacles, 1),
-      ...createObstacleAvoidingCurves(source, target, obstacles, -1),
+      ...createObstacleAvoidingCurves(chord, obstacles, 1),
+      ...createObstacleAvoidingCurves(chord, obstacles, -1),
     );
   }
   for (let index = 0; index < candidates.length; index++)
@@ -198,6 +201,8 @@ export function projectedEdgeObstacles(
     .map((node) => {
       const relativeX = node.x - source.x;
       const relativeY = node.y - source.y;
+      const along = (relativeX * unitX + relativeY * unitY) / length;
+      const across = relativeX * normalX + relativeY * normalY;
 
       const halfWidth = nodeGeometryWidth(node) / 2;
       const halfHeight = nodeGeometryHeight(node) / 2;
@@ -205,31 +210,16 @@ export function projectedEdgeObstacles(
         pillExtentTowards(halfWidth, halfHeight, normalX, normalY) - halfHeight;
       const alongExtra =
         pillExtentTowards(halfWidth, halfHeight, unitX, unitY) - halfHeight;
-      const clearancePx =
-        nodeGeometryClearance(node, baseClearancePx) + acrossExtra;
-      const extentWeight = Math.min(
-        0.22,
-        (nodeGeometryClearance(node, baseClearancePx) + alongExtra) / length,
-      );
+      const clearance = nodeGeometryClearance(node, baseClearancePx);
+      const extentWeight = Math.min(0.22, (clearance + alongExtra) / length);
+      const clearancePx = clearance + acrossExtra;
 
       return {
-        endWeight: clamp(
-          (relativeX * unitX + relativeY * unitY) / length + extentWeight,
-          0.08,
-          0.92,
-        ),
-        negativeDistancePx:
-          relativeX * normalX + relativeY * normalY - clearancePx,
-        positiveDistancePx:
-          relativeX * normalX + relativeY * normalY + clearancePx,
-        startWeight: clamp(
-          (relativeX * unitX + relativeY * unitY) / length - extentWeight,
-          0.08,
-          0.92,
-        ),
-        perpendicularDistance: Math.abs(
-          relativeX * normalX + relativeY * normalY,
-        ),
+        endWeight: clamp(along + extentWeight, 0.08, 0.92),
+        negativeDistancePx: across - clearancePx,
+        positiveDistancePx: across + clearancePx,
+        startWeight: clamp(along - extentWeight, 0.08, 0.92),
+        perpendicularDistance: Math.abs(across),
         clearancePx,
       };
     })
@@ -284,19 +274,16 @@ export function projectedEdgeObstacles(
 }
 
 function createObstacleAvoidingCurves(
-  source: GraphNode,
-  target: GraphNode,
+  chord: EdgeChord,
   obstacles: ProjectedObstacleCluster[],
   side: 1 | -1,
 ): EdgeCurveGeometry[] {
-  const p0 = { x: source.x, y: source.y };
-  const p2 = { x: target.x, y: target.y };
   const offsetOf = (obstacle: ProjectedObstacleCluster) =>
     side > 0 ? obstacle.positiveDistancePx : obstacle.negativeDistancePx;
   const centerOf = (obstacle: ProjectedObstacleCluster) =>
     (obstacle.startWeight + obstacle.endWeight) / 2;
   const curves = obstacles.map((obstacle) =>
-    curveThroughChordOffset(p0, p2, centerOf(obstacle), offsetOf(obstacle)),
+    curveThroughChordOffset(chord, centerOf(obstacle), offsetOf(obstacle)),
   );
 
   if (obstacles.length > 1) {
@@ -304,10 +291,9 @@ function createObstacleAvoidingCurves(
       Math.abs(offsetOf(obstacle)) > Math.abs(offsetOf(best)) ? obstacle : best,
     );
     curves.push(
-      curveThroughChordOffset(p0, p2, 0.5, offsetOf(strictest)),
+      curveThroughChordOffset(chord, 0.5, offsetOf(strictest)),
       curveThroughChordOffset(
-        p0,
-        p2,
+        chord,
         centerOf(strictest),
         offsetOf(strictest) * 1.25,
       ),

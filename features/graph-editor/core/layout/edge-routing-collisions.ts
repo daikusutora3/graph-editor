@@ -1,6 +1,7 @@
 import {
   canRustCountCurveNodeCollisions,
   countRustCurveNodeCollisions,
+  hasDenseRoutingSample,
 } from "../../compute/wasm-routing";
 import { getRustKernelReady } from "../../compute/rust-kernel";
 import type { GraphEdge, GraphNode } from "../graph/model";
@@ -67,12 +68,10 @@ export function shouldUseRustCurveNodeCollisions(
   if (controls === 0) return false;
 
   if (nodes.length < 256 && bounds.maximumOffset === 0) return false;
-  let inside = 0;
-  for (let index = 0; index < 16; index++) {
-    const node = nodes[Math.floor((index * nodes.length) / 16)]!;
-    if (!outsideCurveBounds(node, bounds)) inside++;
-  }
-  return inside >= 4;
+  return hasDenseRoutingSample(
+    nodes,
+    (node) => !outsideCurveBounds(node, bounds),
+  );
 }
 
 export function countCurveNodeCollisions(
