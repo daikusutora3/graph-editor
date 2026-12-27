@@ -1,11 +1,6 @@
-use crate::numeric::hypot;
+use crate::numeric::{hypot, LineSegment, Point};
 use std::slice;
 
-#[derive(Clone, Copy)]
-pub(super) struct Point {
-    pub(super) x: f64,
-    pub(super) y: f64,
-}
 #[derive(Clone, Copy)]
 pub(super) struct Segment {
     start: Point,
@@ -13,12 +8,8 @@ pub(super) struct Segment {
     end: Point,
 }
 pub(super) struct Piece {
-    pub(super) start: Point,
-    pub(super) end: Point,
+    pub(super) line: LineSegment,
     pub(super) error: f64,
-    dx: f64,
-    dy: f64,
-    denominator: f64,
     min_x: f64,
     max_x: f64,
     min_y: f64,
@@ -26,17 +17,12 @@ pub(super) struct Piece {
     coordinate_scale: f64,
 }
 impl Piece {
-    fn new(start: Point, end: Point, error: f64) -> Self {
-        let dx = end.x - start.x;
-        let dy = end.y - start.y;
-        let squared = dx * dx + dy * dy;
+    fn new(line: LineSegment, error: f64) -> Self {
+        let start = line.start;
+        let end = line.end;
         Self {
-            start,
-            end,
+            line,
             error,
-            dx,
-            dy,
-            denominator: if squared == 0.0 { 1.0 } else { squared },
             min_x: start.x.min(end.x),
             max_x: start.x.max(end.x),
             min_y: start.y.min(end.y),
@@ -47,17 +33,6 @@ impl Piece {
                 .max(end.x.abs())
                 .max(end.y.abs()),
         }
-    }
-
-    fn point_distance(&self, point: Point) -> f64 {
-        let t = (((point.x - self.start.x) * self.dx + (point.y - self.start.y) * self.dy)
-            / self.denominator)
-            .max(0.0)
-            .min(1.0);
-        hypot(
-            point.x - self.start.x - t * self.dx,
-            point.y - self.start.y - t * self.dy,
-        )
     }
 
     fn cannot_improve(&self, left: Point, right: Point, minimum: f64) -> bool {
@@ -72,30 +47,6 @@ impl Piece {
             .max(self.error.abs());
         let guard = 1e-9_f64.max(f64::EPSILON * scale * 64.0);
         x_gap.max(y_gap) - self.error > minimum + guard
-    }
-
-    fn capsule_distance(&self, left: Point, right: Point, denominator: f64) -> f64 {
-        if self.dy != 0.0 {
-            let t = (left.y - self.start.y) / self.dy;
-            let x = self.start.x + t * self.dx;
-            if t >= 0.0 && t <= 1.0 && x >= left.x && x <= right.x {
-                return 0.0;
-            }
-        }
-        let spine_distance = |point: Point| {
-            let dx = right.x - left.x;
-            let t = (((point.x - left.x) * dx + (point.y - left.y) * 0.0) / denominator)
-                .max(0.0)
-                .min(1.0);
-            hypot(point.x - left.x - t * dx, point.y - left.y - t * 0.0)
-        };
-        let endpoints = spine_distance(self.start).min(spine_distance(self.end));
-        let from_left = self.point_distance(left);
-        if left.x == right.x {
-            endpoints.min(from_left)
-        } else {
-            endpoints.min(from_left).min(self.point_distance(right))
-        }
     }
 }
 
@@ -197,62 +148,36 @@ pub(super) fn samples(
     }
     points
 }
-pub(super) fn point_segment_distance(p: Point, a: Point, b: Point) -> f64 {
-    let dx = b.x - a.x;
-    let dy = b.y - a.y;
-    let squared = dx * dx + dy * dy;
-    let denominator = if squared == 0.0 { 1.0 } else { squared };
-    let t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / denominator)
-        .max(0.0)
-        .min(1.0);
-    hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
-}
 
-pub(super) fn subdivide(segment: Segment, depth: usize, pieces: &mut Vec<Piece>) {
-    let error = point_segment_distance(segment.control, segment.start, segment.end) / 2.0;
-    if error <= 0.25 || depth >= 16 {
-        pieces.push(Piece::new(segment.start, segment.end, error));
-        return;
+// Final routes need a fallback signal near the subdivision threshold.
+// Candidate scoring uses the same pieces without checking for ties.
+pub(super) fn subdivide(segments: &[Segment], tolerance: Option<f64>) -> (Vec<Piece>, bool) {
+    let mut pieces = Vec::new();
+    let mut needs_js = false;
+    for segment in segments {
+        needs_js |= subdivide_segment(*segment, 0, &mut pieces, tolerance);
     }
-    let a = midpoint(segment.start, segment.control);
-    let b = midpoint(segment.end, segment.control);
-    let mid = midpoint(a, b);
-    subdivide(
-        Segment {
-            start: segment.start,
-            control: a,
-            end: mid,
-        },
-        depth + 1,
-        pieces,
-    );
-    subdivide(
-        Segment {
-            start: mid,
-            control: b,
-            end: segment.end,
-        },
-        depth + 1,
-        pieces,
-    );
+    (pieces, needs_js)
 }
 
-pub(super) fn subdivide_final_route(
+fn subdivide_segment(
     segment: Segment,
     depth: usize,
     pieces: &mut Vec<Piece>,
-    tolerance: f64,
+    tolerance: Option<f64>,
 ) -> bool {
-    let error = point_segment_distance(segment.control, segment.start, segment.end) / 2.0;
-    let ambiguous = (error - 0.25).abs() <= tolerance || !error.is_finite();
+    let line = LineSegment::new(segment.start, segment.end);
+    let error = line.point_distance(segment.control) / 2.0;
+    let ambiguous =
+        tolerance.is_some_and(|limit| (error - 0.25).abs() <= limit || !error.is_finite());
     if error <= 0.25 || depth >= 16 {
-        pieces.push(Piece::new(segment.start, segment.end, error));
+        pieces.push(Piece::new(line, error));
         return ambiguous;
     }
     let a = midpoint(segment.start, segment.control);
     let b = midpoint(segment.end, segment.control);
     let mid = midpoint(a, b);
-    let first = subdivide_final_route(
+    let first = subdivide_segment(
         Segment {
             start: segment.start,
             control: a,
@@ -262,7 +187,7 @@ pub(super) fn subdivide_final_route(
         pieces,
         tolerance,
     );
-    let second = subdivide_final_route(
+    let second = subdivide_segment(
         Segment {
             start: mid,
             control: b,
@@ -274,6 +199,7 @@ pub(super) fn subdivide_final_route(
     );
     ambiguous || first || second
 }
+
 pub(super) fn curve_midpoint(segments: &[Segment], source: Point, target: Point) -> Point {
     let points = samples(segments, source, target, 16);
     let mut lengths = Vec::with_capacity(points.len() - 1);
@@ -317,17 +243,10 @@ pub(super) fn minimum_node_distance(
         x: node[0] + span,
         y: node[1],
     };
-    let spine_width = right.x - left.x;
-    let spine_squared = spine_width * spine_width;
-    let spine_denominator = if spine_squared == 0.0 {
-        1.0
-    } else {
-        spine_squared
-    };
+    let spine = LineSegment::new(left, right);
     for piece in pieces {
         if !piece.cannot_improve(left, right, minimum) {
-            minimum =
-                minimum.min(piece.capsule_distance(left, right, spine_denominator) - piece.error);
+            minimum = minimum.min(piece.line.distance_to_spine(&spine) - piece.error);
         }
     }
 

@@ -1,9 +1,7 @@
 mod geometry;
 
-use crate::numeric::hypot;
-use geometry::{
-    curve_midpoint, minimum_node_distance, samples, subdivide, subdivide_final_route, Curve, Point,
-};
+use crate::numeric::{hypot, routing_tolerance, Point};
+use geometry::{curve_midpoint, minimum_node_distance, samples, subdivide, Curve};
 use std::slice;
 
 #[cfg(test)]
@@ -12,6 +10,39 @@ mod collision_tests;
 mod loop_tests;
 #[cfg(test)]
 mod measured_height_tests;
+
+fn candidate_nodes<'a>(
+    nodes: &'a [f64],
+    half_heights: &'a [f64],
+    source: Point,
+    target: Point,
+    source_index: f64,
+    target_index: f64,
+    reach: f64,
+) -> impl Iterator<Item = (&'a [f64], f64)> {
+    let min_x = source.x.min(target.x) - reach;
+    let max_x = source.x.max(target.x) + reach;
+    let min_y = source.y.min(target.y) - reach;
+    let max_y = source.y.max(target.y) + reach;
+    nodes
+        .chunks_exact(3)
+        .zip(half_heights)
+        .enumerate()
+        .filter_map(move |(i, (node, &half_height))| {
+            if i as f64 == source_index || i as f64 == target_index {
+                return None;
+            }
+            let extra = (half_height - 24.0).max(0.0);
+            if node[0] + node[2] < min_x
+                || node[0] - node[2] > max_x
+                || node[1] + extra < min_y
+                || node[1] - extra > max_y
+            {
+                return None;
+            }
+            Some((node, half_height))
+        })
+}
 
 #[no_mangle]
 pub unsafe extern "C" fn routing_node_shape(
@@ -34,34 +65,23 @@ pub unsafe extern "C" fn routing_node_shape(
     let source = Point { x: sx, y: sy };
     let target = Point { x: tx, y: ty };
     let segments = curve.segments(source, target);
-    let mut pieces = Vec::new();
-    for segment in &segments {
-        subdivide(*segment, 0, &mut pieces);
-    }
+    let (pieces, _) = subdivide(&segments, None);
     let offset = curve.maximum_offset();
-    let reach = offset + clearance + 120.0;
-    let min_x = sx.min(tx) - reach;
-    let max_x = sx.max(tx) + reach;
-    let min_y = sy.min(ty) - reach;
-    let max_y = sy.max(ty) + reach;
     let mut collisions = 0.0;
     let mut penetration = 0.0;
     let mut units = 0.0;
-    for (i, node) in nodes.chunks_exact(3).enumerate() {
-        if i as f64 == source_index || i as f64 == target_index {
-            continue;
-        }
-        let extra = (half_heights[i] - 24.0).max(0.0);
-        let node_clearance = (clearance + half_heights[i] - 24.0).max(0.0);
-        if node[0] + node[2] < min_x
-            || node[0] - node[2] > max_x
-            || node[1] + extra < min_y
-            || node[1] - extra > max_y
-        {
-            continue;
-        }
+    for (node, half_height) in candidate_nodes(
+        nodes,
+        half_heights,
+        source,
+        target,
+        source_index,
+        target_index,
+        offset + clearance + 120.0,
+    ) {
+        let node_clearance = (clearance + half_height - 24.0).max(0.0);
         units += 1.0;
-        let minimum = minimum_node_distance(&pieces, node, half_heights[i], node_clearance);
+        let minimum = minimum_node_distance(&pieces, node, half_height, node_clearance);
         let overlap = (node_clearance - minimum).max(0.0);
         if overlap > 0.0 {
             collisions += 1.0;
@@ -104,50 +124,35 @@ pub unsafe extern "C" fn routing_node_collisions(
     let curve = Curve::from_ptr(curve_ptr);
     let source = Point { x: sx, y: sy };
     let target = Point { x: tx, y: ty };
+    let offset = curve.maximum_offset();
     let coordinate_scale = 1.0_f64
         .max(sx.abs())
         .max(sy.abs())
         .max(tx.abs())
         .max(ty.abs())
-        .max(curve.maximum_offset());
-    let tolerance = 1e-7_f64.max(f64::EPSILON * coordinate_scale * 32.0);
-    let mut needs_js = false;
-    let mut pieces = Vec::new();
-    for segment in curve.segments(source, target) {
-        needs_js |= subdivide_final_route(segment, 0, &mut pieces, tolerance);
-    }
-    let reach = curve.maximum_offset() + 48.0;
-    let min_x = sx.min(tx) - reach;
-    let max_x = sx.max(tx) + reach;
-    let min_y = sy.min(ty) - reach;
-    let max_y = sy.max(ty) + reach;
+        .max(offset);
+    let tolerance = routing_tolerance(coordinate_scale);
+    let (pieces, mut needs_js) = subdivide(&curve.segments(source, target), Some(tolerance));
     let mut collisions = 0.0;
     let mut units = 0.0;
-    for (i, node) in nodes.chunks_exact(3).enumerate() {
-        if i as f64 == source_index || i as f64 == target_index {
-            continue;
-        }
-        let extra = (half_heights[i] - 24.0).max(0.0);
-        let node_clearance = half_heights[i] + 6.0;
-        if node[0] + node[2] < min_x
-            || node[0] - node[2] > max_x
-            || node[1] + extra < min_y
-            || node[1] - extra > max_y
-        {
-            continue;
-        }
+    for (node, half_height) in candidate_nodes(
+        nodes,
+        half_heights,
+        source,
+        target,
+        source_index,
+        target_index,
+        offset + 48.0,
+    ) {
+        let node_clearance = half_height + 6.0;
         units += 1.0;
         let node_scale = coordinate_scale
             .max(node[0].abs())
             .max(node[1].abs())
             .max(node[2].abs());
-        let tolerance = 1e-7_f64.max(f64::EPSILON * node_scale * 32.0);
-        let minimum = minimum_node_distance(
-            &pieces,
-            node,
-            half_heights[i],
-            node_clearance + tolerance * 2.0,
-        );
+        let tolerance = routing_tolerance(node_scale);
+        let minimum =
+            minimum_node_distance(&pieces, node, half_height, node_clearance + tolerance * 2.0);
         if (minimum - node_clearance).abs() <= tolerance
             || (!pieces.is_empty() && !minimum.is_finite())
         {
@@ -239,7 +244,7 @@ pub unsafe extern "C" fn routing_loop_obstacles(
                 .max(node[1].abs())
                 .max(span)
                 .max(clearance.abs());
-            let tolerance = 1e-7_f64.max(f64::EPSILON * scale * 32.0);
+            let tolerance = routing_tolerance(scale);
             let mut distance = node_clearance + tolerance * 2.0;
             for point in points.chunks_exact(2) {
                 units += 1.0;

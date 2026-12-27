@@ -1,7 +1,18 @@
-use super::geometry::{
-    point_segment_distance, samples, subdivide, subdivide_final_route, Curve, Point,
-};
+use super::geometry::{samples, subdivide, Curve};
 use super::{hypot, routing_node_collisions, routing_node_shape};
+use crate::numeric::Point;
+
+// Keep the full distance calculation independent of the optimized line and spine checks.
+fn point_segment_distance(p: Point, a: Point, b: Point) -> f64 {
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    let squared = dx * dx + dy * dy;
+    let denominator = if squared == 0.0 { 1.0 } else { squared };
+    let t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / denominator)
+        .max(0.0)
+        .min(1.0);
+    hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+}
 
 fn segment_distance(a: Point, b: Point, c: Point, d: Point) -> f64 {
     if a.y != b.y {
@@ -35,15 +46,7 @@ fn reference(
         .max(target.y.abs())
         .max(offset);
     let tolerance = 1e-7_f64.max(f64::EPSILON * coordinate_scale * 32.0);
-    let mut pieces = Vec::new();
-    let mut needs_js = false;
-    for segment in &segments {
-        if final_route {
-            needs_js |= subdivide_final_route(*segment, 0, &mut pieces, tolerance);
-        } else {
-            subdivide(*segment, 0, &mut pieces);
-        }
-    }
+    let (pieces, mut needs_js) = subdivide(&segments, final_route.then_some(tolerance));
     let reach = offset + if final_route { 48.0 } else { clearance + 120.0 };
     let min_x = source.x.min(target.x) - reach;
     let max_x = source.x.max(target.x) + reach;
@@ -72,8 +75,8 @@ fn reference(
         };
         let mut minimum = f64::INFINITY;
         for piece in &pieces {
-            minimum =
-                minimum.min(segment_distance(piece.start, piece.end, left, right) - piece.error);
+            minimum = minimum
+                .min(segment_distance(piece.line.start, piece.line.end, left, right) - piece.error);
         }
         if final_route {
             let node_scale = coordinate_scale

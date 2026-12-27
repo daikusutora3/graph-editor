@@ -1,5 +1,9 @@
 import type { GraphEdge, GraphNode } from "../core/graph/model";
-import { isGraphCoordinate } from "../core/graph/graph-coordinates";
+import {
+  isGraphCoordinate,
+  isGraphPosition,
+  hasGraphCoordinatePositions,
+} from "../core/graph/graph-coordinates";
 import { nodeGeometryWidth, nodeGeometryHeight } from "../core/graph/node-size";
 import type {
   EdgeCurveGeometry,
@@ -24,15 +28,14 @@ type NodeSnapshot = {
 };
 const snapshots = new WeakMap<GraphNode[], NodeSnapshot>();
 
-function nodeSnapshot(nodes: GraphNode[]) {
+function nodeSnapshot(nodes: (GraphNode & { measuredWidth?: number })[]) {
   const cached = snapshots.get(nodes);
   if (
     cached &&
     cached.records.length === nodes.length &&
     nodes.every((node, index) => {
       const previous = cached.records[index]!;
-      const measuredWidth = (node as GraphNode & { measuredWidth?: number })
-        .measuredWidth;
+      const { measuredWidth } = node;
       return (
         previous.id === node.id &&
         previous.x === node.x &&
@@ -50,26 +53,27 @@ function nodeSnapshot(nodes: GraphNode[]) {
   let hasWidePills = false;
   const indexes = new Map<string, number>();
   const records = nodes.map((node, index) => {
+    const halfWidth = nodeGeometryWidth(node) / 2;
+    const height = nodeGeometryHeight(node);
+    const halfHeight = height / 2;
     data[index * 3] = node.x;
     data[index * 3 + 1] = node.y;
-    data[index * 3 + 2] = nodeGeometryWidth(node) / 2;
-    halfHeights[index] = nodeGeometryHeight(node) / 2;
-    hasWidePills ||= data[index * 3 + 2]! > halfHeights[index]!;
+    data[index * 3 + 2] = halfWidth;
+    halfHeights[index] = halfHeight;
+    hasWidePills ||= halfWidth > halfHeight;
     collisionBounded &&=
-      boundedCollisionCoordinate(data[index * 3]!) &&
-      boundedCollisionCoordinate(data[index * 3 + 1]!) &&
-      boundedCollisionCoordinate(data[index * 3 + 2]!) &&
-      boundedCollisionCoordinate(halfHeights[index]!) &&
-      halfHeights[index]! > 0;
+      isGraphPosition(node) &&
+      isGraphCoordinate(halfWidth) &&
+      isGraphCoordinate(halfHeight) &&
+      halfHeight > 0;
     indexes.set(node.id, index);
     return {
       id: node.id,
       x: node.x,
       y: node.y,
       label: node.label,
-      measuredWidth: (node as GraphNode & { measuredWidth?: number })
-        .measuredWidth,
-      height: nodeGeometryHeight(node),
+      measuredWidth: node.measuredWidth,
+      height,
     };
   });
   const snapshot = {
@@ -111,9 +115,9 @@ export function projectRustEdgeObstacles(
 ): ProjectedObstacleCluster[] | null {
   if (!getRustKernelReady() || nodes.length < 64) return null;
   if (
-    ![source.x, source.y, target.x, target.y, baseClearancePx].every(
-      boundedCollisionCoordinate,
-    )
+    !isGraphPosition(source) ||
+    !isGraphPosition(target) ||
+    !isGraphCoordinate(baseClearancePx)
   )
     return null;
   const dx = target.x - source.x;
@@ -148,6 +152,7 @@ export function projectRustEdgeObstacles(
   );
   if (!result || result[0] === -1) return null;
   const count = result[0]!;
+  // Collapsed clusters use the same property order as the JavaScript fallback.
   if (result[1] === 1)
     return [
       {
@@ -165,6 +170,54 @@ export function projectRustEdgeObstacles(
   }));
 }
 
+export function canRustCountCurveNodeCollisions(
+  curve: EdgeCurveGeometry,
+  source: GraphNode,
+  target: GraphNode,
+) {
+  return (
+    isGraphPosition(source) &&
+    isGraphPosition(target) &&
+    curve.controlPointDistancesPx.every(isGraphCoordinate) &&
+    curve.controlPointWeights.every((weight) => weight >= 0 && weight <= 1)
+  );
+}
+
+function runCurveNodeKernel(
+  curve: EdgeCurveGeometry,
+  source: GraphNode,
+  target: GraphNode,
+  edge: GraphEdge,
+  nodes: GraphNode[],
+  clearance?: number,
+) {
+  if (
+    !getRustKernelReady() ||
+    !canRustCountCurveNodeCollisions(curve, source, target)
+  )
+    return null;
+  const snapshot = nodeSnapshot(nodes);
+  if (!snapshot.collisionBounded || snapshot.indexes.size !== nodes.length)
+    return null;
+
+  const args = [
+    nodes.length,
+    snapshot.indexes.get(edge.source) ?? -1,
+    snapshot.indexes.get(edge.target) ?? -1,
+    source.x,
+    source.y,
+    target.x,
+    target.y,
+  ];
+  if (clearance !== undefined) args.push(clearance);
+  return runRustKernel(
+    clearance === undefined ? "routing_node_collisions" : "routing_node_shape",
+    [snapshot.data, snapshot.halfHeights, packCurve(curve)],
+    3,
+    args,
+  );
+}
+
 export function scoreRustCurveNodeAndShape(
   curve: EdgeCurveGeometry,
   source: GraphNode,
@@ -173,50 +226,18 @@ export function scoreRustCurveNodeAndShape(
   nodes: GraphNode[],
   clearance: number,
 ) {
-  if (!getRustKernelReady()) return null;
-  if (
-    !canRustCountCurveNodeCollisions(curve, source, target) ||
-    !boundedCollisionCoordinate(clearance)
-  )
-    return null;
-  const snapshot = nodeSnapshot(nodes);
-
-  if (!snapshot.collisionBounded || snapshot.indexes.size !== nodes.length)
-    return null;
-  const result = runRustKernel(
-    "routing_node_shape",
-    [snapshot.data, snapshot.halfHeights, packCurve(curve)],
-    3,
-    [
-      nodes.length,
-      snapshot.indexes.get(edge.source) ?? -1,
-      snapshot.indexes.get(edge.target) ?? -1,
-      source.x,
-      source.y,
-      target.x,
-      target.y,
-      clearance,
-    ],
+  if (!isGraphCoordinate(clearance)) return null;
+  const result = runCurveNodeKernel(
+    curve,
+    source,
+    target,
+    edge,
+    nodes,
+    clearance,
   );
   return result
     ? { collisions: result[0]!, score: result[1]!, units: result[2]! }
     : null;
-}
-
-const boundedCollisionCoordinate = isGraphCoordinate;
-
-export function canRustCountCurveNodeCollisions(
-  curve: EdgeCurveGeometry,
-  source: GraphNode,
-  target: GraphNode,
-) {
-  return (
-    [source.x, source.y, target.x, target.y].every(
-      boundedCollisionCoordinate,
-    ) &&
-    curve.controlPointDistancesPx.every(boundedCollisionCoordinate) &&
-    curve.controlPointWeights.every((weight) => weight >= 0 && weight <= 1)
-  );
 }
 
 export function countRustCurveNodeCollisions(
@@ -226,25 +247,7 @@ export function countRustCurveNodeCollisions(
   edge: GraphEdge,
   nodes: GraphNode[],
 ) {
-  if (!getRustKernelReady()) return null;
-  if (!canRustCountCurveNodeCollisions(curve, source, target)) return null;
-  const snapshot = nodeSnapshot(nodes);
-  if (!snapshot.collisionBounded || snapshot.indexes.size !== nodes.length)
-    return null;
-  const result = runRustKernel(
-    "routing_node_collisions",
-    [snapshot.data, snapshot.halfHeights, packCurve(curve)],
-    3,
-    [
-      nodes.length,
-      snapshot.indexes.get(edge.source) ?? -1,
-      snapshot.indexes.get(edge.target) ?? -1,
-      source.x,
-      source.y,
-      target.x,
-      target.y,
-    ],
-  );
+  const result = runCurveNodeKernel(curve, source, target, edge, nodes);
   return result && result[2] === 0
     ? { collisions: result[0]!, units: result[1]! }
     : null;
@@ -295,14 +298,7 @@ export function scoreRustLoopObstacles(
   pillNodes: boolean,
 ) {
   if (!getRustKernelReady()) return null;
-  if (
-    !boundedCollisionCoordinate(clearance) ||
-    !points.every(
-      (point) =>
-        boundedCollisionCoordinate(point.x) &&
-        boundedCollisionCoordinate(point.y),
-    )
-  )
+  if (!isGraphCoordinate(clearance) || !hasGraphCoordinatePositions(points))
     return null;
 
   if (pillNodes) {

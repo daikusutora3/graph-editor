@@ -6,7 +6,8 @@ batch numeric work for layout, collision and obstacle checks, interactive routin
 and import. Keep graph IDs, history, DOM measurement and rendering in TypeScript.
 The [routing entry points](../rust/graph-kernels/src/routing.rs) handle Wasm
 buffers and scoring. The [geometry module](../rust/graph-kernels/src/routing/geometry.rs)
-shares curve subdivision and node distances between candidate and final routes.
+subdivides curves for candidate and final routes. The [numeric module](../rust/graph-kernels/src/numeric.rs)
+computes distances to node shapes for both interactive and final routing.
 
 The [worker](../features/graph-editor/compute/graph-compute.worker.ts) receives a
 snapshot including measured node sizes. It yields between routing stages so

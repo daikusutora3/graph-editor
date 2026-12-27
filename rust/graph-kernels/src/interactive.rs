@@ -1,36 +1,5 @@
-use crate::numeric::hypot;
+use crate::numeric::{routing_tolerance, LineSegment, Point};
 use std::slice;
-
-#[derive(Clone, Copy)]
-struct Point {
-    x: f64,
-    y: f64,
-}
-
-fn point_segment_distance(p: Point, a: Point, b: Point) -> f64 {
-    let dx = b.x - a.x;
-    let dy = b.y - a.y;
-    let squared = dx * dx + dy * dy;
-    let denominator = if squared == 0.0 { 1.0 } else { squared };
-    let t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / denominator)
-        .max(0.0)
-        .min(1.0);
-    hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
-}
-
-fn segment_distance(a: Point, b: Point, c: Point, d: Point) -> f64 {
-    if a.y != b.y {
-        let t = (c.y - a.y) / (b.y - a.y);
-        let x = a.x + t * (b.x - a.x);
-        if (0.0..=1.0).contains(&t) && x >= c.x && x <= d.x {
-            return 0.0;
-        }
-    }
-    point_segment_distance(a, c, d)
-        .min(point_segment_distance(b, c, d))
-        .min(point_segment_distance(c, a, b))
-        .min(point_segment_distance(d, a, b))
-}
 
 #[no_mangle]
 pub unsafe extern "C" fn interactive_straight_reroutes(
@@ -62,7 +31,8 @@ pub unsafe extern "C" fn interactive_straight_reroutes(
             x: source.x + (target.x - source.x) * edge[4],
             y: source.y + (target.y - source.y) * edge[4],
         };
-        let error = point_segment_distance(control, source, target) / 2.0;
+        let line = LineSegment::new(source, target);
+        let error = line.point_distance(control) / 2.0;
         if error > 0.25 {
             output[edge_index] = 2.0;
             continue;
@@ -95,9 +65,9 @@ pub unsafe extern "C" fn interactive_straight_reroutes(
                 x: node[0] + node[2],
                 y: node[1],
             };
-            let distance = segment_distance(source, target, left, right) - error;
+            let distance = line.distance_to_spine(&LineSegment::new(left, right)) - error;
             let coordinate_scale = scale.max(node[0].abs()).max(node[1].abs()).max(node[2]);
-            let tolerance = 1e-7_f64.max(f64::EPSILON * coordinate_scale * 32.0);
+            let tolerance = routing_tolerance(coordinate_scale);
             if (distance - clearance).abs() <= tolerance || !distance.is_finite() {
                 output[edge_index] = 2.0;
                 break;
