@@ -36,6 +36,19 @@ const { useGraphCanvasLifecycle } =
 const { useRefitAfterPanel } =
   await import("@/features/graph-editor/canvas/graph-canvas-panel-fit");
 
+function canvasState(cy) {
+  return {
+    elements: cy.elements().map((element) => ({
+      id: element.id(),
+      data: { ...element.data() },
+      position: { ...element.position() },
+    })),
+    zoom: cy.zoom(),
+    pan: { ...cy.pan() },
+    selection: cy.$(":selected").map((element) => element.id()),
+  };
+}
+
 function lifecycleFixture(canvas) {
   const viewportSignatures = [];
   const exportScaleSignatures = [];
@@ -87,16 +100,7 @@ function lifecycleFixture(canvas) {
   const test = lifecycleFixture(main);
   main.cy.zoom(0.73);
   main.cy.pan({ x: 17, y: -29 });
-  const before = {
-    elements: main.cy.elements().map((element) => ({
-      id: element.id(),
-      data: { ...element.data() },
-      position: { ...element.position() },
-    })),
-    zoom: main.cy.zoom(),
-    pan: { ...main.cy.pan() },
-    selection: main.cy.$(":selected").map((element) => element.id()),
-  };
+  const before = canvasState(main.cy);
   const observer = resizeObservers.find((entry) => !entry.disconnected);
   const densityPaints = main.paints;
   const densityHitboxes = test.hitboxRefreshes;
@@ -228,26 +232,14 @@ function lifecycleFixture(canvas) {
     );
   }
   assert.deepEqual(
-    main.cy.pan(),
-    before.pan,
-    "returning to the original size restores the user's view",
+    canvasState(main.cy),
+    before,
+    "returning to the original size restores the view, elements and selection",
   );
   assert.equal(
     main.paints - initialPaints,
     5,
     "one paint per changed size, none for same-size layout effects",
-  );
-  assert.deepEqual(
-    main.cy.elements().map((element) => ({
-      id: element.id(),
-      data: { ...element.data() },
-      position: { ...element.position() },
-    })),
-    before.elements,
-  );
-  assert.deepEqual(
-    main.cy.$(":selected").map((element) => element.id()),
-    before.selection,
   );
   assert.equal(
     test.completedFits.length,

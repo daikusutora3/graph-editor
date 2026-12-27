@@ -6,6 +6,17 @@ import {
   centerGraphOrigin,
 } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-viewport";
 
+function viewportCanvas(graph, width, height) {
+  const { cy, renderer } = createCalculationCanvas(graph);
+  cy.nodes().style({ width: 72, height: 72 });
+  renderer.flushRenderedStyleQueue();
+  cy.container = () => ({
+    childNodes: [],
+    getBoundingClientRect: () => ({ width, height }),
+  });
+  return cy;
+}
+
 {
   const tall = {
     ...createEmptyGraphModel(),
@@ -18,13 +29,7 @@ import {
     })),
     edges: [],
   };
-  const { cy, renderer } = createCalculationCanvas(tall);
-  cy.nodes().style({ width: 72, height: 72 });
-  renderer.flushRenderedStyleQueue();
-  cy.container = () => ({
-    childNodes: [],
-    getBoundingClientRect: () => ({ width: 320, height: 900 }),
-  });
+  const cy = viewportCanvas(tall, 320, 900);
   const positions = cy.nodes().map((node) => ({ ...node.position() }));
   // A tenth of the 296px that the toolbars leave free across the canvas.
   const padding = 29.6;
@@ -80,13 +85,7 @@ import {
     })),
     edges: [],
   };
-  const { cy, renderer } = createCalculationCanvas(spread);
-  cy.nodes().style({ width: 72, height: 72 });
-  renderer.flushRenderedStyleQueue();
-  cy.container = () => ({
-    childNodes: [],
-    getBoundingClientRect: () => ({ width: 1920, height: 1080 }),
-  });
+  const cy = viewportCanvas(spread, 1920, 1080);
   fitGraphToAvailableViewport(cy, "desktop", { top: 104, bottom: 0 });
   assert(
     cy.elements().renderedBoundingBox().y2 > 963,

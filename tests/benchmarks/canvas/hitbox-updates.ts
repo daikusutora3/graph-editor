@@ -8,8 +8,7 @@ import {
 } from "../../fixtures/hitbox-reconciliation-reference";
 import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import { cycleEdges, gridNodes } from "../../fixtures/cycle-graphs";
+import { hitboxBenchmarkCases } from "../../fixtures/canvas-rendering";
 import type {
   NodeHitbox,
   EdgeLabelHitbox,
@@ -20,15 +19,7 @@ import { upperMedian } from "../statistics";
 const iterations = 60;
 const warmup = 10;
 const results = [];
-for (const [nodeCount, edgeCount] of [
-  [100, 400],
-  [1000, 5000],
-] as const) {
-  const graph = {
-    ...createEmptyGraphModel({ weighted: true, allowMultiEdges: true }),
-    nodes: gridNodes(nodeCount),
-    edges: cycleEdges(nodeCount, edgeCount, "1"),
-  };
+for (const { nodeCount, edgeCount, graph } of hitboxBenchmarkCases()) {
   for (const scenario of [
     "idle",
     "unrelated-data",

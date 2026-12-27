@@ -1,18 +1,17 @@
 import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
 import type { Core, EventObject } from "cytoscape";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
-import {
-  readNodeHitboxes,
-  readEdgeLabelHitboxes,
-  readRenderedEdgeLabelPosition,
-} from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
+import { readRenderedEdgeLabelPosition } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
 import { createEdgeHitboxPath } from "@/features/graph-editor/canvas/edge-hitbox-geometry";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
 import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
-import { canvasGraph } from "../../fixtures/canvas-rendering";
+import {
+  canvasGraph,
+  checkIncrementalHitboxes,
+} from "../../fixtures/canvas-rendering";
 import { horizontalPair } from "@/tests/fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Canvas hitbox geometry");
@@ -185,28 +184,16 @@ function verifyHitboxInvalidationDeduplication() {
 }
 
 function verifyRepeatedHitboxGeometry() {
-  const graph = {
-    ...canvasGraph(),
-    edges: [
-      ...canvasGraph().edges,
-      { id: "ba", source: "b", target: "a", label: "reverse" },
-      { id: "loop1", source: "a", target: "a", label: "first loop" },
-      { id: "loop2", source: "a", target: "a", label: "second loop" },
-    ],
-  };
+  const graph = canvasGraph();
+  graph.edges.push(
+    { id: "ba", source: "b", target: "a", label: "reverse" },
+    { id: "loop1", source: "a", target: "a", label: "first loop" },
+    { id: "loop2", source: "a", target: "a", label: "second loop" },
+  );
   const { cy } = createCalculationCanvas(graph);
   const reader = createRenderedHitboxReader(cy);
-  const check = (message: string) => {
-    const snapshot = reader.read(graph, true);
-    expect(
-      JSON.stringify(snapshot.nodes) ===
-        JSON.stringify(readNodeHitboxes(cy, graph)) &&
-        JSON.stringify(snapshot.edges) ===
-          JSON.stringify(readEdgeLabelHitboxes(cy, graph)),
-      `${message}: deduplicated events preserve full-read geometry and order`,
-    );
-    return snapshot;
-  };
+  const check = (message: string) =>
+    checkIncrementalHitboxes(cy, reader, graph, message);
   try {
     const before = check("initial reverse edges and self-loops");
     const node = cy.getElementById("a").unlock();

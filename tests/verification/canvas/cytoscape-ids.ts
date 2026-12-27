@@ -13,9 +13,7 @@ import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/
 import { syncCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import {
-  readEdgeLabelHitboxes,
   readInlineEditPosition,
-  readNodeHitboxes,
   readRenderedEdgeLabelPosition,
   readRenderedNodePosition,
 } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
@@ -41,6 +39,10 @@ import {
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 import { layoutGrid } from "@/features/graph-editor/layouts/layout-basic";
+import {
+  readFullHitboxes,
+  checkIncrementalHitboxes,
+} from "../../fixtures/canvas-rendering";
 import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
 
 verifyCodec();
@@ -209,15 +211,7 @@ function verifyEditorLifecycle() {
       assert.equal(decodeCytoscapeId(element.source().id()), edge.source);
       assert.equal(decodeCytoscapeId(element.target().id()), edge.target);
     }
-    const hitboxes = reader.read(graph, true);
-    assert.deepEqual(
-      hitboxes,
-      {
-        nodes: readNodeHitboxes(cy, graph),
-        edges: readEdgeLabelHitboxes(cy, graph),
-      },
-      `${message}: incremental and full reads preserve domain IDs and geometry`,
-    );
+    const hitboxes = checkIncrementalHitboxes(cy, reader, graph, message);
     assert.deepEqual(
       new Set(hitboxes.nodes.map((node) => node.id)),
       new Set(graph.nodes.map((node) => node.id)),
@@ -273,8 +267,7 @@ function verifyEditorLifecycle() {
       readRenderedNodePosition(cy, "__proto__"),
       getCytoscapeElement(cy, "__proto__").renderedPosition(),
     );
-    const nodes = readNodeHitboxes(cy, saved);
-    const edges = readEdgeLabelHitboxes(cy, saved);
+    const { nodes, edges } = readFullHitboxes(cy, saved);
     assert.equal(
       readInlineEditPosition(
         {

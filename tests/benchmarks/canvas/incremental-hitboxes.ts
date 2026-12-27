@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import { cycleEdges, gridNodes } from "../../fixtures/cycle-graphs";
 import {
-  readNodeHitboxes,
-  readEdgeLabelHitboxes,
-} from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
+  hitboxBenchmarkCases,
+  readFullHitboxes,
+} from "../../fixtures/canvas-rendering";
 import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import {
@@ -21,15 +19,7 @@ import { printReport } from "../report";
 import { upperMedian } from "../statistics";
 
 const results = [];
-for (const [nodeCount, edgeCount] of [
-  [100, 400],
-  [1000, 5000],
-] as const) {
-  const graph = {
-    ...createEmptyGraphModel({ weighted: true, allowMultiEdges: true }),
-    nodes: gridNodes(nodeCount),
-    edges: cycleEdges(nodeCount, edgeCount, "1"),
-  };
+for (const { nodeCount, edgeCount, graph } of hitboxBenchmarkCases()) {
   const baseline = createCalculationCanvas(graph);
   const optimized = createCalculationCanvas(graph);
   const reader = createRenderedHitboxReader(optimized.cy);
@@ -46,10 +36,7 @@ for (const [nodeCount, edgeCount] of [
         refreshCytoscapeGeometry(
           baseline.cy.collection(baseline.cy.getElementById("n0")),
         );
-        full = {
-          nodes: readNodeHitboxes(baseline.cy, graph),
-          edges: readEdgeLabelHitboxes(baseline.cy, graph),
-        };
+        full = readFullHitboxes(baseline.cy, graph);
         if (i >= 5) fullTimes.push(performance.now() - start);
       };
       const partialRead = () => {

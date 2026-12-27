@@ -6,10 +6,6 @@ import type { CollectionReturnValue, Position } from "cytoscape";
 import { createStore } from "jotai/vanilla";
 import { refreshCytoscapeGeometry } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-geometry-refresh";
 import { syncCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/graph-canvas-elements-sync";
-import {
-  readNodeHitboxes,
-  readEdgeLabelHitboxes,
-} from "@/features/graph-editor/adapters/cytoscape/graph-canvas-hitboxes";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   parseGraphModelJson,
@@ -20,7 +16,11 @@ import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import { executeCommandAtom } from "@/features/graph-editor/shell/state/history-atoms";
 import { createVerification } from "../assertions";
 import { createRenderedHitboxReader } from "@/features/graph-editor/adapters/cytoscape/rendered-hitbox-reader";
-import { canvasGraph } from "../../fixtures/canvas-rendering";
+import {
+  canvasGraph,
+  checkIncrementalHitboxes,
+  readFullHitboxes,
+} from "../../fixtures/canvas-rendering";
 
 const { expect, finish } = createVerification("Canvas hitbox updates");
 
@@ -31,20 +31,8 @@ function verifyIncrementalHitboxes() {
   let graph = canvasGraph();
   const { cy } = createCalculationCanvas(graph);
   const reader = createRenderedHitboxReader(cy);
-  const check = (message: string) => {
-    const snapshot = reader.read(graph, true);
-    expect(
-      JSON.stringify(snapshot.nodes) ===
-        JSON.stringify(readNodeHitboxes(cy, graph)),
-      `${message}: node geometry equals a full read`,
-    );
-    expect(
-      JSON.stringify(snapshot.edges) ===
-        JSON.stringify(readEdgeLabelHitboxes(cy, graph)),
-      `${message}: edge geometry equals a full read`,
-    );
-    return snapshot;
-  };
+  const check = (message: string) =>
+    checkIncrementalHitboxes(cy, reader, graph, message);
   try {
     const initial = check("initial");
     const unchanged = reader.read(graph, true);
@@ -228,10 +216,7 @@ function verifyImmutableModelHitboxes() {
     const measured = countedRead();
     expect(
       JSON.stringify(measured.snapshot) ===
-        JSON.stringify({
-          nodes: readNodeHitboxes(cy, graph),
-          edges: readEdgeLabelHitboxes(cy, graph),
-        }),
+        JSON.stringify(readFullHitboxes(cy, graph)),
       `${message}: immutable updates equal full geometry, text and Cytoscape order`,
     );
     return measured;
@@ -265,8 +250,7 @@ function verifyImmutableModelHitboxes() {
       "one immutable edge edit reads two endpoints and one edge midpoint",
     );
     positions = midpoints = 0;
-    readNodeHitboxes(cy, graph);
-    readEdgeLabelHitboxes(cy, graph);
+    readFullHitboxes(cy, graph);
     expect(
       positions === 200 && midpoints === 300,
       "same-host full-read reference reads 200 positions and 300 midpoints",

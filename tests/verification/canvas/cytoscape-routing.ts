@@ -4,7 +4,11 @@ import {
 } from "@/tests/fixtures/cytoscape-routing";
 import { computeCytoscapeEdgeRoutingMeta } from "@/features/graph-editor/adapters/cytoscape/cytoscape-routing";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import type {
+  GraphModel,
+  GraphNode,
+} from "@/features/graph-editor/core/graph/model";
+import { finishTask } from "../../fixtures/finish-task";
 import { createVerification } from "../assertions";
 import { createCy } from "../../fixtures/cytoscape-elements";
 import { horizontalPair } from "@/tests/fixtures/editor-graph";
@@ -15,19 +19,23 @@ verifyEdgeRoutingCanFollowDraggedNodePositions();
 verifyInteractiveRoutingRechecksDepartedObstacles();
 verifyInteractiveRoutingSlicesAndPillObstacles();
 verifySelfLoopRoutingCanFollowDraggedNodePositions();
-verifyEdgeRoutingSyncPreservesModelData();
-verifyEdgeRoutingSyncCanRestorePreviewData();
 
-function verifyInteractiveRoutingSlicesAndPillObstacles() {
-  const graph: GraphModel = {
+function manualEdgeWithObstacle(obstacle: GraphNode): GraphModel {
+  return {
     ...createEmptyGraphModel({ autoEdgeRouting: true }),
-    nodes: [
-      { id: "a", order: 0, label: "A", x: 0, y: 0 },
-      { id: "b", order: 1, label: "B", x: 200, y: 0 },
-      { id: "pill", order: 2, label: "W".repeat(100), x: 650, y: 200 },
-    ],
+    nodes: [...horizontalPair(200), obstacle],
     edges: [{ id: "ab", source: "a", target: "b", routing: { bowPx: 0 } }],
   };
+}
+
+function verifyInteractiveRoutingSlicesAndPillObstacles() {
+  const graph = manualEdgeWithObstacle({
+    id: "pill",
+    order: 2,
+    label: "W".repeat(100),
+    x: 650,
+    y: 200,
+  });
   for (const [beforeY, afterY, shouldReroute] of [
     [200, 83.9999, true],
     [200, 84.0001, false],
@@ -81,7 +89,24 @@ function verifyInteractiveRoutingSlicesAndPillObstacles() {
 }
 
 function verifyEdgeRoutingCanFollowDraggedNodePositions() {
-  const graph = edgeRoutingFixture();
+  const graph: GraphModel = {
+    ...createEmptyGraphModel({
+      weighted: true,
+    }),
+    nodes: [
+      ...horizontalPair(120),
+      { id: "c", label: "C", order: 2, x: 60, y: 5 },
+    ],
+    edges: [
+      {
+        id: "ab",
+        source: "a",
+        target: "b",
+        weight: "1",
+        color: "blue",
+      },
+    ],
+  };
   const cy = createCy(graph);
 
   try {
@@ -95,23 +120,32 @@ function verifyEdgeRoutingCanFollowDraggedNodePositions() {
       initialBow !== edge.data("bow") && edge.data("bow") === 0,
       "edge routing preview should use current Cytoscape node positions during drag",
     );
+    expect(edge.data("source") === "a", "routing sync should keep source");
+    expect(edge.data("target") === "b", "routing sync should keep target");
+    expect(edge.data("label") === "1", "routing sync should keep label");
+    expect(edge.data("weight") === "1", "routing sync should keep weight");
+    expect(edge.data("color") === "blue", "routing sync should keep color");
+
+    cy.getElementById("c").position({ x: 60, y: 5 });
+    syncCytoscapeEdgeRoutingData(cy, graph, { mode: "quality" });
+
+    expect(
+      edge.data("bow") === initialBow,
+      "routing sync should be reversible when preview positions are restored",
+    );
   } finally {
     cy.destroy();
   }
 }
 
 function verifyInteractiveRoutingRechecksDepartedObstacles() {
-  const base = createEmptyGraphModel();
-  const graph: GraphModel = {
-    ...base,
-    settings: { ...base.settings, autoEdgeRouting: true },
-    nodes: [
-      { id: "a", order: 0, label: "A", x: 0, y: 0 },
-      { id: "b", order: 1, label: "B", x: 200, y: 0 },
-      { id: "c", order: 2, label: "C", x: 100, y: 0 },
-    ],
-    edges: [{ id: "ab", source: "a", target: "b", routing: { bowPx: 0 } }],
-  };
+  const graph = manualEdgeWithObstacle({
+    id: "c",
+    order: 2,
+    label: "C",
+    x: 100,
+    y: 0,
+  });
   const cy = createCy(graph);
   const movedNodeIds = new Set(["c"]);
   const route = (
@@ -127,9 +161,7 @@ function verifyInteractiveRoutingRechecksDepartedObstacles() {
         previousMeta,
       },
     );
-    let step = task.next();
-    while (!step.done) step = task.next();
-    return step.value;
+    return finishTask(task);
   };
 
   try {
@@ -182,7 +214,11 @@ function verifyInteractiveRoutingRechecksDepartedObstacles() {
 }
 
 function verifySelfLoopRoutingCanFollowDraggedNodePositions() {
-  const graph = selfLoopRoutingFixture();
+  const graph: GraphModel = {
+    ...createEmptyGraphModel(),
+    nodes: horizontalPair(120),
+    edges: [{ id: "aa", source: "a", target: "a" }],
+  };
   const cy = createCy(graph);
 
   try {
@@ -199,77 +235,6 @@ function verifySelfLoopRoutingCanFollowDraggedNodePositions() {
   } finally {
     cy.destroy();
   }
-}
-
-function verifyEdgeRoutingSyncPreservesModelData() {
-  const graph = edgeRoutingFixture();
-  const cy = createCy(graph);
-
-  try {
-    const edge = cy.getElementById("ab");
-
-    cy.getElementById("c").position({ x: 60, y: 140 });
-    syncCytoscapeEdgeRoutingData(cy, graph, { mode: "quality" });
-
-    expect(edge.data("source") === "a", "routing sync should keep source");
-    expect(edge.data("target") === "b", "routing sync should keep target");
-    expect(edge.data("label") === "1", "routing sync should keep label");
-    expect(edge.data("weight") === "1", "routing sync should keep weight");
-    expect(edge.data("color") === "blue", "routing sync should keep color");
-  } finally {
-    cy.destroy();
-  }
-}
-
-function verifyEdgeRoutingSyncCanRestorePreviewData() {
-  const graph = edgeRoutingFixture();
-  const cy = createCy(graph);
-
-  try {
-    const edge = cy.getElementById("ab");
-    const initialBow = edge.data("bow");
-
-    cy.getElementById("c").position({ x: 60, y: 140 });
-    syncCytoscapeEdgeRoutingData(cy, graph, { mode: "quality" });
-    cy.getElementById("c").position({ x: 60, y: 5 });
-    syncCytoscapeEdgeRoutingData(cy, graph, { mode: "quality" });
-
-    expect(
-      edge.data("bow") === initialBow,
-      "routing sync should be reversible when preview positions are restored",
-    );
-  } finally {
-    cy.destroy();
-  }
-}
-
-function edgeRoutingFixture(): GraphModel {
-  return {
-    ...createEmptyGraphModel({
-      weighted: true,
-    }),
-    nodes: [
-      ...horizontalPair(120),
-      { id: "c", label: "C", order: 2, x: 60, y: 5 },
-    ],
-    edges: [
-      {
-        id: "ab",
-        source: "a",
-        target: "b",
-        weight: "1",
-        color: "blue",
-      },
-    ],
-  };
-}
-
-function selfLoopRoutingFixture(): GraphModel {
-  return {
-    ...createEmptyGraphModel(),
-    nodes: horizontalPair(120),
-    edges: [{ id: "aa", source: "a", target: "a" }],
-  };
 }
 
 finish();

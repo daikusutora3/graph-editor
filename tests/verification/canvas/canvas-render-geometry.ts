@@ -13,7 +13,7 @@ import {
 import { createEdgeLabelHitboxSnapshot } from "@/features/graph-editor/adapters/cytoscape/hitbox-reconciliation";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
-import { canvasGraph } from "../../fixtures/canvas-rendering";
+import { canvasGraph, readFullHitboxes } from "../../fixtures/canvas-rendering";
 
 const { expect, finish } = createVerification("Canvas render geometry");
 
@@ -23,11 +23,12 @@ verifyParallelGeometryExpansion();
 verifyBulkElementRemoval();
 verifyLabelDimensions();
 
-function verifyBulkElementRemoval() {
-  const graph: GraphModel = {
-    ...canvasGraph(),
+function parallelCanvasGraph(...extra: GraphModel["edges"]): GraphModel {
+  const base = canvasGraph();
+  return {
+    ...base,
     settings: {
-      ...canvasGraph().settings,
+      ...base.settings,
       allowMultiEdges: true,
       allowSelfLoops: true,
     },
@@ -40,10 +41,19 @@ function verifyBulkElementRemoval() {
       })),
       { id: "loop1", source: "a", target: "a", label: "first loop" },
       { id: "loop2", source: "a", target: "a", label: "second loop" },
-      { id: "ac", source: "a", target: "c", label: "removed with node" },
+      ...extra,
       { id: "de", source: "d", target: "e", label: "remote" },
     ],
   };
+}
+
+function verifyBulkElementRemoval() {
+  const graph = parallelCanvasGraph({
+    id: "ac",
+    source: "a",
+    target: "c",
+    label: "removed with node",
+  });
   const nextGraph = {
     ...graph,
     nodes: graph.nodes.filter((node) => node.id !== "c"),
@@ -140,25 +150,7 @@ function verifyBulkElementRemoval() {
 }
 
 function verifyParallelGeometryExpansion() {
-  let graph: GraphModel = {
-    ...canvasGraph(),
-    settings: {
-      ...canvasGraph().settings,
-      allowMultiEdges: true,
-      allowSelfLoops: true,
-    },
-    edges: [
-      ...Array.from({ length: 200 }, (_, index) => ({
-        id: `parallel${index}`,
-        source: index % 2 ? "a" : "b",
-        target: index % 2 ? "b" : "a",
-        label: String(index),
-      })),
-      { id: "loop1", source: "a", target: "a", label: "first loop" },
-      { id: "loop2", source: "a", target: "a", label: "second loop" },
-      { id: "de", source: "d", target: "e", label: "remote" },
-    ],
-  };
+  let graph = parallelCanvasGraph();
   const current = createCalculationCanvas(graph).cy;
   const reference = createCalculationCanvas(graph).cy;
   const prototype = Object.getPrototypeOf(current.collection()) as {
@@ -194,10 +186,8 @@ function verifyParallelGeometryExpansion() {
   };
   const compare = (message: string) => {
     expect(
-      JSON.stringify(readNodeHitboxes(current, graph)) ===
-        JSON.stringify(readNodeHitboxes(reference, graph)) &&
-        JSON.stringify(readEdgeLabelHitboxes(current, graph)) ===
-          JSON.stringify(readEdgeLabelHitboxes(reference, graph)),
+      JSON.stringify(readFullHitboxes(current, graph)) ===
+        JSON.stringify(readFullHitboxes(reference, graph)),
       `${message}: representative expansion retains exact reference shapes and order`,
     );
   };
