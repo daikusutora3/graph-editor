@@ -5,10 +5,11 @@ import { fileURLToPath } from "node:url";
 import { chromium, type ViewportSize } from "playwright";
 import {
   collectPageErrors,
+  openEditor,
+  readStoredGraph,
   starterPanel,
-  waitForCanvas,
+  waitForStoredGraph,
 } from "../fixtures/browser-editor";
-import type { GraphModel } from "../../features/graph-editor/core/graph/model";
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const output = process.env.STATIC_OUT_DIR ?? join(repository, "out");
@@ -46,13 +47,12 @@ async function verifyStarter(name: string, viewport: ViewportSize) {
     if (galleryChunks.has(path)) requestedGallery.add(path);
   });
   const mobile = viewport.width < 768;
-  const button = (label: string) =>
-    page.getByRole("button", { name: label, exact: true });
-  const { panel, input, format, preview } = starterPanel(page);
-  const saved = async (): Promise<GraphModel | null> =>
-    page.evaluate(() =>
-      JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null"),
-    );
+  const { panel, input, format, preview, button } = starterPanel(page);
+  async function applyPreview(directed: boolean) {
+    await button("Apply to graph").click();
+    await panel.waitFor({ state: "detached" });
+    await waitForStoredGraph(page, { nodes: 4, edges: 4, directed });
+  }
   const waitPreview = () =>
     page.waitForFunction(
       () =>
@@ -72,8 +72,7 @@ async function verifyStarter(name: string, viewport: ViewportSize) {
       ),
     }));
   try {
-    await page.goto(base);
-    await waitForCanvas(page);
+    await openEditor(page, base);
     await button("Load a graph").waitFor();
     assert.equal(
       requestedGallery.size,
@@ -118,15 +117,8 @@ async function verifyStarter(name: string, viewport: ViewportSize) {
     await page.waitForFunction(
       () => document.activeElement?.getAttribute("name") === "graph-input",
     );
-    await button("Apply to graph").click();
-    await panel.waitFor({ state: "detached" });
-    await page.waitForFunction(() => {
-      const graph = JSON.parse(
-        localStorage.getItem("graph-editor-graph") ?? "null",
-      );
-      return graph?.nodes.length === 4 && graph?.edges.length === 4;
-    });
-    const applied = await saved();
+    await applyPreview(false);
+    const applied = await readStoredGraph(page);
     assert.deepEqual(
       applied?.nodes.map((node) => node.label),
       ["0", "1", "2", "3"],
@@ -222,18 +214,7 @@ async function verifyStarter(name: string, viewport: ViewportSize) {
       1,
       `${name}: new preview uses directed settings`,
     );
-    await button("Apply to graph").click();
-    await panel.waitFor({ state: "detached" });
-    await page.waitForFunction(() => {
-      const graph = JSON.parse(
-        localStorage.getItem("graph-editor-graph") ?? "null",
-      );
-      return (
-        graph?.nodes.length === 4 &&
-        graph?.edges.length === 4 &&
-        graph.settings.directed
-      );
-    });
+    await applyPreview(true);
     assert.deepEqual(errors, [], `${name}: no uncaught page errors`);
     return {
       name,

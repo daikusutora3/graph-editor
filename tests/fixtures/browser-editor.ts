@@ -1,5 +1,7 @@
 import type { Core } from "cytoscape";
-import type { Page } from "playwright";
+import type { Browser, Page } from "playwright";
+import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import type { Locale } from "@/lib/locale";
 
 export function collectPageErrors(page: Page, errors: string[] = []) {
   page.on("pageerror", (error) => errors.push(error.message));
@@ -10,12 +12,57 @@ export function waitForCanvas(page: Page) {
   return page.locator('[data-canvas-ready="true"]').waitFor();
 }
 
+export async function openEditor(page: Page, base: string, locale?: Locale) {
+  await page.goto(
+    locale && locale !== "ja" ? `${base}/${locale.toLowerCase()}` : base,
+  );
+  await waitForCanvas(page);
+}
+
 export async function openStoredGraph(page: Page, url: string, raw: string) {
   await page.addInitScript((text) => {
     localStorage.setItem("graph-editor-graph", text);
   }, raw);
-  await page.goto(url);
-  await waitForCanvas(page);
+  await openEditor(page, url);
+}
+
+export async function openCanvasBenchmark(
+  browser: Browser,
+  graph: GraphModel,
+  defaultUrl = "http://127.0.0.1:3123/en",
+) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
+  const errors = collectPageErrors(page);
+  await openStoredGraph(
+    page,
+    process.env.BASE_URL ?? defaultUrl,
+    JSON.stringify(graph),
+  );
+  return { page, errors };
+}
+
+export function readStoredGraph(page: Page): Promise<GraphModel | null> {
+  return page.evaluate(() =>
+    JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null"),
+  );
+}
+
+export function waitForStoredGraph(
+  page: Page,
+  expected: { nodes: number; edges?: number; directed?: boolean },
+) {
+  return page.waitForFunction(({ nodes, edges, directed }) => {
+    const graph: GraphModel | null = JSON.parse(
+      localStorage.getItem("graph-editor-graph") ?? "null",
+    );
+    return (
+      graph?.nodes.length === nodes &&
+      (edges === undefined || graph.edges.length === edges) &&
+      (directed === undefined || graph.settings.directed === directed)
+    );
+  }, expected);
 }
 
 // Keep the DOM node and Cytoscape instance in the page. Get a new handle after navigation.
@@ -55,5 +102,13 @@ export function starterPanel(page: Page) {
   const input = panel.locator('textarea[name="graph-input"]');
   const format = panel.getByRole("combobox", { name: "Format", exact: true });
   const preview = panel.locator('[aria-label="Preview"]');
-  return { panel, input, format, preview };
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  return { panel, input, format, preview, button };
+}
+
+export async function openSampleGallery(page: Page) {
+  const { button } = starterPanel(page);
+  await button("Load a graph").click();
+  await button("Use a sample").click();
 }

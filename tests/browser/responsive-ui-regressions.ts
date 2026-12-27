@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium, devices, type Page } from "playwright";
-import { collectPageErrors, waitForCanvas } from "../fixtures/browser-editor";
+import { collectPageErrors, openEditor } from "../fixtures/browser-editor";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
 import type { Locale } from "@/lib/locale";
 
@@ -67,10 +67,7 @@ try {
           const page = await context.newPage();
           page.setDefaultTimeout(10_000);
           collectPageErrors(page, errors);
-          await page.goto(
-            locale === "ja" ? base : `${base}/${locale.toLowerCase()}`,
-          );
-          await waitForCanvas(page);
+          await openEditor(page, base, locale);
           const appOpener = page.locator('[data-editor-panel-trigger="app"]');
           await appOpener.click();
           const appMenu = page.locator('[data-editor-panel="app"]');

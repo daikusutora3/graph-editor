@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { chromium, type ViewportSize } from "playwright";
 import {
   collectPageErrors,
+  openEditor,
+  readStoredGraph,
   starterPanel,
-  waitForCanvas,
 } from "../fixtures/browser-editor";
 
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
@@ -57,9 +58,7 @@ async function verifyPreview(viewport: ViewportSize, lifecycle: boolean) {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   const errors = collectPageErrors(page);
-  const button = (name: string) =>
-    page.getByRole("button", { name, exact: true });
-  const { panel, input, format, preview } = starterPanel(page);
+  const { panel, input, format, preview, button } = starterPanel(page);
   const waitNodes = (count: number) =>
     page.waitForFunction(
       (expected) =>
@@ -69,8 +68,7 @@ async function verifyPreview(viewport: ViewportSize, lifecycle: boolean) {
       count,
     );
   try {
-    await page.goto(base);
-    await waitForCanvas(page);
+    await openEditor(page, base);
     await button("Load a graph").click();
     await input.waitFor();
     await format.selectOption("json");
@@ -145,10 +143,7 @@ async function verifyPreview(viewport: ViewportSize, lifecycle: boolean) {
           JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null")
             ?.nodes?.[0]?.label === "最新 A",
       );
-      const saved = await page.evaluate(() =>
-        JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null"),
-      );
-      assert.deepEqual(saved, small);
+      assert.deepEqual(await readStoredGraph(page), small);
     }
     assert.deepEqual(errors, []);
     return Math.max(...gaps);

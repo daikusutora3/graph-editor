@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Page } from "playwright";
-import { collectPageErrors } from "../fixtures/browser-editor";
-import type { GraphModel } from "../../features/graph-editor/core/graph/model";
+import {
+  collectPageErrors,
+  openSampleGallery,
+  readStoredGraph,
+  waitForStoredGraph,
+} from "../fixtures/browser-editor";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3310";
 const artifacts = "/tmp/graph-editor-sample-review";
@@ -19,11 +23,6 @@ collectPageErrors(page, errors);
 const card = (kind: string) => page.locator(`[data-sample-kind="${kind}"]`);
 const search = page.getByRole("searchbox");
 const stats = (kind: string) => card(kind).locator("[data-sample-stats]");
-const saved = async (): Promise<GraphModel> =>
-  JSON.parse(
-    (await page.evaluate(() => localStorage.getItem("graph-editor-graph"))) ??
-      "null",
-  );
 async function waitStats(kind: string, text: string) {
   await page.waitForFunction(
     ({ kind: sampleKind, text: expectedText }) =>
@@ -35,11 +34,6 @@ async function waitStats(kind: string, text: string) {
 }
 async function clipboard() {
   return page.evaluate(() => navigator.clipboard.readText());
-}
-async function openGallery() {
-  await page.getByRole("button", { name: "Load a graph", exact: true }).click();
-  await page.getByRole("button", { name: "Use a sample", exact: true }).click();
-  await card("path").waitFor();
 }
 async function screenshot(name: string) {
   await page.waitForTimeout(350);
@@ -57,7 +51,7 @@ try {
     name: "Nodes",
     exact: true,
   });
-  const beforeParameterEdit = await saved();
+  const beforeParameterEdit = await readStoredGraph(page);
   await cycleInput.click();
   await cycleInput.press("ControlOrMeta+A");
   await cycleInput.press("Backspace");
@@ -100,7 +94,7 @@ try {
     compositionEnterPrevented,
     "IME confirmation Enter cannot submit a sample",
   );
-  assert.deepEqual(await saved(), beforeParameterEdit);
+  assert.deepEqual(await readStoredGraph(page), beforeParameterEdit);
   await ime.send("Input.insertText", { text: "１５" });
   assert.equal(await cycleInput.inputValue(), "１５");
   await waitStats("cycle", "15 nodes / 15 edges");
@@ -150,7 +144,7 @@ try {
   );
   await cycleInput.press("Enter");
   assert.deepEqual(
-    await saved(),
+    await readStoredGraph(page),
     beforeParameterEdit,
     "invalid input cannot create a graph",
   );
@@ -202,34 +196,23 @@ try {
     "search retains parameters",
   );
   await card("path").getByRole("textbox").press("Enter");
-  await page.waitForFunction(
-    () =>
-      JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null")?.nodes
-        .length === 12,
-  );
-  assert.equal((await saved()).edges.length, 11);
+  await waitForStoredGraph(page, { nodes: 12 });
+  assert.equal((await readStoredGraph(page))?.edges.length, 11);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await page.waitForFunction(
-    () =>
-      JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null")?.nodes
-        .length === 0,
-  );
+  await waitForStoredGraph(page, { nodes: 0 });
   await page.getByRole("button", { name: "Redo", exact: true }).click();
-  await page.waitForFunction(
-    () =>
-      JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null")?.nodes
-        .length === 12,
-  );
+  await waitForStoredGraph(page, { nodes: 12 });
   await page.reload();
   await page
     .getByRole("button", { name: "Load a graph", exact: true })
     .waitFor();
   assert.equal(
-    (await saved()).nodes.length,
+    (await readStoredGraph(page))?.nodes.length,
     12,
     "created sample persists after reload",
   );
-  await openGallery();
+  await openSampleGallery(page);
+  await card("path").waitFor();
 
   await search.fill("grid");
   await card("grid")
@@ -257,7 +240,7 @@ try {
   assert.equal(gridInput.split("\n")[1], "1 2");
   assert.equal(gridInput.split("\n").length, 50);
   assert.equal(
-    (await saved()).nodes.length,
+    (await readStoredGraph(page))?.nodes.length,
     12,
     "copy does not replace the current graph",
   );
@@ -375,30 +358,25 @@ try {
   await card("negativeEdges")
     .getByRole("button", { name: /Create/ })
     .click();
-  await page.waitForFunction(
-    () =>
-      JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null")?.nodes
-        .length === 6,
-  );
-  const negative = await saved();
+  await waitForStoredGraph(page, { nodes: 6 });
+  const negative = await readStoredGraph(page);
+  assert(negative);
   assert.equal(negative.settings.directed, true);
   assert.equal(negative.settings.weighted, true);
   assert.equal(negative.settings.weightKind, "number");
   assert.equal(negative.settings.indexBase, 1);
   assert(negative.edges.some((edge) => Number(edge.weight) < 0));
   await screenshot("negative-edges-canvas");
-  await openGallery();
+  await openSampleGallery(page);
+  await card("path").waitFor();
   await search.fill("multigraph");
   await waitStats("multigraph", "4 nodes / 6 edges");
   await card("multigraph")
     .getByRole("button", { name: /Create/ })
     .click();
-  await page.waitForFunction(
-    () =>
-      JSON.parse(localStorage.getItem("graph-editor-graph") ?? "null")?.nodes
-        .length === 4,
-  );
-  const multi = await saved();
+  await waitForStoredGraph(page, { nodes: 4 });
+  const multi = await readStoredGraph(page);
+  assert(multi);
   assert.equal(multi.settings.allowMultiEdges, true);
   assert.equal(multi.settings.allowSelfLoops, true);
   assert.equal(multi.edges.length, 6);

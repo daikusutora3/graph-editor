@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import {
   canvasHandle,
-  collectPageErrors,
-  openStoredGraph,
+  openCanvasBenchmark,
 } from "../../fixtures/browser-editor.ts";
 
 import { gridCycleGraph } from "../../fixtures/cycle-graphs.ts";
@@ -18,15 +17,7 @@ const browser = await chromium.launch({
 const reports = [];
 try {
   for (let sample = 0; sample < Number(process.env.SAMPLES ?? 5); sample++) {
-    const page = await browser.newPage({
-      viewport: { width: 1440, height: 1000 },
-    });
-    const errors = collectPageErrors(page);
-    await openStoredGraph(
-      page,
-      process.env.BASE_URL ?? "http://127.0.0.1:3123/en",
-      JSON.stringify(fixture),
-    );
+    const { page, errors } = await openCanvasBenchmark(browser, fixture);
     const canvas = await canvasHandle(page);
     await canvas.evaluate(({ cy }) => {
       cy.zoom(1);

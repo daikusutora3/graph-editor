@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import {
   canvasHandle,
   collectPageErrors,
+  openEditor,
   openStoredGraph,
   waitForCanvas,
 } from "../fixtures/browser-editor";
@@ -454,8 +455,7 @@ try {
       localStorage.setItem("graph-editor-graph", raw);
     }
   }, JSON.stringify(largeGraph));
-  await largePage.goto(base);
-  await waitForCanvas(largePage);
+  await openEditor(largePage, base);
   assert.equal(
     await largePage.locator('button[aria-label^="Select node "]').count(),
     1000,
