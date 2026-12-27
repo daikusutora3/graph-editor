@@ -1,23 +1,18 @@
 import {
-  withNodePositions,
-  gridPositions,
+  createCycleGraph,
   createGridGraph,
+  createPathGraph,
+  createTreeGraph,
 } from "./basic-samples";
-import { orderedNodeIds } from "../core/graph/graph-analysis";
+import { createGraphFromEdges } from "./generators/construction";
 import type { GraphModel, GraphSettings } from "../core/graph/model";
 import { algorithmicSampleFactories } from "./algorithmic-samples";
 import { normalizeSampleParameters } from "./sample-parameters";
 import { applyPreferredSampleLayout } from "./sample-layout";
 import {
-  doubleCirclePositions,
-  multipartitePositions,
-  fanPositions,
-  friendshipPositions,
-  hypercubePositions,
-  caterpillarPositions,
-} from "./positions/standard";
-import {
-  createEdgelessGraph,
+  createStarGraph,
+  createCompleteGraph,
+  createExactCrownGraph,
   createBipartiteGraph,
   createCompleteMultipartiteGraph,
   createKnightGraph,
@@ -26,13 +21,11 @@ import {
   createFanGraph,
   createFriendshipGraph,
   turanPartSizes,
-  createSizedSampleGraphModel,
 } from "./generators/standard";
 import {
   createDisconnectedGraph,
   createHouseGraph,
   createButterflyGraph,
-  createClawGraph,
   createDiamondGraph,
   createPawGraph,
   createBullGraph,
@@ -42,10 +35,7 @@ import {
   createBarbellGraph,
 } from "./generators/small";
 import {
-  createCubeGraph,
   createPrismGraph,
-  createPetersenGraph,
-  createTetrahedralGraph,
   createOctahedralGraph,
   createIcosahedralGraph,
   createHeawoodGraph,
@@ -78,10 +68,10 @@ import {
   createUnitDiskGraph,
 } from "./generators/geometric";
 import {
+  createCubeGraph,
   createHypercubeGraph,
   createMycielskiGraph,
-  createKneserGraph,
-  createJohnsonGraph,
+  createSubsetGraph,
   createPaleyGraph,
   createClebschGraph,
 } from "./generators/algebraic";
@@ -97,46 +87,58 @@ import {
   createRandomConnectedGraph,
 } from "./generators/random";
 
-type SampleGraphFactory = (settings: Partial<GraphSettings>) => GraphModel;
+export type SampleGraphFactory = (
+  settings: Partial<GraphSettings>,
+  values: Readonly<Record<string, number>>,
+) => GraphModel;
 export type SampleGraphKind = keyof typeof sampleGraphFactories;
 
 const sampleGraphFactories = {
   ...algorithmicSampleFactories,
-  path: null,
-  cycle: null,
-  edgeless: null,
-  star: null,
-  tree: null,
-  complete: null,
-  bipartite: null,
+  path: (settings, { nodes }) => createPathGraph(nodes, settings),
+  cycle: (settings, { nodes }) => createCycleGraph(nodes, settings),
+  edgeless: (settings, { nodes }) => createGraphFromEdges(nodes, [], settings),
+  star: (settings, { nodes }) => createStarGraph(nodes - 1, settings),
+  tree: (settings, { nodes }) => createTreeGraph(nodes, settings),
+  complete: (settings, { nodes }) => createCompleteGraph(nodes, settings),
+  bipartite: (settings, { left, right }) =>
+    createBipartiteGraph(left, right, settings),
   multipartite: (settings) =>
     createCompleteMultipartiteGraph([1, 2, 3], settings),
-  grid: null,
+  grid: (settings, { rows, columns }) =>
+    createGridGraph(rows, columns, settings),
   disconnected: createDisconnectedGraph,
-  wheel: null,
-  ladder: null,
+  wheel: (settings, { rim }) => createWheelGraph(rim, settings),
+  ladder: (settings, { rungs }) => createLadderGraph(rungs, settings),
   cube: createCubeGraph,
   prism: createPrismGraph,
-  crown: null,
-  knight: null,
-  petersen: createPetersenGraph,
+  crown: (settings, { nodes }) => createExactCrownGraph(nodes, settings),
+  knight: (settings, { rows, columns, moveX, moveY }) =>
+    createKnightGraph(rows, columns, settings, [
+      [moveX, moveY],
+      [moveY, moveX],
+    ]),
+  petersen: (settings) => createGeneralizedPetersenGraph(5, 2, settings),
   house: createHouseGraph,
   butterfly: createButterflyGraph,
-  claw: createClawGraph,
+  claw: (settings) => createStarGraph(3, settings),
   diamond: createDiamondGraph,
   paw: createPawGraph,
   bull: createBullGraph,
   gem: createGemGraph,
-  fan: null,
-  friendship: null,
-  turan: null,
-  hypercube: null,
+  fan: (settings, { path }) => createFanGraph(path, settings),
+  friendship: (settings, { triangles }) =>
+    createFriendshipGraph(triangles, settings),
+  turan: (settings, { nodes, parts }) =>
+    createCompleteMultipartiteGraph(turanPartSizes(nodes, parts), settings),
+  hypercube: (settings, { dimension }) =>
+    createHypercubeGraph(dimension, settings),
   houseX: createHouseXGraph,
-  tetrahedral: createTetrahedralGraph,
+  tetrahedral: (settings) => createCompleteGraph(4, settings),
   octahedral: createOctahedralGraph,
   icosahedral: createIcosahedralGraph,
   heawood: createHeawoodGraph,
-  caterpillar: null,
+  caterpillar: (settings, { spine }) => createCaterpillarGraph(spine, settings),
   chordal: createChordalGraph,
   interval: createIntervalGraph,
   split: createSplitGraph,
@@ -157,10 +159,11 @@ const sampleGraphFactories = {
   circularArc: createCircularArcGraph,
   unitDisk: createUnitDiskGraph,
   mycielski: (settings) => createMycielskiGraph(4, settings),
-  kneser: (settings) => createKneserGraph(6, 2, settings),
-  johnson: createJohnsonGraph,
+  kneser: (settings) => createSubsetGraph(6, 0, settings),
+  johnson: (settings) => createSubsetGraph(5, 1, settings),
   paley: createPaleyGraph,
-  generalizedPetersen: null,
+  generalizedPetersen: (settings, { outerNodes, step }) =>
+    createGeneralizedPetersenGraph(outerNodes, step, settings),
   clebsch: createClebschGraph,
   dag: createDagGraph,
   sccDemo: createSccDemoGraph,
@@ -171,10 +174,13 @@ const sampleGraphFactories = {
   grotzsch: (settings) => createMycielskiGraph(5, settings),
   moserSpindle: createMoserSpindleGraph,
   dodecahedral: createDodecahedralGraph,
-  randomTree: null,
-  randomDag: null,
-  randomConnected: null,
-} satisfies Record<string, SampleGraphFactory | null>;
+  randomTree: (settings, { nodes, seed }) =>
+    createRandomTreeGraph(nodes, seed, settings),
+  randomDag: (settings, { nodes, edges, seed }) =>
+    createRandomDagGraph(nodes, edges, seed, settings),
+  randomConnected: (settings, { nodes, edges, seed }) =>
+    createRandomConnectedGraph(nodes, edges, seed, settings),
+} satisfies Record<string, SampleGraphFactory>;
 
 export const sampleGraphKinds = Object.keys(
   sampleGraphFactories,
@@ -183,136 +189,8 @@ export const sampleGraphKinds = Object.keys(
 export function createSampleGraph(
   kind: SampleGraphKind,
   settings: Partial<GraphSettings> = {},
+  values: Readonly<Record<string, number>> = normalizeSampleParameters(kind),
 ): GraphModel {
-  const factory = sampleGraphFactories[kind];
-  if (!factory)
-    return createParameterizedSampleGraph(
-      kind,
-      normalizeSampleParameters(kind),
-      settings,
-    );
-  return applyPreferredSampleLayout(kind, factory(settings));
-}
-
-export function createParameterizedSampleGraph(
-  kind: SampleGraphKind,
-  values: Readonly<Record<string, number>>,
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
-  switch (kind) {
-    case "path":
-    case "cycle":
-    case "complete":
-    case "star":
-    case "tree":
-    case "crown":
-      return applyPreferredSampleLayout(
-        kind,
-        createSizedSampleGraphModel(kind, values.nodes, settings),
-      );
-    case "edgeless": {
-      const model = createEdgelessGraph(values.nodes, settings);
-      return withNodePositions(model, gridPositions(orderedNodeIds(model)));
-    }
-    case "grid": {
-      const model = createGridGraph(values.rows, values.columns, settings);
-      return withNodePositions(
-        model,
-        gridPositions(orderedNodeIds(model), values.columns),
-      );
-    }
-    case "bipartite": {
-      const model = createBipartiteGraph(values.left, values.right, settings);
-      return applyPreferredSampleLayout(kind, model);
-    }
-    case "knight": {
-      const model = createKnightGraph(values.rows, values.columns, settings, [
-        [values.moveX, values.moveY],
-        [values.moveY, values.moveX],
-      ]);
-      return withNodePositions(
-        model,
-        gridPositions(orderedNodeIds(model), values.columns),
-      );
-    }
-    case "ladder":
-      return createLadderGraph(values.rungs, settings);
-    case "wheel":
-      return createWheelGraph(values.rim, settings);
-    case "fan": {
-      const model = createFanGraph(values.path, settings);
-      return withNodePositions(model, fanPositions(orderedNodeIds(model)));
-    }
-    case "friendship": {
-      const model = createFriendshipGraph(values.triangles, settings);
-      return withNodePositions(
-        model,
-        friendshipPositions(orderedNodeIds(model), values.triangles),
-      );
-    }
-    case "caterpillar": {
-      const model = createCaterpillarGraph(values.spine, settings);
-      return withNodePositions(
-        model,
-        caterpillarPositions(orderedNodeIds(model), values.spine),
-      );
-    }
-    case "hypercube": {
-      const model = createHypercubeGraph(values.dimension, settings);
-      return withNodePositions(
-        model,
-        hypercubePositions(orderedNodeIds(model), values.dimension),
-      );
-    }
-    case "turan": {
-      const partSizes = turanPartSizes(values.nodes, values.parts);
-      const model = createCompleteMultipartiteGraph(partSizes, settings);
-      return withNodePositions(
-        model,
-        multipartitePositions(orderedNodeIds(model), partSizes),
-      );
-    }
-    case "generalizedPetersen": {
-      const model = createGeneralizedPetersenGraph(
-        values.outerNodes,
-        values.step,
-        settings,
-      );
-      const radius = Math.max(210, values.outerNodes * 24);
-      return withNodePositions(
-        model,
-        doubleCirclePositions(
-          model.nodes
-            .filter((node) => node.id.startsWith("o"))
-            .map((node) => node.id),
-          model.nodes
-            .filter((node) => node.id.startsWith("i"))
-            .map((node) => node.id),
-          radius,
-          radius / 2,
-        ),
-      );
-    }
-    case "randomTree":
-      return createRandomTreeGraph(values.nodes, values.seed, settings);
-    case "randomDag":
-      return createRandomDagGraph(
-        values.nodes,
-        values.edges,
-        values.seed,
-        settings,
-      );
-    case "randomConnected":
-      return createRandomConnectedGraph(
-        values.nodes,
-        values.edges,
-        values.seed,
-        settings,
-      );
-    default:
-      return applyPreferredSampleLayout(
-        kind,
-        sampleGraphFactories[kind](settings),
-      );
-  }
+  const model = sampleGraphFactories[kind](settings, values);
+  return applyPreferredSampleLayout(kind, model, values);
 }

@@ -8,7 +8,6 @@ import {
 } from "../../features/graph-editor/samples/sample-parameters";
 import {
   createSampleGraph,
-  createParameterizedSampleGraph,
   type SampleGraphKind,
 } from "../../features/graph-editor/samples/sample-graphs";
 
@@ -17,10 +16,10 @@ export function createConfiguredSampleGraph(
   values: SampleParameterValues = {},
   settings: Partial<GraphSettings> = {},
 ): GraphModel {
-  return createParameterizedSampleGraph(
+  return createSampleGraph(
     kind,
-    normalizeSampleParameters(kind, values),
     settings,
+    normalizeSampleParameters(kind, values),
   );
 }
 

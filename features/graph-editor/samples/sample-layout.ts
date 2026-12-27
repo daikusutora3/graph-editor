@@ -13,16 +13,12 @@ import {
   pathPositions,
   doubleCirclePositions,
   starPositions,
-  bipartitePositions,
-  chainPositions,
-  multipartitePositions,
   splitPositions,
   fanPositions,
   friendshipPositions,
   hypercubePositions,
   caterpillarPositions,
   mycielskiPositions,
-  knightPositions,
   subsetPairPositions,
 } from "./positions/standard";
 import {
@@ -38,7 +34,7 @@ import {
   moserSpindlePositions,
   dodecahedralPositions,
   clebschPositions,
-  heawoodPositions,
+  petersenPositions,
 } from "./positions/fixed";
 import {
   chordalPositions,
@@ -62,110 +58,88 @@ import {
 } from "./positions/structural";
 import { UNIT_DISK_POINTS } from "./generators/geometric";
 
+type SampleLayout = (
+  ids: NodeId[],
+  values: Readonly<Record<string, number>>,
+) => Record<NodeId, Point>;
+
 export function applyPreferredSampleLayout(
   kind: SampleGraphKind,
   model: GraphModel,
+  values: Readonly<Record<string, number>>,
 ): GraphModel {
-  const nodeIds = orderedNodeIds(model);
   const layout = sampleLayoutByKind[kind];
-
-  return layout ? layout(model, nodeIds) : model;
+  return layout
+    ? withNodePositions(model, layout(orderedNodeIds(model), values))
+    : model;
 }
 
-type SampleLayout = (model: GraphModel, nodeIds: NodeId[]) => GraphModel;
-
-const byPosition =
-  (positions: (nodeIds: NodeId[]) => Record<NodeId, Point>): SampleLayout =>
-  (model, nodeIds) =>
-    withNodePositions(model, positions(nodeIds));
-
-const bipartiteLayout = (
-  positions: (
-    leftNodeIds: NodeId[],
-    rightNodeIds: NodeId[],
-  ) => Record<NodeId, Point>,
-): SampleLayout =>
-  byPosition((nodeIds) =>
-    positions(
-      nodeIds.filter((nodeId) => nodeId.startsWith("l")),
-      nodeIds.filter((nodeId) => nodeId.startsWith("r")),
-    ),
-  );
+const circle: SampleLayout = (ids) => circlePositions(ids);
+const board: SampleLayout = (ids, { columns }) => gridPositions(ids, columns);
 
 const sampleLayoutByKind: Partial<Record<SampleGraphKind, SampleLayout>> = {
-  path: byPosition(pathPositions),
-  cycle: byPosition(circlePositions),
-  complete: byPosition(circlePositions),
-  circle: byPosition(circlePositions),
-  paley: byPosition(circlePositions),
-  edgeless: byPosition((nodeIds) => gridPositions(nodeIds, 3)),
-  star: byPosition(starPositions),
-  claw: byPosition(starPositions),
-  tree: byPosition(binaryTreePositions),
-  chordal: byPosition(chordalPositions),
-  interval: byPosition(intervalPositions),
-  threshold: byPosition(thresholdPositions),
-  split: byPosition((nodeIds) =>
-    splitPositions(nodeIds.slice(0, 3), nodeIds.slice(3)),
-  ),
-  cograph: byPosition(cographPositions),
-  line: byPosition(lineGraphPositions),
-  permutation: byPosition(permutationPositions),
-  comparability: byPosition(comparabilityPositions),
-  bipartite: bipartiteLayout(bipartitePositions),
-  chain: bipartiteLayout(chainPositions),
-  multipartite: byPosition((nodeIds) =>
-    multipartitePositions(nodeIds, [1, 2, 3]),
-  ),
-  grid: byPosition((nodeIds) => gridPositions(nodeIds, 3)),
-  knight: byPosition(knightPositions),
-  unitDisk: byPosition((ids) => fixedPositions(ids, UNIT_DISK_POINTS)),
-  distanceHereditary: byPosition(distanceHereditaryPositions),
-  planar: byPosition(planarPositions),
-  outerplanar: byPosition((nodeIds) => circlePositions(nodeIds, 210)),
-  block: byPosition(blockPositions),
-  cactus: byPosition(cactusPositions),
-  seriesParallel: byPosition(seriesParallelPositions),
-  partialKTree: byPosition(partialKTreePositions),
-  prism: byPosition(prismPositions),
-  crown: bipartiteLayout(bipartitePositions),
-  dag: byPosition(dagPositions),
-  sccDemo: byPosition(sccDemoPositions),
-  flowNetwork: byPosition(flowNetworkPositions),
-  weighted: byPosition(weightedGraphPositions),
-  barbell: byPosition(barbellPositions),
-  diamond: byPosition(diamondPositions),
-  paw: byPosition(pawPositions),
-  bull: byPosition(bullPositions),
-  gem: byPosition(gemPositions),
-  fan: byPosition(fanPositions),
-  friendship: byPosition((nodeIds) => friendshipPositions(nodeIds, 3)),
-  turan: byPosition((nodeIds) => multipartitePositions(nodeIds, [3, 3, 2])),
-  hypercube: byPosition((nodeIds) => hypercubePositions(nodeIds, 4)),
-  clebsch: byPosition(clebschPositions),
-  houseX: byPosition(houseXPositions),
-  tetrahedral: byPosition(tetrahedralPositions),
-  octahedral: byPosition(octahedralPositions),
-  icosahedral: byPosition(icosahedralPositions),
-  circularArc: byPosition((nodeIds) => circlePositions(nodeIds, 190)),
-  heawood: byPosition((nodeIds) =>
-    heawoodPositions(
-      nodeIds.filter((nodeId) => nodeId.startsWith("p")),
-      nodeIds.filter((nodeId) => nodeId.startsWith("l")),
-    ),
-  ),
-  caterpillar: byPosition((nodeIds) => caterpillarPositions(nodeIds, 5)),
-  mycielski: byPosition(mycielskiPositions),
-  grotzsch: byPosition(mycielskiPositions),
-  kneser: byPosition((nodeIds) => circlePositions(nodeIds, 240)),
-  johnson: byPosition(subsetPairPositions),
-  generalizedPetersen: byPosition((nodeIds) =>
-    doubleCirclePositions(
-      nodeIds.filter((nodeId) => nodeId.startsWith("o")),
-      nodeIds.filter((nodeId) => nodeId.startsWith("i")),
-    ),
-  ),
-  mobiusLadder: byPosition((nodeIds) => circlePositions(nodeIds, 210)),
-  dodecahedral: byPosition(dodecahedralPositions),
-  moserSpindle: byPosition(moserSpindlePositions),
+  path: (ids) => pathPositions(ids),
+  cycle: circle,
+  complete: circle,
+  circle,
+  paley: circle,
+  edgeless: (ids) => gridPositions(ids),
+  star: starPositions,
+  claw: starPositions,
+  tree: binaryTreePositions,
+  chordal: chordalPositions,
+  interval: intervalPositions,
+  threshold: thresholdPositions,
+  split: (nodeIds) => splitPositions(nodeIds.slice(0, 3), nodeIds.slice(3)),
+  cograph: cographPositions,
+  line: lineGraphPositions,
+  permutation: permutationPositions,
+  comparability: comparabilityPositions,
+  grid: board,
+  knight: board,
+  unitDisk: (ids) => fixedPositions(ids, UNIT_DISK_POINTS),
+  distanceHereditary: distanceHereditaryPositions,
+  planar: planarPositions,
+  outerplanar: (nodeIds) => circlePositions(nodeIds, 210),
+  block: blockPositions,
+  cactus: cactusPositions,
+  seriesParallel: seriesParallelPositions,
+  partialKTree: partialKTreePositions,
+  prism: prismPositions,
+  dag: dagPositions,
+  sccDemo: sccDemoPositions,
+  flowNetwork: flowNetworkPositions,
+  weighted: weightedGraphPositions,
+  barbell: barbellPositions,
+  diamond: diamondPositions,
+  paw: pawPositions,
+  bull: bullPositions,
+  gem: gemPositions,
+  fan: fanPositions,
+  friendship: (ids, { triangles }) => friendshipPositions(ids, triangles),
+  hypercube: (ids, { dimension }) => hypercubePositions(ids, dimension),
+  clebsch: clebschPositions,
+  houseX: houseXPositions,
+  tetrahedral: tetrahedralPositions,
+  octahedral: octahedralPositions,
+  icosahedral: icosahedralPositions,
+  circularArc: (nodeIds) => circlePositions(nodeIds, 190),
+  petersen: petersenPositions,
+  caterpillar: (ids, { spine }) => caterpillarPositions(ids, spine),
+  mycielski: mycielskiPositions,
+  grotzsch: mycielskiPositions,
+  kneser: (nodeIds) => circlePositions(nodeIds, 240),
+  johnson: subsetPairPositions,
+  generalizedPetersen: (ids, { outerNodes }) => {
+    const radius = Math.max(210, outerNodes * 24);
+    return doubleCirclePositions(
+      ids.filter((id) => id.startsWith("o")),
+      ids.filter((id) => id.startsWith("i")),
+      radius,
+      radius / 2,
+    );
+  },
+  mobiusLadder: (nodeIds) => circlePositions(nodeIds, 210),
+  dodecahedral: dodecahedralPositions,
+  moserSpindle: moserSpindlePositions,
 };

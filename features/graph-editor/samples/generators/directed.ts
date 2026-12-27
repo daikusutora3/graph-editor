@@ -1,9 +1,7 @@
 import type { GraphModel, GraphSettings } from "../../core/graph/model";
 import { withNodeLabels, createGraphFromEdges } from "./construction";
 
-export function createDagGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
+export function createDagGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     6,
     [
@@ -20,7 +18,7 @@ export function createDagGraph(
 }
 
 export function createSccDemoGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     7,
@@ -40,59 +38,51 @@ export function createSccDemoGraph(
 }
 
 export function createFlowNetworkGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
-  const edges: Array<readonly [number, number]> = [
-    [0, 1],
-    [0, 2],
-    [1, 3],
-    [1, 4],
-    [2, 4],
-    [3, 5],
-    [4, 5],
-    [1, 5],
-  ];
-  const weights = ["10", "8", "5", "4", "7", "7", "10", "6"];
-  const model = createGraphFromEdges(6, edges, {
-    ...settings,
-    directed: true,
-    weighted: true,
-    weightKind: "number",
-  });
-
-  model.edges = model.edges.map((edge, index) => ({
-    ...edge,
-    weight: weights[index],
-  }));
+  const model = createGraphFromEdges(
+    6,
+    [
+      [0, 1, 10],
+      [0, 2, 8],
+      [1, 3, 5],
+      [1, 4, 4],
+      [2, 4, 7],
+      [3, 5, 7],
+      [4, 5, 10],
+      [1, 5, 6],
+    ],
+    {
+      ...settings,
+      directed: true,
+      weighted: true,
+      weightKind: "number",
+    },
+  );
 
   return withNodeLabels(model, ["s", "a", "b", "c", "d", "t"]);
 }
 
 export function createWeightedGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
-  const edges: Array<readonly [number, number]> = [
-    [0, 1],
-    [0, 2],
-    [1, 2],
-    [1, 3],
-    [2, 3],
-    [2, 4],
-    [3, 4],
-    [3, 5],
-    [4, 5],
-  ];
-  const weights = ["4", "2", "1", "5", "8", "10", "2", "6", "3"];
-  const model = createGraphFromEdges(6, edges, {
-    ...settings,
-    weighted: true,
-    weightKind: "number",
-  });
-
-  model.edges = model.edges.map((edge, index) => ({
-    ...edge,
-    weight: weights[index],
-  }));
-
-  return model;
+  return createGraphFromEdges(
+    6,
+    [
+      [0, 1, 4],
+      [0, 2, 2],
+      [1, 2, 1],
+      [1, 3, 5],
+      [2, 3, 8],
+      [2, 4, 10],
+      [3, 4, 2],
+      [3, 5, 6],
+      [4, 5, 3],
+    ],
+    {
+      ...settings,
+      weighted: true,
+      weightKind: "number",
+    },
+  );
 }

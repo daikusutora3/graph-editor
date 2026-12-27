@@ -23,7 +23,7 @@ import {
 } from "../../samples/sample-parameters";
 import type { SampleGraphItem } from "../../samples/registry";
 import {
-  createParameterizedSampleGraph,
+  createSampleGraph,
   type SampleGraphKind,
 } from "../../samples/sample-graphs";
 import {
@@ -131,9 +131,7 @@ export const SampleCard = memo(function SampleCard({
   }, [visible]);
   const model = useMemo(
     () =>
-      visible
-        ? createParameterizedSampleGraph(sample.kind, deferredValues, settings)
-        : null,
+      visible ? createSampleGraph(sample.kind, settings, deferredValues) : null,
     [visible, sample.kind, deferredValues, settings],
   );
   useEffect(() => {
@@ -146,7 +144,7 @@ export const SampleCard = memo(function SampleCard({
     return () => window.clearTimeout(timeout);
   }, [copyStatus]);
   const currentModel = () =>
-    createParameterizedSampleGraph(sample.kind, normalized, settings);
+    createSampleGraph(sample.kind, settings, normalized);
   const copyHelp = model
     ? messages.samples.copyInputHelp(
         model.settings.indexBase,

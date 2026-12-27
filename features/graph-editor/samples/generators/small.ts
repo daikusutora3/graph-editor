@@ -1,137 +1,75 @@
-import { addUnitEdge } from "../basic-samples";
-import {
-  createEmptyGraphModel,
-  createNode,
-} from "../../core/graph/graph-factory";
 import type { GraphModel, GraphSettings } from "../../core/graph/model";
-import { createGraphFromEdges } from "./construction";
-import { createStarGraph } from "./standard";
+import { indexPairs, createGraphFromEdges } from "./construction";
 
 export function createDisconnectedGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
-  const model = createEmptyGraphModel(settings);
-  const points = [
-    { x: -230, y: 0 },
-    { x: -120, y: 0 },
-    { x: -10, y: 0 },
-    { x: 145, y: -95 },
-    { x: 255, y: 35 },
-    { x: 85, y: 65 },
-  ];
-  const ids = points.map((point, index) => {
-    const id = `n${index}`;
-    model.nodes.push(
-      createNode({
-        id,
-        label: String(index + model.settings.indexBase),
-        order: index,
-        ...point,
-      }),
-    );
-    return id;
-  });
-  const edges = [
-    [0, 1],
-    [1, 2],
-    [3, 4],
-    [4, 5],
-    [5, 3],
-  ] as const;
-
-  edges.forEach(([source, target], index) => {
-    addUnitEdge(model, index, ids[source], ids[target]);
-  });
-
-  return model;
+  return createGraphFromEdges(
+    [
+      [-230, 0],
+      [-120, 0],
+      [-10, 0],
+      [145, -95],
+      [255, 35],
+      [85, 65],
+    ],
+    [
+      [0, 1],
+      [1, 2],
+      [3, 4],
+      [4, 5],
+      [5, 3],
+    ],
+    settings,
+  );
 }
 
-export function createHouseGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
-  const model = createEmptyGraphModel(settings);
-  const points = [
-    { x: -120, y: 80 },
-    { x: 120, y: 80 },
-    { x: 120, y: -70 },
-    { x: -120, y: -70 },
-    { x: 0, y: -175 },
-  ];
-  const ids = points.map((point, index) => {
-    const id = `n${index}`;
-    model.nodes.push(
-      createNode({
-        id,
-        label: String(index + model.settings.indexBase),
-        order: index,
-        ...point,
-      }),
-    );
-    return id;
-  });
-  const edges = [
-    [0, 1],
-    [1, 2],
-    [2, 3],
-    [3, 0],
-    [3, 4],
-    [4, 2],
-  ] as const;
-
-  edges.forEach(([source, target], index) => {
-    addUnitEdge(model, index, ids[source], ids[target]);
-  });
-
-  return model;
+export function createHouseGraph(settings: Partial<GraphSettings>): GraphModel {
+  return createGraphFromEdges(
+    [
+      [-120, 80],
+      [120, 80],
+      [120, -70],
+      [-120, -70],
+      [0, -175],
+    ],
+    [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 0],
+      [3, 4],
+      [4, 2],
+    ],
+    settings,
+  );
 }
 
 export function createButterflyGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
-  const model = createEmptyGraphModel(settings);
-  const points = [
-    { x: 0, y: 0 },
-    { x: -145, y: -95 },
-    { x: -145, y: 95 },
-    { x: 145, y: -95 },
-    { x: 145, y: 95 },
-  ];
-  const ids = points.map((point, index) => {
-    const id = `n${index}`;
-    model.nodes.push(
-      createNode({
-        id,
-        label: String(index + model.settings.indexBase),
-        order: index,
-        ...point,
-      }),
-    );
-    return id;
-  });
-  const edges = [
-    [0, 1],
-    [1, 2],
-    [2, 0],
-    [0, 3],
-    [3, 4],
-    [4, 0],
-  ] as const;
-
-  edges.forEach(([source, target], index) => {
-    addUnitEdge(model, index, ids[source], ids[target]);
-  });
-
-  return model;
-}
-
-export function createClawGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
-  return createStarGraph(3, settings);
+  return createGraphFromEdges(
+    [
+      [0, 0],
+      [-145, -95],
+      [-145, 95],
+      [145, -95],
+      [145, 95],
+    ],
+    [
+      [0, 1],
+      [1, 2],
+      [2, 0],
+      [0, 3],
+      [3, 4],
+      [4, 0],
+    ],
+    settings,
+  );
 }
 
 export function createDiamondGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     4,
@@ -146,9 +84,7 @@ export function createDiamondGraph(
   );
 }
 
-export function createPawGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
+export function createPawGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     4,
     [
@@ -161,9 +97,7 @@ export function createPawGraph(
   );
 }
 
-export function createBullGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
+export function createBullGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     5,
     [
@@ -177,9 +111,7 @@ export function createBullGraph(
   );
 }
 
-export function createGemGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
+export function createGemGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     5,
     [
@@ -196,7 +128,7 @@ export function createGemGraph(
 }
 
 export function createHouseXGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     5,
@@ -215,8 +147,8 @@ export function createHouseXGraph(
 }
 
 export function createCaterpillarGraph(
-  spineCount = 5,
-  settings: Partial<GraphSettings> = {},
+  spineCount: number,
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const edges: Array<readonly [number, number]> = [];
 
@@ -233,25 +165,11 @@ export function createCaterpillarGraph(
 }
 
 export function createBarbellGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     8,
-    [
-      [0, 1],
-      [0, 2],
-      [0, 3],
-      [1, 2],
-      [1, 3],
-      [2, 3],
-      [4, 5],
-      [4, 6],
-      [4, 7],
-      [5, 6],
-      [5, 7],
-      [6, 7],
-      [2, 4],
-    ],
+    [...indexPairs(4), ...indexPairs(4, 4), [2, 4]],
     settings,
   );
 }

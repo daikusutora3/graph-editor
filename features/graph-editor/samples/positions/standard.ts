@@ -1,9 +1,4 @@
-import {
-  gridPositions,
-  circlePositions,
-  fixedPositions,
-  type Point,
-} from "../basic-samples";
+import { circlePositions, fixedPositions, type Point } from "../basic-samples";
 import type { NodeId } from "../../core/graph/model";
 import { hammingWeight } from "../generators/algebraic";
 
@@ -49,22 +44,13 @@ export function doubleCirclePositions(
   return Object.fromEntries(positions);
 }
 
-export function starPositions(
-  nodeIds: NodeId[],
-  radius = 170,
-): Record<NodeId, Point> {
-  const [center, ...leaves] = nodeIds;
-  const positions = new Map<NodeId, Point>();
-
-  if (!center) return Object.fromEntries(positions);
-  positions.set(center, { x: 0, y: 0 });
-
-  for (const [id, position] of Object.entries(
-    circlePositions(leaves, radius),
-  )) {
-    positions.set(id, position);
-  }
-  return Object.fromEntries(positions);
+export function starPositions([center, ...leaves]: NodeId[]): Record<
+  NodeId,
+  Point
+> {
+  return center
+    ? { [center]: { x: 0, y: 0 }, ...circlePositions(leaves, 170) }
+    : {};
 }
 
 export function bipartitePositions(
@@ -88,13 +74,6 @@ export function bipartitePositions(
     ...placeColumn(leftIds, -columnGap / 2),
     ...placeColumn(rightIds, columnGap / 2),
   };
-}
-
-export function chainPositions(
-  leftIds: NodeId[],
-  rightIds: NodeId[],
-): Record<NodeId, Point> {
-  return bipartitePositions(leftIds, [...rightIds].reverse());
 }
 
 export function multipartitePositions(
@@ -266,10 +245,6 @@ export function mycielskiPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
     ...circlePositions(copyIds, 115),
     ...(rootId ? { [rootId]: { x: 0, y: 0 } } : {}),
   };
-}
-
-export function knightPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
-  return gridPositions(nodeIds, 4);
 }
 
 export function subsetPairPositions(nodeIds: NodeId[]): Record<NodeId, Point> {

@@ -11,7 +11,7 @@ export function layoutPoint(
   index: number,
   count: number,
   minimumRadius = 170,
-): { x: number; y: number } {
+): Point {
   if (count <= 1) return { x: 0, y: 0 };
   const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
   const radius = Math.max(minimumRadius, count * 24);
@@ -55,12 +55,12 @@ export function gridPositions(
 ): Record<NodeId, Point> {
   const rowGap = 104;
   const columnGap = 128;
+  const rowCount = Math.ceil(nodeIds.length / columns);
 
   return Object.fromEntries(
     nodeIds.map((nodeId, index) => {
       const row = Math.floor(index / columns);
       const column = index % columns;
-      const rowCount = Math.ceil(nodeIds.length / columns);
 
       return [
         nodeId,
@@ -108,35 +108,42 @@ export function binaryTreePositions(nodeIds: NodeId[]): Record<NodeId, Point> {
   return Object.fromEntries(positions);
 }
 
-export function addNodes(model: GraphModel, count: number): NodeId[] {
-  const ids: NodeId[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const id = `n${index}`;
-    ids.push(id);
-    model.nodes.push(
-      createNode({
-        id,
-        label: String(index + model.settings.indexBase),
-        order: index,
-        ...layoutPoint(index, count),
-      }),
-    );
-  }
-  return ids;
+export function addSampleNode(
+  model: GraphModel,
+  id: NodeId,
+  options: { x?: number; y?: number; label?: string } = {},
+): NodeId {
+  const order = model.nodes.length;
+  model.nodes.push(
+    createNode({
+      id,
+      label: options.label ?? String(order + model.settings.indexBase),
+      order,
+      x: options.x,
+      y: options.y,
+    }),
+  );
+  return id;
 }
 
-export function addUnitEdge(
+export function addNodes(model: GraphModel, count: number): NodeId[] {
+  return Array.from({ length: count }, (_, index) =>
+    addSampleNode(model, `n${index}`),
+  );
+}
+
+export function addSampleEdge(
   model: GraphModel,
-  index: number,
   source: NodeId,
   target: NodeId,
+  weight = 1,
 ): void {
   model.edges.push(
     createEdge({
-      id: `e${index}`,
+      id: `e${model.edges.length}`,
       source,
       target,
-      weight: model.settings.weighted ? "1" : undefined,
+      weight: model.settings.weighted ? String(weight) : undefined,
     }),
   );
 }
@@ -146,9 +153,9 @@ export function createPathGraph(
   settings: Partial<GraphSettings>,
 ): GraphModel {
   const model = createEmptyGraphModel(settings);
-  const ids = addNodes(model, Math.max(0, nodeCount));
+  const ids = addNodes(model, nodeCount);
   for (let index = 0; index < ids.length - 1; index += 1) {
-    addUnitEdge(model, index, ids[index], ids[index + 1]);
+    addSampleEdge(model, ids[index], ids[index + 1]);
   }
   return model;
 }
@@ -159,9 +166,8 @@ export function createCycleGraph(
 ): GraphModel {
   const model = createPathGraph(nodeCount, settings);
   if (model.nodes.length >= 2) {
-    addUnitEdge(
+    addSampleEdge(
       model,
-      model.edges.length,
       model.nodes[model.nodes.length - 1].id,
       model.nodes[0].id,
     );
@@ -174,9 +180,9 @@ export function createTreeGraph(
   settings: Partial<GraphSettings>,
 ): GraphModel {
   const model = createEmptyGraphModel(settings);
-  const ids = addNodes(model, Math.max(0, nodeCount));
+  const ids = addNodes(model, nodeCount);
   for (let index = 1; index < ids.length; index += 1) {
-    addUnitEdge(model, index - 1, ids[Math.floor((index - 1) / 2)], ids[index]);
+    addSampleEdge(model, ids[Math.floor((index - 1) / 2)], ids[index]);
   }
   return model;
 }
@@ -187,36 +193,13 @@ export function createGridGraph(
   settings: Partial<GraphSettings>,
 ): GraphModel {
   const model = createEmptyGraphModel(settings);
-  const ids: NodeId[][] = [];
-
-  for (let row = 0; row < rows; row += 1) {
-    ids[row] = [];
-    for (let column = 0; column < columns; column += 1) {
-      const id = `n${row}-${column}`;
-      ids[row][column] = id;
-      model.nodes.push(
-        createNode({
-          id,
-          label: String(model.nodes.length + model.settings.indexBase),
-          order: model.nodes.length,
-          x: (column - (columns - 1) / 2) * 96,
-          y: (row - (rows - 1) / 2) * 96,
-        }),
-      );
-    }
-  }
-
-  let edgeIndex = 0;
+  const id = (row: number, column: number) => `n${row}-${column}`;
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
-      if (column + 1 < columns) {
-        addUnitEdge(model, edgeIndex, ids[row][column], ids[row][column + 1]);
-        edgeIndex += 1;
-      }
-      if (row + 1 < rows) {
-        addUnitEdge(model, edgeIndex, ids[row][column], ids[row + 1][column]);
-        edgeIndex += 1;
-      }
+      const source = addSampleNode(model, id(row, column));
+      if (column + 1 < columns)
+        addSampleEdge(model, source, id(row, column + 1));
+      if (row + 1 < rows) addSampleEdge(model, source, id(row + 1, column));
     }
   }
 

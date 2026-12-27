@@ -1,140 +1,78 @@
 import {
   layoutPoint,
+  withNodePositions,
   addNodes,
-  addUnitEdge,
-  createPathGraph,
-  createCycleGraph,
-  createTreeGraph,
+  addSampleEdge,
+  addSampleNode,
 } from "../basic-samples";
-import {
-  createEmptyGraphModel,
-  createNode,
-} from "../../core/graph/graph-factory";
+import { createEmptyGraphModel } from "../../core/graph/graph-factory";
 import type { GraphModel, GraphSettings, NodeId } from "../../core/graph/model";
-import { createGraphFromEdges } from "./construction";
-
-export function createEdgelessGraph(
-  nodeCount = 6,
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
-  const model = createEmptyGraphModel(settings);
-  addNodes(model, Math.max(0, nodeCount));
-  return model;
-}
+import {
+  bipartitePositions,
+  multipartitePositions,
+} from "../positions/standard";
+import { indexPairs, createGraphFromEdges } from "./construction";
 
 export function createStarGraph(
-  leafCount = 5,
-  settings: Partial<GraphSettings> = {},
+  leafCount: number,
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const model = createEmptyGraphModel(settings);
   const ids = addNodes(model, Math.max(0, leafCount) + 1);
   for (let index = 1; index < ids.length; index += 1) {
-    addUnitEdge(model, index - 1, ids[0], ids[index]);
+    addSampleEdge(model, ids[0], ids[index]);
   }
   return model;
 }
 
 export function createCompleteGraph(
-  nodeCount = 5,
-  settings: Partial<GraphSettings> = {},
+  nodeCount: number,
+  settings: Partial<GraphSettings>,
 ): GraphModel {
-  const model = createEmptyGraphModel(settings);
-  const ids = addNodes(model, Math.max(0, nodeCount));
-  let edgeIndex = 0;
-
-  for (let source = 0; source < ids.length; source += 1) {
-    for (let target = source + 1; target < ids.length; target += 1) {
-      addUnitEdge(model, edgeIndex, ids[source], ids[target]);
-      edgeIndex += 1;
-    }
-  }
-
-  return model;
+  return createGraphFromEdges(nodeCount, indexPairs(nodeCount), settings);
 }
 
 export function createBipartiteGraph(
-  leftCount = 3,
-  rightCount = 3,
-  settings: Partial<GraphSettings> = {},
+  leftCount: number,
+  rightCount: number,
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const model = createEmptyGraphModel(settings);
-  const leftIds: NodeId[] = [];
-  const rightIds: NodeId[] = [];
-  const maxRows = Math.max(leftCount, rightCount, 1);
-
-  for (let index = 0; index < leftCount; index += 1) {
-    const id = `l${index}`;
-    leftIds.push(id);
-    model.nodes.push(
-      createNode({
-        id,
-        label: String(model.nodes.length + model.settings.indexBase),
-        order: model.nodes.length,
-        x: -150,
-        y: (index - (maxRows - 1) / 2) * 96,
-      }),
+  const column = (count: number, prefix: string) =>
+    Array.from({ length: count }, (_, index) =>
+      addSampleNode(model, prefix + index),
     );
+  const leftIds = column(leftCount, "l");
+  const rightIds = column(rightCount, "r");
+
+  for (const source of leftIds) {
+    for (const target of rightIds) addSampleEdge(model, source, target);
   }
-
-  for (let index = 0; index < rightCount; index += 1) {
-    const id = `r${index}`;
-    rightIds.push(id);
-    model.nodes.push(
-      createNode({
-        id,
-        label: String(model.nodes.length + model.settings.indexBase),
-        order: model.nodes.length,
-        x: 150,
-        y: (index - (maxRows - 1) / 2) * 96,
-      }),
-    );
-  }
-
-  let edgeIndex = 0;
-  leftIds.forEach((source) => {
-    rightIds.forEach((target) => {
-      addUnitEdge(model, edgeIndex, source, target);
-      edgeIndex += 1;
-    });
-  });
-
-  return model;
+  return withNodePositions(model, bipartitePositions(leftIds, rightIds));
 }
 
 export function createCompleteMultipartiteGraph(
-  partSizes = [2, 2, 2],
-  settings: Partial<GraphSettings> = {},
+  partSizes: number[],
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const model = createEmptyGraphModel(settings);
   const ids = addNodes(
     model,
     partSizes.reduce((sum, size) => sum + size, 0),
   );
-  const parts: number[][] = [];
   let cursor = 0;
-
-  partSizes.forEach((size) => {
-    parts.push(Array.from({ length: size }, (_, index) => cursor + index));
+  const parts = partSizes.map((size) => {
+    const start = cursor;
     cursor += size;
+    return ids.slice(start, cursor);
   });
-
-  let edgeIndex = 0;
-  for (let sourcePart = 0; sourcePart < parts.length; sourcePart += 1) {
-    for (
-      let targetPart = sourcePart + 1;
-      targetPart < parts.length;
-      targetPart += 1
-    ) {
-      for (const source of parts[sourcePart]) {
-        for (const target of parts[targetPart]) {
-          addUnitEdge(model, edgeIndex, ids[source], ids[target]);
-          edgeIndex += 1;
-        }
-      }
+  for (const [sourcePart, targetPart] of indexPairs(parts.length)) {
+    for (const source of parts[sourcePart]) {
+      for (const target of parts[targetPart])
+        addSampleEdge(model, source, target);
     }
   }
-
-  return model;
+  return withNodePositions(model, multipartitePositions(ids, partSizes));
 }
 
 export function createKnightGraph(
@@ -180,89 +118,43 @@ export function createKnightGraph(
 }
 
 export function createWheelGraph(
-  rimCount = 6,
-  settings: Partial<GraphSettings> = {},
+  rimCount: number,
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const model = createEmptyGraphModel(settings);
-  const centerId = "center";
-  model.nodes.push(
-    createNode({
-      id: centerId,
-      label: String(model.settings.indexBase),
-      order: 0,
-      x: 0,
-      y: 0,
-    }),
+  const centerId = addSampleNode(model, "center", { x: 0, y: 0 });
+  const rimIds = Array.from({ length: rimCount }, (_, index) =>
+    addSampleNode(model, `r${index}`, layoutPoint(index, rimCount)),
   );
 
-  const rimIds: NodeId[] = [];
-  for (let index = 0; index < rimCount; index += 1) {
-    const id = `r${index}`;
-    const point = layoutPoint(index, rimCount);
-    rimIds.push(id);
-    model.nodes.push(
-      createNode({
-        id,
-        label: String(index + 1 + model.settings.indexBase),
-        order: index + 1,
-        ...point,
-      }),
-    );
-  }
-
-  let edgeIndex = 0;
   rimIds.forEach((id, index) => {
-    addUnitEdge(model, edgeIndex, id, rimIds[(index + 1) % rimIds.length]);
-    edgeIndex += 1;
-    addUnitEdge(model, edgeIndex, centerId, id);
-    edgeIndex += 1;
+    addSampleEdge(model, id, rimIds[(index + 1) % rimIds.length]);
+    addSampleEdge(model, centerId, id);
   });
 
   return model;
 }
 
 export function createLadderGraph(
-  rungCount = 4,
-  settings: Partial<GraphSettings> = {},
+  rungCount: number,
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const model = createEmptyGraphModel(settings);
   const topIds: NodeId[] = [];
   const bottomIds: NodeId[] = [];
 
   for (let index = 0; index < rungCount; index += 1) {
-    const topId = `t${index}`;
-    const bottomId = `b${index}`;
     const x = (index - (rungCount - 1) / 2) * 110;
-    topIds.push(topId);
-    bottomIds.push(bottomId);
-    model.nodes.push(
-      createNode({
-        id: topId,
-        label: String(model.nodes.length + model.settings.indexBase),
-        order: model.nodes.length,
-        x,
-        y: -70,
-      }),
-      createNode({
-        id: bottomId,
-        label: String(model.nodes.length + 1 + model.settings.indexBase),
-        order: model.nodes.length + 1,
-        x,
-        y: 70,
-      }),
-    );
+    topIds.push(addSampleNode(model, `t${index}`, { x, y: -70 }));
+    bottomIds.push(addSampleNode(model, `b${index}`, { x, y: 70 }));
   }
 
-  let edgeIndex = 0;
   for (let index = 0; index < rungCount; index += 1) {
-    addUnitEdge(model, edgeIndex, topIds[index], bottomIds[index]);
-    edgeIndex += 1;
+    addSampleEdge(model, topIds[index], bottomIds[index]);
 
     if (index + 1 < rungCount) {
-      addUnitEdge(model, edgeIndex, topIds[index], topIds[index + 1]);
-      edgeIndex += 1;
-      addUnitEdge(model, edgeIndex, bottomIds[index], bottomIds[index + 1]);
-      edgeIndex += 1;
+      addSampleEdge(model, topIds[index], topIds[index + 1]);
+      addSampleEdge(model, bottomIds[index], bottomIds[index + 1]);
     }
   }
 
@@ -270,8 +162,8 @@ export function createLadderGraph(
 }
 
 export function createFanGraph(
-  pathNodeCount = 5,
-  settings: Partial<GraphSettings> = {},
+  pathNodeCount: number,
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const edges: Array<readonly [number, number]> = [];
   const hub = pathNodeCount;
@@ -288,8 +180,8 @@ export function createFanGraph(
 }
 
 export function createFriendshipGraph(
-  triangleCount = 3,
-  settings: Partial<GraphSettings> = {},
+  triangleCount: number,
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const edges: Array<readonly [number, number]> = [];
 
@@ -308,31 +200,7 @@ export function turanPartSizes(nodeCount: number, partCount: number) {
   );
 }
 
-type SizedSampleGraphKind =
-  "path" | "cycle" | "complete" | "star" | "tree" | "crown";
-
-export function createSizedSampleGraphModel(
-  kind: SizedSampleGraphKind,
-  nodeCount: number,
-  settings: Partial<GraphSettings>,
-) {
-  switch (kind) {
-    case "path":
-      return createPathGraph(nodeCount, settings);
-    case "cycle":
-      return createCycleGraph(nodeCount, settings);
-    case "complete":
-      return createCompleteGraph(nodeCount, settings);
-    case "star":
-      return createStarGraph(Math.max(0, nodeCount - 1), settings);
-    case "tree":
-      return createTreeGraph(nodeCount, settings);
-    case "crown":
-      return createExactCrownGraph(nodeCount, settings);
-  }
-}
-
-function createExactCrownGraph(
+export function createExactCrownGraph(
   nodeCount: number,
   settings: Partial<GraphSettings>,
 ) {

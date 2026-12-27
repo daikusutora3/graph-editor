@@ -1,4 +1,4 @@
-import { fixedPositions, type Point } from "../basic-samples";
+import { fixedPositions, layoutPoint, type Point } from "../basic-samples";
 import type { NodeId } from "../../core/graph/model";
 import { pathPositions, doubleCirclePositions } from "./standard";
 
@@ -147,9 +147,13 @@ export function clebschPositions(nodeIds: NodeId[]): Record<NodeId, Point> {
   );
 }
 
-export function heawoodPositions(
-  pointIds: NodeId[],
-  lineIds: NodeId[],
-): Record<NodeId, Point> {
-  return doubleCirclePositions(pointIds, lineIds, 225, 112);
+export function petersenPositions(ids: NodeId[]): Record<NodeId, Point> {
+  const points = Array.from({ length: 5 }, (_, index) => layoutPoint(index, 5));
+  return fixedPositions(
+    ids,
+    points.flatMap(({ x, y }) => [
+      { x, y },
+      { x: Math.round(x * 0.46), y: Math.round(y * 0.46) },
+    ]),
+  );
 }

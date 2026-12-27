@@ -1,5 +1,5 @@
 import type { GraphModel, GraphSettings } from "../../core/graph/model";
-import { createGraphFromEdges } from "./construction";
+import { createGraphFromEdges, indexPairs } from "./construction";
 
 export const UNIT_DISK_POINTS = [
   { x: -160, y: -40 },
@@ -43,7 +43,7 @@ function circularArcsIntersect(
 }
 
 export function createCircleGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const chords = [
     [2, 6],
@@ -54,21 +54,15 @@ export function createCircleGraph(
     [0, 3],
     [10, 13],
   ] as const;
-  const edges: Array<readonly [number, number]> = [];
-
-  for (let source = 0; source < chords.length; source += 1) {
-    for (let target = source + 1; target < chords.length; target += 1) {
-      if (chordEndpointsCross(chords[source], chords[target])) {
-        edges.push([source, target]);
-      }
-    }
-  }
+  const edges = indexPairs(chords.length).filter(([source, target]) =>
+    chordEndpointsCross(chords[source], chords[target]),
+  );
 
   return createGraphFromEdges(chords.length, edges, settings);
 }
 
 export function createCircularArcGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const arcs = [
     [0, 3.2],
@@ -78,38 +72,24 @@ export function createCircularArcGraph(
     [8.5, 11],
     [9, 1],
   ] as const;
-  const edges: Array<readonly [number, number]> = [];
-
-  for (let source = 0; source < arcs.length; source += 1) {
-    for (let target = source + 1; target < arcs.length; target += 1) {
-      if (circularArcsIntersect(arcs[source], arcs[target])) {
-        edges.push([source, target]);
-      }
-    }
-  }
+  const edges = indexPairs(arcs.length).filter(([source, target]) =>
+    circularArcsIntersect(arcs[source], arcs[target]),
+  );
 
   return createGraphFromEdges(arcs.length, edges, settings);
 }
 
 export function createUnitDiskGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
-  const edges: Array<readonly [number, number]> = [];
   const radius = 125;
-
-  for (let source = 0; source < UNIT_DISK_POINTS.length; source += 1) {
-    for (
-      let target = source + 1;
-      target < UNIT_DISK_POINTS.length;
-      target += 1
-    ) {
-      const dx = UNIT_DISK_POINTS[source].x - UNIT_DISK_POINTS[target].x;
-      const dy = UNIT_DISK_POINTS[source].y - UNIT_DISK_POINTS[target].y;
-      if (Math.hypot(dx, dy) <= radius) {
-        edges.push([source, target]);
-      }
-    }
-  }
+  const edges = indexPairs(UNIT_DISK_POINTS.length).filter(
+    ([source, target]) => {
+      const a = UNIT_DISK_POINTS[source];
+      const b = UNIT_DISK_POINTS[target];
+      return Math.hypot(a.x - b.x, a.y - b.y) <= radius;
+    },
+  );
 
   return createGraphFromEdges(UNIT_DISK_POINTS.length, edges, settings);
 }

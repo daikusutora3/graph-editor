@@ -1,40 +1,6 @@
-import {
-  createEdge,
-  createEmptyGraphModel,
-  createNode,
-} from "../core/graph/graph-factory";
-import type { GraphModel, GraphSettings } from "../core/graph/model";
-
-type Point = readonly [number, number];
-type SampleEdge = readonly [number, number, number?];
-type SampleFactory = (settings: Partial<GraphSettings>) => GraphModel;
-
-function createExample(
-  settings: Partial<GraphSettings>,
-  required: Partial<GraphSettings>,
-  positions: readonly Point[],
-  edges: readonly SampleEdge[],
-): GraphModel {
-  const model = createEmptyGraphModel({ ...settings, ...required });
-  model.nodes = positions.map(([x, y], index) =>
-    createNode({
-      id: `n${index}`,
-      label: String(index + model.settings.indexBase),
-      order: index,
-      x,
-      y,
-    }),
-  );
-  model.edges = edges.map(([source, target, weight], index) =>
-    createEdge({
-      id: `e${index}`,
-      source: `n${source}`,
-      target: `n${target}`,
-      weight: model.settings.weighted ? String(weight ?? 1) : undefined,
-    }),
-  );
-  return model;
-}
+import type { GraphSettings } from "../core/graph/model";
+import type { SampleGraphFactory } from "./sample-graphs";
+import { createGraphFromEdges } from "./generators/construction";
 
 const numericDirectedSettings: Partial<GraphSettings> = {
   directed: true,
@@ -44,9 +10,7 @@ const numericDirectedSettings: Partial<GraphSettings> = {
 
 export const algorithmicSampleFactories = {
   zeroOne: (settings) =>
-    createExample(
-      settings,
-      numericDirectedSettings,
+    createGraphFromEdges(
       [
         [-260, 0],
         [-110, -105],
@@ -67,11 +31,10 @@ export const algorithmicSampleFactories = {
         [4, 5, 0],
         [5, 6, 1],
       ],
+      { ...settings, ...numericDirectedSettings },
     ),
   negativeEdges: (settings) => {
-    const model = createExample(
-      settings,
-      numericDirectedSettings,
+    const model = createGraphFromEdges(
       [
         [-250, 0],
         [-100, -120],
@@ -91,6 +54,7 @@ export const algorithmicSampleFactories = {
         [4, 5, 1],
         [3, 5, 8],
       ],
+      { ...settings, ...numericDirectedSettings },
     );
 
     model.edges[2].routing = { bowPx: 64 };
@@ -98,9 +62,7 @@ export const algorithmicSampleFactories = {
     return model;
   },
   negativeCycle: (settings) =>
-    createExample(
-      settings,
-      numericDirectedSettings,
+    createGraphFromEdges(
       [
         [-235, 0],
         [-80, -105],
@@ -116,11 +78,10 @@ export const algorithmicSampleFactories = {
         [3, 4, 2],
         [0, 4, 10],
       ],
+      { ...settings, ...numericDirectedSettings },
     ),
   multigraph: (settings) => {
-    const model = createExample(
-      settings,
-      { directed: false, allowMultiEdges: true, allowSelfLoops: true },
+    const model = createGraphFromEdges(
       [
         [-100, -85],
         [100, -85],
@@ -135,6 +96,12 @@ export const algorithmicSampleFactories = {
         [3, 0],
         [2, 2],
       ],
+      {
+        ...settings,
+        directed: false,
+        allowMultiEdges: true,
+        allowSelfLoops: true,
+      },
     );
 
     model.edges[0].routing = { bowPx: -32 };
@@ -143,9 +110,7 @@ export const algorithmicSampleFactories = {
     return model;
   },
   bridges: (settings) =>
-    createExample(
-      settings,
-      { directed: false },
+    createGraphFromEdges(
       [
         [-290, 0],
         [-225, -115],
@@ -167,11 +132,10 @@ export const algorithmicSampleFactories = {
         [6, 7],
         [7, 5],
       ],
+      { ...settings, directed: false },
     ),
   bipartiteMatching: (settings) =>
-    createExample(
-      settings,
-      { directed: false },
+    createGraphFromEdges(
       [
         [-140, -165],
         [-140, -55],
@@ -191,11 +155,10 @@ export const algorithmicSampleFactories = {
         [3, 6],
         [3, 7],
       ],
+      { ...settings, directed: false },
     ),
   eulerTrail: (settings) =>
-    createExample(
-      settings,
-      { directed: false },
+    createGraphFromEdges(
       [
         [-180, 0],
         [-90, -155],
@@ -213,11 +176,10 @@ export const algorithmicSampleFactories = {
         [5, 0],
         [0, 3],
       ],
+      { ...settings, directed: false },
     ),
   functional: (settings) =>
-    createExample(
-      settings,
-      { directed: true },
+    createGraphFromEdges(
       [
         [-80, -60],
         [60, 70],
@@ -238,5 +200,6 @@ export const algorithmicSampleFactories = {
         [6, 7],
         [7, 6],
       ],
+      { ...settings, directed: true },
     ),
-} satisfies Record<string, SampleFactory>;
+} satisfies Record<string, SampleGraphFactory>;

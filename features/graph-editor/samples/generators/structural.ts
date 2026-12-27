@@ -1,27 +1,17 @@
-import { addUnitEdge } from "../basic-samples";
 import {
-  createEmptyGraphModel,
-  createNode,
-} from "../../core/graph/graph-factory";
+  addSampleNode,
+  addSampleEdge,
+  withNodePositions,
+} from "../basic-samples";
+import { createEmptyGraphModel } from "../../core/graph/graph-factory";
 import type { GraphModel, GraphSettings, NodeId } from "../../core/graph/model";
-import { createGraphFromEdges } from "./construction";
+import { bipartitePositions } from "../positions/standard";
+import { indexPairs, createGraphFromEdges } from "./construction";
 
 export const PERMUTATION_ORDER = [2, 5, 6, 1, 3, 4] as const;
 
-function completeEdges(nodeCount: number, offset = 0) {
-  const edges: Array<readonly [number, number]> = [];
-
-  for (let source = 0; source < nodeCount; source += 1) {
-    for (let target = source + 1; target < nodeCount; target += 1) {
-      edges.push([source + offset, target + offset]);
-    }
-  }
-
-  return edges;
-}
-
 export function createChordalGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     6,
@@ -42,7 +32,7 @@ export function createChordalGraph(
 }
 
 export function createIntervalGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const intervals = [
     [0, 3],
@@ -52,29 +42,20 @@ export function createIntervalGraph(
     [6, 9],
     [8, 10],
   ] as const;
-  const edges: Array<readonly [number, number]> = [];
-
-  for (let source = 0; source < intervals.length; source += 1) {
-    for (let target = source + 1; target < intervals.length; target += 1) {
-      if (
-        intervals[source][0] <= intervals[target][1] &&
-        intervals[target][0] <= intervals[source][1]
-      ) {
-        edges.push([source, target]);
-      }
-    }
-  }
+  const edges = indexPairs(intervals.length).filter(
+    ([source, target]) =>
+      intervals[source][0] <= intervals[target][1] &&
+      intervals[target][0] <= intervals[source][1],
+  );
 
   return createGraphFromEdges(intervals.length, edges, settings);
 }
 
-export function createSplitGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
+export function createSplitGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     7,
     [
-      ...completeEdges(3),
+      ...indexPairs(3),
       [3, 0],
       [4, 0],
       [4, 1],
@@ -89,7 +70,7 @@ export function createSplitGraph(
 }
 
 export function createCographGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     6,
@@ -109,7 +90,7 @@ export function createCographGraph(
 }
 
 export function createThresholdGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     6,
@@ -127,47 +108,28 @@ export function createThresholdGraph(
   );
 }
 
-export function createLineGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
-  const edges: Array<readonly [number, number]> = [];
-
-  for (let source = 0; source < 8; source += 1) {
-    for (let target = source + 1; target < 8; target += 1) {
-      const sameSide = Math.floor(source / 4) === Math.floor(target / 4);
-      const sameColumn = source % 4 === target % 4;
-
-      if (sameSide || sameColumn) {
-        edges.push([source, target]);
-      }
-    }
-  }
+export function createLineGraph(settings: Partial<GraphSettings>): GraphModel {
+  const edges = indexPairs(8).filter(
+    ([source, target]) =>
+      Math.floor(source / 4) === Math.floor(target / 4) ||
+      source % 4 === target % 4,
+  );
 
   return createGraphFromEdges(8, edges, settings);
 }
 
 export function createPermutationGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
-  const edges: Array<readonly [number, number]> = [];
-
-  for (let source = 0; source < PERMUTATION_ORDER.length; source += 1) {
-    for (
-      let target = source + 1;
-      target < PERMUTATION_ORDER.length;
-      target += 1
-    ) {
-      if (PERMUTATION_ORDER[source] > PERMUTATION_ORDER[target]) {
-        edges.push([source, target]);
-      }
-    }
-  }
+  const edges = indexPairs(PERMUTATION_ORDER.length).filter(
+    ([source, target]) => PERMUTATION_ORDER[source] > PERMUTATION_ORDER[target],
+  );
 
   return createGraphFromEdges(PERMUTATION_ORDER.length, edges, settings);
 }
 
 export function createComparabilityGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     7,
@@ -189,49 +151,29 @@ export function createComparabilityGraph(
   );
 }
 
-export function createChainGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
+export function createChainGraph(settings: Partial<GraphSettings>): GraphModel {
   const model = createEmptyGraphModel(settings);
   const leftIds: NodeId[] = [];
   const rightIds: NodeId[] = [];
 
   for (let index = 0; index < 3; index += 1) {
-    const leftId = `l${index}`;
-    const rightId = `r${index}`;
-    leftIds.push(leftId);
-    rightIds.push(rightId);
-    model.nodes.push(
-      createNode({
-        id: leftId,
-        label: String(model.nodes.length + model.settings.indexBase),
-        order: model.nodes.length,
-        x: -150,
-        y: (index - 1) * 96,
-      }),
-      createNode({
-        id: rightId,
-        label: String(model.nodes.length + 1 + model.settings.indexBase),
-        order: model.nodes.length + 1,
-        x: 150,
-        y: (index - 1) * 96,
-      }),
-    );
+    leftIds.push(addSampleNode(model, `l${index}`));
+    rightIds.push(addSampleNode(model, `r${index}`));
   }
-
-  let edgeIndex = 0;
   leftIds.forEach((source, sourceIndex) => {
     rightIds.slice(0, 3 - sourceIndex).forEach((target) => {
-      addUnitEdge(model, edgeIndex, source, target);
-      edgeIndex += 1;
+      addSampleEdge(model, source, target);
     });
   });
 
-  return model;
+  return withNodePositions(
+    model,
+    bipartitePositions(leftIds, rightIds.reverse()),
+  );
 }
 
 export function createDistanceHereditaryGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     8,
@@ -252,7 +194,7 @@ export function createDistanceHereditaryGraph(
 }
 
 export function createPlanarGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     7,
@@ -276,7 +218,7 @@ export function createPlanarGraph(
 }
 
 export function createOuterplanarGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   const nodeCount = 7;
   const edges: Array<readonly [number, number]> = [];
@@ -292,9 +234,7 @@ export function createOuterplanarGraph(
   return createGraphFromEdges(nodeCount, edges, settings);
 }
 
-export function createBlockGraph(
-  settings: Partial<GraphSettings> = {},
-): GraphModel {
+export function createBlockGraph(settings: Partial<GraphSettings>): GraphModel {
   return createGraphFromEdges(
     7,
     [
@@ -313,7 +253,7 @@ export function createBlockGraph(
 }
 
 export function createCactusGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     9,
@@ -335,7 +275,7 @@ export function createCactusGraph(
 }
 
 export function createSeriesParallelGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     8,
@@ -355,7 +295,7 @@ export function createSeriesParallelGraph(
 }
 
 export function createPartialKTreeGraph(
-  settings: Partial<GraphSettings> = {},
+  settings: Partial<GraphSettings>,
 ): GraphModel {
   return createGraphFromEdges(
     7,
