@@ -1,4 +1,4 @@
-import type { EditorMode } from "@/features/graph-editor/shell/state/editor-state";
+import type { EditorMode } from "@/features/graph-editor/core/view/types";
 
 import type { CodeSample } from "../../shared/CodeSamples";
 

@@ -11,8 +11,7 @@ import {
 } from "react";
 
 import type { GraphModel, NodeId } from "../core/graph/model";
-import type { EditorMode } from "../shell/state/editor-state";
-import type { EditorLayout } from "../core/view/types";
+import type { EditorMode, EditorLayout } from "../core/view/types";
 
 import {
   type EdgeLabelHitbox,

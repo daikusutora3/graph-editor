@@ -12,14 +12,13 @@ import {
 } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
-import type { EditorLayout } from "../core/view/types";
+import type { EditorLayout, SelectionState } from "../core/view/types";
 import { rovingFocusKeyDown } from "@/components/ui/use-roving-focus";
 import {
   SELECTABLE_EDGE_COLORS,
   SELECTABLE_NODE_COLORS,
 } from "../core/graph/colors";
 import type { EdgeId, GraphColor, GraphModel } from "../core/graph/model";
-import type { SelectionState } from "../shell/state/editor-state";
 import { Button, Kbd, focusRing } from "@/components/ui/controls";
 import { cn } from "@/lib/utils";
 

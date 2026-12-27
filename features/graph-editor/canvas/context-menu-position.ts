@@ -1,9 +1,7 @@
 import type { EditorChromeInsets } from "../adapters/browser/editor-chrome-insets";
 
-import type {
-  ContextMenuAnchorRect,
-  RenderedPoint,
-} from "./graph-canvas-types";
+import type { ContextMenuAnchorRect } from "./graph-canvas-types";
+import type { RenderedPoint } from "../core/view/types";
 
 type Size = { width: number; height: number };
 

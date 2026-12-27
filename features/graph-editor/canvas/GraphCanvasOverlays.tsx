@@ -9,7 +9,8 @@ import {
 } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import type { NodeHitbox } from "../adapters/cytoscape/graph-canvas-hitboxes";
-import type { InlineEditTarget, RenderedPoint } from "./graph-canvas-types";
+import type { InlineEditTarget } from "../core/graph/inline-edit-commit";
+import type { RenderedPoint } from "../core/view/types";
 import { clampInlineEditCenterX } from "./graph-canvas-inline-edit";
 
 type EdgeDraftLineProps = {

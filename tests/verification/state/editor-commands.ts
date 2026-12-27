@@ -4,10 +4,7 @@ import {
   addNodeCommand,
   updateSettingsCommand,
 } from "@/features/graph-editor/core/graph/graph-intents";
-import {
-  resolveEdgeSelection,
-  resolveNodeSelection,
-} from "@/features/graph-editor/shell/state/editor-selection";
+import { selectionForTarget } from "@/features/graph-editor/shell/state/editor-selection";
 import { reverseAllDirectedEdgesAtom } from "@/features/graph-editor/shell/state/editor-actions";
 import { nudgeSelectedNodesAtom } from "@/features/graph-editor/shell/state/editor-shortcut-actions";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
@@ -38,31 +35,51 @@ verifyGraphChangeCount();
 function verifyCanvasSelectionActions() {
   expect(
     JSON.stringify(
-      resolveNodeSelection({ nodeIds: ["a"], edgeIds: ["ab"] }, "b", false),
+      selectionForTarget(
+        { kind: "node", nodeId: "b" },
+        { nodeIds: ["a"], edgeIds: ["ab"] },
+        "replace",
+      ),
     ) === JSON.stringify({ nodeIds: ["b"], edgeIds: [] }),
     "plain node click should replace the current selection",
   );
   expect(
     JSON.stringify(
-      resolveNodeSelection({ nodeIds: ["a"], edgeIds: ["ab"] }, "b", true),
+      selectionForTarget(
+        { kind: "node", nodeId: "b" },
+        { nodeIds: ["a"], edgeIds: ["ab"] },
+        "toggle",
+      ),
     ) === JSON.stringify({ nodeIds: ["a", "b"], edgeIds: ["ab"] }),
     "Shift+node click should add the node and preserve edge selection",
   );
   expect(
     JSON.stringify(
-      resolveNodeSelection({ nodeIds: ["a", "b"], edgeIds: ["ab"] }, "b", true),
+      selectionForTarget(
+        { kind: "node", nodeId: "b" },
+        { nodeIds: ["a", "b"], edgeIds: ["ab"] },
+        "toggle",
+      ),
     ) === JSON.stringify({ nodeIds: ["a"], edgeIds: ["ab"] }),
     "Shift+node click should toggle an already selected node off",
   );
   expect(
     JSON.stringify(
-      resolveEdgeSelection({ nodeIds: ["a"], edgeIds: ["ab"] }, "bc", false),
+      selectionForTarget(
+        { kind: "edge", edgeId: "bc" },
+        { nodeIds: ["a"], edgeIds: ["ab"] },
+        "replace",
+      ),
     ) === JSON.stringify({ nodeIds: [], edgeIds: ["bc"] }),
     "plain edge click should replace the current selection",
   );
   expect(
     JSON.stringify(
-      resolveEdgeSelection({ nodeIds: ["a"], edgeIds: ["ab"] }, "bc", true),
+      selectionForTarget(
+        { kind: "edge", edgeId: "bc" },
+        { nodeIds: ["a"], edgeIds: ["ab"] },
+        "toggle",
+      ),
     ) === JSON.stringify({ nodeIds: ["a"], edgeIds: ["ab", "bc"] }),
     "Shift+edge click should add the edge and preserve node selection",
   );

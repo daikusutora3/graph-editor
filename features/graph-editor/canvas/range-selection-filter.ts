@@ -1,5 +1,4 @@
-import type { RangeSelectionFilter } from "../shell/state/editor-state";
-export type { RangeSelectionFilter } from "../shell/state/editor-state";
+import type { RangeSelectionFilter } from "../core/view/types";
 
 export function rangeSelectionFilterFromModifiers(
   {

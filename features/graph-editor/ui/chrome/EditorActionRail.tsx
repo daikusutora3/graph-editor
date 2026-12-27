@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { Messages } from "../../i18n/messages";
-import type { EditorPanel } from "../../shell/state/editor-layout";
+import type { EditorPanel } from "../../core/view/types";
 import { Button, IconButton } from "@/components/ui/controls";
 import type { ThemeMode } from "@/lib/theme";
 import {

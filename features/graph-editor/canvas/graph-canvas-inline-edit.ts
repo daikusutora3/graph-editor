@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 import { clamp } from "../core/graph/graph-utils";
-import type { InlineEditTarget } from "./graph-canvas-types";
+import type { InlineEditTarget } from "../core/graph/inline-edit-commit";
 
 const NODE_LABEL_PADDING = 14;
 

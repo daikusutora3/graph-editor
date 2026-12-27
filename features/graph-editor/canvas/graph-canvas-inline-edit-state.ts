@@ -13,16 +13,24 @@ import {
   useState,
 } from "react";
 
-import type { GraphIntent } from "../core/graph/model";
-import type { EdgeId, GraphModel, NodeId } from "../core/graph/model";
-import type { EditorMode, SelectionState } from "../shell/state/editor-state";
-
 import type {
-  GraphContextMenuTarget,
-  InlineEditTarget,
+  GraphIntent,
+  EdgeId,
+  GraphModel,
+  NodeId,
+} from "../core/graph/model";
+import type {
+  EditorMode,
+  SelectionState,
   RenderedPoint,
-  SyncContextSelectionTarget,
-} from "./graph-canvas-types";
+  SelectionTarget,
+} from "../core/view/types";
+
+import type { GraphContextMenuTarget } from "./graph-canvas-types";
+import {
+  type InlineEditTarget,
+  resolveInlineEditCommit,
+} from "../core/graph/inline-edit-commit";
 import {
   readInlineEditPosition,
   readRenderedEdgeLabelPosition,
@@ -31,8 +39,7 @@ import {
   type NodeHitbox,
 } from "../adapters/cytoscape/graph-canvas-hitboxes";
 import { inlineEditCssProperties } from "./graph-canvas-inline-edit";
-import { singleSelectionTarget } from "./selection-actions";
-import { resolveInlineEditCommit } from "../core/graph/inline-edit-commit";
+import { singleSelectionTarget } from "../shell/state/editor-selection";
 import {
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
@@ -50,7 +57,7 @@ type UseGraphInlineEditOptions = {
   nodeHitboxes: NodeHitbox[];
   selectionRef: MutableRefObject<SelectionState>;
   setContextMenuTarget: (target: GraphContextMenuTarget | null) => void;
-  syncContextSelection: (target: SyncContextSelectionTarget) => void;
+  syncContextSelection: (target: SelectionTarget) => void;
   zoomPercent: number;
 };
 

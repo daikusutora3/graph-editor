@@ -1,9 +1,7 @@
 import type { Core, EdgeSingular } from "cytoscape";
 import { decodeCytoscapeId } from "../adapters/cytoscape/cytoscape-ids";
 
-import type { RangeSelectionFilter } from "./range-selection-filter";
-
-type RenderedPoint = { x: number; y: number };
+import type { RangeSelectionFilter, RenderedPoint } from "../core/view/types";
 
 export type RangeSelectionBox = {
   x1: number;

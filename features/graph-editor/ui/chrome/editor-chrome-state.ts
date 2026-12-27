@@ -16,9 +16,8 @@ import {
 import {
   resolveEditorLayout,
   toggleEditorPanel,
-  type EditorPanel,
 } from "../../shell/state/editor-layout";
-import type { EditorMode } from "../../shell/state/editor-state";
+import type { EditorPanel, EditorMode } from "../../core/view/types";
 import { usePresence } from "../hooks/use-panel-presence";
 
 type EditorModeOption = {

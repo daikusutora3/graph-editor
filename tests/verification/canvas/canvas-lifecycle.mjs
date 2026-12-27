@@ -563,14 +563,34 @@ const { SelectEdgeHitboxes } = await import(
   );
   actions.unmount();
 
+  const selectionRef = { current: { nodeIds: [], edgeIds: [] } };
   const pointer = harness(() =>
     useGraphCanvasSelectionActions({
       hitboxLayerRef,
-      selectionRef: { current: { nodeIds: [], edgeIds: [] } },
-      setSelection() {},
+      selectionRef,
+      setSelection(value) {
+        selectionRef.current =
+          typeof value === "function" ? value(selectionRef.current) : value;
+      },
     }),
   );
   pointer.render();
+  const nodeTarget = { kind: "node", nodeId: "a" };
+  const edgeTarget = { kind: "edge", edgeId: "ab" };
+  pointer.value.selectTarget(nodeTarget, false);
+  pointer.value.selectTarget(edgeTarget, true);
+  const mixed = selectionRef.current;
+  assert.deepEqual(mixed, { nodeIds: ["a"], edgeIds: ["ab"] });
+  pointer.value.syncContextSelection(edgeTarget);
+  assert.equal(
+    selectionRef.current,
+    mixed,
+    "opening a selected edge keeps the mixed selection",
+  );
+  pointer.value.selectTarget(nodeTarget, true);
+  assert.deepEqual(selectionRef.current, { nodeIds: [], edgeIds: ["ab"] });
+  pointer.value.syncContextSelection(nodeTarget);
+  assert.deepEqual(selectionRef.current, { nodeIds: ["a"], edgeIds: [] });
   assert.deepEqual(
     pointer.value.hitboxPointFromPointer({
       clientX: 100 + moved.x + node.x,

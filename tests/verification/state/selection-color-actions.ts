@@ -22,7 +22,7 @@ import {
   redoAtom,
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
-import type { SelectionState } from "@/features/graph-editor/shell/state/editor-state";
+import type { SelectionState } from "@/features/graph-editor/core/view/types";
 
 function fixture(): GraphModel {
   return {

@@ -10,16 +10,11 @@ import type {
 import { useCallback, useEffect, useRef } from "react";
 
 import { withCytoscapeBatch } from "../adapters/cytoscape/cytoscape-batch";
-import type { RangeSelectionFilter } from "./range-selection-filter";
+import type { RangeSelectionFilter, RenderedPoint } from "../core/view/types";
 import {
   readRangeSelectionPreview,
   type RangeSelectionBox,
 } from "./range-selection-preview-geometry";
-
-type RenderedPoint = {
-  x: number;
-  y: number;
-};
 
 type RangePreviewSession = {
   pointerId: number;

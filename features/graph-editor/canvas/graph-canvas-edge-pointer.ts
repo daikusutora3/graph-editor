@@ -11,7 +11,8 @@ import {
 
 import type { NodeHitbox } from "../adapters/cytoscape/graph-canvas-hitboxes";
 import type { NodeId } from "../core/graph/model";
-import type { CanvasPointer, RenderedPoint } from "./graph-canvas-types";
+import type { CanvasPointer } from "./graph-canvas-types";
+import type { RenderedPoint } from "../core/view/types";
 
 /** Follows the pointer while edges are drawn: where it is, or on which vertex. */
 export function useEdgePointer({

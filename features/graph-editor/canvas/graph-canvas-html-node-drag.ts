@@ -17,7 +17,7 @@ import {
 import { createMoveNodesCommand } from "../core/graph/graph-intents";
 import type { EdgeId, GraphIntent, NodeId } from "../core/graph/model";
 import type { EdgeRoutingMeta } from "../core/layout/edge-routing";
-import type { SelectionState } from "../shell/state/editor-state";
+import type { SelectionState } from "../core/view/types";
 import { withCytoscapeBatch } from "../adapters/cytoscape/cytoscape-batch";
 import { isExtraFinger } from "./graph-canvas-zoom-gestures";
 import {
@@ -38,7 +38,6 @@ type HtmlNodeDragState = {
   startClientY: number;
   moved: boolean;
 };
-type AtomSetter<T> = (value: T | ((current: T) => T)) => void;
 
 type UseHtmlNodeDragOptions = DragPreviewOptions & {
   cyRef: MutableRefObject<Core | null>;
@@ -48,7 +47,7 @@ type UseHtmlNodeDragOptions = DragPreviewOptions & {
     command: GraphIntent,
   ) => import("../shell/state/history-atoms").CommandResult;
   selectionRef: MutableRefObject<SelectionState>;
-  setSelection: AtomSetter<SelectionState>;
+  setSelection: (value: SelectionState) => void;
 };
 
 export function useHtmlNodeDrag({

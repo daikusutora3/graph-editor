@@ -1,6 +1,6 @@
 import type { GraphModel, NodeId } from "../core/graph/model";
 import { isEdgeCandidateBlocked } from "./graph-canvas-edge-draft";
-import type { EdgeDraft } from "../shell/state/editor-state";
+import type { EdgeDraft } from "../core/view/types";
 
 type EdgeCreationInput = {
   model: GraphModel;

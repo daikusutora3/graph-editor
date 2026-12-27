@@ -1,26 +1,17 @@
 "use client";
 
-import type { MutableRefObject } from "react";
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useCallback } from "react";
 
-import type { EdgeId, NodeId } from "../core/graph/model";
-import {
-  resolveEdgeSelection,
-  resolveNodeSelection,
-} from "../shell/state/editor-selection";
-import type { SelectionState } from "../shell/state/editor-state";
+import type { SelectionState, SelectionTarget } from "../core/view/types";
 
-import type {
-  CanvasPointer,
-  SyncContextSelectionTarget,
-} from "./graph-canvas-types";
-import { selectionForTarget } from "./selection-actions";
+import { selectionForTarget } from "../shell/state/editor-selection";
+import type { CanvasPointer } from "./graph-canvas-types";
 
-type AtomSetter<T> = (value: T | ((current: T) => T)) => void;
 type UseGraphCanvasSelectionActionsOptions = {
   hitboxLayerRef: MutableRefObject<HTMLDivElement | null>;
   selectionRef: MutableRefObject<SelectionState>;
-  setSelection: AtomSetter<SelectionState>;
+  setSelection: Dispatch<SetStateAction<SelectionState>>;
 };
 
 export function useGraphCanvasSelectionActions({
@@ -28,29 +19,24 @@ export function useGraphCanvasSelectionActions({
   selectionRef,
   setSelection,
 }: UseGraphCanvasSelectionActionsOptions) {
-  const selectNode = useCallback(
-    (nodeId: NodeId, additive = false) => {
-      setSelection((currentSelection) =>
-        resolveNodeSelection(currentSelection, nodeId, additive),
-      );
-    },
-    [setSelection],
-  );
-
-  const selectEdge = useCallback(
-    (edgeId: EdgeId, additive = false) => {
-      setSelection((currentSelection) =>
-        resolveEdgeSelection(currentSelection, edgeId, additive),
+  const selectTarget = useCallback(
+    (target: SelectionTarget, additive: boolean) => {
+      setSelection((current) =>
+        selectionForTarget(target, current, additive ? "toggle" : "replace"),
       );
     },
     [setSelection],
   );
 
   const syncContextSelection = useCallback(
-    (target: SyncContextSelectionTarget) => {
+    (target: SelectionTarget) => {
       const currentSelection = selectionRef.current;
 
-      const nextSelection = selectionForTarget(target, currentSelection);
+      const nextSelection = selectionForTarget(
+        target,
+        currentSelection,
+        "context",
+      );
       if (nextSelection !== currentSelection) setSelection(nextSelection);
     },
     [selectionRef, setSelection],
@@ -72,8 +58,7 @@ export function useGraphCanvasSelectionActions({
 
   return {
     hitboxPointFromPointer,
-    selectEdge,
-    selectNode,
+    selectTarget,
     syncContextSelection,
   };
 }

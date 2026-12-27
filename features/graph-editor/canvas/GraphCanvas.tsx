@@ -170,16 +170,12 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
       showEditFeedback,
     });
 
-  const {
-    hitboxPointFromPointer,
-    selectEdge,
-    selectNode,
-    syncContextSelection,
-  } = useGraphCanvasSelectionActions({
-    hitboxLayerRef,
-    selectionRef,
-    setSelection,
-  });
+  const { hitboxPointFromPointer, selectTarget, syncContextSelection } =
+    useGraphCanvasSelectionActions({
+      hitboxLayerRef,
+      selectionRef,
+      setSelection,
+    });
   const edgePointer = useEdgePointer({
     active: mode === "edge",
     hitboxPointFromPointer,
@@ -528,7 +524,9 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
                 selectedEdgeIds={selectedEdgeIdSet}
                 rangeSelectionActive={rangeSelection.active}
                 weighted={graph.settings.weighted}
-                onSelect={selectEdge}
+                onSelect={(edgeId, additive) =>
+                  selectTarget({ kind: "edge", edgeId }, additive)
+                }
                 onEdit={openEdgeInlineEdit}
                 getZoom={getZoom}
                 onBendPreview={previewEdgeBow}
@@ -562,8 +560,8 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
                     return;
                   }
 
-                  selectNode(
-                    node.id,
+                  selectTarget(
+                    { kind: "node", nodeId: node.id },
                     event.shiftKey || event.metaKey || event.ctrlKey,
                   );
                 }}

@@ -2,6 +2,25 @@ import type { EdgeId, NodeId } from "../graph/model";
 
 export type EditorLayout = "desktop" | "compact" | "mobile";
 
+export type EditorMode = "select" | "node" | "edge";
+export type RangeSelectionFilter = "all" | "nodes" | "edges";
+
+export type EditorPanel =
+  | "app"
+  | "layouts"
+  | "settings"
+  | "menu"
+  | "export"
+  | "png"
+  | "starter"
+  | "shortcuts";
+
+/** Where the graph is edited: as a drawing, or as TikZ text beside it. */
+export type EditorView = "visual" | "tikz";
+
+export type SelectionTarget =
+  { kind: "node"; nodeId: NodeId } | { kind: "edge"; edgeId: EdgeId };
+
 export type SelectionState = {
   nodeIds: NodeId[];
   edgeIds: EdgeId[];

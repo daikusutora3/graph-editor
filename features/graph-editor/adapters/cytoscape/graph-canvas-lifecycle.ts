@@ -11,10 +11,12 @@ import {
 import { type graphModelToCytoscapeElements } from "./cytoscape-adapter";
 import { withCytoscapeBatch } from "./cytoscape-batch";
 import type { GraphModel } from "../../core/graph/model";
-import type { SelectionState } from "../../core/view/types";
-import type { EditorMode } from "../../shell/state/editor-state";
-import type { EditorLayout } from "../../core/view/types";
-import type { EditorView } from "../../shell/state/editor-layout";
+import type {
+  SelectionState,
+  EditorMode,
+  EditorLayout,
+  EditorView,
+} from "../../core/view/types";
 
 import {
   fitGraphToCanvas,

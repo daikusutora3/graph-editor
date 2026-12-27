@@ -1,5 +1,4 @@
-import type { EditorPanel } from "./editor-layout";
-import type { EditorMode } from "./editor-state";
+import type { EditorPanel, EditorMode } from "../../core/view/types";
 
 type EditorShortcutEvent = {
   altKey: boolean;

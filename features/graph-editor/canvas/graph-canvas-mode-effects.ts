@@ -6,17 +6,11 @@ import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useEffect } from "react";
 
 import type { GraphModel } from "../core/graph/model";
-import type {
-  EdgeDraft,
-  EditorMode,
-  SelectionState,
-} from "../shell/state/editor-state";
-import { createEmptySelection } from "../shell/state/editor-state";
+import type { EdgeDraft, EditorMode, SelectionState } from "../core/view/types";
+import { createEmptySelection } from "../shell/state/editor-selection";
 
 import type { GraphContextMenuTarget } from "./graph-canvas-types";
-import type { InlineEditTarget } from "./graph-canvas-types";
-
-type AtomSetter<T> = (value: T | ((current: T) => T)) => void;
+import type { InlineEditTarget } from "../core/graph/inline-edit-commit";
 
 type GraphCanvasModeEffectsOptions = {
   contextMenuTarget: GraphContextMenuTarget | null;
@@ -25,9 +19,9 @@ type GraphCanvasModeEffectsOptions = {
   graph: GraphModel;
   mode: EditorMode;
   setContextMenuTarget: (target: GraphContextMenuTarget | null) => void;
-  setEdgeDraft: AtomSetter<EdgeDraft>;
+  setEdgeDraft: (value: EdgeDraft) => void;
   setInlineEdit: Dispatch<SetStateAction<InlineEditTarget | null>>;
-  setSelection: AtomSetter<SelectionState>;
+  setSelection: (value: SelectionState) => void;
 };
 
 export function useGraphCanvasModeEffects({

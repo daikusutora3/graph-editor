@@ -1,14 +1,16 @@
 import { atom } from "jotai";
 
 import type { GraphClipboardPayload } from "../../io/clipboard";
-import type { EditorLayout, EditorPanel, EditorView } from "./editor-layout";
-import {
-  createEmptySelection,
-  type EdgeDraft,
-  type EditorMode,
-  type RangeSelectionFilter,
-  type SelectionState,
-} from "./editor-state";
+import type {
+  EditorLayout,
+  EditorPanel,
+  EditorView,
+  EdgeDraft,
+  EditorMode,
+  RangeSelectionFilter,
+  SelectionState,
+} from "../../core/view/types";
+import { createEmptySelection } from "./editor-selection";
 
 export const selectionAtom = atom<SelectionState>(createEmptySelection());
 

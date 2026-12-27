@@ -7,8 +7,8 @@ import { rangeSelectionFilterFromModifiers } from "@/features/graph-editor/canva
 import {
   describeSelection,
   resolveSelectionActions,
-  selectionForTarget,
 } from "@/features/graph-editor/canvas/selection-actions";
+import { selectionForTarget } from "@/features/graph-editor/shell/state/editor-selection";
 import { detectBrowserLocale } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { createVerification } from "../assertions";
@@ -32,15 +32,29 @@ const graph: GraphModel = {
 const messages = messagesByLocale.en;
 const mixedSelection = { nodeIds: ["a", "b"], edgeIds: ["ab"] };
 expect(
-  selectionForTarget({ kind: "node", nodeId: "a" }, mixedSelection) ===
-    mixedSelection &&
-    selectionForTarget({ kind: "edge", edgeId: "ab" }, mixedSelection) ===
-      mixedSelection &&
+  selectionForTarget(
+    { kind: "node", nodeId: "a" },
+    mixedSelection,
+    "context",
+  ) === mixedSelection &&
+    selectionForTarget(
+      { kind: "edge", edgeId: "ab" },
+      mixedSelection,
+      "context",
+    ) === mixedSelection &&
     JSON.stringify(
-      selectionForTarget({ kind: "node", nodeId: "c" }, mixedSelection),
+      selectionForTarget(
+        { kind: "node", nodeId: "c" },
+        mixedSelection,
+        "context",
+      ),
     ) === JSON.stringify({ nodeIds: ["c"], edgeIds: [] }) &&
     JSON.stringify(
-      selectionForTarget({ kind: "edge", edgeId: "bc" }, mixedSelection),
+      selectionForTarget(
+        { kind: "edge", edgeId: "bc" },
+        mixedSelection,
+        "context",
+      ),
     ) === JSON.stringify({ nodeIds: [], edgeIds: ["bc"] }),
   "context targets preserve an existing selection or replace it with the target",
 );

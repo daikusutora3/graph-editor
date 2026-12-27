@@ -10,13 +10,11 @@ import type {
   EdgeDraft,
   EditorMode,
   SelectionState,
-} from "../shell/state/editor-state";
-import { createEmptySelection } from "../shell/state/editor-state";
+  RangeSelectionFilter,
+} from "../core/view/types";
+import { createEmptySelection } from "../shell/state/editor-selection";
 
 import type { GraphContextMenuTarget } from "./graph-canvas-types";
-import type { RangeSelectionFilter } from "./range-selection-filter";
-
-type AtomSetter<T> = (value: T | ((current: T) => T)) => void;
 
 type UseCytoscapeInteractionEventsOptions = {
   cyRef: MutableRefObject<Core | null>;
@@ -25,8 +23,8 @@ type UseCytoscapeInteractionEventsOptions = {
   onPlaceNode: (position: Position) => void;
   rangeSelectionFilterRef: MutableRefObject<RangeSelectionFilter>;
   setContextMenuTarget: (target: GraphContextMenuTarget | null) => void;
-  setEdgeDraft: AtomSetter<EdgeDraft>;
-  setSelection: AtomSetter<SelectionState>;
+  setEdgeDraft: (value: EdgeDraft) => void;
+  setSelection: (value: SelectionState) => void;
 };
 
 export function useCytoscapeInteractionEvents({

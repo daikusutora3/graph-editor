@@ -1,35 +1,40 @@
-import type { EdgeId, GraphModel, NodeId } from "../../core/graph/model";
+import type { GraphModel } from "../../core/graph/model";
+import type { SelectionState, SelectionTarget } from "../../core/view/types";
 
-import type { SelectionState } from "./editor-state";
-
-export function resolveNodeSelection(
-  currentSelection: SelectionState,
-  nodeId: NodeId,
-  additive: boolean,
-): SelectionState {
-  if (!additive) {
-    return { nodeIds: [nodeId], edgeIds: [] };
-  }
-
-  return {
-    nodeIds: toggleId(currentSelection.nodeIds, nodeId),
-    edgeIds: currentSelection.edgeIds,
-  };
+export function createEmptySelection(): SelectionState {
+  return { nodeIds: [], edgeIds: [] };
 }
 
-export function resolveEdgeSelection(
-  currentSelection: SelectionState,
-  edgeId: EdgeId,
-  additive: boolean,
-): SelectionState {
-  if (!additive) {
-    return { nodeIds: [], edgeIds: [edgeId] };
-  }
+export function singleSelectionTarget({
+  nodeIds,
+  edgeIds,
+}: SelectionState): SelectionTarget | null {
+  if (nodeIds.length === 1 && edgeIds.length === 0)
+    return { kind: "node", nodeId: nodeIds[0]! };
+  if (edgeIds.length === 1 && nodeIds.length === 0)
+    return { kind: "edge", edgeId: edgeIds[0]! };
+  return null;
+}
 
-  return {
-    nodeIds: currentSelection.nodeIds,
-    edgeIds: toggleId(currentSelection.edgeIds, edgeId),
-  };
+export function selectionForTarget(
+  target: SelectionTarget,
+  selection: SelectionState,
+  mode: "replace" | "toggle" | "context",
+): SelectionState {
+  const key = target.kind === "node" ? "nodeIds" : "edgeIds";
+  const id = target.kind === "node" ? target.nodeId : target.edgeId;
+  const ids = selection[key];
+  if (mode === "context" && ids.includes(id)) return selection;
+  if (mode === "toggle")
+    return {
+      ...selection,
+      [key]: ids.includes(id)
+        ? ids.filter((item) => item !== id)
+        : [...ids, id],
+    };
+  return target.kind === "node"
+    ? { nodeIds: [target.nodeId], edgeIds: [] }
+    : { nodeIds: [], edgeIds: [target.edgeId] };
 }
 
 export function pruneSelectionForGraph(
@@ -58,8 +63,4 @@ export function pruneSelectionForGraph(
     nextSelection.edgeIds.length === selection.edgeIds.length
     ? selection
     : nextSelection;
-}
-
-function toggleId<T extends string>(ids: T[], id: T) {
-  return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id];
 }

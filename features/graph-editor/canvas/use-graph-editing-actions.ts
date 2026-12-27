@@ -20,10 +20,10 @@ import type {
   EdgeDraft,
   EditorLayout,
   SelectionState,
+  EditorMode,
 } from "../core/view/types";
 import type { CommandResult } from "../shell/state/history-atoms";
 import { resolveEdgeCreation } from "./graph-canvas-edge-creation";
-import type { EditorMode } from "../shell/state/editor-state";
 
 type Position = { x: number; y: number };
 

@@ -7,7 +7,7 @@ import {
   quadraticControlThroughPoint,
 } from "../core/layout/edge-route-geometry";
 import { loopCurve, loopSvgPath, svgPoint } from "../core/view/edge-path";
-import type { RenderedPoint } from "./graph-canvas-types";
+import type { RenderedPoint } from "../core/view/types";
 
 export type EdgeBend = {
   bowPx: number;

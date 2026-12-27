@@ -4,7 +4,7 @@ import type { EdgeId, GraphModel, NodeId } from "../../core/graph/model";
 
 import type { RenderedPoint } from "../../core/view/types";
 import { normalizeLoopStepSize } from "../../core/layout/edge-routing-loops";
-import type { InlineEditTarget } from "../../canvas/graph-canvas-types";
+import type { InlineEditTarget } from "../../core/graph/inline-edit-commit";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
 
 export type NodeHitbox = {

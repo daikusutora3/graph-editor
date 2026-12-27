@@ -1,7 +1,7 @@
 import { atom } from "jotai";
 
 import { edgeDraftAtom, selectionAtom } from "./editor-atoms";
-import type { EditorPanel } from "./editor-layout";
+import type { EditorPanel } from "../../core/view/types";
 import { graphAtom, graphIsEmptyAtom } from "./graph-atoms";
 
 export function createChromeGraphAtom(visiblePanel: EditorPanel | null) {

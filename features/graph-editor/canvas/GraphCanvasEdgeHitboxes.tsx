@@ -14,7 +14,8 @@ import {
   edgeLabelHitArea,
   type EdgeLabelHitbox,
 } from "../adapters/cytoscape/graph-canvas-hitboxes";
-import type { RenderedPoint, CanvasPointer } from "./graph-canvas-types";
+import type { RenderedPoint } from "../core/view/types";
+import type { CanvasPointer } from "./graph-canvas-types";
 import { isExtraFinger } from "./graph-canvas-zoom-gestures";
 import {
   type EdgeBend,

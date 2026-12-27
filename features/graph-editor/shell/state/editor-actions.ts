@@ -21,7 +21,7 @@ import {
   type LayoutKind,
 } from "../../layouts/manual-layouts";
 import { edgeDraftAtom, editorModeAtom, selectionAtom } from "./editor-atoms";
-import { createEmptySelection } from "./editor-state";
+import { createEmptySelection } from "./editor-selection";
 import { graphAtom, graphRevisionAtom } from "./graph-atoms";
 import {
   acceptStorageBaseline,

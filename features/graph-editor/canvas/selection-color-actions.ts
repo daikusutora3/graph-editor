@@ -1,5 +1,5 @@
 import type { GraphColor } from "../core/graph/model";
-import type { SelectionState } from "../shell/state/editor-state";
+import type { SelectionState } from "../core/view/types";
 import {
   setEdgesColorCommand,
   setNodesColorCommand,

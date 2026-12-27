@@ -14,9 +14,12 @@ import type {
   GraphPatch,
 } from "../../core/graph/model";
 import { edgeDraftAtom, selectionAtom } from "./editor-atoms";
-import { createEmptySelection, type SelectionState } from "./editor-state";
+import {
+  createEmptySelection,
+  pruneSelectionForGraph,
+} from "./editor-selection";
+import type { SelectionState } from "../../core/view/types";
 import { graphAtom, graphRevisionAtom, commitGraphAtom } from "./graph-atoms";
-import { pruneSelectionForGraph } from "./editor-selection";
 
 export type CommandFailure = {
   message: string;

@@ -1,9 +1,12 @@
 import type { GraphModel, NodeId } from "../core/graph/model";
-import type { EdgeDraft, SelectionState } from "../shell/state/editor-state";
+import type {
+  EdgeDraft,
+  SelectionState,
+  RenderedPoint,
+} from "../core/view/types";
 import type { EditFeedback } from "./graph-canvas-edit-feedback";
 
 import type { NodeHitbox } from "../adapters/cytoscape/graph-canvas-hitboxes";
-import type { RenderedPoint } from "./graph-canvas-types";
 import {
   edgeDraftSegment,
   isEdgeCandidateBlocked,

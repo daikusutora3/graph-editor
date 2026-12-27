@@ -6,7 +6,7 @@ import {
   type NodeHitbox,
 } from "../adapters/cytoscape/graph-canvas-hitboxes";
 
-import type { RenderedPoint } from "./graph-canvas-types";
+import type { RenderedPoint } from "../core/view/types";
 
 export function isEdgeCandidateBlocked(
   graph: GraphModel,

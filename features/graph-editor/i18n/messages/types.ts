@@ -8,7 +8,7 @@ import type { ImportFormatKind } from "../../io/import-types";
 import type { SampleGraphKind } from "../../samples/sample-graphs";
 import type { SampleParameterLabelKey } from "../../samples/sample-parameters";
 import type { SampleGraphGroupKey } from "../../samples/registry";
-import type { EditorMode } from "../../shell/state/editor-state";
+import type { EditorMode } from "../../core/view/types";
 
 export type Messages = {
   app: {

@@ -31,7 +31,7 @@ type RoutedGraph = {
   routes: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
 };
 
-import type { GraphCanvasExportOptions } from "./graph-canvas-types";
+import type { GraphCanvasExportOptions } from "../core/view/types";
 
 type GraphCanvasApi = {
   editSelection: () => boolean;

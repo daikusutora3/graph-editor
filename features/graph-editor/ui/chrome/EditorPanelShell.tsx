@@ -9,10 +9,7 @@ import {
   tabbableElements,
   trapFocusKeyDown,
 } from "../primitives/focus-navigation";
-import type {
-  EditorLayout,
-  EditorPanel,
-} from "../../shell/state/editor-layout";
+import type { EditorLayout, EditorPanel } from "../../core/view/types";
 import { PanelHeader } from "./PanelHeader";
 
 type EditorPanelShellProps = {

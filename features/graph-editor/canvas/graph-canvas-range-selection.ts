@@ -12,10 +12,8 @@ import { rangeSelectionFilterAtom } from "../shell/state/editor-atoms";
 import { useRangeSelectionPointerForwarding } from "./graph-canvas-range-selection-forwarding";
 import { useRangeSelectionPreview } from "./graph-canvas-range-selection-preview";
 import { useRangeSelectionKey } from "./use-range-selection-key";
-import {
-  rangeSelectionFilterFromModifiers,
-  type RangeSelectionFilter,
-} from "./range-selection-filter";
+import { rangeSelectionFilterFromModifiers } from "./range-selection-filter";
+import type { RangeSelectionFilter } from "../core/view/types";
 
 export function useGraphCanvasRangeSelection({
   containerRef,

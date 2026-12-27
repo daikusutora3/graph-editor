@@ -3,7 +3,7 @@
 import { Redo2, Undo2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n/I18nProvider";
-import type { EditorPanel } from "../../shell/state/editor-layout";
+import type { EditorPanel } from "../../core/view/types";
 import { Button, type ButtonProps } from "@/components/ui/controls";
 import { withShortcut } from "../hooks/shortcut-platform";
 

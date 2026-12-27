@@ -1,7 +1,7 @@
 import { ArrowUp, Circle, MousePointer2, SplinePointer } from "lucide-react";
 import { ArticleGraphDrawing } from "../shared/ExampleDiagram";
 import { reading } from "../shared/reading";
-import type { EditorMode } from "@/features/graph-editor/shell/state/editor-state";
+import type { EditorMode } from "@/features/graph-editor/core/view/types";
 import { guideExamples } from "@/features/graph-editor/samples/guide-examples";
 import { guideVisualCopy } from "./guide-visual-content";
 import type { AppLocale } from "@/lib/site-metadata";

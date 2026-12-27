@@ -6,13 +6,13 @@ import { useCallback } from "react";
 import { reverseEdgesCommand } from "../core/graph/graph-intents";
 import { selectionColorCommand } from "./selection-color-actions";
 import type { EdgeId, GraphColor, GraphIntent } from "../core/graph/model";
-import type { SelectionState } from "../shell/state/editor-state";
-
 import type {
-  GraphContextMenuTarget,
+  SelectionState,
   RenderedPoint,
-  SyncContextSelectionTarget,
-} from "./graph-canvas-types";
+  SelectionTarget,
+} from "../core/view/types";
+
+import type { GraphContextMenuTarget } from "./graph-canvas-types";
 import {
   edgeLabelHitArea,
   nodeHitAreaSize,
@@ -25,7 +25,7 @@ type UseGraphCanvasContextActionsOptions = {
   executeCommand: (command: GraphIntent) => void;
   hitboxLayerRef: RefObject<HTMLElement | null>;
   setContextMenuTarget: (target: GraphContextMenuTarget | null) => void;
-  syncContextSelection: (target: SyncContextSelectionTarget) => void;
+  syncContextSelection: (target: SelectionTarget) => void;
 };
 
 export function useGraphCanvasContextActions({

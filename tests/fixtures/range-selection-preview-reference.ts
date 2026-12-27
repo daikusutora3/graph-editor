@@ -1,5 +1,5 @@
 import type { Core, EdgeSingular } from "cytoscape";
-import type { RangeSelectionFilter } from "../../features/graph-editor/canvas/range-selection-filter";
+import type { RangeSelectionFilter } from "../../features/graph-editor/core/view/types";
 import type { RangeSelectionBox } from "../../features/graph-editor/canvas/range-selection-preview-geometry";
 
 export function readRangeSelectionPreviewReference(

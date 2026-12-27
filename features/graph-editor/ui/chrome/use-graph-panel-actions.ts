@@ -16,7 +16,7 @@ import {
   updateGraphSettingsAtom,
 } from "../../shell/state/editor-actions";
 import { graphAtom } from "../../shell/state/graph-atoms";
-import type { EditorPanel } from "../../shell/state/editor-layout";
+import type { EditorPanel } from "../../core/view/types";
 
 export function useGraphPanelActions({
   mobile,

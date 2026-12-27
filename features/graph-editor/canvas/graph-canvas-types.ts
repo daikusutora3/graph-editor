@@ -1,9 +1,4 @@
-import type { EdgeId, NodeId } from "../core/graph/model";
-export type { InlineEditTarget } from "../core/graph/inline-edit-commit";
-export type {
-  GraphCanvasExportOptions,
-  RenderedPoint,
-} from "../core/view/types";
+import type { SelectionTarget } from "../core/view/types";
 
 export type CanvasPointer = {
   clientX: number;
@@ -17,10 +12,7 @@ export type ContextMenuAnchorRect = {
   width: number;
 };
 
-export type SyncContextSelectionTarget =
-  { kind: "node"; nodeId: NodeId } | { kind: "edge"; edgeId: EdgeId };
-
-export type GraphContextMenuTarget = SyncContextSelectionTarget & {
+export type GraphContextMenuTarget = SelectionTarget & {
   /** The item on the canvas, which the menu opens next to. */
   anchorRect: ContextMenuAnchorRect;
   /** Center of the item in the hitbox layer, where its label is edited. */

@@ -5,12 +5,9 @@ import { useLayoutEffect, useRef, useState, useEffect } from "react";
 
 import { useI18n } from "../i18n/I18nProvider";
 import type { EdgeId, GraphModel, NodeId } from "../core/graph/model";
-import type { SelectionState } from "../shell/state/editor-state";
+import type { SelectionState, RenderedPoint } from "../core/view/types";
 
-import type {
-  GraphContextMenuTarget,
-  RenderedPoint,
-} from "./graph-canvas-types";
+import type { GraphContextMenuTarget } from "./graph-canvas-types";
 import { ActionRow, Kbd } from "@/components/ui/controls";
 import { readEditorChromeInsets } from "../adapters/browser/editor-chrome-insets";
 import { menuFocusKeyDown } from "../ui/primitives/focus-navigation";
@@ -18,8 +15,8 @@ import { contextMenuPosition } from "./context-menu-position";
 import {
   describeSelection,
   resolveSelectionActions,
-  selectionForTarget,
 } from "./selection-actions";
+import { selectionForTarget } from "../shell/state/editor-selection";
 import { cn } from "@/lib/utils";
 import { menuStyle } from "@/components/ui/surfaces";
 
@@ -125,7 +122,7 @@ export function GraphContextMenu({
     );
   }, [target]);
 
-  const deleteSelection = selectionForTarget(target, selection);
+  const deleteSelection = selectionForTarget(target, selection, "context");
   const actions = resolveSelectionActions(graph, deleteSelection, messages);
   const several =
     deleteSelection.nodeIds.length + deleteSelection.edgeIds.length > 1;

@@ -10,7 +10,7 @@ import {
   editorModeAtom,
   editorViewAtom,
 } from "../../shell/state/editor-atoms";
-import type { EditorMode } from "../../shell/state/editor-state";
+import type { EditorMode } from "../../core/view/types";
 import {
   graphChangeCountAtom,
   graphIsEmptyAtom,
