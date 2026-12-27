@@ -5,8 +5,10 @@ import * as React from "react";
 // own Bun process. React elements and the JSX runtime remain real.
 export function installHookHarness() {
   let currentHarness;
+  let nextId = 0;
   mock.module("react", () => ({
     ...React,
+    useId: () => currentHarness.memo(() => `test-${++nextId}`, []),
     useState: (initial) => currentHarness.state(initial),
     useRef: (initial) => currentHarness.ref(initial),
     useMemo: (create, deps) => currentHarness.memo(create, deps),
@@ -140,4 +142,17 @@ export function installHookHarness() {
     };
     return api;
   }
+}
+
+export function findElement(tree, predicate) {
+  if (!tree || typeof tree !== "object") return undefined;
+  if (Array.isArray(tree)) {
+    for (const child of tree) {
+      const found = findElement(child, predicate);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (predicate(tree)) return tree;
+  return findElement(tree.props?.children, predicate);
 }

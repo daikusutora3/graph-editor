@@ -1,19 +1,13 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
-import * as React from "react";
+import {
+  findElement,
+  installHookHarness,
+} from "@/tests/fixtures/react-hook-harness.mjs";
 
 const feature = (path) =>
   new URL(`../../../features/graph-editor/${path}`, import.meta.url).pathname;
-let section;
-let effects;
-mock.module("react", () => ({
-  ...React,
-  useRef: () => ({ current: section }),
-  useState: (initial) => [initial, () => {}],
-  useEffect: (effect) => effects.push(effect),
-
-  useLayoutEffect() {},
-}));
+const harness = installHookHarness();
 mock.module(feature("i18n/I18nProvider.tsx"), () => ({
   useI18n: () => ({ messages: { common: { close: "Close" } } }),
 }));
@@ -127,12 +121,10 @@ function pointerDown(target, stopAtTarget = false) {
 function mount(panel, layout) {
   const panelElement = new TestElement(body);
   let closeCalls = 0;
-  let cleanups = [];
+  let state = "open";
   const onClose = () => closeCalls++;
-  const render = (state) => {
-    section = panelElement;
-    effects = [];
-    EditorPanelShell({
+  const shell = harness(() => {
+    const tree = EditorPanelShell({
       children: null,
       layout,
       onClose,
@@ -140,23 +132,21 @@ function mount(panel, layout) {
       state,
       title: panel,
     });
-    cleanups = effects.map((effect) => effect()).filter(Boolean);
-  };
-  const cleanup = () => {
-    cleanups.forEach((dispose) => dispose());
-    cleanups = [];
-  };
-  render("open");
+    const section = findElement(tree, (element) => element.type === "section");
+    section.props.ref.current = panelElement;
+    return tree;
+  });
+  shell.render();
   return {
     panelElement,
     get closeCalls() {
       return closeCalls;
     },
     closing() {
-      cleanup();
-      render("closing");
+      state = "closing";
+      shell.render();
     },
-    unmount: cleanup,
+    unmount: shell.unmount,
   };
 }
 
@@ -243,6 +233,47 @@ mounted.unmount();
 assert.equal(listeners.length, 0, "Unmount removes the capture listener");
 assert.equal(timers.size, 0, "Unmount cancels delayed focus");
 
+const { useMenuDismissal } = await import(
+  feature("ui/hooks/use-menu-dismissal.ts")
+);
+window.addEventListener = document.addEventListener;
+window.removeEventListener = document.removeEventListener;
+const root = { current: new TestElement(body) };
+let open = false;
+const calls = [];
+let onDismiss = () => calls.push("initial");
+const menu = harness(() => useMenuDismissal(root, onDismiss, open));
+menu.render();
+assert.equal(listeners.length, 0, "closed menus leave no listeners");
+open = true;
+menu.render();
+menu.replayEffects();
+assert.equal(listeners.length, 2, "remounting does not duplicate listeners");
+pointerDown(new TestNode(root.current));
+pointerDown(null);
+assert.deepEqual(
+  calls,
+  [],
+  "inside clicks and non-node events leave the menu open",
+);
+pointerDown(body, true);
+assert.deepEqual(calls, ["initial"], "capture handles stopped outside events");
+onDismiss = (...args) => calls.push(args);
+menu.render();
+listeners.find(({ name }) => name === "blur").callback({ type: "blur" });
+assert.deepEqual(
+  calls,
+  ["initial", []],
+  "blur uses the latest callback without requesting focus",
+);
+open = false;
+menu.render();
+assert.equal(listeners.length, 0, "closing detaches both menu listeners");
+open = true;
+menu.render();
+menu.unmount();
+assert.equal(listeners.length, 0, "unmount removes active menu listeners");
+
 console.log(
-  "Panel dismissal passed (8 panels × 3 layouts, trigger ownership, canvas capture and cleanup)",
+  "Panel and menu dismissal passed (8 panels × 3 layouts, trigger ownership, capture, blur and cleanup)",
 );

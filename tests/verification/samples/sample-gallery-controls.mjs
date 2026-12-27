@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
+import { findElement } from "@/tests/fixtures/react-hook-harness.mjs";
 import * as React from "react";
 import * as Jotai from "jotai";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -64,18 +65,6 @@ const { Button, IconButton, Select } =
 const { SampleGalleryPane } =
   await import("@/features/graph-editor/ui/samples/SampleGalleryPane.tsx");
 
-function findElement(tree, predicate) {
-  if (!tree || typeof tree !== "object") return undefined;
-  if (Array.isArray(tree)) {
-    for (const child of tree) {
-      const found = findElement(child, predicate);
-      if (found) return found;
-    }
-    return undefined;
-  }
-  if (predicate(tree)) return tree;
-  return findElement(tree.props?.children, predicate);
-}
 function render() {
   stateIndex = 0;
   idIndex = 0;

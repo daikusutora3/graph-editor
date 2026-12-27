@@ -3,6 +3,7 @@
 import type React from "react";
 import { useLayoutEffect, useRef, useState, useEffect } from "react";
 
+import { useMenuDismissal } from "../ui/hooks/use-menu-dismissal";
 import { useI18n } from "../i18n/I18nProvider";
 import type { EdgeId, GraphModel, NodeId } from "../core/graph/model";
 import type { SelectionState, RenderedPoint } from "../core/view/types";
@@ -66,21 +67,7 @@ export function GraphContextMenu({
 
   useEffect(() => () => restoreFocusRef.current?.(), []);
 
-  useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !menuRef.current?.contains(event.target)
-      )
-        onClose();
-    };
-    window.addEventListener("pointerdown", dismiss, true);
-    window.addEventListener("blur", onClose);
-    return () => {
-      window.removeEventListener("pointerdown", dismiss, true);
-      window.removeEventListener("blur", onClose);
-    };
-  }, [onClose]);
+  useMenuDismissal(menuRef, onClose);
 
   useLayoutEffect(() => {
     const menu = menuRef.current;

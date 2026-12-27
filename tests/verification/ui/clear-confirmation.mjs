@@ -1,29 +1,16 @@
 import assert from "node:assert/strict";
 import { mock } from "bun:test";
-import * as React from "react";
+import {
+  findElement,
+  installHookHarness,
+} from "@/tests/fixtures/react-hook-harness.mjs";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { clearConfirmationCopy } from "@/features/graph-editor/i18n/clear-confirmation-copy.ts";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages.ts";
 
 let locale = "en";
-let refs = [];
-let refIndex = 0;
-let effects = [];
-let effectDependencies;
-mock.module("react", () => ({
-  ...React,
-  useId: () => "clear-confirmation",
-  useRef: (initial) => (refs[refIndex++] ??= { current: initial }),
-  useLayoutEffect: (effect, dependencies) => {
-    if (
-      !effectDependencies ||
-      dependencies.some((value, index) => value !== effectDependencies[index])
-    )
-      effects.push(effect);
-    effectDependencies = dependencies;
-  },
-}));
+const harness = installHookHarness();
 mock.module("../../../features/graph-editor/i18n/I18nProvider.tsx", () => ({
   useI18n: () => ({ locale, messages: messagesByLocale[locale] }),
 }));
@@ -32,22 +19,7 @@ const { Button, ActionRow } = await import("@/components/ui/controls.ts");
 const { ClearGraphControl } =
   await import("@/features/graph-editor/ui/panels/SettingsPanel.tsx");
 
-function findElement(tree, predicate) {
-  if (!tree || typeof tree !== "object") return undefined;
-  if (Array.isArray(tree)) {
-    for (const child of tree) {
-      const found = findElement(child, predicate);
-      if (found) return found;
-    }
-    return undefined;
-  }
-  if (predicate(tree)) return tree;
-  return findElement(tree.props?.children, predicate);
-}
-
 for (locale of ["ja", "en", "zh-Hans"]) {
-  refs = [];
-  effectDependencies = undefined;
   let clearArmed = false;
   let isGraphEmpty = false;
   let confirmed = 0;
@@ -55,9 +27,7 @@ for (locale of ["ja", "en", "zh-Hans"]) {
   let focused = null;
   const trigger = { focus: () => (focused = "trigger") };
   const cancel = { focus: () => (focused = "cancel") };
-  function render() {
-    refIndex = 0;
-    effects = [];
+  const { render, unmount } = harness(() => {
     const tree = ClearGraphControl({
       clearArmed,
       isGraphEmpty,
@@ -70,7 +40,7 @@ for (locale of ["ja", "en", "zh-Hans"]) {
         clearArmed = false;
       },
     });
-    refs[0].current = {
+    tree.props.ref.current = {
       querySelector: (selector) =>
         selector === "[data-clear-cancel]" && clearArmed
           ? cancel
@@ -78,9 +48,8 @@ for (locale of ["ja", "en", "zh-Hans"]) {
             ? trigger
             : null,
     };
-    effects.forEach((effect) => effect());
     return tree;
-  }
+  });
 
   const initial = render();
   const clearRow = findElement(
@@ -110,8 +79,11 @@ for (locale of ["ja", "en", "zh-Hans"]) {
   const markup = renderToStaticMarkup(armed);
   assert(markup.includes(clearConfirmationCopy[locale].title));
   assert(markup.includes(clearConfirmationCopy[locale].description));
-  assert(markup.includes('aria-labelledby="clear-confirmation-title"'));
-  assert(markup.includes('aria-describedby="clear-confirmation-description"'));
+  const title = findElement(armed, (element) => element.type === "h3");
+  const description = findElement(armed, (element) => element.type === "p");
+  assert(title?.props.id && description?.props.id);
+  assert(markup.includes(`aria-labelledby="${title.props.id}"`));
+  assert(markup.includes(`aria-describedby="${description.props.id}"`));
   assert(
     !markup.includes('role="dialog"'),
     "confirmation stays inside Settings",
@@ -143,6 +115,7 @@ for (locale of ["ja", "en", "zh-Hans"]) {
     true,
     "an empty graph cannot start a clear operation",
   );
+  unmount();
 }
 
 console.log(

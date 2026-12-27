@@ -3,7 +3,6 @@
 import { Palette } from "lucide-react";
 import {
   Fragment,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -11,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useMenuDismissal } from "../ui/hooks/use-menu-dismissal";
 import { useI18n } from "../i18n/I18nProvider";
 import type { EditorLayout, SelectionState } from "../core/view/types";
 import { rovingFocusKeyDown } from "@/components/ui/use-roving-focus";
@@ -253,23 +253,7 @@ function ColorMenu({
       )?.focus({ preventScroll: true });
     }
   }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !wrapper.current?.contains(event.target)
-      )
-        close();
-    };
-    const blur = () => close();
-    window.addEventListener("pointerdown", dismiss, true);
-    window.addEventListener("blur", blur);
-    return () => {
-      window.removeEventListener("pointerdown", dismiss, true);
-      window.removeEventListener("blur", blur);
-    };
-  }, [open]);
+  useMenuDismissal(wrapper, close, open);
 
   return (
     <div

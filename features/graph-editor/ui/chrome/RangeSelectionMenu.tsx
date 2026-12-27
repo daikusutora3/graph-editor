@@ -4,6 +4,7 @@ import { useAtom, useAtomValue } from "jotai";
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { useMenuDismissal } from "../hooks/use-menu-dismissal";
 import { useI18n } from "../../i18n/I18nProvider";
 import {
   editorModeAtom,
@@ -52,24 +53,7 @@ export function RangeSelectionMenu({
     if (mode !== "select" || panel !== null) setOpen(false);
   }, [mode, panel]);
 
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !wrapperRef.current?.contains(event.target)
-      ) {
-        setOpen(false);
-      }
-    };
-    const blur = () => setOpen(false);
-    window.addEventListener("pointerdown", dismiss, true);
-    window.addEventListener("blur", blur);
-    return () => {
-      window.removeEventListener("pointerdown", dismiss, true);
-      window.removeEventListener("blur", blur);
-    };
-  }, [open]);
+  useMenuDismissal(wrapperRef, close, open);
 
   return (
     <div
