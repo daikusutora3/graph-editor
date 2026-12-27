@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { withMeasuredNodeGeometry } from "../adapters/browser/node-geometry";
 import { isGraphCoordinate } from "../core/graph/graph-coordinates";
 import { normalizeNodeLabelInput } from "../core/graph/edit-values";
+import { createNodeLabelAllocator } from "../core/graph/graph-factory";
 import { addNodeCommand } from "../core/graph/graph-intents";
 import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import type { GraphModel } from "../core/graph/model";
@@ -20,13 +21,6 @@ import { editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 const GAP = 16;
-
-function defaultLabel(graph: GraphModel) {
-  const used = new Set(graph.nodes.map((node) => node.label));
-  let index = graph.settings.indexBase;
-  while (used.has(String(index))) index += 1;
-  return String(index);
-}
 
 // Candidate positions touch a node's expanded bounding box. This preserves all
 // existing positions and bounds work by O(n²) for the editor's 1000-node limit.
@@ -125,10 +119,11 @@ export function createAddNodeTool({
       const graph = store.get(graphAtom);
       if (graph.nodes.length >= GRAPH_MAX_NODES)
         return fail("node-limit", "The graph has reached the node limit.");
+      const nextLabel = createNodeLabelAllocator(graph);
       const label =
         typeof input.label === "string"
           ? normalizeNodeLabelInput(input.label)
-          : defaultLabel(graph);
+          : nextLabel();
       let position: Position | null;
       try {
         position = input.position

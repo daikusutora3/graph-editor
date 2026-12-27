@@ -15,7 +15,12 @@ import {
   normalizeEdgeWeightInput,
   normalizeNodeLabelInput,
 } from "../core/graph/edit-values";
-import { createEdge, createNode } from "../core/graph/graph-factory";
+import {
+  createEdge,
+  createNode,
+  createNodeOrderAllocator,
+  createNodeLabelAllocator,
+} from "../core/graph/graph-factory";
 import {
   GRAPH_MAX_EDGES,
   GRAPH_MAX_JSON_CHARS,
@@ -230,10 +235,8 @@ export function createAddElementsTool({
         usedIds.add(id);
         return id;
       }
-      const labels = new Set(graph.nodes.map((node) => node.label));
-      const orders = new Set(graph.nodes.map((node) => node.order));
-      let nextLabel = graph.settings.indexBase;
-      let nextOrder = 0;
+      const nextOrder = createNodeOrderAllocator(graph.nodes);
+      const nextLabel = createNodeLabelAllocator(graph);
       const nodes: GraphNode[] = [];
       const automatic: boolean[] = [];
       for (const value of nodeInputs) {
@@ -248,25 +251,22 @@ export function createAddElementsTool({
             "invalid-input",
             "Each node needs a valid label, optional position and optional node color.",
           );
-        while (labels.has(String(nextLabel))) nextLabel++;
-        const label =
-          typeof value.label === "string"
-            ? normalizeNodeLabelInput(value.label)
-            : String(nextLabel);
-        labels.add(label);
-        while (orders.has(nextOrder)) nextOrder++;
+        const label = nextLabel(
+          value.label === undefined
+            ? undefined
+            : normalizeNodeLabelInput(value.label),
+        );
         automatic.push(value.position === undefined);
         nodes.push(
           createNode({
             id: nextId(),
             label,
-            order: nextOrder,
+            order: nextOrder(),
             x: value.position?.x,
             y: value.position?.y,
             color: value.color,
           }),
         );
-        orders.add(nextOrder++);
       }
       let positions: Position[] | null;
       try {

@@ -1,5 +1,10 @@
 import { canUseEdgeEndpoints, filterAddableEdges } from "./edge-constraints";
-import { createEdge, createNode } from "./graph-factory";
+import {
+  createEdge,
+  createNode,
+  createNodeOrderAllocator,
+  createNodeLabelAllocator,
+} from "./graph-factory";
 import { stripUndefinedProperties } from "./graph-utils";
 import type {
   GraphColor,
@@ -16,13 +21,12 @@ export function reduceGraphIntent(
     case "replace-model":
       return intent.model;
     case "add-node": {
-      const nodeOrder = nextAvailableNodeOrder(model);
+      const nextOrder = createNodeOrderAllocator(model.nodes);
+      const nextLabel = createNodeLabelAllocator(model);
       const node = createNode({
         ...intent.input,
-        label:
-          intent.input.label ??
-          String(nextAvailableNodeLabelIndex(model) + model.settings.indexBase),
-        order: nodeOrder,
+        label: intent.input.label ?? nextLabel(),
+        order: nextOrder(),
       });
       return { ...model, nodes: [...model.nodes, node] };
     }
@@ -187,28 +191,6 @@ function colorElements<T extends { id: string; color?: GraphColor }>(
       ? stripUndefinedProperties({ ...element, color: nextColor })
       : element,
   );
-}
-
-function nextAvailableNodeLabelIndex(model: GraphModel) {
-  const usedLabels = new Set(model.nodes.map((node) => node.label));
-  let index = 0;
-
-  while (usedLabels.has(String(index + model.settings.indexBase))) {
-    index += 1;
-  }
-
-  return index;
-}
-
-function nextAvailableNodeOrder(model: GraphModel) {
-  const usedOrders = new Set(model.nodes.map((node) => node.order));
-  let order = 0;
-
-  while (usedOrders.has(order)) {
-    order += 1;
-  }
-
-  return order;
 }
 
 function adjustNodeLabelsForIndexBase(

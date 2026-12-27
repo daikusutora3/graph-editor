@@ -32,6 +32,30 @@ export function createEmptyGraphModel(
   };
 }
 
+// An insertion can reuse gaps in the stored order, independently of numeric labels.
+export function createNodeOrderAllocator(nodes: readonly GraphNode[]) {
+  const used = new Set(nodes.map((node) => node.order));
+  let order = 0;
+  return () => {
+    while (used.has(order)) order++;
+    return order++;
+  };
+}
+
+export function createNodeLabelAllocator(model: GraphModel) {
+  let used: Set<string> | undefined;
+  let index: number = model.settings.indexBase;
+  return (label?: string) => {
+    used ??= new Set(model.nodes.map((node) => node.label));
+    if (label !== undefined) {
+      used.add(label);
+      return label;
+    }
+    while (used.has(String(index))) index++;
+    return String(index++);
+  };
+}
+
 export function createNode(input: {
   id: NodeId;
   label?: string;

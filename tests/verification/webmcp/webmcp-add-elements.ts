@@ -109,6 +109,35 @@ const good = {
   assert.deepEqual(store.get(graphAtom), after);
 }
 
+// Custom labels reserve numbers independently of gaps in the stored order.
+{
+  const { store, call } = setup({
+    ...initial,
+    nodes: [
+      { ...initial.nodes[0], order: 1, label: "2" },
+      { ...initial.nodes[1], order: 3, label: "4" },
+    ],
+  });
+  const result = await call({
+    expectedRevision: "revision",
+    nodes: [{ label: " 1 " }, {}, { label: "" }, {}, {}],
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(
+    store
+      .get(graphAtom)
+      .nodes.slice(2)
+      .map(({ order, label }) => [order, label]),
+    [
+      [0, "1"],
+      [2, "3"],
+      [4, ""],
+      [5, "5"],
+      [6, "6"],
+    ],
+  );
+}
+
 async function rejects(
   input: unknown,
   code: string,

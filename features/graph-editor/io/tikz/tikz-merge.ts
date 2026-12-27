@@ -1,7 +1,11 @@
 import { nanoid } from "nanoid";
 
 import { edgePairKey } from "../../core/graph/edge-constraints";
-import { createEdge, createNode } from "../../core/graph/graph-factory";
+import {
+  createEdge,
+  createNode,
+  createNodeOrderAllocator,
+} from "../../core/graph/graph-factory";
 import { stripUndefinedProperties } from "../../core/graph/graph-utils";
 import type {
   EdgeId,
@@ -217,19 +221,13 @@ function mergeNodes(
           ({ label }) => label || null,
         ]);
   const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
-  const orders = new Set(
-    matches.flatMap((match) => nodesById.get(nodeIds[match]!)?.order ?? []),
+  const nextOrder = createNodeOrderAllocator(
+    matches.flatMap((match) => nodesById.get(nodeIds[match]!) ?? []),
   );
   // A label in the text shows all labels, so nodes without one lose theirs.
   const isRevealing =
     !model.settings.showNodeLabels &&
     picture.nodes.some(({ label }) => label !== "");
-  let order = 0;
-  const nextOrder = () => {
-    while (orders.has(order)) order += 1;
-    orders.add(order);
-    return order;
-  };
   return picture.nodes.map((written, index) => {
     const before = old.nodes[matches[index]!];
     const node = nodesById.get(nodeIds[matches[index]!]!);

@@ -1,7 +1,11 @@
 import { nanoid } from "nanoid";
 
 import { filterAddableEdges } from "../core/graph/edge-constraints";
-import { createEdge, createNode } from "../core/graph/graph-factory";
+import {
+  createEdge,
+  createNode,
+  createNodeOrderAllocator,
+} from "../core/graph/graph-factory";
 import type {
   GraphEdge,
   GraphIntent,
@@ -91,12 +95,9 @@ function createPastedNodes(
   offset: number,
   nodeIdMap: Map<NodeId, NodeId>,
 ) {
-  const usedOrders = new Set(graph.nodes.map((node) => node.order));
-  let nextOrder = 0;
-
+  const nextOrder = createNodeOrderAllocator(graph.nodes);
   return payload.nodes.map((node) => {
-    while (usedOrders.has(nextOrder)) nextOrder += 1;
-    const order = nextOrder++;
+    const order = nextOrder();
     const id = nanoid();
     nodeIdMap.set(node.id, id);
 
