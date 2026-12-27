@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { withDuplicateLabelA } from "@/tests/fixtures/webmcp-graphs";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
@@ -26,12 +27,33 @@ const fixture: GraphModel = {
   ],
 };
 
-async function verifyRejectedBatches(
-  tool: "update_graph_elements" | "delete_graph_elements",
-  cases: Record<string, unknown>[],
-  valid: Record<string, unknown>,
-) {
+type BatchTool = "update_graph_elements" | "delete_graph_elements";
+
+async function applyBatch(tool: BatchTool, input: Record<string, unknown>) {
   const { call, dispose, revision, store } = await createWebMcpSession(fixture);
+  try {
+    const before = structuredClone(store.get(graphAtom));
+    const result = await call(tool, {
+      ...input,
+      expectedRevision: await revision(),
+    });
+    assert.equal(result.ok, true);
+    const after = store.get(graphAtom);
+    assert.deepEqual(after.settings, before.settings);
+    assertSingleHistoryStep(store, before);
+    return { result, before, after };
+  } finally {
+    dispose();
+  }
+}
+
+async function verifyRejectedBatches(
+  model: GraphModel,
+  tool: BatchTool,
+  cases: Record<string, unknown>[],
+  valid?: Record<string, unknown>,
+) {
+  const { call, dispose, revision, store } = await createWebMcpSession(model);
   const before = structuredClone(store.get(graphAtom));
   const expectedRevision = await revision();
   async function check(input: Record<string, unknown>, signal?: AbortSignal) {
@@ -50,11 +72,13 @@ async function verifyRejectedBatches(
     // Each rejection must leave the same store intact for the next case.
     // oxlint-disable-next-line no-await-in-loop
     for (const input of cases) await check(input);
-    assert.equal(
-      await check({ ...valid, expectedRevision: "old" }),
-      "stale-revision",
-    );
-    assert.equal(await check(valid, AbortSignal.abort()), "cancelled");
+    if (valid) {
+      assert.equal(
+        await check({ ...valid, expectedRevision: "old" }),
+        "stale-revision",
+      );
+      assert.equal(await check(valid, AbortSignal.abort()), "cancelled");
+    }
   } finally {
     dispose();
   }
@@ -62,9 +86,7 @@ async function verifyRejectedBatches(
 
 // Editing nodes and edges together must preserve untouched data and be one Undo.
 {
-  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
-  const before = structuredClone(store.get(graphAtom));
-  const result = await call("update_graph_elements", {
+  const { before, after } = await applyBatch("update_graph_elements", {
     nodes: [{ node: { label: "A" } }, { node: { id: "b" } }],
     edges: [
       { edge: { id: "ab" }, weight: 7 },
@@ -72,10 +94,7 @@ async function verifyRejectedBatches(
     ],
     nodeColor: "red",
     edgeColor: "blue",
-    expectedRevision: await revision(),
   });
-  assert.equal(result.ok, true);
-  const after = store.get(graphAtom);
   assert.deepEqual(after.nodes[0], { ...before.nodes[0], color: "red" });
   assert.deepEqual(after.nodes[1], { ...before.nodes[1], color: "red" });
   assert.deepEqual(after.nodes.slice(2), before.nodes.slice(2));
@@ -90,13 +109,11 @@ async function verifyRejectedBatches(
     color: "blue",
   });
   assert.deepEqual(after.edges.slice(1, 3), before.edges.slice(1, 3));
-  assert.deepEqual(after.settings, before.settings);
-  assertSingleHistoryStep(store, before);
-  dispose();
 }
 
 // Invalid selections or patches must not partially apply or change history.
 await verifyRejectedBatches(
+  fixture,
   "update_graph_elements",
   [
     {
@@ -144,17 +161,12 @@ await verifyRejectedBatches(
 
 // Explicitly coloring every node and edge is still a single transaction.
 {
-  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
-  const before = structuredClone(store.get(graphAtom));
-  const result = await call("update_graph_elements", {
+  const { before, after } = await applyBatch("update_graph_elements", {
     allNodes: true,
     nodeColor: "blue",
     allEdges: true,
     edgeColor: "red",
-    expectedRevision: await revision(),
   });
-  assert.equal(result.ok, true);
-  const after = store.get(graphAtom);
   assert.deepEqual(
     after.nodes,
     before.nodes.map((node) => ({ ...node, color: "blue" })),
@@ -163,75 +175,41 @@ await verifyRejectedBatches(
     after.edges,
     before.edges.map((edge) => ({ ...edge, color: "red" })),
   );
-  assert.deepEqual(after.settings, before.settings);
-  assertSingleHistoryStep(store, before);
-  dispose();
 }
 
-// An empty graph must not silently succeed for an explicit all-elements edit.
-{
-  const { call, dispose, revision, store } = await createWebMcpSession(
-    createEmptyGraphModel(),
-  );
-  const before = structuredClone(store.get(graphAtom));
-  const result = await call("update_graph_elements", {
-    allNodes: true,
-    nodeColor: "red",
-    expectedRevision: await revision(),
-  });
-  assert.equal(result.ok, false);
-  assert.deepEqual(store.get(graphAtom), before);
-  assert.equal(store.get(historyAtom).length, 0);
-  dispose();
-}
-
-// A duplicate label must never resolve to an arbitrary node in a batch.
-{
-  const duplicate: GraphModel = {
-    ...fixture,
-    nodes: fixture.nodes.map((node) =>
-      node.id === "b" ? { ...node, label: "A" } : node,
-    ),
-  };
-  const { call, dispose, revision, store } =
-    await createWebMcpSession(duplicate);
-  const before = structuredClone(store.get(graphAtom));
-  const result = await call("update_graph_elements", {
-    nodes: [
-      { node: { label: "A" }, color: "red" },
-      { node: { id: "c" }, color: "blue" },
-    ],
-    expectedRevision: await revision(),
-  });
-  assert.equal(result.ok, false);
-  assert.deepEqual(store.get(graphAtom), before);
-  assert.equal(store.get(historyAtom).length, 0);
-  dispose();
-}
+// Explicit all-elements edits require a target. Labels must resolve uniquely.
+await verifyRejectedBatches(createEmptyGraphModel(), "update_graph_elements", [
+  { allNodes: true, nodeColor: "red" },
+]);
+await verifyRejectedBatches(
+  withDuplicateLabelA(fixture),
+  "update_graph_elements",
+  [
+    {
+      nodes: [
+        { node: { label: "A" }, color: "red" },
+        { node: { id: "c" }, color: "blue" },
+      ],
+    },
+  ],
+);
 
 // Deleting nodes also removes incident edges. Explicitly named incident edges
 // are counted only once; other edges, positions, settings and labels survive.
 {
-  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
-  const before = structuredClone(store.get(graphAtom));
-  const result = await call("delete_graph_elements", {
+  const { result, before, after } = await applyBatch("delete_graph_elements", {
     nodes: [{ label: "A" }],
     edges: [{ id: "ab" }, { id: "cd" }],
-    expectedRevision: await revision(),
   });
-  assert.equal(result.ok, true);
   assert.equal(result.deletedNodes, 1);
   assert.equal(result.deletedEdges, 2);
-  const after = store.get(graphAtom);
   assert.deepEqual(after.nodes, before.nodes.slice(1));
   assert.deepEqual(after.edges, before.edges.slice(1, 3));
-  assert.deepEqual(after.settings, before.settings);
-  assertSingleHistoryStep(store, before);
-  dispose();
 }
 
 // Failed deletion and oversized inputs must leave every element unchanged.
 await verifyRejectedBatches(
+  fixture,
   "delete_graph_elements",
   [
     { nodes: [{ id: "a" }, { id: "missing" }] },
@@ -256,17 +234,11 @@ await verifyRejectedBatches(
 
 // Undirected edges can be named by endpoints in reverse order.
 {
-  const { call, dispose, revision, store } = await createWebMcpSession(fixture);
-  const before = structuredClone(store.get(graphAtom));
-  const result = await call("delete_graph_elements", {
+  const { result, before, after } = await applyBatch("delete_graph_elements", {
     edges: [{ source: { label: "B" }, target: { label: "A" } }],
-    expectedRevision: await revision(),
   });
-  assert.equal(result.ok, true);
   assert.equal(result.deletedEdges, 1);
-  assert.deepEqual(store.get(graphAtom).edges, before.edges.slice(1));
-  assertSingleHistoryStep(store, before);
-  dispose();
+  assert.deepEqual(after.edges, before.edges.slice(1));
 }
 
 // The documented graph limits remain usable, including many parallel edges.

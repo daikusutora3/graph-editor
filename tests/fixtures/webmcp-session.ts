@@ -21,7 +21,7 @@ import type {
   WebMcpToolContext,
 } from "@/features/graph-editor/webmcp/webmcp-types";
 
-export type ToolResult = {
+type ToolResult = {
   ok: boolean;
   code?: string;
   revision?: string;

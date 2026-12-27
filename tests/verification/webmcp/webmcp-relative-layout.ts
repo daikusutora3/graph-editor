@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { withDuplicateLabelA } from "@/tests/fixtures/webmcp-graphs";
 import { editWithRevision } from "@/tests/fixtures/webmcp-session";
 import { createStore } from "jotai/vanilla";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
@@ -222,12 +223,7 @@ assert.equal(
 );
 assert.deepEqual(store.get(graphAtom), initial);
 
-const ambiguous = {
-  ...initial,
-  nodes: initial.nodes.map((node) =>
-    node.id === "b" ? { ...node, label: "A" } : node,
-  ),
-};
+const ambiguous = withDuplicateLabelA(initial);
 store.set(syncExternalGraphAtom, ambiguous);
 assert.equal(
   (

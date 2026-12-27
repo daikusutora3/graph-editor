@@ -15,6 +15,16 @@ export const duplicateLabelsGraph = {
   nodes: baseGraph.nodes.map((node) => ({ ...node, label: "same" })),
 };
 
+// Exercise ambiguous label lookup without changing either node's ID.
+export function withDuplicateLabelA(graph: GraphModel): GraphModel {
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) =>
+      node.id === "b" ? { ...node, label: "A" } : node,
+    ),
+  };
+}
+
 export const weightedFilterGraph: GraphModel = {
   ...createEmptyGraphModel({
     directed: true,

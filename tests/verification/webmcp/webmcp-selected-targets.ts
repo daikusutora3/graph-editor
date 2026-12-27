@@ -175,17 +175,33 @@ const graph = largeWebMcpGraph();
     await createWebMcpSession(graph);
   const before = structuredClone(store.get(graphAtom));
   const bothTargets = { selectedNodes: true, selectedEdges: true };
-  const bothColors = {
-    ...bothTargets,
-    nodeColor: "red",
-    edgeColor: "blue",
-  };
+  const colors = { nodeColor: "red", edgeColor: "blue" };
+  const bothColors = { ...bothTargets, ...colors };
+
+  async function rejectUnavailable(
+    targets: Record<string, boolean>,
+    patch: Record<string, string>,
+  ) {
+    const current = await selectionRevisions();
+    const edit = await call("update_graph_elements", {
+      ...targets,
+      ...patch,
+      ...current,
+    });
+    assert.equal(edit.code, "no-targets");
+    const deletion = await call("delete_graph_elements", {
+      ...targets,
+      ...current,
+    });
+    assert.equal(deletion.code, "no-targets");
+    assert.deepEqual(store.get(graphAtom), before);
+    assert.deepEqual(await selectionRevisions(), current);
+  }
 
   store.set(selectionAtom, { nodeIds: ["n1", "n2"], edgeIds: [] });
-  let current = await selectionRevisions();
   const nodesOnly = await call("update_graph_elements", {
     ...bothColors,
-    ...current,
+    ...(await selectionRevisions()),
   });
   assert.equal(nodesOnly.ok, true);
   assert.equal(nodesOnly.nodeCount, 2);
@@ -197,22 +213,10 @@ const graph = largeWebMcpGraph();
   store.set(undoAtom);
   assert.deepEqual(store.get(graphAtom), before);
 
-  current = await selectionRevisions();
-  const unavailableEdges = await call("update_graph_elements", {
-    selectedEdges: true,
-    edgeColor: "blue",
-    ...current,
-  });
-  assert.equal(unavailableEdges.code, "no-targets");
-  const unavailableEdgeDelete = await call("delete_graph_elements", {
-    selectedEdges: true,
-    ...current,
-  });
-  assert.equal(unavailableEdgeDelete.code, "no-targets");
-  assert.deepEqual(store.get(graphAtom), before);
+  await rejectUnavailable({ selectedEdges: true }, { edgeColor: "blue" });
   const nodesDeleted = await call("delete_graph_elements", {
     ...bothTargets,
-    ...current,
+    ...(await selectionRevisions()),
   });
   assert.equal(nodesDeleted.ok, true);
   assert.equal(nodesDeleted.deletedNodes, 2);
@@ -237,10 +241,9 @@ const graph = largeWebMcpGraph();
   assert.deepEqual(store.get(graphAtom), before);
 
   store.set(selectionAtom, { nodeIds: [], edgeIds: ["e1", "e2"] });
-  current = await selectionRevisions();
   const edgesOnly = await call("update_graph_elements", {
     ...bothColors,
-    ...current,
+    ...(await selectionRevisions()),
   });
   assert.equal(edgesOnly.ok, true);
   assert.equal(edgesOnly.nodeCount, 0);
@@ -252,22 +255,10 @@ const graph = largeWebMcpGraph();
   store.set(undoAtom);
   assert.deepEqual(store.get(graphAtom), before);
 
-  current = await selectionRevisions();
-  const unavailableNodes = await call("update_graph_elements", {
-    selectedNodes: true,
-    nodeColor: "red",
-    ...current,
-  });
-  assert.equal(unavailableNodes.code, "no-targets");
-  const unavailableNodeDelete = await call("delete_graph_elements", {
-    selectedNodes: true,
-    ...current,
-  });
-  assert.equal(unavailableNodeDelete.code, "no-targets");
-  assert.deepEqual(store.get(graphAtom), before);
+  await rejectUnavailable({ selectedNodes: true }, { nodeColor: "red" });
   const edgesDeleted = await call("delete_graph_elements", {
     ...bothTargets,
-    ...current,
+    ...(await selectionRevisions()),
   });
   assert.equal(edgesDeleted.ok, true);
   assert.equal(edgesDeleted.deletedNodes, 0);
@@ -280,18 +271,7 @@ const graph = largeWebMcpGraph();
   assert.deepEqual(store.get(graphAtom), before);
 
   store.set(selectionAtom, { nodeIds: [], edgeIds: [] });
-  current = await selectionRevisions();
-  const noElements = await call("update_graph_elements", {
-    ...bothColors,
-    ...current,
-  });
-  assert.equal(noElements.code, "no-targets");
-  const nothingToDelete = await call("delete_graph_elements", {
-    ...bothTargets,
-    ...current,
-  });
-  assert.equal(nothingToDelete.code, "no-targets");
-  assert.deepEqual(store.get(graphAtom), before);
+  await rejectUnavailable(bothTargets, colors);
   dispose();
 }
 

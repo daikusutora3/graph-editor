@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { withDuplicateLabelA } from "@/tests/fixtures/webmcp-graphs";
 import {
   createToolContext,
   executeTool,
+  editWithRevision,
 } from "@/tests/fixtures/webmcp-session";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { GRAPH_MAX_ABS_COORDINATE } from "@/features/graph-editor/core/graph/graph-coordinates";
@@ -16,13 +18,10 @@ import { createReverseEdgesTool } from "@/features/graph-editor/webmcp/reverse-e
 
 const context = createToolContext();
 const { store, revision } = context;
-const arrange = createRelativeLayoutTool(context);
-const reverse = createReverseEdgesTool(context);
-const call = (
-  tool: typeof arrange,
-  input: Record<string, unknown>,
-  signal?: AbortSignal,
-) => executeTool(tool, { expectedRevision: revision(), ...input }, signal);
+const arrangeTool = createRelativeLayoutTool(context);
+const reverseTool = createReverseEdgesTool(context);
+const arrange = editWithRevision(arrangeTool, revision);
+const reverse = editWithRevision(reverseTool, revision);
 
 const fixture = {
   ...createEmptyGraphModel({
@@ -48,8 +47,9 @@ const initial = structuredClone(store.get(graphAtom));
 const initialSelection = structuredClone(store.get(selectionAtom));
 const initialSelectionRevision = context.selectionRevision();
 
-// Single-kind tools must not resolve an inherited filter for the other kind.
-const translateAll = await executeTool(arrange, {
+// Pass these objects directly so spreading a revision into the input
+// cannot remove the inherited filter that each tool must ignore.
+const translateAll = await executeTool(arrangeTool, {
   __proto__: { edgeFilter: {} },
   operation: "translate",
   allNodes: true,
@@ -58,7 +58,7 @@ const translateAll = await executeTool(arrange, {
   expectedRevision: revision(),
 });
 assert.equal(translateAll.nodeCount, initial.nodes.length);
-const reverseAll = await executeTool(reverse, {
+const reverseAll = await executeTool(reverseTool, {
   __proto__: { nodeFilter: {} },
   allEdges: true,
   expectedRevision: revision(),
@@ -68,7 +68,7 @@ store.set(undoAtom);
 assert.deepEqual(store.get(graphAtom), initial);
 
 // Filtered translation does not depend on or change the user's selection.
-const moved = await call(arrange, {
+const moved = await arrange({
   operation: "translate",
   nodeFilter: { color: "blue" },
   dx: 50,
@@ -91,7 +91,7 @@ assert.deepEqual(store.get(graphAtom), initial);
 assert.deepEqual(store.get(selectionAtom), initialSelection);
 
 // Alignment can use directed neighbors as targets and an explicit anchor.
-const aligned = await call(arrange, {
+const aligned = await arrange({
   operation: "align-horizontal",
   nodeFilter: { neighborOf: { node: { label: "A" }, direction: "out" } },
   reference: { id: "a" },
@@ -106,7 +106,7 @@ store.set(undoAtom);
 assert.deepEqual(store.get(graphAtom), initial);
 
 // Weight conditions preserve precise decimal boundaries and report skipped values.
-const reversed = await call(reverse, {
+const reversed = await reverse({
   edgeFilter: { minWeight: "9007199254740993" },
 });
 assert.equal(reversed.ok, true);
@@ -208,25 +208,23 @@ const rejected: Array<[typeof arrange, Record<string, unknown>, string]> = [
 for (const [tool, input, code] of rejected) {
   // Cases share the same graph and selection; check them serially.
   // oxlint-disable-next-line no-await-in-loop
-  const response = await call(tool, input);
+  const response = await tool(input);
   assert.equal(response.code, code);
   assert.deepEqual(store.get(graphAtom), initial);
   assert.deepEqual(store.get(selectionAtom), initialSelection);
 }
-const aborted = new AbortController();
-aborted.abort();
+const aborted = AbortSignal.abort();
 assert.equal(
   (
-    await call(
-      arrange,
+    await arrange(
       { operation: "translate", nodeFilter: { color: "blue" }, dx: 1, dy: 0 },
-      aborted.signal,
+      aborted,
     )
   ).code,
   "cancelled",
 );
 assert.equal(
-  (await call(reverse, { edgeFilter: { minWeight: 10 } }, aborted.signal)).code,
+  (await reverse({ edgeFilter: { minWeight: 10 } }, aborted)).code,
   "cancelled",
 );
 assert.deepEqual(store.get(graphAtom), initial);
@@ -242,7 +240,7 @@ const collision = {
 };
 store.set(syncExternalGraphAtom, collision);
 assert.equal(
-  (await call(reverse, { edgeFilter: { color: "green" } })).code,
+  (await reverse({ edgeFilter: { color: "green" } })).code,
   "edge-not-allowed",
 );
 assert.deepEqual(store.get(graphAtom), collision);
@@ -263,23 +261,18 @@ const withLoop = {
   ],
 };
 store.set(syncExternalGraphAtom, withLoop);
-const loop = await call(reverse, { edgeFilter: { color: "green" } });
+const loop = await reverse({ edgeFilter: { color: "green" } });
 assert.equal(loop.ok, true);
 assert.equal(loop.status, "noop");
 assert.equal(loop.reversedEdges, 0);
 assert.deepEqual(store.get(graphAtom), withLoop);
 assert.deepEqual(store.get(selectionAtom), initialSelection);
 
-const ambiguous = {
-  ...initial,
-  nodes: initial.nodes.map((node) =>
-    node.id === "b" ? { ...node, label: "A" } : node,
-  ),
-};
+const ambiguous = withDuplicateLabelA(initial);
 store.set(syncExternalGraphAtom, ambiguous);
 assert.equal(
   (
-    await call(arrange, {
+    await arrange({
       operation: "translate",
       nodeFilter: { neighborOf: { node: { label: "A" } } },
       dx: 1,

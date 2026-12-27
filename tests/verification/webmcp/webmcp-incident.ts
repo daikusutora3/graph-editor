@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { withDuplicateLabelA } from "@/tests/fixtures/webmcp-graphs";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
@@ -214,12 +215,7 @@ for (const result of undirectedResults) {
     ["loop", "out1", "in1", "out2", "in2"],
   );
 }
-const duplicate: GraphModel = {
-  ...undirected,
-  nodes: undirected.nodes.map((node) =>
-    node.id === "b" ? { ...node, label: "A" } : node,
-  ),
-};
+const duplicate = withDuplicateLabelA(undirected);
 store.set(syncExternalGraphAtom, duplicate);
 assert.equal((await call({ node: { label: "A" } })).code, "ambiguous-node");
 assert.equal((await call({ node: { id: "a" } })).matchCount, 5);
