@@ -1,7 +1,11 @@
 /* oxlint-disable no-await-in-loop */
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { chromium, devices, type Page } from "playwright";
+import { chromium } from "playwright";
+import {
+  assertFitsViewport,
+  createReviewContext,
+} from "../fixtures/browser-viewport";
 import { collectPageErrors, openEditor } from "../fixtures/browser-editor";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
 import type { Locale } from "@/lib/locale";
@@ -21,49 +25,17 @@ const profileResults: {
   input: (typeof inputProfiles)[number];
 }[] = [];
 
-async function assertFits(page: Page, selector: string) {
-  const findings = await page.locator(selector).evaluateAll((elements) =>
-    elements.flatMap((element) => {
-      if (!element.getClientRects().length) return [];
-      const r = element.getBoundingClientRect();
-      return r.left < -1 ||
-        r.right > innerWidth + 1 ||
-        r.top < -1 ||
-        r.bottom > innerHeight + 1
-        ? [
-            {
-              label: element.getAttribute("aria-label") ?? element.textContent,
-              left: r.left,
-              right: r.right,
-              top: r.top,
-              bottom: r.bottom,
-            },
-          ]
-        : [];
-    }),
-  );
-  assert.deepEqual(
-    findings,
-    [],
-    `Controls must fit: ${JSON.stringify(findings)}`,
-  );
-}
-
 try {
   for (const locale of locales) {
     const messages = messagesByLocale[locale];
     for (const theme of ["light", "dark"] as const) {
       for (const width of widths) {
         for (const input of inputProfiles) {
-          const context = await browser.newContext({
-            ...(input === "touch" ? devices["Pixel 7"] : {}),
+          const context = await createReviewContext(browser, {
+            input,
             viewport: { width, height: 900 },
-            colorScheme: theme,
-          });
-          await context.addInitScript(
-            (value) => localStorage.setItem("graph-editor-theme", value),
             theme,
-          );
+          });
           const page = await context.newPage();
           page.setDefaultTimeout(10_000);
           collectPageErrors(page, errors);
@@ -132,7 +104,10 @@ try {
               ].some((e) => e.textContent === label && !e.disabled),
             messages.chrome.starterApply,
           );
-          await assertFits(page, '[data-editor-panel="starter"] button');
+          await assertFitsViewport(
+            page,
+            '[data-editor-panel="starter"] button',
+          );
           await apply.click();
           await dialog.waitFor({ state: "detached" });
           await page.waitForFunction(
@@ -208,7 +183,7 @@ try {
             name: messages.canvas.nodeColor,
             exact: true,
           });
-          await assertFits(page, '[role="toolbar"] [role="radio"]');
+          await assertFitsViewport(page, '[role="toolbar"] [role="radio"]');
           const last = palette.getByRole("radio").last();
           await last.click();
           if (width < 768) {
@@ -279,7 +254,10 @@ try {
               )?.textContent?.length,
           );
           await page.waitForTimeout(350);
-          await assertFits(page, '[data-editor-panel="starter"] button');
+          await assertFitsViewport(
+            page,
+            '[data-editor-panel="starter"] button',
+          );
           assert.equal(
             await dialog.locator("button").last().isDisabled(),
             true,
@@ -330,7 +308,10 @@ try {
               warningBounds.y >= inputBounds.y + inputBounds.height,
             `Warnings follow the input in short windows: ${JSON.stringify({ warningBounds, inputBounds, input: await page.locator("textarea").inputValue(), warning: await warning.innerText() })}`,
           );
-          await assertFits(page, '[data-editor-panel="starter"] button');
+          await assertFitsViewport(
+            page,
+            '[data-editor-panel="starter"] button',
+          );
           await page
             .getByRole("button", {
               name: messages.chrome.starterUseSample,
@@ -412,7 +393,7 @@ try {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           ),
       );
-      await assertFits(
+      await assertFitsViewport(
         page,
         ".ge-panel, [data-editor-chrome-control], [role=toolbar] button, [role=toolbar] [role=radio]",
       );

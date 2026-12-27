@@ -1,5 +1,6 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { captureFilename, hasGeometryFindings } from "./ui-review-capture.mjs";
 
 const input = process.env.INPUT_DIR ?? "/tmp/graph-editor-ui-review";
 const output = process.env.OUTPUT_DIR ?? path.join(input, "report");
@@ -14,10 +15,10 @@ async function readPhase(phase) {
     throw new Error(`No ${phase} screenshots in ${input}`);
   const records = new Map();
   for (const record of manifest.results) {
-    const { file, locale, theme, width, height, state } = record;
+    const { file } = record;
     if (
       !/^[a-zA-Z0-9-]+[.]png$/.test(file) ||
-      file !== `${locale}-${theme}-${width}x${height}-${state}.png` ||
+      file !== captureFilename(record) ||
       records.has(file)
     )
       throw new Error(`Invalid or duplicate screenshot in ${phase}: ${file}`);
@@ -34,12 +35,7 @@ const records = [...before.values()].map((record) => {
 });
 if (after.size !== before.size)
   throw new Error("Extra after screenshots without a matching baseline");
-const remaining = records.filter(
-  ({ after: result }) =>
-    result.offscreen.length ||
-    result.clipped.length ||
-    result.horizontalOverflow,
-);
+const remaining = records.filter((record) => hasGeometryFindings(record.after));
 if (remaining.length)
   throw new Error(
     `Remaining geometry findings: ${remaining.map((record) => record.file).join(", ")}`,

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import {
+  applySample,
   collectPageErrors,
   openEditor,
   openSampleGallery,
@@ -39,10 +40,7 @@ try {
       await card.locator("[data-sample-stats]").innerText()
     ).match(/(\d+) nodes \/ (\d+) edges/);
     assert(counts, sample.kind);
-    await card.locator('button[type="submit"]').click();
-    await page
-      .locator('[data-editor-panel="starter"]')
-      .waitFor({ state: "detached" });
+    await applySample(page, sample.kind);
     await waitForStoredGraph(page, {
       nodes: Number(counts[1]),
       edges: Number(counts[2]),

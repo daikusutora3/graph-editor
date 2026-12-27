@@ -2,6 +2,8 @@ import type { Core } from "cytoscape";
 import type { Browser, Page } from "playwright";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import type { Locale } from "@/lib/locale";
+import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
+import type { SampleGraphKind } from "@/features/graph-editor/samples/sample-graphs";
 
 export function collectPageErrors(page: Page, errors: string[] = []) {
   page.on("pageerror", (error) => errors.push(error.message));
@@ -107,8 +109,21 @@ export function starterPanel(page: Page) {
   return { panel, input, format, preview, button };
 }
 
-export async function openSampleGallery(page: Page) {
+export async function openSampleGallery(page: Page, locale: Locale = "en") {
+  await waitForCanvas(page);
   const { button } = starterPanel(page);
-  await button("Load a graph").click();
-  await button("Use a sample").click();
+  const { openStarter, starterUseSample } = messagesByLocale[locale].chrome;
+  await button(openStarter).click();
+  await button(starterUseSample).click();
+}
+
+export async function applySample(page: Page, kind: SampleGraphKind) {
+  await page
+    .locator(`[data-sample-kind="${kind}"] button[type="submit"]`)
+    .click();
+  await page
+    .locator('[data-editor-panel="starter"]')
+    .waitFor({ state: "detached" });
+  await waitForCanvas(page);
+  await page.locator("button.ge-select-node-hitbox").first().waitFor();
 }

@@ -74,7 +74,10 @@ const capture = {
     [[capture, extra], [], /Extra after/],
     [[capture, capture], [], /duplicate screenshot/],
     [[capture], ["page error"], /Page errors/],
+    [[{ ...capture, state: "empty" }], [], /Invalid or duplicate screenshot/],
     [[{ ...capture, clipped: ["panel"] }], [], /Remaining geometry/],
+    [[{ ...capture, offscreen: ["panel"] }], [], /Remaining geometry/],
+    [[{ ...capture, horizontalOverflow: true }], [], /Remaining geometry/],
   ]) {
     phase("after", results, errors);
     const failed = run();

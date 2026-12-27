@@ -1,6 +1,19 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import {
+  applySample,
+  starterPanel,
+  waitForCanvas,
+} from "../../tests/fixtures/browser-editor.ts";
+import { createReviewContext } from "../../tests/fixtures/browser-viewport.ts";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages.ts";
+
+import {
+  captureFilename,
+  capturePrefix,
+  hasGeometryFindings,
+  measureEditorGeometry,
+} from "./ui-review-capture.mjs";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3310";
 const output = process.env.OUTPUT_DIR ?? "/tmp/graph-editor-ui-review/before";
@@ -22,120 +35,32 @@ try {
     for (const theme of themes)
       for (const width of widths)
         for (const height of heights) {
-          const context = await browser.newContext({
+          const context = await createReviewContext(browser, {
             viewport: { width, height },
-            colorScheme: theme,
+            theme,
             permissions: ["clipboard-read", "clipboard-write"],
           });
-          await context.addInitScript(
-            (value) => localStorage.setItem("graph-editor-theme", value),
-            theme,
-          );
           const page = await context.newPage();
           page.setDefaultTimeout(8000);
           page.on("pageerror", (error) =>
             errors.push({ locale, theme, width, message: error.message }),
           );
-          const prefix = `${locale}-${theme}-${width}x${height}`;
-          const button = (name) =>
-            page.getByRole("button", { name, exact: true });
+          const profile = { locale, theme, width, height };
+          const { button, input: textarea } = starterPanel(page);
           const messages = messagesByLocale[locale];
           if (!messages) throw new Error(`Unsupported locale: ${locale}`);
-          const labels = {
-            load: messages.chrome.openStarter,
-            sample: messages.chrome.starterUseSample,
-            app: messages.appMenu.open,
-            shortcuts: messages.chrome.shortcuts,
-            layouts: messages.chrome.layouts,
-            settings: messages.chrome.settings,
-            menu: messages.chrome.menu,
-            export: messages.chrome.export,
-            png: messages.chrome.png,
-            node: messages.toolbar.modes.node.label,
-            edge: messages.toolbar.modes.edge.label,
-            select: messages.toolbar.modes.select.label,
-          };
+          const { chrome, appMenu, toolbar } = messages;
           const capture = async (state) => {
             await page.mouse.move(1, Math.floor(height / 2));
             await page.waitForTimeout(240);
-            const geometry = await page.evaluate(() => {
-              const visible = (e) =>
-                e.getClientRects().length &&
-                getComputedStyle(e).visibility !== "hidden";
-              const rect = (e) => {
-                const r = e.getBoundingClientRect();
-                return {
-                  x: Math.round(r.x),
-                  y: Math.round(r.y),
-                  width: Math.round(r.width),
-                  height: Math.round(r.height),
-                };
-              };
-              const panels = [
-                ...document.querySelectorAll(
-                  "[data-editor-panel],.ge-panel,[role=toolbar]",
-                ),
-              ].filter(visible);
-              const offscreen = panels
-                .filter((e) => {
-                  const r = e.getBoundingClientRect();
-                  return (
-                    r.left < -1 ||
-                    r.right > innerWidth + 1 ||
-                    r.top < -1 ||
-                    r.bottom > innerHeight + 1
-                  );
-                })
-                .map((e) => ({
-                  label:
-                    e.getAttribute("aria-label") ?? e.textContent.slice(0, 40),
-                  ...rect(e),
-                }));
-              const clipped = [
-                ...document.querySelectorAll(
-                  "[data-editor-panel], [role=toolbar]",
-                ),
-              ].flatMap((container) =>
-                [
-                  ...container.querySelectorAll(
-                    "button,input,select,[role=radio],[role=tab]",
-                  ),
-                ]
-                  .filter(visible)
-                  .filter((e) => {
-                    const r = e.getBoundingClientRect(),
-                      d = container.getBoundingClientRect();
-                    return r.left < d.left - 1 || r.right > d.right + 1;
-                  })
-                  .map((e) => ({
-                    label:
-                      e.getAttribute("aria-label") ??
-                      e.textContent.slice(0, 40),
-                    ...rect(e),
-                  })),
-              );
-              return {
-                layout: document.querySelector("[data-layout]")?.dataset.layout,
-                offscreen,
-                clipped,
-                horizontalOverflow:
-                  document.documentElement.scrollWidth > innerWidth,
-              };
-            });
-            const file = `${prefix}-${state}.png`;
+            const geometry = await page.evaluate(measureEditorGeometry);
+            const record = { ...profile, state };
+            const file = captureFilename(record);
             await page.screenshot({
               path: `${output}/${file}`,
               animations: "disabled",
             });
-            results.push({
-              locale,
-              theme,
-              width,
-              height,
-              state,
-              file,
-              ...geometry,
-            });
+            results.push({ ...record, file, ...geometry });
           };
           const close = async () => {
             await page.keyboard.press("Escape");
@@ -145,14 +70,13 @@ try {
             locale === "ja" ? base : `${base}/${locale.toLowerCase()}`,
             { waitUntil: "networkidle" },
           );
-          await page.locator('[data-canvas-ready="true"]').waitFor();
+          await waitForCanvas(page);
           await page.addStyleTag({
             content: "nextjs-portal { display: none !important; }",
           });
           await capture("empty");
-          await button(labels.load).click();
+          await button(chrome.openStarter).click();
           await capture("import-empty");
-          const textarea = page.locator("textarea");
           await textarea.fill("4 4\n1 2\n2 3\n2 4\n3 4");
           await page.waitForTimeout(500);
           await capture("import-valid");
@@ -160,46 +84,37 @@ try {
           await page.waitForTimeout(500);
           await capture("import-invalid");
           await textarea.fill("");
-          await button(labels.sample).click();
+          await button(chrome.starterUseSample).click();
           await page.locator("[data-sample-kind=cycle]").waitFor();
           await capture("samples");
-          await page.getByRole("searchbox").fill("cycle");
+          const search = page.getByRole("searchbox");
+          await search.fill("cycle");
           await capture("samples-search");
-          await page.getByRole("searchbox").fill("zzzznomatch");
+          await search.fill("zzzznomatch");
           await capture("samples-empty");
-          await close();
-          await button(
-            messages.samples.applyAria(
-              messages.samples.item.cycle?.title ?? "cycle",
-            ),
-          ).click();
-          await page.locator("button.ge-select-node-hitbox").first().waitFor();
+          await search.clear();
+          await applySample(page, "cycle");
           await capture("graph");
-          await page.locator("button.ge-select-node-hitbox").first().click();
+          const node = page.locator("button.ge-select-node-hitbox").first();
+          await node.click();
           await capture("node-selected");
-          await page
-            .locator("button.ge-select-node-hitbox")
-            .first()
-            .press("Enter");
+          await node.press("Enter");
           await capture("node-edit");
           await close();
-          await page
-            .locator("button.ge-select-node-hitbox")
-            .first()
-            .click({ button: "right" });
+          await node.click({ button: "right" });
           await capture("context-menu");
           await close();
-          await button(labels.select).click();
+          await button(toolbar.modes.select.label).click();
           await page.keyboard.press("ControlOrMeta+a");
           await capture("multi-selected");
           await close();
           for (const [state, label] of [
-            ["layouts", labels.layouts],
-            ["settings", labels.settings],
-            ["menu", labels.menu],
-            ["export", labels.export],
-            ["png", labels.png],
-            ["app-menu", labels.app],
+            ["layouts", chrome.layouts],
+            ["settings", chrome.settings],
+            ["menu", chrome.menu],
+            ["export", chrome.export],
+            ["png", chrome.png],
+            ["app-menu", appMenu.open],
           ]) {
             if (!(await button(label).count())) continue;
             await button(label).click();
@@ -207,29 +122,26 @@ try {
               await page.locator("[data-editor-panel=png] img").waitFor();
             await capture(state);
             if (state === "export") {
-              await page
-                .locator("[data-editor-panel=export] select")
-                .selectOption("json");
-              await capture("export-json");
-              await page
-                .locator("[data-editor-panel=export] select")
-                .selectOption("tikz");
-              await capture("export-tikz");
+              const format = page.locator("[data-editor-panel=export] select");
+              for (const value of ["json", "tikz"]) {
+                await format.selectOption(value);
+                await capture(`export-${value}`);
+              }
             }
             if (state === "app-menu") {
               await page
-                .getByRole("menuitem", { name: new RegExp(labels.shortcuts) })
+                .getByRole("menuitem", { name: new RegExp(chrome.shortcuts) })
                 .click();
               await capture("shortcuts");
             }
             await close();
           }
-          await button(labels.node).click();
+          await button(toolbar.modes.node.label).click();
           await capture("draw-node");
-          await button(labels.edge).click();
+          await button(toolbar.modes.edge.label).click();
           await capture("draw-edge");
           await context.close();
-          console.log(`${prefix}: captured`);
+          console.log(`${capturePrefix(profile)}: captured`);
           await writeFile(
             `${output}/manifest.json`,
             JSON.stringify({ base, results, errors }, null, 2),
@@ -238,9 +150,7 @@ try {
 } finally {
   await browser.close();
 }
-const findings = results.filter(
-  (r) => r.offscreen.length || r.clipped.length || r.horizontalOverflow,
-);
+const findings = results.filter(hasGeometryFindings);
 console.log(
   JSON.stringify(
     {

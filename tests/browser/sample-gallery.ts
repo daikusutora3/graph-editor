@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium, type Page } from "playwright";
+import { createReviewContext } from "../fixtures/browser-viewport";
 import {
   collectPageErrors,
   openSampleGallery,
@@ -390,19 +391,15 @@ try {
   await Promise.all(
     ["", "/en", "/zh-hans"].flatMap((route) =>
       (["light", "dark"] as const).map(async (theme) => {
-        const mobile = await browser.newContext({
+        const mobile = await createReviewContext(browser, {
           viewport: { width: 375, height: 812 },
           isMobile: true,
           hasTouch: true,
-          colorScheme: theme,
+          theme,
         });
         const mobilePage: Page = await mobile.newPage();
         mobilePage.setDefaultTimeout(10_000);
         collectPageErrors(mobilePage, errors);
-        await mobilePage.addInitScript(
-          (value) => localStorage.setItem("graph-editor-theme", value),
-          theme,
-        );
         await mobilePage.goto(`${base}${route}`);
         const entry =
           route === "/en"

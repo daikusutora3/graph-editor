@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import {
+  applySample,
+  openSampleGallery,
+} from "../../tests/fixtures/browser-editor.ts";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3123";
 const browser = await chromium.launch();
@@ -39,9 +43,8 @@ page.on("pageerror", (e) =>
   errors.push("pageerror: " + e.message.slice(0, 160)),
 );
 await page.goto(`${BASE_URL}/`, { waitUntil: "networkidle" });
-await page.waitForTimeout(1500);
-await page.getByRole("button", { name: /cycle/i }).first().click();
-await page.locator("button.ge-select-node-hitbox").first().waitFor();
+await openSampleGallery(page, "ja");
+await applySample(page, "cycle");
 await page.waitForTimeout(1000);
 console.log(
   "nodes rendered:",

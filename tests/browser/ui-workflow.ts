@@ -1,7 +1,8 @@
 /* oxlint-disable no-await-in-loop */
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { chromium, firefox, webkit, type Page } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
+import { assertFitsViewport } from "../fixtures/browser-viewport";
 import { collectPageErrors, openEditor } from "../fixtures/browser-editor";
 import { messagesByLocale } from "../../features/graph-editor/i18n/messages";
 import type { Locale } from "@/lib/locale";
@@ -17,35 +18,6 @@ await mkdir(output, { recursive: true });
 const results: string[] = [];
 const errors: string[] = [];
 
-async function fits(page: Page, selector: string, height: number) {
-  assert.deepEqual(
-    await page.locator(selector).evaluateAll(
-      (elements, limit) =>
-        elements.flatMap((element) => {
-          const r = element.getBoundingClientRect();
-          return r.width &&
-            r.height &&
-            (r.left < -1 ||
-              r.right > innerWidth + 1 ||
-              r.top < -1 ||
-              r.bottom > limit + 1)
-            ? [
-                {
-                  text: element.textContent,
-                  x: r.x,
-                  y: r.y,
-                  width: r.width,
-                  height: r.height,
-                },
-              ]
-            : [];
-        }),
-      height,
-    ),
-    [],
-  );
-}
-
 try {
   for (const locale of ["ja", "en", "zh-Hans"] as Locale[]) {
     const m = messagesByLocale[locale];
@@ -56,7 +28,10 @@ try {
       const page = await context.newPage();
       collectPageErrors(page, errors);
       await openEditor(page, base, locale);
-      await fits(page, '[data-editor-chrome-control="true"]', 900);
+      await assertFitsViewport(page, '[data-editor-chrome-control="true"]', {
+        height: 900,
+        ignoreEmpty: true,
+      });
       const load = page.getByRole("button", {
         name: m.chrome.openStarter,
         exact: true,
@@ -90,14 +65,17 @@ try {
             ),
           );
         await input.scrollIntoViewIfNeeded();
-        await fits(page, "textarea", 390);
+        await assertFitsViewport(page, "textarea", {
+          height: 390,
+          ignoreEmpty: true,
+        });
         await page.screenshot({
           path: `${output}/${engine}-${locale}-${width}-keyboard.png`,
         });
-        await fits(
+        await assertFitsViewport(
           page,
           '[data-editor-panel="starter"] [data-panel-close], [data-editor-panel="starter"] button',
-          390,
+          { height: 390, ignoreEmpty: true },
         );
       }
       await apply.click();
@@ -155,7 +133,10 @@ try {
             '[data-editor-panel="export"] select',
           )?.value === "edge-list",
       );
-      await fits(page, '[data-editor-panel="export"] button', 900);
+      await assertFitsViewport(page, '[data-editor-panel="export"] button', {
+        height: 900,
+        ignoreEmpty: true,
+      });
       await page.screenshot({
         path: `${output}/${engine}-${locale}-${width}-export.png`,
       });
