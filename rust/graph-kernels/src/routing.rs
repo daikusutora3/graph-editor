@@ -1,8 +1,8 @@
 mod geometry;
 
 use crate::nodes::RoutingNodes;
-use crate::numeric::{coordinate_scale, hypot, routing_tolerance, Point};
-use geometry::{curve_midpoint, minimum_node_distance, sample_lengths, samples, subdivide, Curve};
+use crate::numeric::{coordinate_scale, hypot, routing_tolerance};
+use geometry::{minimum_node_distance, sample_lengths, Curve};
 use std::slice;
 
 #[cfg(test)]
@@ -20,12 +20,12 @@ fn seeded_random(mut state: u64) -> impl FnMut() -> f64 {
 
 fn candidate_nodes<'a>(
     nodes: RoutingNodes<'a>,
-    source: Point,
-    target: Point,
+    curve: &Curve,
     source_index: f64,
     target_index: f64,
     reach: f64,
 ) -> impl Iterator<Item = (&'a [f64; 3], f64)> {
+    let (source, target) = (curve.source, curve.target);
     let min_x = source.x.min(target.x) - reach;
     let max_x = source.x.max(target.x) + reach;
     let min_y = source.y.min(target.y) - reach;
@@ -60,19 +60,15 @@ pub unsafe extern "C" fn routing_node_shape(
     clearance: f64,
 ) {
     let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
-    let curve = Curve::from_ptr(curve_ptr);
-    let source = Point { x: sx, y: sy };
-    let target = Point { x: tx, y: ty };
-    let segments = curve.segments(source, target);
-    let (pieces, _) = subdivide(&segments, None);
+    let curve = Curve::from_raw(curve_ptr, sx, sy, tx, ty);
+    let (pieces, _) = curve.subdivide(None);
     let offset = curve.maximum_offset();
     let mut collisions = 0.0;
     let mut penetration = 0.0;
     let mut units = 0.0;
     for (node, half_height) in candidate_nodes(
         nodes,
-        source,
-        target,
+        &curve,
         source_index,
         target_index,
         offset + clearance + 120.0,
@@ -86,7 +82,7 @@ pub unsafe extern "C" fn routing_node_shape(
             penetration += overlap * overlap;
         }
     }
-    let points = samples(&segments, source, target, 12);
+    let points = curve.samples(12);
     let length: f64 = sample_lengths(&points).sum();
     let extra = (length - hypot(tx - sx, ty - sy)).max(0.0);
     let out = slice::from_raw_parts_mut(output_ptr, 3);
@@ -95,7 +91,7 @@ pub unsafe extern "C" fn routing_node_shape(
         + penetration * 1_000.0
         + extra * 0.2
         + offset * 0.03
-        + curve.weights.len() as f64 * 0.4
+        + curve.weight_count as f64 * 0.4
         + curve.zigzag();
     out[2] = units;
 }
@@ -118,23 +114,16 @@ pub unsafe extern "C" fn routing_node_collisions(
     ty: f64,
 ) {
     let nodes = RoutingNodes::from_raw(nodes_ptr, half_heights_ptr, node_count);
-    let curve = Curve::from_ptr(curve_ptr);
-    let source = Point { x: sx, y: sy };
-    let target = Point { x: tx, y: ty };
+    let curve = Curve::from_raw(curve_ptr, sx, sy, tx, ty);
     let offset = curve.maximum_offset();
-    let coordinate_scale = coordinate_scale(source, target).max(offset);
+    let coordinate_scale = coordinate_scale(curve.source, curve.target).max(offset);
     let tolerance = routing_tolerance(coordinate_scale);
-    let (pieces, mut needs_js) = subdivide(&curve.segments(source, target), Some(tolerance));
+    let (pieces, mut needs_js) = curve.subdivide(Some(tolerance));
     let mut collisions = 0.0;
     let mut units = 0.0;
-    for (node, half_height) in candidate_nodes(
-        nodes,
-        source,
-        target,
-        source_index,
-        target_index,
-        offset + 48.0,
-    ) {
+    for (node, half_height) in
+        candidate_nodes(nodes, &curve, source_index, target_index, offset + 48.0)
+    {
         let node_clearance = half_height + 6.0;
         units += 1.0;
         let node_scale = coordinate_scale
@@ -175,10 +164,8 @@ pub unsafe extern "C" fn routing_label_overlap(
     width: f64,
     height: f64,
 ) {
-    let curve = Curve::from_ptr(curve_ptr);
-    let source = Point { x: sx, y: sy };
-    let target = Point { x: tx, y: ty };
-    let anchor = curve_midpoint(&curve.segments(source, target), source, target);
+    let curve = Curve::from_raw(curve_ptr, sx, sy, tx, ty);
+    let anchor = curve.midpoint();
     let labels = slice::from_raw_parts(labels_ptr.cast::<[f64; 4]>(), label_count);
     let mut score = 0.0;
     for &[x, y, label_width, label_height] in labels {

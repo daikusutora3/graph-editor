@@ -2,7 +2,7 @@ use crate::numeric::{coordinate_scale, hypot, js_sign, LineSegment, Point};
 use std::slice;
 
 #[derive(Clone, Copy)]
-pub(super) struct Segment {
+struct Segment {
     start: Point,
     control: Point,
     end: Point,
@@ -47,33 +47,42 @@ impl Piece {
 }
 
 pub(super) struct Curve<'a> {
+    pub(super) source: Point,
+    pub(super) target: Point,
     distances: &'a [f64],
-    pub(super) weights: &'a [f64],
+    pub(super) weight_count: usize,
+    segments: Vec<Segment>,
 }
+
 impl<'a> Curve<'a> {
-    pub(super) unsafe fn from_ptr(ptr: *const f64) -> Self {
+    /// # Safety
+    /// The two lengths at `ptr` must describe complete, consecutive distance
+    /// and weight arrays. The distance array must remain valid for 'a.
+    pub(super) unsafe fn from_raw(ptr: *const f64, sx: f64, sy: f64, tx: f64, ty: f64) -> Self {
         let distances_len = *ptr as usize;
         let weights_len = *ptr.add(1) as usize;
-        Self {
-            distances: slice::from_raw_parts(ptr.add(2), distances_len),
-            weights: slice::from_raw_parts(ptr.add(2 + distances_len), weights_len),
-        }
+        Self::new(
+            Point { x: sx, y: sy },
+            Point { x: tx, y: ty },
+            slice::from_raw_parts(ptr.add(2), distances_len),
+            slice::from_raw_parts(ptr.add(2 + distances_len), weights_len),
+        )
     }
 
-    pub(super) fn segments(&self, source: Point, target: Point) -> Vec<Segment> {
+    pub(super) fn new(source: Point, target: Point, distances: &'a [f64], weights: &[f64]) -> Self {
         let dx = target.x - source.x;
         let dy = target.y - source.y;
         let length = hypot(dx, dy);
         let nx = if length == 0.0 { 0.0 } else { -dy / length };
         let ny = if length == 0.0 { 0.0 } else { dx / length };
-        let count = self.distances.len().min(self.weights.len());
+        let count = distances.len().min(weights.len());
         let controls: Vec<Point> = (0..count)
             .map(|i| Point {
-                x: source.x + dx * self.weights[i] + nx * self.distances[i],
-                y: source.y + dy * self.weights[i] + ny * self.distances[i],
+                x: source.x + dx * weights[i] + nx * distances[i],
+                y: source.y + dy * weights[i] + ny * distances[i],
             })
             .collect();
-        (0..count)
+        let segments = (0..count)
             .map(|i| Segment {
                 start: if i == 0 {
                     source
@@ -87,7 +96,14 @@ impl<'a> Curve<'a> {
                     midpoint(controls[i], controls[i + 1])
                 },
             })
-            .collect()
+            .collect();
+        Self {
+            source,
+            target,
+            distances,
+            weight_count: weights.len(),
+            segments,
+        }
     }
 
     pub(super) fn maximum_offset(&self) -> f64 {
@@ -105,6 +121,56 @@ impl<'a> Curve<'a> {
         }
         score
     }
+
+    pub(super) fn samples(&self, per_segment: usize) -> Vec<Point> {
+        if self.segments.is_empty() {
+            return vec![self.source, self.target];
+        }
+        let mut points = Vec::with_capacity(self.segments.len() * per_segment + 1);
+        for (index, segment) in self.segments.iter().enumerate() {
+            for i in if index == 0 { 0 } else { 1 }..=per_segment {
+                points.push(quadratic_point(*segment, i as f64 / per_segment as f64));
+            }
+        }
+        points
+    }
+
+    // Final routes need a fallback signal near the subdivision threshold.
+    // Candidate scoring uses the same pieces without checking for ties.
+    pub(super) fn subdivide(&self, tolerance: Option<f64>) -> (Vec<Piece>, bool) {
+        let mut pieces = Vec::new();
+        let mut needs_js = false;
+        for segment in &self.segments {
+            needs_js |= subdivide_segment(*segment, 0, &mut pieces, tolerance);
+        }
+        (pieces, needs_js)
+    }
+
+    pub(super) fn midpoint(&self) -> Point {
+        let points = self.samples(16);
+        let mut lengths = Vec::with_capacity(points.len() - 1);
+        let mut total = 0.0;
+        for distance in sample_lengths(&points) {
+            total += distance;
+            lengths.push(total);
+        }
+        let target_length = total / 2.0;
+        if let Some(i) = lengths.iter().position(|length| *length >= target_length) {
+            let previous = if i == 0 { 0.0 } else { lengths[i - 1] };
+            let segment_length = lengths[i] - previous;
+            let ratio = if segment_length == 0.0 {
+                0.0
+            } else {
+                (target_length - previous) / segment_length
+            };
+            Point {
+                x: points[i].x + (points[i + 1].x - points[i].x) * ratio,
+                y: points[i].y + (points[i + 1].y - points[i].y) * ratio,
+            }
+        } else {
+            midpoint(self.source, self.target)
+        }
+    }
 }
 
 fn midpoint(a: Point, b: Point) -> Point {
@@ -119,34 +185,6 @@ fn quadratic_point(segment: Segment, t: f64) -> Point {
         x: u * u * segment.start.x + 2.0 * u * t * segment.control.x + t * t * segment.end.x,
         y: u * u * segment.start.y + 2.0 * u * t * segment.control.y + t * t * segment.end.y,
     }
-}
-pub(super) fn samples(
-    segments: &[Segment],
-    source: Point,
-    target: Point,
-    per_segment: usize,
-) -> Vec<Point> {
-    if segments.is_empty() {
-        return vec![source, target];
-    }
-    let mut points = Vec::with_capacity(segments.len() * per_segment + 1);
-    for (index, segment) in segments.iter().enumerate() {
-        for i in if index == 0 { 0 } else { 1 }..=per_segment {
-            points.push(quadratic_point(*segment, i as f64 / per_segment as f64));
-        }
-    }
-    points
-}
-
-// Final routes need a fallback signal near the subdivision threshold.
-// Candidate scoring uses the same pieces without checking for ties.
-pub(super) fn subdivide(segments: &[Segment], tolerance: Option<f64>) -> (Vec<Piece>, bool) {
-    let mut pieces = Vec::new();
-    let mut needs_js = false;
-    for segment in segments {
-        needs_js |= subdivide_segment(*segment, 0, &mut pieces, tolerance);
-    }
-    (pieces, needs_js)
 }
 
 fn subdivide_segment(
@@ -193,32 +231,6 @@ pub(super) fn sample_lengths(points: &[Point]) -> impl Iterator<Item = f64> + '_
     points
         .windows(2)
         .map(|pair| hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y))
-}
-
-pub(super) fn curve_midpoint(segments: &[Segment], source: Point, target: Point) -> Point {
-    let points = samples(segments, source, target, 16);
-    let mut lengths = Vec::with_capacity(points.len() - 1);
-    let mut total = 0.0;
-    for distance in sample_lengths(&points) {
-        total += distance;
-        lengths.push(total);
-    }
-    let target_length = total / 2.0;
-    if let Some(i) = lengths.iter().position(|length| *length >= target_length) {
-        let previous = if i == 0 { 0.0 } else { lengths[i - 1] };
-        let segment_length = lengths[i] - previous;
-        let ratio = if segment_length == 0.0 {
-            0.0
-        } else {
-            (target_length - previous) / segment_length
-        };
-        Point {
-            x: points[i].x + (points[i + 1].x - points[i].x) * ratio,
-            y: points[i].y + (points[i + 1].y - points[i].y) * ratio,
-        }
-    } else {
-        midpoint(source, target)
-    }
 }
 
 // Candidate scoring stops at the clearance. Final-route checks include a

@@ -1,9 +1,9 @@
-use super::geometry::{samples, subdivide, Curve};
+use super::geometry::Curve;
 use super::{hypot, routing_node_collisions, routing_node_shape, seeded_random};
 use crate::numeric::Point;
 
 const STRAIGHT: [f64; 4] = [1.0, 1.0, 0.0, 0.5];
-const HORIZONTAL: [Point; 2] = [Point { x: -100.0, y: 0.0 }, Point { x: 100.0, y: 0.0 }];
+const HORIZONTAL: [Point; 2] = horizontal_at(0.0);
 const NO_ENDPOINTS: [f64; 2] = [-1.0, -1.0];
 
 #[derive(Debug, Clone, Copy)]
@@ -12,16 +12,32 @@ enum Check {
     Final,
 }
 
+const fn horizontal_at(shift: f64) -> [Point; 2] {
+    [
+        Point {
+            x: shift - 100.0,
+            y: shift,
+        },
+        Point {
+            x: shift + 100.0,
+            y: shift,
+        },
+    ]
+}
+
+#[track_caller]
 fn run(
     nodes: &[f64],
     heights: &[f64],
     curve: &[f64],
-    [source, target]: [Point; 2],
-    [from, to]: [f64; 2],
+    endpoints: [Point; 2],
+    excluded: [f64; 2],
     check: Check,
 ) -> [f64; 3] {
     assert_eq!(nodes.len(), heights.len() * 3);
     assert_eq!(curve.len(), 2 + curve[0] as usize + curve[1] as usize);
+    let [source, target] = endpoints;
+    let [from, to] = excluded;
     let mut output = [0.0; 3];
     unsafe {
         match check {
@@ -54,6 +70,13 @@ fn run(
             ),
         }
     }
+    let expected = reference(nodes, heights, curve, endpoints, excluded, check);
+    assert_eq!(
+        output.map(f64::to_bits),
+        expected.map(f64::to_bits),
+        "source=({}, {}), target=({}, {}), excluded={excluded:?}, curve={curve:?}, check={check:?}, actual={output:?}, expected={expected:?}",
+        source.x, source.y, target.x, target.y
+    );
     output
 }
 
@@ -83,64 +106,61 @@ fn segment_distance(a: Point, b: Point, c: Point, d: Point) -> f64 {
 
 fn reference(
     nodes: &[f64],
+    heights: &[f64],
     curve_data: &[f64],
-    source: Point,
-    target: Point,
+    [source, target]: [Point; 2],
+    excluded: [f64; 2],
     check: Check,
 ) -> [f64; 3] {
-    let final_route = matches!(check, Check::Final);
-    let clearance = match check {
-        Check::Candidate(clearance) => clearance,
-        Check::Final => 30.0,
-    };
-    let curve = unsafe { Curve::from_ptr(curve_data.as_ptr()) };
-    let segments = curve.segments(source, target);
+    let (distances, weights) = curve_data[2..].split_at(curve_data[0] as usize);
+    let curve = Curve::new(source, target, distances, weights);
     let offset = curve.maximum_offset();
-    let coordinate_scale = 1.0_f64
-        .max(source.x.abs())
-        .max(source.y.abs())
-        .max(target.x.abs())
-        .max(target.y.abs())
-        .max(offset);
-    let tolerance = 1e-7_f64.max(f64::EPSILON * coordinate_scale * 32.0);
-    let (pieces, mut needs_js) = subdivide(&segments, final_route.then_some(tolerance));
-    let reach = offset + if final_route { 48.0 } else { clearance + 120.0 };
-    let min_x = source.x.min(target.x) - reach;
-    let max_x = source.x.max(target.x) + reach;
-    let min_y = source.y.min(target.y) - reach;
-    let max_y = source.y.max(target.y) + reach;
+    let tolerance = |node: &[f64]| {
+        let scale = [source.x, source.y, target.x, target.y, offset]
+            .into_iter()
+            .chain(node.iter().copied())
+            .fold(1.0_f64, |scale, value| scale.max(value.abs()));
+        1e-7_f64.max(f64::EPSILON * scale * 32.0)
+    };
+    let final_route = matches!(check, Check::Final);
+    let (pieces, mut needs_js) = curve.subdivide(final_route.then(|| tolerance(&[])));
+    let reach = match check {
+        Check::Candidate(clearance) => offset + clearance + 120.0,
+        Check::Final => offset + 48.0,
+    };
+    let outside = |center: f64, radius: f64, a: f64, b: f64| {
+        center + radius < a.min(b) - reach || center - radius > a.max(b) + reach
+    };
     let mut collisions = 0.0;
     let mut penetration = 0.0;
     let mut units = 0.0;
-    for node in nodes.as_chunks::<3>().0 {
-        if node[0] + node[2] < min_x
-            || node[0] - node[2] > max_x
-            || node[1] < min_y
-            || node[1] > max_y
+    for (index, node) in nodes.as_chunks::<3>().0.iter().enumerate() {
+        let [x, y, half_width] = *node;
+        let half_height = heights[index];
+        if excluded.contains(&(index as f64))
+            || outside(x, half_width, source.x, target.x)
+            || outside(y, (half_height - 24.0).max(0.0), source.y, target.y)
         {
             continue;
         }
         units += 1.0;
-        let span = (node[2] - 24.0).max(0.0);
-        let left = Point {
-            x: node[0] - span,
-            y: node[1],
-        };
-        let right = Point {
-            x: node[0] + span,
-            y: node[1],
-        };
+        let span = (half_width - half_height).max(0.0);
+        let left = Point { x: x - span, y };
+        let right = Point { x: x + span, y };
         let mut minimum = f64::INFINITY;
         for piece in &pieces {
             minimum = minimum
                 .min(segment_distance(piece.line.start, piece.line.end, left, right) - piece.error);
         }
-        if final_route {
-            let node_scale = coordinate_scale
-                .max(node[0].abs())
-                .max(node[1].abs())
-                .max(node[2].abs());
-            let tolerance = 1e-7_f64.max(f64::EPSILON * node_scale * 32.0);
+        if let Check::Candidate(clearance) = check {
+            let overlap = ((clearance + half_height - 24.0).max(0.0) - minimum).max(0.0);
+            if overlap > 0.0 {
+                collisions += 1.0;
+                penetration += overlap * overlap;
+            }
+        } else {
+            let clearance = half_height + 6.0;
+            let tolerance = tolerance(node);
             if (minimum - clearance).abs() <= tolerance
                 || (!pieces.is_empty() && !minimum.is_finite())
             {
@@ -148,12 +168,6 @@ fn reference(
             }
             if minimum < clearance {
                 collisions += 1.0;
-            }
-        } else {
-            let overlap = (clearance - minimum).max(0.0);
-            if overlap > 0.0 {
-                collisions += 1.0;
-                penetration += overlap * overlap;
             }
         }
     }
@@ -164,7 +178,7 @@ fn reference(
             if needs_js && units > 0.0 { 1.0 } else { 0.0 },
         ]
     } else {
-        let points = samples(&segments, source, target, 12);
+        let points = curve.samples(12);
         let mut length = 0.0;
         for pair in points.windows(2) {
             length += hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y);
@@ -176,45 +190,17 @@ fn reference(
                 + penetration * 1_000.0
                 + extra * 0.2
                 + offset * 0.03
-                + curve.weights.len() as f64 * 0.4
+                + weights.len() as f64 * 0.4
                 + curve.zigzag(),
             units,
         ]
     }
 }
 
-#[track_caller]
-fn assert_matches_reference(
-    nodes: &[f64],
-    curve: &[f64],
-    source: Point,
-    target: Point,
-    check: Check,
-) {
-    let heights = vec![24.0; nodes.len() / 3];
-    let actual = run(
-        nodes,
-        &heights,
-        curve,
-        [source, target],
-        NO_ENDPOINTS,
-        check,
-    );
-    let expected = reference(nodes, curve, source, target, check);
-    assert_eq!(
-        actual.map(f64::to_bits),
-        expected.map(f64::to_bits),
-        "source=({}, {}), target=({}, {}), curve={curve:?}, check={check:?}",
-        source.x,
-        source.y,
-        target.x,
-        target.y
-    );
-}
-
 #[test]
 fn prepared_distances_and_guarded_rejection_match_original_bits() {
     let mut random = seeded_random(731);
+    let mixed_heights: [f64; 72] = std::array::from_fn(|i| [24.0, 36.0, 18.0][i % 3]);
     for shift in [0.0, -1e9, 1e12] {
         for fixture in 0..48 {
             let source = Point {
@@ -250,7 +236,22 @@ fn prepared_distances_and_guarded_rejection_match_original_bits() {
                 ]);
             }
             for check in [Check::Candidate(30.0), Check::Final] {
-                assert_matches_reference(&nodes, &curve, source, target, check);
+                run(
+                    &nodes,
+                    &[24.0; 72],
+                    &curve,
+                    [source, target],
+                    NO_ENDPOINTS,
+                    check,
+                );
+                run(
+                    &nodes,
+                    &mixed_heights,
+                    &curve,
+                    [source, target],
+                    [53.0, 4.0],
+                    check,
+                );
             }
         }
     }
@@ -259,14 +260,6 @@ fn prepared_distances_and_guarded_rejection_match_original_bits() {
 #[test]
 fn candidate_unbounded_coordinates_and_widths_match_original() {
     for shift in [0.0, 1e20, -1e150] {
-        let source = Point {
-            x: shift - 100.0,
-            y: shift,
-        };
-        let target = Point {
-            x: shift + 100.0,
-            y: shift,
-        };
         let nodes = [
             shift,
             shift + 30.0,
@@ -295,11 +288,12 @@ fn candidate_unbounded_coordinates_and_widths_match_original() {
         ];
         for curve in [&STRAIGHT[..], &[0.0, 0.0][..]] {
             for clearance in [0.0, 30.0, f64::INFINITY, f64::NAN] {
-                assert_matches_reference(
+                run(
                     &nodes,
+                    &[24.0; 8],
                     curve,
-                    source,
-                    target,
+                    horizontal_at(shift),
+                    NO_ENDPOINTS,
                     Check::Candidate(clearance),
                 );
             }
@@ -310,14 +304,6 @@ fn candidate_unbounded_coordinates_and_widths_match_original() {
 #[test]
 fn threshold_bands_and_adaptive_split_ties_keep_fallback_flags() {
     for shift in [0.0, 1e9, 1e12] {
-        let source = Point {
-            x: shift - 100.0,
-            y: shift,
-        };
-        let target = Point {
-            x: shift + 100.0,
-            y: shift,
-        };
         let mut nodes = Vec::new();
         for offset in [30.0 - 2e-7, 30.0 - 1e-8, 30.0, 30.0 + 1e-8, 30.0 + 2e-7] {
             for width in [24.0, 100.0] {
@@ -326,7 +312,14 @@ fn threshold_bands_and_adaptive_split_ties_keep_fallback_flags() {
             }
         }
         for curve in [&STRAIGHT[..], &[1.0, 1.0, 0.5, 0.5][..]] {
-            assert_matches_reference(&nodes, curve, source, target, Check::Final);
+            run(
+                &nodes,
+                &[24.0; 20],
+                curve,
+                horizontal_at(shift),
+                NO_ENDPOINTS,
+                Check::Final,
+            );
         }
     }
 }
@@ -346,6 +339,24 @@ fn final_route_threshold_and_pruning_work_are_independent() {
         Check::Final,
     );
     assert_eq!(out, [1.0, 3.0, 1.0]);
+}
+
+#[test]
+fn tall_nodes_extend_the_pruning_boundary_after_endpoint_exclusion() {
+    let nodes = [
+        100.0, 0.0, 24.0, 0.0, -60.0, 36.0, 0.0, 60.0000001, 36.0, -100.0, 0.0, 24.0, 0.0, 49.0,
+        24.0,
+    ];
+    let [left, right] = HORIZONTAL;
+    let out = run(
+        &nodes,
+        &[24.0, 36.0, 36.0, 24.0, 24.0],
+        &STRAIGHT,
+        [right, left],
+        [0.0, 3.0],
+        Check::Final,
+    );
+    assert_eq!(out, [0.0, 1.0, 0.0]);
 }
 
 #[test]
