@@ -276,12 +276,33 @@ export function createCurveNodeDistance(
     start: EdgeCurvePoint;
     end: EdgeCurvePoint;
     error: number;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
   }[] = [];
+  let scale = 1;
   const visit = (segment: QuadraticCurveSegment, depth: number) => {
     const { start, control, end } = segment;
     const error = pointSegmentDistance(control, start, end) / 2;
     if (error <= 0.25 || depth >= 16) {
-      pieces.push({ start, end, error });
+      pieces.push({
+        start,
+        end,
+        error,
+        minX: Math.min(start.x, end.x),
+        maxX: Math.max(start.x, end.x),
+        minY: Math.min(start.y, end.y),
+        maxY: Math.max(start.y, end.y),
+      });
+      scale = Math.max(
+        scale,
+        Math.abs(start.x),
+        Math.abs(start.y),
+        Math.abs(end.x),
+        Math.abs(end.y),
+        error,
+      );
       return;
     }
     const a = { x: (start.x + control.x) / 2, y: (start.y + control.y) / 2 };
@@ -292,19 +313,38 @@ export function createCurveNodeDistance(
   };
   for (const segment of edgeCurveSegments(source, target, curve))
     visit(segment, 0);
-  return (node: GraphNode) => {
+  // Collision callers only need min(distance, clearance). Omitting the cap
+  // still returns the full distance for geometry queries.
+  return (node: GraphNode, cap = Infinity) => {
     const span = Math.max(
       0,
       (nodeGeometryWidth(node) - nodeGeometryHeight(node)) / 2,
     );
     const left = { x: node.x - span, y: node.y };
     const right = { x: node.x + span, y: node.y };
-    let minimum = Infinity;
-    for (const { start, end, error } of pieces)
+    // As in the Rust kernel, allow for both subdivision and rounding error
+    // before ruling out a piece by its bounding box.
+    const guard = Math.max(
+      1e-9,
+      Number.EPSILON *
+        64 *
+        Math.max(scale, Math.abs(left.x), Math.abs(right.x), Math.abs(node.y)),
+    );
+    let minimum = cap;
+    for (const piece of pieces) {
+      const reach = minimum + piece.error + guard;
+      if (
+        piece.maxY < node.y - reach ||
+        piece.minY > node.y + reach ||
+        piece.maxX < left.x - reach ||
+        piece.minX > right.x + reach
+      )
+        continue;
       minimum = Math.min(
         minimum,
-        segmentDistance(start, end, left, right) - error,
+        segmentDistance(piece.start, piece.end, left, right) - piece.error,
       );
+    }
     return minimum;
   };
 }
@@ -340,7 +380,7 @@ function segmentDistance(
     pointSegmentDistance(a, c, d),
     pointSegmentDistance(b, c, d),
     pointSegmentDistance(c, a, b),
-    pointSegmentDistance(d, a, b),
+    c.x === d.x ? Infinity : pointSegmentDistance(d, a, b),
   );
 }
 

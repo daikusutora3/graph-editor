@@ -17,6 +17,41 @@ import {
 const { expect, finish } = createVerification("Route work");
 
 {
+  const graph: GraphModel = {
+    ...graphFixture([]),
+    settings: { ...defaultGraphSettings, weighted: true },
+    nodes: Array.from({ length: 21 }, (_, order) => ({
+      id: `n${order}`,
+      order,
+      label: "wide label",
+      x: (order % 4) * 20,
+      y: Math.floor(order / 4) * 10,
+    })),
+    edges: Array.from({ length: 21 }, (_, index) => ({
+      id: `e${index}`,
+      source: `n${index}`,
+      target: `n${index}`,
+    })),
+  };
+  let routes = computeEdgeRouting(graph);
+  // These are the visible sized loops after each original 25,000-unit pass.
+  for (const count of [2, 5, 8, 11, 14, 17, 19, 21]) {
+    expect(
+      [...routes.values()].filter((route) => route.loopStepSizePx !== undefined)
+        .length === count,
+      `obstacle batching preserves the draft with ${count} sized loops`,
+    );
+    const pending = edgeRoutingProgress(routes).pendingEdgeIds;
+    if (count === 21) expect(!pending.length, "the last loop pass completes");
+    else
+      routes = computeEdgeRouting(graph, {
+        previousMeta: routes,
+        rerouteEdgeIds: new Set(pending),
+      });
+  }
+}
+
+{
   const mixedBudget: GraphModel = {
     ...graphFixture([]),
     nodes: Array.from({ length: 50 }, (_, i) => [

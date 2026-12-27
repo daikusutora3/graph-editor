@@ -4,11 +4,7 @@ import {
 } from "./edge-routing-shared";
 import { scoreRustLoopObstacles } from "../../compute/wasm-routing";
 import type { GraphNode, GraphEdge, EdgeId } from "../graph/model";
-import {
-  nodeGeometryWidth,
-  nodeGeometryHeight,
-  nodeGeometryClearance,
-} from "../graph/node-size";
+import { nodeGeometryWidth, nodeGeometryHeight } from "../graph/node-size";
 import type { LoopPreparation } from "./edge-routing-loops";
 import {
   normalizeLoopStepSize,
@@ -17,8 +13,11 @@ import {
   loopLabelPoint,
   labelOverlap,
   labelTouchesSource,
+  loopHitsNode,
   nativeLoopSamplePoints,
 } from "./loop-geometry";
+
+const LOOP_CLEARANCE_PX = 30;
 
 export function* sizeLoopPlacements(
   source: GraphNode,
@@ -155,39 +154,34 @@ export function* scoreLoopLayout(
           route,
           preparation.extent,
         );
-        let rustScores: Float64Array | null = null;
-        for (const [index, node] of nodes.entries()) {
-          yield;
-          if (index === 0)
-            rustScores = scoreRustLoopObstacles(
-              nodes,
-              samples,
-              30,
-              { x1: -Infinity, y1: -Infinity, x2: Infinity, y2: Infinity },
-              true,
-            );
+        yield;
+        const rustScores = scoreRustLoopObstacles(
+          nodes,
+          samples,
+          LOOP_CLEARANCE_PX,
+          { x1: -Infinity, y1: -Infinity, x2: Infinity, y2: Infinity },
+          true,
+        );
+        // Batch up to 576 samples on snapshots, but keep the same synchronous
+        // draft boundary and yield before each potentially mutable obstacle.
+        const batch = options.work.stableNodes ? 32 : 1;
+        for (let index = 0; index < nodes.length; index++) {
+          if (
+            index > 0 &&
+            (index % batch === 0 ||
+              options.work.units >= (options.work.yieldAt ?? Infinity))
+          )
+            yield;
           if (rustScores) {
             const resultIndex = index * 3;
             options.work.units += rustScores[resultIndex + 1]!;
             collisions += rustScores[resultIndex + 2]!;
             continue;
           }
-          const a = Math.max(
-            0,
-            (nodeGeometryWidth(node) - nodeGeometryHeight(node)) / 2,
-          );
-          let distance = Infinity;
-          for (const sample of samples) {
-            options.work.units++;
-            distance = Math.min(
-              distance,
-              Math.hypot(
-                Math.max(0, Math.abs(sample.x - node.x) - a),
-                sample.y - node.y,
-              ),
-            );
-          }
-          if (distance < nodeGeometryClearance(node, 30)) collisions++;
+          // Charge the full sample count even when the first point hits.
+          options.work.units += samples.length;
+          if (loopHitsNode(samples, nodes[index]!, LOOP_CLEARANCE_PX))
+            collisions++;
         }
       }
     }

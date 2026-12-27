@@ -109,10 +109,8 @@ function countCurveNodeCollisionsJs(
     )
       continue;
     if (work) work.units += 1;
-    if (
-      distanceToNode(node) < nodeGeometryClearance(node, NODE_SIZE_PX / 2 + 6)
-    )
-      count++;
+    const clearance = nodeGeometryClearance(node, NODE_SIZE_PX / 2 + 6);
+    if (distanceToNode(node, clearance) < clearance) count++;
   }
   return count;
 }

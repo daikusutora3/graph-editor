@@ -1,6 +1,7 @@
 import type { Core } from "cytoscape";
 import { computeRoutingInWorker } from "../compute/worker-client";
 import { createRoutingJobTask } from "../compute/routing-interaction";
+import { runTaskSlice } from "../compute/run-in-slices";
 import type { EdgeId, GraphModel, NodeId } from "../core/graph/model";
 import type {
   EdgeRoutingMeta,
@@ -110,7 +111,8 @@ export function createDragPreview({
   function sync(cy: Core, force = false) {
     if (cy.destroyed()) return;
     scheduleHitboxes(cy);
-    if (edgeRoutingOptions.mode !== "quality" || active) return;
+    if (!graph.edges.length || edgeRoutingOptions.mode !== "quality" || active)
+      return;
     const now = performance.now();
     const delay = routingInterval(lastCost) - (now - startedAt);
     if (!force && delay > 0) {
@@ -152,8 +154,7 @@ export function createDragPreview({
       routingFrame = null;
       if (cy.destroyed() || controller.signal.aborted) return;
       const start = performance.now();
-      let step = task.next();
-      while (!step.done && performance.now() - start < 4) step = task.next();
+      const step = runTaskSlice(task, start);
       cost += performance.now() - start;
       if (step.done) finish(step.value);
       else routingFrame = window.requestAnimationFrame(advance);

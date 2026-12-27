@@ -22,6 +22,53 @@ const { expect, finish } = createVerification("Route continuity");
 
 const initialRoutes = computeEdgeRouting(baseGraph);
 
+const mixedDirections = graphFixture([
+  { id: "ba", source: "b", target: "a" },
+  ...baseGraph.edges,
+]);
+for (const directed of [true, false]) {
+  const model = {
+    ...mixedDirections,
+    settings: { ...mixedDirections.settings, directed },
+  };
+  const ties = new Map(model.edges.map((edge) => [edge.id, routeMeta(0)]));
+  for (const mode of ["quality", "simple", "parallel"] as const) {
+    const routes = computeEdgeRouting(model, { mode, previousMeta: ties });
+    expect(
+      [...routes.keys()].join(",") === "ba,ab-1,ab-2" &&
+        routes.get("ba")?.duplicate === !directed &&
+        routes.get("ab-1")?.duplicate === true &&
+        routes.get("ab-2")?.duplicate === true,
+      `${mode} directed=${directed}: equal bends preserve input order and duplicates follow direction`,
+    );
+  }
+}
+const weighted = {
+  ...baseGraph,
+  settings: { ...baseGraph.settings, weighted: true, showNodeLabels: false },
+};
+expect(
+  createEdgeRoutingCacheKey(weighted) ===
+    createEdgeRoutingCacheKey({
+      ...weighted,
+      nodes: weighted.nodes.map((node) => ({
+        ...node,
+        label: "a very wide hidden node",
+      })),
+      edges: weighted.edges.map((edge) => ({
+        ...edge,
+        label: "1",
+        weight: "hidden",
+      })),
+    }) &&
+    createEdgeRoutingCacheKey(weighted) !==
+      createEdgeRoutingCacheKey({
+        ...weighted,
+        edges: weighted.edges.map((edge) => ({ ...edge, weight: "5" })),
+      }),
+  "cache identity uses the displayed weight or label and ignores hidden text",
+);
+
 expect(
   routingSignature(initialRoutes) ===
     routingSignature(computeEdgeRouting(baseGraph)),

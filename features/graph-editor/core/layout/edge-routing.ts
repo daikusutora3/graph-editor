@@ -4,6 +4,7 @@ import type {
   EdgeRoutingOptions,
 } from "./edge-routing-shared";
 import type { EdgeId, GraphModel } from "../graph/model";
+import { runTask } from "../../compute/run-in-slices";
 import { nodeGeometryWidth, nodeGeometryHeight } from "../graph/node-size";
 import {
   resolveEdgeRoutingOptions,
@@ -80,10 +81,11 @@ export function computeEdgeRouting(
   if (resumed?.result) return resumed.result;
   const task = resumed?.task ?? createEdgeRoutingTask(model, options);
   const state = routingTaskStates.get(task)!;
-  const startedUnits = state.work.units;
+  const yieldAt = state.work.units + ROUTING_WORK_BUDGET;
+  state.work.yieldAt = yieldAt;
   let step = task.next();
-  while (!step.done && state.work.units - startedUnits < ROUTING_WORK_BUDGET)
-    step = task.next();
+  while (!step.done && state.work.units < yieldAt) step = task.next();
+  state.work.yieldAt = undefined;
   if (step.done) return step.value;
 
   const fallback = createParallelRoutingDraft(
@@ -112,9 +114,7 @@ function createParallelRoutingDraft(
 ) {
   const task = createEdgeRoutingTask(model, { mode: "parallel", previousMeta });
   routingTaskStates.get(task)!.skipManualReconciliation = true;
-  let step = task.next();
-  while (!step.done) step = task.next();
-  return step.value;
+  return runTask(task);
 }
 
 export function createEdgeRoutingTask(
@@ -164,10 +164,11 @@ function* routingTask(
         measuredHeight: nodeGeometryHeight(node),
       })),
     };
+    state.work.stableNodes = true;
   }
 
   const groups = groupEdges(model, resolvedOptions);
-  const { routeGroups, orderedGroups, nodesById, originalEdgeOrder } = groups;
+  const { routeGroups, orderedGroups, nodesById } = groups;
   const meta = state.meta;
   if (resolvedOptions.rerouteEdgeIds) {
     const retained = yield* retainUnchangedRoutes(
@@ -230,11 +231,7 @@ function* routingTask(
   for (const edges of routeGroups.values()) {
     const ordered =
       edges.length > 1 && edges[0]?.source !== edges[0]?.target
-        ? orderParallelEdges(
-            edges,
-            resolvedOptions.previousMeta,
-            originalEdgeOrder,
-          )
+        ? orderParallelEdges(edges, resolvedOptions.previousMeta)
         : edges;
     for (const edge of ordered) {
       yield;
@@ -249,12 +246,11 @@ function* routingTask(
 export function edgeRoutingProgress(
   routes: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
 ) {
-  return {
-    pendingEdgeIds: [...routes]
-      .filter(([, route]) => route.status === "pending")
-      .map(([id]) => id),
-    unresolvedEdgeIds: [...routes]
-      .filter(([, route]) => route.status === "unresolved")
-      .map(([id]) => id),
-  };
+  const pendingEdgeIds: EdgeId[] = [];
+  const unresolvedEdgeIds: EdgeId[] = [];
+  for (const [id, route] of routes) {
+    if (route.status === "pending") pendingEdgeIds.push(id);
+    else if (route.status === "unresolved") unresolvedEdgeIds.push(id);
+  }
+  return { pendingEdgeIds, unresolvedEdgeIds };
 }

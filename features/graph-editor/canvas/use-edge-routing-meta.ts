@@ -13,7 +13,7 @@ import {
   getRustKernelReady,
   subscribeRustKernel,
 } from "../compute/rust-kernel";
-import { runInSlices } from "../compute/run-in-slices";
+import { runInSlices, runTaskSlice } from "../compute/run-in-slices";
 import { computeRoutingInWorker } from "../compute/worker-client";
 
 import type { EdgeId, GraphModel } from "../core/graph/model";
@@ -35,6 +35,29 @@ import {
 
 type RoutingMeta = ReadonlyMap<EdgeId, EdgeRoutingMeta>;
 
+// A published route map is a snapshot. Selection, zoom and pointer updates can
+// reuse its pending IDs without scanning every edge on each render.
+function routingCache(key: string, meta: RoutingMeta) {
+  return { key, meta, pending: edgeRoutingProgress(meta).pendingEdgeIds };
+}
+
+const noRoutes = routingCache("empty", new Map());
+const noHistory = emptyEdgeRoutingContinuitySnapshot();
+const automaticOptions = { mode: "quality" } as const;
+const simpleOptions = { mode: "simple" } as const;
+
+function routingOptions(graph: GraphModel) {
+  return graph.settings.autoEdgeRouting ? automaticOptions : simpleOptions;
+}
+
+function prepareRoutingGraph(graph: GraphModel, fontRevision: number) {
+  if (!graph.edges.length)
+    return { measuredGraph: graph, cacheKey: noRoutes.key };
+  const measuredGraph = withMeasuredNodeGeometry(graph);
+  const key = createEdgeRoutingCacheKey(measuredGraph, routingOptions(graph));
+  return { measuredGraph, cacheKey: `${fontRevision}:${key}` };
+}
+
 export function useEdgeRoutingMeta(graph: GraphModel) {
   const kernelReady = useSyncExternalStore(
     subscribeRustKernel,
@@ -50,55 +73,43 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
     () => observeCanvasTypography(() => setFontRevision((value) => value + 1)),
     [],
   );
-  const mode = graph.settings.autoEdgeRouting;
-  const edgeRoutingOptions = useMemo(
-    () => ({
-      mode: mode ? ("quality" as const) : ("simple" as const),
-    }),
-    [mode],
-  );
-
-  const measured = useMemo(
-    () => ({ graph: withMeasuredNodeGeometry(graph), fontRevision }),
+  const edgeRoutingOptions = routingOptions(graph);
+  const hasEdges = graph.edges.length > 0;
+  const { measuredGraph, cacheKey } = useMemo(
+    () => prepareRoutingGraph(graph, fontRevision),
     [graph, fontRevision],
   );
-  const measuredGraph = measured.graph;
-  const cacheKey = useMemo(
-    () =>
-      `${measured.fontRevision}:${createEdgeRoutingCacheKey(measured.graph, edgeRoutingOptions)}`,
-    [edgeRoutingOptions, measured],
-  );
-  const cacheRef = useRef<{ key: string; meta: RoutingMeta } | null>(null);
-  const routingSnapshotRef = useRef(emptyEdgeRoutingContinuitySnapshot());
-  const [, setAsyncMeta] = useState<RoutingMeta | null>(null);
+  const cacheRef = useRef<ReturnType<typeof routingCache> | null>(null);
+  const routingSnapshotRef = useRef(noHistory);
+  const [, setRouteRevision] = useState(0);
 
   if (!cacheRef.current) {
-    cacheRef.current = {
-      key: mode ? "" : cacheKey,
-      meta: computeEdgeRouting(measuredGraph, {
-        mode: mode ? "parallel" : "simple",
-      }),
-    };
+    const provisional = edgeRoutingOptions.mode === "quality";
+    cacheRef.current = hasEdges
+      ? routingCache(
+          provisional ? "" : cacheKey,
+          computeEdgeRouting(measuredGraph, {
+            mode: provisional ? "parallel" : "simple",
+          }),
+        )
+      : noRoutes;
   }
-  const cached = cacheRef.current;
-  const edgeRoutingMeta = cached.meta;
+  const cached = hasEdges ? cacheRef.current : noRoutes;
 
   const acceptRoutingMeta = useCallback(
     (model: GraphModel, meta: RoutingMeta) => {
-      cacheRef.current = {
-        key:
-          model === graph
-            ? cacheKey
-            : `${measured.fontRevision}:${createEdgeRoutingCacheKey(withMeasuredNodeGeometry(model), { mode: model.settings.autoEdgeRouting ? "quality" : "simple" })}`,
-        meta,
-      };
+      const key =
+        model === graph
+          ? cacheKey
+          : prepareRoutingGraph(model, fontRevision).cacheKey;
+      cacheRef.current = routingCache(key, meta);
       routingSnapshotRef.current = updateAutomaticRoutingSnapshot(
         model,
         routingSnapshotRef.current,
         meta,
       );
     },
-    [cacheKey, measured, graph],
+    [cacheKey, fontRevision, graph],
   );
 
   /**
@@ -107,10 +118,10 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
    */
   const routeGraph = useCallback(
     async (model: GraphModel, signal: AbortSignal) => {
+      if (signal.aborted) return null;
+      if (model.edges.length === 0) return noRoutes.meta;
       const measuredModel = withMeasuredNodeGeometry(model);
-      const base: EdgeRoutingOptions = {
-        mode: model.settings.autoEdgeRouting ? "quality" : "simple",
-      };
+      const base = routingOptions(model);
       let options: EdgeRoutingOptions = {
         ...base,
         previousMeta: readPreviousAutomaticRoutingMeta(
@@ -147,6 +158,11 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
   }, [kernelReady]);
 
   useEffect(() => {
+    if (!hasEdges) {
+      cacheRef.current = noRoutes;
+      routingSnapshotRef.current = noHistory;
+      return;
+    }
     let frame: number | null = null;
     let cancelled = false;
     const controller = new AbortController();
@@ -154,10 +170,7 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
     let task: ReturnType<typeof createEdgeRoutingTask> | null = null;
     const pendingOptions = () => {
       const current = cacheRef.current;
-      const pending =
-        current?.key === cacheKey
-          ? edgeRoutingProgress(current.meta).pendingEdgeIds
-          : null;
+      const pending = current?.key === cacheKey ? current.pending : null;
       if (pending && !pending.length) return null;
       return {
         ...edgeRoutingOptions,
@@ -179,16 +192,14 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
         if (!options) return;
         task = createEdgeRoutingTask(measuredGraph, options);
       }
-      const deadline = performance.now() + 4;
-      let step = task.next();
-      while (!step.done && performance.now() < deadline) step = task.next();
+      const step = runTaskSlice(task);
       if (step.done) {
         const meta = step.value;
         acceptRoutingMeta(graph, meta);
         sourceCache = cacheRef.current;
-        setAsyncMeta(meta);
+        setRouteRevision((value) => value + 1);
         task = null;
-        if (!edgeRoutingProgress(meta).pendingEdgeIds.length) return;
+        if (!sourceCache?.pending.length) return;
       }
       frame = requestAnimationFrame(refine);
     };
@@ -203,7 +214,7 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
       if (cancelled || cacheRef.current !== sourceCache) return;
       if (result) {
         acceptRoutingMeta(graph, result);
-        setAsyncMeta(result);
+        setRouteRevision((value) => value + 1);
       } else {
         frame = requestAnimationFrame(refine);
       }
@@ -216,15 +227,20 @@ export function useEdgeRoutingMeta(graph: GraphModel) {
       controller.abort();
       if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [cacheKey, graph, measuredGraph, edgeRoutingOptions, acceptRoutingMeta]);
+  }, [
+    cacheKey,
+    graph,
+    hasEdges,
+    measuredGraph,
+    edgeRoutingOptions,
+    acceptRoutingMeta,
+  ]);
 
   return {
-    edgeRoutingMeta,
+    edgeRoutingMeta: cached.meta,
     edgeRoutingOptions,
     acceptRoutingMeta,
     routeGraph,
-    routingReady:
-      cached.key === cacheKey &&
-      edgeRoutingProgress(edgeRoutingMeta).pendingEdgeIds.length === 0,
+    routingReady: cached.key === cacheKey && cached.pending.length === 0,
   };
 }

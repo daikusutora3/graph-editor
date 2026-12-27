@@ -69,13 +69,26 @@ function hasPlainArrayMethods(value: unknown): value is unknown[] {
   );
 }
 
-function isPlainDataRecord(value: unknown): value is Record<string, unknown> {
-  if (!isRecord(value)) return false;
+// Check each descriptor before reading the field. Read the visible value
+// like JSON.stringify does, since a proxy can override a data property.
+function countDataKeys(value: unknown, allowed?: ReadonlySet<string>) {
+  if (!isRecord(value)) return null;
   const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) return false;
-  return Reflect.ownKeys(value).every((key) =>
-    Object.hasOwn(Object.getOwnPropertyDescriptor(value, key)!, "value"),
-  );
+  if (prototype !== Object.prototype && prototype !== null) return null;
+  let count = 0;
+  for (const key of Reflect.ownKeys(value)) {
+    const field = Object.getOwnPropertyDescriptor(value, key);
+    if (!field || !Object.hasOwn(field, "value")) return null;
+    if (
+      typeof key !== "string" ||
+      !field.enumerable ||
+      value[key] === undefined
+    )
+      continue;
+    if (allowed && !allowed.has(key)) return null;
+    count++;
+  }
+  return count;
 }
 
 const modelKeys = new Set(["version", "nodes", "edges", "settings"]);
@@ -92,17 +105,15 @@ const edgeKeys = new Set([
 
 function isSerializableGraphModel(model: GraphModel) {
   if (
-    !isPlainDataRecord(model) ||
+    countDataKeys(model, modelKeys) !== 4 ||
     model.version !== GRAPH_JSON_VERSION ||
     !hasPlainArrayMethods(model.nodes) ||
     !hasPlainArrayMethods(model.edges) ||
     model.nodes.length > GRAPH_MAX_NODES ||
     model.edges.length > GRAPH_MAX_EDGES ||
-    !hasDocumentKeys(model, modelKeys, 4) ||
-    !isPlainDataRecord(model.settings) ||
-    !validSettings(model.settings) ||
-    Object.keys(model.settings).length !==
-      Object.keys(defaultGraphSettings).length
+    countDataKeys(model.settings) !==
+      Object.keys(defaultGraphSettings).length ||
+    !validSettings(model.settings)
   )
     return false;
 
@@ -112,10 +123,11 @@ function isSerializableGraphModel(model: GraphModel) {
     const entry = Object.getOwnPropertyDescriptor(model.nodes, index);
     if (!entry || !Object.hasOwn(entry, "value")) return false;
     const node: unknown = entry.value;
+    const fields = countDataKeys(node, nodeKeys);
     if (
-      !isPlainDataRecord(node) ||
+      fields === null ||
       !validNode(node) ||
-      !hasDocumentKeys(node, nodeKeys, 5 + Number(node.color !== undefined)) ||
+      fields !== 5 + Number(node.color !== undefined) ||
       nodeIds.has(node.id) ||
       nodeOrders.has(node.order)
     )
@@ -128,24 +140,16 @@ function isSerializableGraphModel(model: GraphModel) {
     const entry = Object.getOwnPropertyDescriptor(model.edges, index);
     if (!entry || !Object.hasOwn(entry, "value")) return false;
     const edge: unknown = entry.value;
+    const fields = countDataKeys(edge, edgeKeys);
     if (
-      !isPlainDataRecord(edge) ||
-      (edge.routing !== undefined && !isPlainDataRecord(edge.routing)) ||
-      !validEdge(edge) ||
-      !hasDocumentKeys(
-        edge,
-        edgeKeys,
+      fields === null ||
+      !validEdge(edge, "document") ||
+      fields !==
         3 +
           Number(edge.weight !== undefined) +
           Number(edge.label !== undefined) +
           Number(edge.color !== undefined) +
-          Number(edge.routing !== undefined),
-      ) ||
-      (edge.routing !== undefined &&
-        !sameDocument(
-          edge.routing,
-          normalizeEdgeRoutingOverride(edge.routing),
-        )) ||
+          Number(edge.routing !== undefined) ||
       edgeIds.has(edge.id) ||
       nodeIds.has(edge.id) ||
       !nodeIds.has(edge.source) ||
@@ -155,21 +159,6 @@ function isSerializableGraphModel(model: GraphModel) {
     edgeIds.add(edge.id);
   }
   return true;
-}
-
-function hasDocumentKeys(
-  value: object,
-  allowed: Set<string>,
-  expected: number,
-) {
-  let count = 0;
-  const record = value as Record<string, unknown>;
-  for (const key of Object.keys(value)) {
-    if (record[key] === undefined) continue;
-    if (!allowed.has(key)) return false;
-    count += 1;
-  }
-  return count === expected;
 }
 
 export function parseGraphModelJson(text: string): GraphModel | null {
@@ -282,7 +271,7 @@ function validNode(value: unknown): value is GraphNode {
 }
 
 function normalizeEdge(value: unknown): GraphEdge | null {
-  if (!validEdge(value)) return null;
+  if (!validEdge(value, "input")) return null;
 
   return stripUndefinedProperties({
     id: value.id,
@@ -295,7 +284,9 @@ function normalizeEdge(value: unknown): GraphEdge | null {
   });
 }
 
-function validEdge(value: unknown): value is GraphEdge {
+type ValidationMode = "input" | "document";
+
+function validEdge(value: unknown, mode: ValidationMode): value is GraphEdge {
   return (
     isRecord(value) &&
     !(
@@ -307,7 +298,7 @@ function validEdge(value: unknown): value is GraphEdge {
       (value.label !== undefined && !isGraphText(value.label)) ||
       (value.color !== undefined &&
         normalizeGraphColor(value.color) === undefined) ||
-      !validRouting(value.routing)
+      !validRouting(value.routing, mode)
     )
   );
 }
@@ -360,10 +351,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function validRouting(value: unknown) {
+function validRouting(value: unknown, mode: ValidationMode) {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
+  const fields = mode === "document" ? countDataKeys(value) : undefined;
+  if (fields === null) return false;
   const normalized = normalizeEdgeRoutingOverride(value);
+  // Import can normalize an empty override away. A stored document must
+  // already have exactly the fields that normalization would produce.
+  if (
+    fields !== undefined &&
+    (!normalized || fields !== Object.keys(normalized).length)
+  )
+    return false;
   return Object.entries(value).every(
     ([key, item]) =>
       typeof item === "number" &&

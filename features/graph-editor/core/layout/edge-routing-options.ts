@@ -5,7 +5,7 @@ import {
   type EdgeRoutingOptions,
   EDGE_PAIR_SCORING_WORK_LIMIT,
 } from "./edge-routing-shared";
-import type { GraphModel } from "../graph/model";
+import type { GraphEdge, GraphModel } from "../graph/model";
 import { nodeGeometryWidth, nodeGeometryHeight } from "../graph/node-size";
 
 const LOOP_DIRECTION_DEG = -45;
@@ -90,7 +90,6 @@ export function createEdgeRoutingCacheKey(
   model: GraphModel,
   options: EdgeRoutingOptions = {},
 ) {
-  model = routingDisplayModel(model);
   const resolvedOptions = resolveEdgeRoutingOptions(model, options);
   const optionSignature = [
     model.settings.directed,
@@ -111,26 +110,31 @@ export function createEdgeRoutingCacheKey(
     resolvedOptions.avoidNodes ||
     model.edges.some((edge) => edge.source === edge.target);
 
+  // Read the same display values as routingDisplayModel without copying the graph.
+  const width = model.settings.showNodeLabels
+    ? nodeGeometryWidth
+    : nodeGeometryHeight;
   const nodeSignature = JSON.stringify(
-    model.nodes.map((node) => [
-      node.id,
-      node.x,
-      node.y,
-      ...(usesNodeWidth
-        ? [nodeGeometryWidth(node), nodeGeometryHeight(node)]
-        : []),
-    ]),
+    model.nodes.map((node) =>
+      usesNodeWidth
+        ? [node.id, node.x, node.y, width(node), nodeGeometryHeight(node)]
+        : [node.id, node.x, node.y],
+    ),
   );
   const edgeSignature = model.edges
     .map(
       (edge) =>
-        `${JSON.stringify([edge.id, edge.source, edge.target, edge.label, edge.weight])}:${edge.routing?.bowPx ?? ""}:${edge.routing?.bowT ?? ""}:${
+        `${JSON.stringify([edge.id, edge.source, edge.target, routingLabel(edge, model.settings.weighted), null])}:${edge.routing?.bowPx ?? ""}:${edge.routing?.bowT ?? ""}:${
           edge.routing?.loopDirectionDeg ?? ""
         }:${edge.routing?.loopSweepDeg ?? ""}`,
     )
     .join("|");
 
   return `${optionSignature}:${nodeSignature}:${edgeSignature}`;
+}
+
+function routingLabel(edge: GraphEdge, weighted: boolean) {
+  return edge.label ?? (weighted ? (edge.weight ?? "1") : "");
 }
 
 export function routingDisplayModel(model: GraphModel): GraphModel {
@@ -145,8 +149,7 @@ export function routingDisplayModel(model: GraphModel): GraphModel {
         })),
     edges: model.edges.map((edge) => ({
       ...edge,
-      label:
-        edge.label ?? (model.settings.weighted ? (edge.weight ?? "1") : ""),
+      label: routingLabel(edge, model.settings.weighted),
       weight: undefined,
     })),
   };

@@ -54,17 +54,15 @@ export type GraphModel = {
 
 export type NodePositionMap = Record<NodeId, { x: number; y: number }>;
 
+export type ElementPatch<T extends { id: string }> = {
+  remove?: T["id"][];
+  put?: T[];
+  order?: T["id"][];
+};
+
 export type GraphPatch = {
-  nodes?: {
-    remove?: NodeId[];
-    put?: GraphNode[];
-    order?: NodeId[];
-  };
-  edges?: {
-    remove?: EdgeId[];
-    put?: GraphEdge[];
-    order?: EdgeId[];
-  };
+  nodes?: ElementPatch<GraphNode>;
+  edges?: ElementPatch<GraphEdge>;
   settings?: GraphSettings;
 };
 

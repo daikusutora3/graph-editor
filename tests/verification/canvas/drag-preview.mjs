@@ -134,6 +134,24 @@ move(70);
 preview.cancel();
 assert.equal(frames.size, 0);
 assert.equal(timers.size, 0);
+const previousReads = reads;
+const requestCount = requests.length;
+const isolated = createDragPreview({
+  graph: { ...graph, edges: [] },
+  edgeRoutingOptions: { mode: "quality" },
+  acceptRoutingMeta: () => assert.fail("No routes to update"),
+  updateRenderedHitboxes: () => reads++,
+});
+isolated.begin(new Map(), moved);
+isolated.flush(cy);
+drain(frames);
+assert.equal(
+  reads,
+  previousReads + 1,
+  "An isolated drag still updates hitboxes",
+);
+assert.equal(requests.length, requestCount, "An isolated drag skips routing");
+isolated.cancel();
 cy.destroy();
 console.log(
   "Drag preview coalescing, stale results, release, rollback and fallback passed",
