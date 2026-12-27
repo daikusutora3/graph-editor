@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
+import { createToolContext } from "@/tests/fixtures/webmcp-session";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
@@ -32,19 +32,12 @@ const fixture: GraphModel = {
     { id: "parallel", source: "b", target: "c", weight: "11" },
   ],
 };
-const store = createStore();
-let revision = 0;
-store.sub(graphAtom, () => revision++);
-const tool = createBatchEditTool({
-  store,
-  revision: () => String(revision),
-  selectionRevision: () => "0",
-  requestFit: () => {},
-});
-store.set(syncExternalGraphAtom, structuredClone(fixture));
+const ctx = createToolContext(fixture);
+const { store } = ctx;
+const tool = createBatchEditTool(ctx);
 const call = async (input: Record<string, unknown>, signal?: AbortSignal) =>
   (await tool.execute(
-    { expectedRevision: String(revision), ...input },
+    { expectedRevision: ctx.revision(), ...input },
     signal ? { signal } : undefined,
   )) as {
     ok: boolean;
@@ -62,12 +55,7 @@ const undo = (initial: GraphModel) => {
 // Filtered reads report totals, exclusions and empty results without editing.
 {
   const initial = before();
-  const find = createFindElementsTool({
-    store,
-    revision: () => String(revision),
-    selectionRevision: () => "0",
-    requestFit: () => {},
-  });
+  const find = createFindElementsTool(ctx);
   const read = async (input: unknown) =>
     (await find.execute(input)) as {
       ok: boolean;

@@ -1,3 +1,4 @@
+import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 
 export const baseGraph = {
@@ -12,4 +13,23 @@ export const baseGraph = {
 export const duplicateLabelsGraph = {
   ...baseGraph,
   nodes: baseGraph.nodes.map((node) => ({ ...node, label: "same" })),
+};
+
+export const weightedFilterGraph: GraphModel = {
+  ...createEmptyGraphModel({
+    directed: true,
+    weighted: true,
+    allowMultiEdges: true,
+  }),
+  nodes: [
+    { id: "a", label: "A", order: 0, x: 10, y: 20, color: "blue" },
+    { id: "b", label: "B", order: 1, x: 110, y: 20 },
+    { id: "c", label: "C", order: 2, x: 210, y: 20, color: "blue" },
+    { id: "d", label: "C", order: 3, x: 310, y: 20 },
+  ],
+  edges: [
+    { id: "ab", source: "a", target: "b", weight: "9007199254740992" },
+    { id: "bc", source: "b", target: "c", weight: "9007199254740993" },
+    { id: "bd", source: "b", target: "d", weight: "unknown" },
+  ],
 };

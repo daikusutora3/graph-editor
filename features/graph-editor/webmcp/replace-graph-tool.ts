@@ -6,6 +6,7 @@ import { evaluateGraphInput } from "../io/import-graph";
 import { replaceGraphModelAtom } from "../shell/state/editor-actions";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { fail, hasOnly, isRecord } from "./tool-primitives";
+import { editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 const importFormats = [
@@ -143,24 +144,14 @@ export function createReplaceGraphTool({
           warnings: result.warnings,
         };
       }
-      if (options?.signal.aborted)
-        return fail(
-          "cancelled",
-          "The operation was cancelled before the graph changed.",
-        );
+      if (options?.signal.aborted) return editCancelled();
       try {
         const outcome = store.set(replaceGraphModelAtom, result.model);
         if (outcome.status === "rejected")
           return fail(outcome.reason, outcome.message);
-        let fitRequested = false;
-        if (outcome.status === "applied") {
-          try {
-            requestFit(outcome.graph);
-            fitRequested = true;
-          } catch {
-            // The graph was already committed, even if the viewport could not be adjusted.
-          }
-        }
+        const fitRequested =
+          outcome.status === "applied" &&
+          tryRequestFit(requestFit, outcome.graph);
         return {
           ok: true,
           status: outcome.status,

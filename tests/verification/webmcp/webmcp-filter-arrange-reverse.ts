@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
+import { createToolContext } from "@/tests/fixtures/webmcp-session";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import { GRAPH_MAX_ABS_COORDINATE } from "@/features/graph-editor/core/graph/graph-coordinates";
 import {
   graphAtom,
-  graphRevisionAtom,
   syncExternalGraphAtom,
 } from "@/features/graph-editor/shell/state/graph-atoms";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
@@ -12,16 +11,8 @@ import { undoAtom } from "@/features/graph-editor/shell/state/history-atoms";
 import { createRelativeLayoutTool } from "@/features/graph-editor/webmcp/relative-layout-tool";
 import { createReverseEdgesTool } from "@/features/graph-editor/webmcp/reverse-edges-tool";
 
-const store = createStore();
-let selectionSequence = 0;
-store.sub(selectionAtom, () => selectionSequence++);
-const revision = () => String(store.get(graphRevisionAtom));
-const context = {
-  store,
-  revision,
-  selectionRevision: () => String(selectionSequence),
-  requestFit() {},
-};
+const context = createToolContext();
+const { store, revision } = context;
 const arrange = createRelativeLayoutTool(context);
 const reverse = createReverseEdgesTool(context);
 type Result = {

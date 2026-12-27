@@ -3,7 +3,6 @@ import { nanoid } from "nanoid";
 import { normalizeEdgeWeightInput } from "../core/graph/edit-values";
 import { canUseEdgeEndpoints } from "../core/graph/edge-constraints";
 import { addEdgeCommand } from "../core/graph/graph-intents";
-import { isGraphText } from "../core/graph/graph-limits";
 import type { GraphModel, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
@@ -13,7 +12,10 @@ import {
   isRecord,
   isNodeSelector,
   type NodeSelector,
+  matchingNodes,
 } from "./tool-primitives";
+import { isWeight } from "./element-input";
+import { editCancelled } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 const nodeSelectorSchema = {
@@ -31,10 +33,7 @@ function resolveNode(
   model: GraphModel,
   selector: NodeSelector,
 ): { node: GraphNode } | { error: ReturnType<typeof fail> } {
-  const matches =
-    selector.id !== undefined
-      ? model.nodes.filter((node) => node.id === selector.id)
-      : model.nodes.filter((node) => node.label === selector.label);
+  const matches = matchingNodes(model.nodes, selector);
   if (matches.length === 0)
     return {
       error: fail(
@@ -86,11 +85,7 @@ export function createAddEdgeTool({
         !isNodeSelector(input.source) ||
         !isNodeSelector(input.target) ||
         typeof input.expectedRevision !== "string" ||
-        (input.weight !== undefined &&
-          !(
-            typeof input.weight === "string" && isGraphText(input.weight.trim())
-          ) &&
-          !(typeof input.weight === "number" && Number.isFinite(input.weight)))
+        (input.weight !== undefined && !isWeight(input.weight))
       ) {
         return fail(
           "invalid-input",
@@ -117,11 +112,7 @@ export function createAddEdgeTool({
           "edge-not-allowed",
           "This edge is not allowed by the graph's self-loop or multiple-edge settings.",
         );
-      if (options?.signal.aborted)
-        return fail(
-          "cancelled",
-          "The operation was cancelled before the graph changed.",
-        );
+      if (options?.signal.aborted) return editCancelled();
       const id = nanoid();
       const result = store.set(
         executeCommandAtom,
@@ -129,13 +120,9 @@ export function createAddEdgeTool({
           id,
           source: source.node.id,
           target: target.node.id,
-          ...(graph.settings.weighted
-            ? {
-                weight: normalizeEdgeWeightInput(
-                  input.weight === undefined ? "1" : String(input.weight),
-                ),
-              }
-            : {}),
+          weight: graph.settings.weighted
+            ? normalizeEdgeWeightInput(String(input.weight ?? 1))
+            : undefined,
         }),
       );
       if (result.status === "rejected")

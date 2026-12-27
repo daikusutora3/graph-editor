@@ -4,20 +4,21 @@ import { withMeasuredNodeGeometry } from "../adapters/browser/node-geometry";
 import { isGraphCoordinate } from "../core/graph/graph-coordinates";
 import { normalizeNodeLabelInput } from "../core/graph/edit-values";
 import { addNodeCommand } from "../core/graph/graph-intents";
-import { GRAPH_MAX_NODES, isGraphText } from "../core/graph/graph-limits";
+import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import type { GraphModel } from "../core/graph/model";
 import { nodeGeometryHeight, nodeGeometryWidth } from "../core/graph/node-size";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
-import { fail, isRecord } from "./tool-primitives";
+import { fail, isRecord, hasOnly } from "./tool-primitives";
+import {
+  isLabel,
+  isPosition,
+  coordinateSchema,
+  type Position,
+} from "./element-input";
+import { editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
-type Position = { x: number; y: number };
-type MeasuredNode = Position & {
-  measuredWidth?: number;
-  measuredHeight?: number;
-  label: string;
-};
 const GAP = 16;
 
 function defaultLabel(graph: GraphModel) {
@@ -36,8 +37,8 @@ function findPosition(graph: GraphModel, label: string): Position | null {
     ...graph,
     nodes: [...graph.nodes, probe],
   });
-  const nodes: MeasuredNode[] = measured.nodes.slice(0, -1);
-  const candidateNode: MeasuredNode = measured.nodes[measured.nodes.length - 1];
+  const nodes = measured.nodes.slice(0, -1);
+  const candidateNode = measured.nodes[measured.nodes.length - 1];
   const width = nodeGeometryWidth(candidateNode);
   const height = nodeGeometryHeight(candidateNode);
   for (const anchor of nodes) {
@@ -87,8 +88,8 @@ export function createAddNodeTool({
           description:
             "Optional explicit graph coordinates; omitted positions are chosen to avoid nodes.",
           properties: {
-            x: { type: "number", minimum: -1000000000, maximum: 1000000000 },
-            y: { type: "number", minimum: -1000000000, maximum: 1000000000 },
+            x: coordinateSchema,
+            y: coordinateSchema,
           },
           required: ["x", "y"],
           additionalProperties: false,
@@ -106,20 +107,10 @@ export function createAddNodeTool({
     execute: async (input, options) => {
       if (
         !isRecord(input) ||
-        Object.keys(input).some(
-          (key) => !["label", "position", "expectedRevision"].includes(key),
-        ) ||
+        !hasOnly(input, ["label", "position", "expectedRevision"]) ||
         typeof input.expectedRevision !== "string" ||
-        (input.label !== undefined &&
-          (typeof input.label !== "string" ||
-            !isGraphText(input.label.trim()))) ||
-        (input.position !== undefined &&
-          (!isRecord(input.position) ||
-            Object.keys(input.position).some(
-              (key) => !["x", "y"].includes(key),
-            ) ||
-            !isGraphCoordinate(input.position.x) ||
-            !isGraphCoordinate(input.position.y)))
+        (input.label !== undefined && !isLabel(input.label)) ||
+        (input.position !== undefined && !isPosition(input.position))
       ) {
         return fail(
           "invalid-input",
@@ -140,8 +131,8 @@ export function createAddNodeTool({
           : defaultLabel(graph);
       let position: Position | null;
       try {
-        position = isRecord(input.position)
-          ? { x: input.position.x as number, y: input.position.y as number }
+        position = input.position
+          ? { x: input.position.x, y: input.position.y }
           : findPosition(graph, label);
       } catch {
         return fail(
@@ -154,11 +145,7 @@ export function createAddNodeTool({
           "position-unavailable",
           "Could not find an available position within graph coordinate limits. Specify coordinates or adjust the graph.",
         );
-      if (options?.signal.aborted)
-        return fail(
-          "cancelled",
-          "The operation was cancelled before the graph changed.",
-        );
+      if (options?.signal.aborted) return editCancelled();
       const id = nanoid();
       const result = store.set(
         executeCommandAtom,
@@ -171,13 +158,7 @@ export function createAddNodeTool({
           "node-not-added",
           "The node could not be added. Read the graph before retrying.",
         );
-      let fitRequested = false;
-      try {
-        requestFit(result.graph);
-        fitRequested = true;
-      } catch {
-        /* The node was already committed. */
-      }
+      const fitRequested = tryRequestFit(requestFit, result.graph);
       return {
         ok: true,
         status: result.status,

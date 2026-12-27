@@ -3,31 +3,30 @@ import {
   SELECTABLE_NODE_COLORS,
 } from "../core/graph/colors";
 import {
-  GRAPH_MAX_ABS_COORDINATE,
-  isGraphCoordinate,
-} from "../core/graph/graph-coordinates";
-import {
   normalizeEdgeLabelInput,
   normalizeEdgeWeightInput,
   normalizeNodeLabelInput,
 } from "../core/graph/edit-values";
-import {
-  GRAPH_MAX_EDGES,
-  GRAPH_MAX_NODES,
-  isGraphText,
-} from "../core/graph/graph-limits";
+import { GRAPH_MAX_EDGES, GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { stripUndefinedProperties } from "../core/graph/graph-utils";
-import type {
-  GraphColor,
-  GraphEdge,
-  GraphModel,
-  GraphNode,
-} from "../core/graph/model";
+import type { GraphEdge, GraphModel, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
+import {
+  isLabel,
+  isWeight,
+  isPosition,
+  isNodeColor,
+  isEdgeColor,
+  coordinateSchema,
+  hasBatchOptions,
+  selectionIsEmpty,
+  missingSelectionRevision,
+  targetModeCount,
+} from "./element-input";
+import { editCancelled } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
-
 import {
   createResolver,
   edgeSelectorSchema,
@@ -43,24 +42,6 @@ import {
   nodeFilterSchema,
   resolveFilterTargets,
 } from "./element-filters";
-function isNodeColor(value: unknown): value is GraphColor {
-  return (
-    typeof value === "string" &&
-    SELECTABLE_NODE_COLORS.includes(value as GraphColor)
-  );
-}
-function isEdgeColor(value: unknown): value is GraphColor {
-  return (
-    typeof value === "string" &&
-    SELECTABLE_EDGE_COLORS.includes(value as GraphColor)
-  );
-}
-function isWeight(value: unknown) {
-  return (
-    (typeof value === "string" && isGraphText(value.trim())) ||
-    (typeof value === "number" && Number.isFinite(value))
-  );
-}
 
 export function createBatchEditTool({
   store,
@@ -90,16 +71,8 @@ export function createBatchEditTool({
                 description:
                   "New position in graph coordinates; supply both x and y.",
                 properties: {
-                  x: {
-                    type: "number",
-                    minimum: -GRAPH_MAX_ABS_COORDINATE,
-                    maximum: GRAPH_MAX_ABS_COORDINATE,
-                  },
-                  y: {
-                    type: "number",
-                    minimum: -GRAPH_MAX_ABS_COORDINATE,
-                    maximum: GRAPH_MAX_ABS_COORDINATE,
-                  },
+                  x: coordinateSchema,
+                  y: coordinateSchema,
                 },
                 required: ["x", "y"],
                 additionalProperties: false,
@@ -188,15 +161,8 @@ export function createBatchEditTool({
     },
     annotations: { readOnlyHint: false, untrustedContentHint: true },
     execute: async (input, options) => {
-      if (
-        isRecord(input) &&
-        (input.selectedNodes === true || input.selectedEdges === true) &&
-        typeof input.expectedSelectionRevision !== "string"
-      )
-        return fail(
-          "invalid-input",
-          "Selected targets require expectedSelectionRevision from selection.revision in get_graph_summary.",
-        );
+      const missingRevision = missingSelectionRevision(input);
+      if (missingRevision) return missingRevision;
       if (
         isRecord(input) &&
         input.selectedNodes === true &&
@@ -236,40 +202,27 @@ export function createBatchEditTool({
           "expectedSelectionRevision",
           "expectedRevision",
         ]) ||
-        typeof input.expectedRevision !== "string" ||
-        (input.nodes !== undefined &&
-          (!Array.isArray(input.nodes) ||
-            input.nodes.length > GRAPH_MAX_NODES)) ||
-        (input.edges !== undefined &&
-          (!Array.isArray(input.edges) ||
-            input.edges.length > GRAPH_MAX_EDGES)) ||
+        !hasBatchOptions(input) ||
         (input.nodeColor !== undefined && !isNodeColor(input.nodeColor)) ||
         (input.edgeColor !== undefined && !isEdgeColor(input.edgeColor)) ||
         (input.edgeWeight !== undefined && !isWeight(input.edgeWeight)) ||
-        (input.allNodes !== undefined && typeof input.allNodes !== "boolean") ||
-        (input.allEdges !== undefined && typeof input.allEdges !== "boolean") ||
-        (input.selectedNodes !== undefined &&
-          typeof input.selectedNodes !== "boolean") ||
-        (input.selectedEdges !== undefined &&
-          typeof input.selectedEdges !== "boolean") ||
-        (input.expectedSelectionRevision !== undefined &&
-          typeof input.expectedSelectionRevision !== "string") ||
-        (input.nodeFilter !== undefined &&
-          (input.nodes !== undefined ||
-            input.allNodes === true ||
-            input.selectedNodes === true ||
-            input.nodeColor === undefined)) ||
-        (input.edgeFilter !== undefined &&
-          (input.edges !== undefined ||
-            input.allEdges === true ||
-            input.selectedEdges === true ||
-            (input.edgeColor === undefined &&
-              input.edgeWeight === undefined))) ||
-        (input.allNodes === true &&
-          (input.nodes !== undefined || input.nodeColor === undefined)) ||
-        (input.allEdges === true &&
-          (input.edges !== undefined ||
-            (input.edgeColor === undefined && input.edgeWeight === undefined)))
+        targetModeCount(
+          input.nodes,
+          input.nodeFilter,
+          input.selectedNodes,
+          input.allNodes,
+        ) > 1 ||
+        targetModeCount(
+          input.edges,
+          input.edgeFilter,
+          input.selectedEdges,
+          input.allEdges,
+        ) > 1 ||
+        ((input.nodeFilter !== undefined || input.allNodes === true) &&
+          input.nodeColor === undefined) ||
+        ((input.edgeFilter !== undefined || input.allEdges === true) &&
+          input.edgeColor === undefined &&
+          input.edgeWeight === undefined)
       ) {
         return fail(
           "invalid-input",
@@ -296,45 +249,33 @@ export function createBatchEditTool({
           "Switch to a weighted graph before editing weights.",
         );
       const selection = store.get(selectionAtom);
-      let filteredNodes: Set<string> | undefined;
-      let filteredEdges: Set<string> | undefined;
-      let nonNumericWeights = 0;
-      if (input.nodeFilter !== undefined || input.edgeFilter !== undefined) {
-        const filtered = resolveFilterTargets(
-          graph,
-          input.nodeFilter,
-          input.edgeFilter,
-        );
-        if (!("nodeIds" in filtered) || !filtered.nodeIds || !filtered.edgeIds)
-          return filtered;
-        filteredNodes = filtered.nodeIds;
-        filteredEdges = filtered.edgeIds;
-        nonNumericWeights = filtered.nonNumericWeights;
-      }
+      const filtered =
+        input.nodeFilter !== undefined || input.edgeFilter !== undefined
+          ? resolveFilterTargets(graph, input.nodeFilter, input.edgeFilter)
+          : undefined;
+      if (filtered && !filtered.ok) return filtered;
       const nodes: unknown[] =
-        filteredNodes && input.nodeFilter !== undefined
-          ? [...filteredNodes].map((id) => ({ node: { id } }))
+        filtered && input.nodeFilter !== undefined
+          ? [...filtered.nodeIds].map((id) => ({ node: { id } }))
           : input.selectedNodes === true
             ? selection.nodeIds.map((id) => ({ node: { id } }))
             : input.allNodes === true
               ? graph.nodes.map((node) => ({ node: { id: node.id } }))
-              : ((input.nodes ?? []) as unknown[]);
+              : (input.nodes ?? []);
       const edges: unknown[] =
-        filteredEdges && input.edgeFilter !== undefined
-          ? [...filteredEdges].map((id) => ({ edge: { id } }))
+        filtered && input.edgeFilter !== undefined
+          ? [...filtered.edgeIds].map((id) => ({ edge: { id } }))
           : input.selectedEdges === true
             ? selection.edgeIds.map((id) => ({ edge: { id } }))
             : input.allEdges === true
               ? graph.edges.map((edge) => ({ edge: { id: edge.id } }))
-              : ((input.edges ?? []) as unknown[]);
+              : (input.edges ?? []);
       const selectedBoth =
         input.selectedNodes === true && input.selectedEdges === true;
       if (
         (input.allNodes === true && !nodes.length) ||
         (input.allEdges === true && !edges.length) ||
-        (input.selectedNodes === true && !nodes.length && !selectedBoth) ||
-        (input.selectedEdges === true && !edges.length && !selectedBoth) ||
-        (selectedBoth && !nodes.length && !edges.length)
+        selectionIsEmpty(input, selection)
       )
         return fail(
           "no-targets",
@@ -351,28 +292,18 @@ export function createBatchEditTool({
           "List at least one target for each supplied change.",
         );
       const resolver = createResolver(graph);
-      const nodePatches = new Map<
-        string,
-        Partial<Pick<GraphNode, "label" | "color" | "x" | "y">>
-      >();
-      const edgePatches = new Map<
-        string,
-        Partial<Pick<GraphEdge, "label" | "color" | "weight">>
-      >();
+      type NodePatch = Partial<Pick<GraphNode, "label" | "color" | "x" | "y">>;
+      type EdgePatch = Partial<Pick<GraphEdge, "label" | "color" | "weight">>;
+      const nodePatches = new Map<string, NodePatch>();
+      const edgePatches = new Map<string, EdgePatch>();
       for (const item of nodes) {
         if (
           !isRecord(item) ||
           !hasOnly(item, ["node", "label", "color", "position"]) ||
           !isNodeSelector(item.node) ||
-          (item.label !== undefined &&
-            (typeof item.label !== "string" ||
-              !isGraphText(item.label.trim()))) ||
+          (item.label !== undefined && !isLabel(item.label)) ||
           (item.color !== undefined && !isNodeColor(item.color)) ||
-          (item.position !== undefined &&
-            (!isRecord(item.position) ||
-              !hasOnly(item.position, ["x", "y"]) ||
-              !isGraphCoordinate(item.position.x) ||
-              !isGraphCoordinate(item.position.y))) ||
+          (item.position !== undefined && !isPosition(item.position)) ||
           (input.nodeColor !== undefined && item.color !== undefined) ||
           (item.label === undefined &&
             item.color === undefined &&
@@ -390,16 +321,15 @@ export function createBatchEditTool({
             "duplicate-target",
             "The same node was specified more than once.",
           );
-        const patch: Partial<Pick<GraphNode, "label" | "color" | "x" | "y">> =
-          {};
+        const patch: NodePatch = {};
         if (typeof item.label === "string")
           patch.label = normalizeNodeLabelInput(item.label);
         const color = item.color ?? input.nodeColor;
-        if (isNodeColor(color))
+        if (color !== undefined)
           patch.color = color === "paper" ? undefined : color;
-        if (isRecord(item.position)) {
-          patch.x = item.position.x as number;
-          patch.y = item.position.y as number;
+        if (item.position !== undefined) {
+          patch.x = item.position.x;
+          patch.y = item.position.y;
         }
         nodePatches.set(resolved.value.id, patch);
       }
@@ -409,9 +339,7 @@ export function createBatchEditTool({
           !hasOnly(item, ["edge", "weight", "label", "color"]) ||
           !isEdgeSelector(item.edge) ||
           (item.weight !== undefined && !isWeight(item.weight)) ||
-          (item.label !== undefined &&
-            (typeof item.label !== "string" ||
-              !isGraphText(item.label.trim()))) ||
+          (item.label !== undefined && !isLabel(item.label)) ||
           (item.color !== undefined && !isEdgeColor(item.color)) ||
           (input.edgeColor !== undefined && item.color !== undefined) ||
           (input.edgeWeight !== undefined && item.weight !== undefined) ||
@@ -437,23 +365,18 @@ export function createBatchEditTool({
             "duplicate-target",
             "The same edge was specified more than once.",
           );
-        const patch: Partial<Pick<GraphEdge, "label" | "color" | "weight">> =
-          {};
+        const patch: EdgePatch = {};
         const weight = item.weight ?? input.edgeWeight;
         if (weight !== undefined)
           patch.weight = normalizeEdgeWeightInput(String(weight));
         if (typeof item.label === "string")
           patch.label = normalizeEdgeLabelInput(item.label);
         const color = item.color ?? input.edgeColor;
-        if (isEdgeColor(color))
+        if (color !== undefined)
           patch.color = color === "paper" ? undefined : color;
         edgePatches.set(resolved.value.id, patch);
       }
-      if (options?.signal.aborted)
-        return fail(
-          "cancelled",
-          "The operation was cancelled before the graph changed.",
-        );
+      if (options?.signal.aborted) return editCancelled();
       const model: GraphModel = {
         ...graph,
         nodes: graph.nodes.map((node) =>
@@ -481,7 +404,9 @@ export function createBatchEditTool({
         selectionRevision: selectionRevision(),
         nodeCount: nodePatches.size,
         edgeCount: edgePatches.size,
-        ...(input.edgeFilter !== undefined ? { nonNumericWeights } : {}),
+        ...(filtered && input.edgeFilter !== undefined
+          ? { nonNumericWeights: filtered.nonNumericWeights }
+          : {}),
       };
     },
   };

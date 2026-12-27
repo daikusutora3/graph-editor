@@ -9,10 +9,15 @@ import {
   edgeSelectorSchema,
   fail,
   hasOnly,
-  isEdgeSelector,
   isRecord,
 } from "./tool-primitives";
 import { edgeFilterSchema, resolveFilterTargets } from "./element-filters";
+import { editCancelled } from "./tool-execution";
+import {
+  hasBatchOptions,
+  missingSelectionRevision,
+  targetModeCount,
+} from "./element-input";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createReverseEdgesTool({
@@ -68,24 +73,14 @@ export function createReverseEdgesTool({
           "expectedRevision",
           "expectedSelectionRevision",
         ]) ||
-        typeof input.expectedRevision !== "string" ||
-        (input.edges !== undefined &&
-          (!Array.isArray(input.edges) ||
-            input.edges.length > GRAPH_MAX_EDGES)) ||
-        (input.allEdges !== undefined && typeof input.allEdges !== "boolean") ||
-        (input.selectedEdges !== undefined &&
-          typeof input.selectedEdges !== "boolean") ||
-        (input.expectedSelectionRevision !== undefined &&
-          typeof input.expectedSelectionRevision !== "string") ||
-        (input.selectedEdges === true &&
-          typeof input.expectedSelectionRevision !== "string") ||
-        (input.edgeFilter !== undefined &&
-          (input.edges !== undefined ||
-            input.allEdges === true ||
-            input.selectedEdges === true)) ||
-        ((input.allEdges === true || input.selectedEdges === true) &&
-          input.edges !== undefined) ||
-        (input.allEdges === true && input.selectedEdges === true)
+        !hasBatchOptions(input) ||
+        missingSelectionRevision(input) ||
+        targetModeCount(
+          input.edges,
+          input.edgeFilter,
+          input.selectedEdges,
+          input.allEdges,
+        ) > 1
       ) {
         return fail(
           "invalid-input",
@@ -111,50 +106,29 @@ export function createReverseEdgesTool({
           "undirected-graph",
           "Reversing edges requires a directed graph.",
         );
-      let filteredEdgeIds: Set<string> | undefined;
-      let nonNumericWeights = 0;
-      if (input.edgeFilter !== undefined) {
-        const filtered = resolveFilterTargets(
-          graph,
-          undefined,
-          input.edgeFilter,
-        );
-        if (!("nodeIds" in filtered) || !filtered.nodeIds || !filtered.edgeIds)
-          return filtered;
-        filteredEdgeIds = filtered.edgeIds;
-        nonNumericWeights = filtered.nonNumericWeights;
-      }
-      const selectors: unknown[] = filteredEdgeIds
-        ? [...filteredEdgeIds].map((id) => ({ id }))
-        : input.allEdges === true
-          ? graph.edges.map((edge) => ({ id: edge.id }))
-          : input.selectedEdges === true
+      const filtered =
+        input.edgeFilter !== undefined
+          ? resolveFilterTargets(graph, undefined, input.edgeFilter)
+          : undefined;
+      if (filtered && !filtered.ok) return filtered;
+      let targetIds: Set<string>;
+      if (filtered) targetIds = filtered.edgeIds;
+      else if (input.allEdges === true)
+        targetIds = new Set(graph.edges.map((edge) => edge.id));
+      else {
+        const selectors =
+          input.selectedEdges === true
             ? store.get(selectionAtom).edgeIds.map((id) => ({ id }))
-            : ((input.edges ?? []) as unknown[]);
-      if (selectors.length === 0)
+            : (input.edges ?? []);
+        const resolved = createResolver(graph).edgeIds(selectors);
+        if ("error" in resolved) return resolved.error;
+        targetIds = resolved.value;
+      }
+      if (!targetIds.size)
         return fail(
           "no-targets",
           "There are no edges in the requested target.",
         );
-      const targetIds = filteredEdgeIds ?? new Set<string>();
-      if (!filteredEdgeIds) {
-        const resolver = createResolver(graph);
-        for (const selector of selectors) {
-          if (!isEdgeSelector(selector))
-            return fail(
-              "invalid-input",
-              "Identify each edge by ID or unique endpoints.",
-            );
-          const resolved = resolver.edge(selector);
-          if ("error" in resolved) return resolved.error;
-          if (targetIds.has(resolved.value.id))
-            return fail(
-              "duplicate-target",
-              "The same edge was specified more than once.",
-            );
-          targetIds.add(resolved.value.id);
-        }
-      }
       const targets = graph.edges.filter((edge) => targetIds.has(edge.id));
       const reversible = targets.filter((edge) => edge.source !== edge.target);
       const loops = targets.length - reversible.length;
@@ -173,25 +147,10 @@ export function createReverseEdgesTool({
           "edge-not-allowed",
           "Reversing these edges would violate the graph's edge constraints. No edges were changed.",
         );
-      if (options?.signal.aborted)
-        return fail(
-          "cancelled",
-          "The operation was cancelled before the graph changed.",
-        );
-      if (!reversible.length)
-        return {
-          ok: true,
-          status: "noop",
-          revision: revision(),
-          selectionRevision: selectionRevision(),
-          reversedEdges: 0,
-          unchangedSelfLoops: loops,
-          ...(input.edgeFilter === undefined ? {} : { nonNumericWeights }),
-        };
-      const result = store.set(
-        executeCommandAtom,
-        reverseEdgesCommand([...movingIds]),
-      );
+      if (options?.signal.aborted) return editCancelled();
+      const result = reversible.length
+        ? store.set(executeCommandAtom, reverseEdgesCommand([...movingIds]))
+        : { status: "noop" as const };
       if (result.status === "rejected")
         return fail(result.reason, result.message);
       return {
@@ -201,7 +160,7 @@ export function createReverseEdgesTool({
         selectionRevision: selectionRevision(),
         reversedEdges: reversible.length,
         unchangedSelfLoops: loops,
-        ...(input.edgeFilter === undefined ? {} : { nonNumericWeights }),
+        ...(filtered ? { nonNumericWeights: filtered.nonNumericWeights } : {}),
       };
     },
   };

@@ -7,6 +7,7 @@ import {
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
+  matchingNodes,
 } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
@@ -87,12 +88,7 @@ export function createIncidentEdgesTool({
         );
       }
       const graph = store.get(graphAtom);
-      const selector = input.node;
-      const nodes = graph.nodes.filter((node) =>
-        selector.id !== undefined
-          ? node.id === selector.id
-          : node.label === selector.label,
-      );
+      const nodes = matchingNodes(graph.nodes, input.node);
       if (nodes.length === 0)
         return fail(
           "node-not-found",

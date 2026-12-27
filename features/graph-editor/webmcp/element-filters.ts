@@ -6,6 +6,7 @@ import {
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
+  matchingNodes,
 } from "./tool-primitives";
 type Decimal = { sign: -1 | 0 | 1; digits: string; order: number };
 
@@ -175,11 +176,7 @@ export function resolveFilterTargets(
     const selector = nodeFilter.neighborOf.node;
     if (!isNodeSelector(selector))
       return fail("invalid-input", "Invalid neighbor selector.");
-    const matches = graph.nodes.filter((node) =>
-      selector.id !== undefined
-        ? node.id === selector.id
-        : node.label === selector.label,
-    );
+    const matches = matchingNodes(graph.nodes, selector);
     if (matches.length === 0)
       return fail(
         "node-not-found",
@@ -253,5 +250,5 @@ export function resolveFilterTargets(
       edgeCount: edgeIds.size,
       nonNumericWeights,
     };
-  return { nodeIds, edgeIds, nonNumericWeights };
+  return { ok: true as const, nodeIds, edgeIds, nonNumericWeights };
 }

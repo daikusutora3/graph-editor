@@ -1,9 +1,30 @@
+import type { GraphModel } from "../core/graph/model";
 import { getStorageSnapshot } from "../adapters/browser/stored-graph";
 import { getGraphStorageContext } from "../adapters/browser/graph-storage-context";
 import { fail, isRecord } from "./tool-primitives";
-import type { WebMcpTool } from "./webmcp-types";
+import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export const OUTPUT_LIMIT = 16_000;
+
+export function editCancelled() {
+  return fail(
+    "cancelled",
+    "The operation was cancelled before the graph changed.",
+  );
+}
+
+// Fitting is best effort. The edit has already committed.
+export function tryRequestFit(
+  requestFit: WebMcpToolContext["requestFit"],
+  graph: GraphModel,
+) {
+  try {
+    requestFit(graph);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function graphStorageState() {
   return {

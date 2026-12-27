@@ -2,12 +2,19 @@ import assert from "node:assert/strict";
 import { createStore } from "jotai/vanilla";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
-import { syncExternalGraphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
+import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
+import {
+  graphAtom,
+  syncExternalGraphAtom,
+} from "@/features/graph-editor/shell/state/graph-atoms";
 import {
   registerGraphWebMcp,
   type GraphModelContext,
 } from "@/features/graph-editor/webmcp/graph-webmcp";
-import type { WebMcpTool } from "@/features/graph-editor/webmcp/webmcp-types";
+import type {
+  WebMcpTool,
+  WebMcpToolContext,
+} from "@/features/graph-editor/webmcp/webmcp-types";
 
 export type ToolResult = {
   ok: boolean;
@@ -15,6 +22,22 @@ export type ToolResult = {
   revision?: string;
   [key: string]: unknown;
 };
+
+// Direct tool tests exercise the handler's own cancellation and revision checks.
+export function createToolContext(initial?: GraphModel): WebMcpToolContext {
+  const store = createStore();
+  let graphRevision = 0;
+  let selectionRevision = 0;
+  store.sub(graphAtom, () => graphRevision++);
+  store.sub(selectionAtom, () => selectionRevision++);
+  if (initial) store.set(syncExternalGraphAtom, structuredClone(initial));
+  return {
+    store,
+    revision: () => String(graphRevision),
+    selectionRevision: () => String(selectionRevision),
+    requestFit() {},
+  };
+}
 
 export async function createWebMcpSession(
   initial?: GraphModel,

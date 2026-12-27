@@ -20,14 +20,8 @@ import {
   GRAPH_MAX_EDGES,
   GRAPH_MAX_JSON_CHARS,
   GRAPH_MAX_NODES,
-  isGraphText,
 } from "../core/graph/graph-limits";
-import type {
-  GraphColor,
-  GraphEdge,
-  GraphModel,
-  GraphNode,
-} from "../core/graph/model";
+import type { GraphEdge, GraphModel, GraphNode } from "../core/graph/model";
 import { nodeGeometryHeight, nodeGeometryWidth } from "../core/graph/node-size";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
@@ -37,71 +31,21 @@ import {
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
-  type NodeSelector,
+  createNodeResolver,
 } from "./tool-primitives";
+import {
+  isLabel,
+  isWeight,
+  isPosition,
+  isNodeColor,
+  isEdgeColor,
+  hasBatchOptions,
+  type Position,
+} from "./element-input";
+import { editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
-type Position = { x: number; y: number };
 const GAP = 16;
-
-function validPosition(value: unknown): value is Position {
-  return (
-    isRecord(value) &&
-    hasOnly(value, ["x", "y"]) &&
-    isGraphCoordinate(value.x) &&
-    isGraphCoordinate(value.y)
-  );
-}
-
-function nodeColor(value: unknown): value is GraphColor {
-  return (
-    typeof value === "string" &&
-    SELECTABLE_NODE_COLORS.includes(value as GraphColor)
-  );
-}
-
-function edgeColor(value: unknown): value is GraphColor {
-  return (
-    typeof value === "string" &&
-    SELECTABLE_EDGE_COLORS.includes(value as GraphColor)
-  );
-}
-
-function validWeight(value: unknown) {
-  return (
-    (typeof value === "string" && isGraphText(value.trim())) ||
-    (typeof value === "number" && Number.isFinite(value))
-  );
-}
-
-function createNodeResolver(nodes: GraphNode[]) {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  const byLabel = new Map<string, GraphNode | null>();
-  for (const node of nodes) {
-    byLabel.set(node.label, byLabel.has(node.label) ? null : node);
-  }
-  return (selector: NodeSelector) => {
-    const found =
-      selector.id !== undefined
-        ? byId.get(selector.id)
-        : byLabel.get(selector.label!);
-    if (found === null)
-      return {
-        error: fail(
-          "ambiguous-node",
-          "A node label matches multiple nodes. Use a node ID.",
-        ),
-      } as const;
-    if (!found)
-      return {
-        error: fail(
-          "node-not-found",
-          "A node selector did not match. Read the graph and retry.",
-        ),
-      } as const;
-    return { value: found } as const;
-  };
-}
 
 // Arrange automatic positions outside the existing and explicitly placed nodes.
 // Candidate placement is bounded by the editor's coordinate contract and does
@@ -249,19 +193,14 @@ export function createAddElementsTool({
       if (
         !isRecord(input) ||
         !hasOnly(input, ["nodes", "edges", "expectedRevision"]) ||
-        typeof input.expectedRevision !== "string" ||
-        (input.nodes !== undefined &&
-          (!Array.isArray(input.nodes) ||
-            input.nodes.length > GRAPH_MAX_NODES)) ||
-        (input.edges !== undefined &&
-          (!Array.isArray(input.edges) || input.edges.length > GRAPH_MAX_EDGES))
+        !hasBatchOptions(input)
       )
         return fail(
           "invalid-input",
           "Provide node and/or edge definitions and the current graph revision.",
         );
-      const nodeInputs = (input.nodes ?? []) as unknown[];
-      const edgeInputs = (input.edges ?? []) as unknown[];
+      const nodeInputs = input.nodes ?? [];
+      const edgeInputs = input.edges ?? [];
       if (!nodeInputs.length && !edgeInputs.length)
         return fail("invalid-input", "List at least one node or edge to add.");
       if (input.expectedRevision !== revision())
@@ -301,11 +240,9 @@ export function createAddElementsTool({
         if (
           !isRecord(value) ||
           !hasOnly(value, ["label", "position", "color"]) ||
-          (value.label !== undefined &&
-            (typeof value.label !== "string" ||
-              !isGraphText(value.label.trim()))) ||
-          (value.position !== undefined && !validPosition(value.position)) ||
-          (value.color !== undefined && !nodeColor(value.color))
+          (value.label !== undefined && !isLabel(value.label)) ||
+          (value.position !== undefined && !isPosition(value.position)) ||
+          (value.color !== undefined && !isNodeColor(value.color))
         )
           return fail(
             "invalid-input",
@@ -318,17 +255,15 @@ export function createAddElementsTool({
             : String(nextLabel);
         labels.add(label);
         while (orders.has(nextOrder)) nextOrder++;
-        const position = validPosition(value.position)
-          ? value.position
-          : { x: 0, y: 0 };
         automatic.push(value.position === undefined);
         nodes.push(
           createNode({
             id: nextId(),
             label,
             order: nextOrder,
-            ...position,
-            ...(nodeColor(value.color) ? { color: value.color } : {}),
+            x: value.position?.x,
+            y: value.position?.y,
+            color: value.color,
           }),
         );
         orders.add(nextOrder++);
@@ -374,11 +309,9 @@ export function createAddElementsTool({
           !hasOnly(value, ["source", "target", "weight", "label", "color"]) ||
           !isNodeSelector(value.source) ||
           !isNodeSelector(value.target) ||
-          (value.weight !== undefined && !validWeight(value.weight)) ||
-          (value.label !== undefined &&
-            (typeof value.label !== "string" ||
-              !isGraphText(value.label.trim()))) ||
-          (value.color !== undefined && !edgeColor(value.color))
+          (value.weight !== undefined && !isWeight(value.weight)) ||
+          (value.label !== undefined && !isLabel(value.label)) ||
+          (value.color !== undefined && !isEdgeColor(value.color))
         )
           return fail(
             "invalid-input",
@@ -420,17 +353,13 @@ export function createAddElementsTool({
           id: nextId(),
           source: source.value.id,
           target: target.value.id,
-          ...(graph.settings.weighted
-            ? {
-                weight: normalizeEdgeWeightInput(
-                  value.weight === undefined ? "1" : String(value.weight),
-                ),
-              }
-            : {}),
+          weight: graph.settings.weighted
+            ? normalizeEdgeWeightInput(String(value.weight ?? 1))
+            : undefined,
           ...(typeof value.label === "string"
             ? { label: normalizeEdgeLabelInput(value.label) }
             : {}),
-          ...(edgeColor(value.color) ? { color: value.color } : {}),
+          color: value.color,
         });
         projectedSize += JSON.stringify(edge).length + separator;
         if (projectedSize > GRAPH_MAX_JSON_CHARS)
@@ -449,11 +378,7 @@ export function createAddElementsTool({
         }
         edges.push(edge);
       }
-      if (options?.signal.aborted)
-        return fail(
-          "cancelled",
-          "The operation was cancelled before the graph changed.",
-        );
+      if (options?.signal.aborted) return editCancelled();
       const result = store.set(executeCommandAtom, {
         type: "replace-model",
         label: "Add graph elements",
@@ -461,15 +386,10 @@ export function createAddElementsTool({
       });
       if (result.status === "rejected")
         return fail(result.reason, result.message);
-      let fitRequested = false;
-      if (result.status === "applied" && placed.length) {
-        try {
-          requestFit(result.graph);
-          fitRequested = true;
-        } catch {
-          /* The change is already committed. */
-        }
-      }
+      const fitRequested =
+        result.status === "applied" &&
+        placed.length > 0 &&
+        tryRequestFit(requestFit, result.graph);
       return {
         ok: true,
         status: result.status,

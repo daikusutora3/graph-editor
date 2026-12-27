@@ -2,6 +2,8 @@ import { updateSettingsCommand } from "../core/graph/graph-intents";
 import type { GraphSettings } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
+import { fail, isRecord, hasOnly } from "./tool-primitives";
+import { editCancelled } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createSettingsTool({
@@ -38,69 +40,52 @@ export function createSettingsTool({
     },
     annotations: { readOnlyHint: false, untrustedContentHint: false },
     execute: async (input, options) => {
-      if (input === null || typeof input !== "object" || Array.isArray(input))
-        return {
-          ok: false,
-          code: "invalid-input",
-          message: "Provide settings to change and the current revision.",
-        };
-      const args = input as Record<string, unknown>;
-      const keys = [
+      if (!isRecord(input))
+        return fail(
+          "invalid-input",
+          "Provide settings to change and the current revision.",
+        );
+      const invalid = () =>
+        fail(
+          "invalid-input",
+          "Provide valid graph settings and the current revision.",
+        );
+      const booleanKeys = [
         "directed",
         "weighted",
-        "indexBase",
         "snapToGrid",
         "showNodeLabels",
       ] as const;
       if (
-        Object.keys(args).some(
-          (key) =>
-            key !== "expectedRevision" &&
-            !keys.includes(key as (typeof keys)[number]),
-        ) ||
-        typeof args.expectedRevision !== "string" ||
-        !keys.some((key) => args[key] !== undefined) ||
-        ["directed", "weighted", "snapToGrid", "showNodeLabels"].some(
-          (key) => args[key] !== undefined && typeof args[key] !== "boolean",
-        ) ||
-        (args.indexBase !== undefined &&
-          args.indexBase !== 0 &&
-          args.indexBase !== 1)
-      ) {
-        return {
-          ok: false,
-          code: "invalid-input",
-          message: "Provide valid graph settings and the current revision.",
-        };
-      }
-      if (args.expectedRevision !== revision())
-        return {
-          ok: false,
-          code: "stale-revision",
-          message: "The graph changed. Read it again before changing settings.",
-        };
-      if (options?.signal.aborted)
-        return {
-          ok: false,
-          code: "cancelled",
-          message: "The operation was cancelled before the graph changed.",
-        };
-      const before = store.get(graphAtom);
+        !hasOnly(input, [...booleanKeys, "indexBase", "expectedRevision"]) ||
+        typeof input.expectedRevision !== "string"
+      )
+        return invalid();
       const patch: Partial<GraphSettings> = {};
-      if (typeof args.directed === "boolean") patch.directed = args.directed;
-      if (typeof args.weighted === "boolean") patch.weighted = args.weighted;
-      if (args.indexBase === 0 || args.indexBase === 1)
-        patch.indexBase = args.indexBase;
-      if (typeof args.snapToGrid === "boolean")
-        patch.snapToGrid = args.snapToGrid;
-      if (typeof args.showNodeLabels === "boolean")
-        patch.showNodeLabels = args.showNodeLabels;
+      for (const key of booleanKeys) {
+        const value = input[key];
+        if (value === undefined) continue;
+        if (typeof value !== "boolean") return invalid();
+        patch[key] = value;
+      }
+      if (input.indexBase !== undefined) {
+        if (input.indexBase !== 0 && input.indexBase !== 1) return invalid();
+        patch.indexBase = input.indexBase;
+      }
+      if (!Object.keys(patch).length) return invalid();
+      if (input.expectedRevision !== revision())
+        return fail(
+          "stale-revision",
+          "The graph changed. Read it again before changing settings.",
+        );
+      if (options?.signal.aborted) return editCancelled();
+      const before = store.get(graphAtom);
       const result = store.set(
         executeCommandAtom,
         updateSettingsCommand(patch),
       );
       if (result.status === "rejected")
-        return { ok: false, code: result.reason, message: result.message };
+        return fail(result.reason, result.message);
       return {
         ok: true,
         status: result.status,

@@ -67,8 +67,7 @@ export function createFilterSelectionTool({
         input.nodeFilter,
         input.edgeFilter,
       );
-      if (!("nodeIds" in resolved) || !resolved.nodeIds || !resolved.edgeIds)
-        return resolved;
+      if (!resolved.ok) return resolved;
       if (options?.signal.aborted)
         return fail(
           "cancelled",

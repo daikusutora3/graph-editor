@@ -2,7 +2,8 @@ import { createToolPage, hasValidPage, MAX_PAGE_SIZE } from "./tool-pages";
 import type { GraphEdge, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import {
-  createResolver,
+  matchingNodes,
+  createNodeResolver,
   edgeSelectorSchema,
   fail,
   hasOnly,
@@ -10,7 +11,6 @@ import {
   isNodeSelector,
   isRecord,
   nodeSelectorSchema,
-  type NodeSelector,
 } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 import {
@@ -107,32 +107,26 @@ export function createFindElementsTool({
           input.edgeFilter,
           true,
         );
-        if (!("nodeIds" in filtered) || !filtered.nodeIds || !filtered.edgeIds)
-          return filtered;
+        if (!filtered.ok) return filtered;
         nonNumericWeights = filtered.nonNumericWeights;
         kind = input.nodeFilter !== undefined ? "nodes" : "edges";
         matches =
           kind === "nodes"
-            ? graph.nodes.filter((node) => filtered.nodeIds!.has(node.id))
-            : graph.edges.filter((edge) => filtered.edgeIds!.has(edge.id));
+            ? graph.nodes.filter((node) => filtered.nodeIds.has(node.id))
+            : graph.edges.filter((edge) => filtered.edgeIds.has(edge.id));
       } else if (isNodeSelector(input.node)) {
-        const selector = input.node;
         kind = "nodes";
-        matches = graph.nodes.filter((node) =>
-          selector.id !== undefined
-            ? node.id === selector.id
-            : node.label === selector.label,
-        );
+        matches = matchingNodes(graph.nodes, input.node);
       } else if (isEdgeSelector(input.edge)) {
         kind = "edges";
         if (typeof input.edge.id === "string") {
           const id = input.edge.id;
           matches = graph.edges.filter((edge) => edge.id === id);
         } else {
-          const resolver = createResolver(graph);
-          const source = resolver.node(input.edge.source as NodeSelector);
+          const resolveNode = createNodeResolver(graph.nodes);
+          const source = resolveNode(input.edge.source);
           if ("error" in source) return source.error;
-          const target = resolver.node(input.edge.target as NodeSelector);
+          const target = resolveNode(input.edge.target);
           if ("error" in target) return target.error;
           matches = graph.edges.filter(
             (edge) =>

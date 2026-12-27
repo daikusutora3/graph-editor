@@ -6,6 +6,8 @@ import {
 } from "../layouts/manual-layouts";
 import { applyManualLayoutAtom } from "../shell/state/editor-actions";
 import { graphAtom } from "../shell/state/graph-atoms";
+import { fail, isRecord, hasOnly } from "./tool-primitives";
+import { tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 const rootedKinds = new Set<LayoutKind>(["bfs", "tree", "radial"]);
@@ -54,91 +56,62 @@ export function createLayoutTool({
     },
     annotations: { readOnlyHint: false, untrustedContentHint: false },
     execute: async (input, options) => {
-      if (input === null || typeof input !== "object" || Array.isArray(input)) {
-        return {
-          ok: false,
-          code: "invalid-input",
-          message: "Provide a layout kind and current graph revision.",
-        };
+      if (!isRecord(input)) {
+        return fail(
+          "invalid-input",
+          "Provide a layout kind and current graph revision.",
+        );
       }
-      const args = input as Record<string, unknown>;
       if (
-        Object.keys(args).some(
-          (key) => !["kind", "expectedRevision", "rootNodeId"].includes(key),
-        ) ||
-        typeof args.kind !== "string" ||
-        !kinds.includes(args.kind as LayoutKind) ||
-        typeof args.expectedRevision !== "string" ||
-        (args.rootNodeId !== undefined && typeof args.rootNodeId !== "string")
+        !hasOnly(input, ["kind", "expectedRevision", "rootNodeId"]) ||
+        typeof input.kind !== "string" ||
+        !kinds.includes(input.kind as LayoutKind) ||
+        typeof input.expectedRevision !== "string" ||
+        (input.rootNodeId !== undefined && typeof input.rootNodeId !== "string")
       ) {
-        return {
-          ok: false,
-          code: "invalid-input",
-          message:
-            "Provide a supported layout kind, current graph revision, and optional root node ID.",
-        };
+        return fail(
+          "invalid-input",
+          "Provide a supported layout kind, current graph revision, and optional root node ID.",
+        );
       }
-      const kind = args.kind as LayoutKind;
-      if (args.expectedRevision !== revision()) {
-        return {
-          ok: false,
-          code: "stale-revision",
-          message:
-            "The graph has changed. Read it again before applying a layout.",
-        };
+      const kind = input.kind as LayoutKind;
+      if (input.expectedRevision !== revision()) {
+        return fail(
+          "stale-revision",
+          "The graph has changed. Read it again before applying a layout.",
+        );
       }
       const graph = store.get(graphAtom);
-      if (args.rootNodeId !== undefined && !rootedKinds.has(kind)) {
-        return {
-          ok: false,
-          code: "invalid-root",
-          message:
-            "A root node can only be specified for bfs, tree, or radial layouts.",
-        };
+      if (input.rootNodeId !== undefined && !rootedKinds.has(kind)) {
+        return fail(
+          "invalid-root",
+          "A root node can only be specified for bfs, tree, or radial layouts.",
+        );
       }
       if (
-        typeof args.rootNodeId === "string" &&
-        !graph.nodes.some((node) => node.id === args.rootNodeId)
+        typeof input.rootNodeId === "string" &&
+        !graph.nodes.some((node) => node.id === input.rootNodeId)
       ) {
-        return {
-          ok: false,
-          code: "invalid-root",
-          message:
-            "The root node ID does not exist in the current graph. Read the graph to choose an existing node.",
-        };
+        return fail(
+          "invalid-root",
+          "The root node ID does not exist in the current graph. Read the graph to choose an existing node.",
+        );
       }
       const reason = manualLayoutDisabledReasonCode(kind, graph);
-      if (reason)
-        return {
-          ok: false,
-          code: reason,
-          message: unavailableMessages[reason],
-        };
+      if (reason) return fail(reason, unavailableMessages[reason]);
       if (options?.signal.aborted)
-        return {
-          ok: false,
-          code: "cancelled",
-          message: "Layout was cancelled before it started.",
-        };
+        return fail("cancelled", "Layout was cancelled before it started.");
       try {
         const outcome = await store.set(applyManualLayoutAtom, kind, {
           signal: options?.signal,
           selectMode: false,
-          rootNodeId:
-            typeof args.rootNodeId === "string" ? args.rootNodeId : null,
+          rootNodeId: input.rootNodeId ?? null,
         });
         if (outcome.status === "rejected") {
-          return { ok: false, code: "layout-failed", message: outcome.message };
+          return fail("layout-failed", outcome.message);
         }
-        let fitRequested = false;
-        if (kind !== "spread") {
-          try {
-            requestFit(outcome.graph);
-            fitRequested = true;
-          } catch {
-            // The graph has already changed; viewport adjustment may be retried separately.
-          }
-        }
+        const fitRequested =
+          kind !== "spread" && tryRequestFit(requestFit, outcome.graph);
         return {
           ok: true,
           status: outcome.status,
@@ -149,12 +122,10 @@ export function createLayoutTool({
             : {}),
         };
       } catch {
-        return {
-          ok: false,
-          code: "layout-failed",
-          message:
-            "Layout failed or was cancelled. Read the current graph before retrying.",
-        };
+        return fail(
+          "layout-failed",
+          "Layout failed or was cancelled. Read the current graph before retrying.",
+        );
       }
     },
   };

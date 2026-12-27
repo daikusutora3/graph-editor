@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
+import { createToolContext } from "@/tests/fixtures/webmcp-session";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
-import {
-  graphAtom,
-  syncExternalGraphAtom,
-} from "@/features/graph-editor/shell/state/graph-atoms";
+import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import { undoAtom } from "@/features/graph-editor/shell/state/history-atoms";
 import { createBatchEditTool } from "@/features/graph-editor/webmcp/batch-edit-tool";
 
@@ -25,19 +22,9 @@ const fixture: GraphModel = {
     { id: "cd", source: "c", target: "d", weight: "unknown" },
   ],
 };
-const store = createStore();
-let graphRevision = 0;
-let selectionRevision = 0;
-store.sub(graphAtom, () => graphRevision++);
-store.sub(selectionAtom, () => selectionRevision++);
-store.set(syncExternalGraphAtom, structuredClone(fixture));
+const ctx = createToolContext(fixture);
+const { store } = ctx;
 store.set(selectionAtom, { nodeIds: ["d"], edgeIds: ["bc"] });
-const ctx = {
-  store,
-  revision: () => String(graphRevision),
-  selectionRevision: () => String(selectionRevision),
-  requestFit: () => {},
-};
 const tool = createBatchEditTool(ctx);
 const initialSelection = structuredClone(store.get(selectionAtom));
 const initialSelectionRevision = ctx.selectionRevision();
@@ -203,25 +190,19 @@ for (const invalid of [
   assert.deepEqual(store.get(graphAtom), fixture);
   assert.deepEqual(store.get(selectionAtom), initialSelection);
 }
-const unweightedStore = createStore();
 const unweightedGraph = {
   ...fixture,
   settings: { ...fixture.settings, weighted: false },
 };
-unweightedStore.set(syncExternalGraphAtom, unweightedGraph);
-const unweightedTool = createBatchEditTool({
-  store: unweightedStore,
-  revision: () => "current",
-  selectionRevision: () => "selection",
-  requestFit: () => {},
-});
+const unweightedContext = createToolContext(unweightedGraph);
+const unweightedTool = createBatchEditTool(unweightedContext);
 const unweighted = (await unweightedTool.execute({
   allEdges: true,
   edgeWeight: 4,
-  expectedRevision: "current",
+  expectedRevision: unweightedContext.revision(),
 })) as { ok: boolean; code?: string };
 assert.equal(unweighted.ok, false);
 assert.equal(unweighted.code, "unweighted-graph");
-assert.deepEqual(unweightedStore.get(graphAtom), unweightedGraph);
+assert.deepEqual(unweightedContext.store.get(graphAtom), unweightedGraph);
 
 console.log("WebMCP direct filtered batch verification passed");

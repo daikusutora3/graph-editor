@@ -1,56 +1,24 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { createToolContext } from "@/tests/fixtures/webmcp-session";
+import { weightedFilterGraph as fixture } from "@/tests/fixtures/webmcp-graphs";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
-import {
-  graphAtom,
-  syncExternalGraphAtom,
-} from "@/features/graph-editor/shell/state/graph-atoms";
+import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import { undoAtom } from "@/features/graph-editor/shell/state/history-atoms";
 import { createFilterSelectionTool } from "@/features/graph-editor/webmcp/filter-selection-tool";
 import { createRelativeLayoutTool } from "@/features/graph-editor/webmcp/relative-layout-tool";
 import { createBatchDeleteTool } from "@/features/graph-editor/webmcp/batch-delete-tool";
 
-const fixture: GraphModel = {
-  ...createEmptyGraphModel({
-    directed: true,
-    weighted: true,
-    allowMultiEdges: true,
-  }),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 10, y: 20, color: "blue" },
-    { id: "b", label: "B", order: 1, x: 110, y: 20 },
-    { id: "c", label: "C", order: 2, x: 210, y: 20, color: "blue" },
-    { id: "d", label: "C", order: 3, x: 310, y: 20 },
-  ],
-  edges: [
-    { id: "ab", source: "a", target: "b", weight: "9007199254740992" },
-    { id: "bc", source: "b", target: "c", weight: "9007199254740993" },
-    { id: "bd", source: "b", target: "d", weight: "unknown" },
-  ],
-};
-const store = createStore();
-let graphSequence = 0;
-let selectionSequence = 0;
-store.sub(graphAtom, () => graphSequence++);
-store.sub(selectionAtom, () => selectionSequence++);
-const ctx = {
-  store,
-  revision: () => String(graphSequence),
-  selectionRevision: () => String(selectionSequence),
-  requestFit: () => {},
-};
-const select = createFilterSelectionTool(ctx);
-const move = createRelativeLayoutTool(ctx);
-const remove = createBatchDeleteTool(ctx);
-store.set(syncExternalGraphAtom, structuredClone(fixture));
+const context = createToolContext(fixture);
+const { store } = context;
+const select = createFilterSelectionTool(context);
+const move = createRelativeLayoutTool(context);
+const remove = createBatchDeleteTool(context);
 store.set(selectionAtom, { nodeIds: ["d"], edgeIds: ["ab"] });
 const call = async (input: Record<string, unknown>, signal?: AbortSignal) =>
   (await select.execute(
     {
-      expectedRevision: ctx.revision(),
-      expectedSelectionRevision: ctx.selectionRevision(),
+      expectedRevision: context.revision(),
+      expectedSelectionRevision: context.selectionRevision(),
       ...input,
     },
     signal ? { signal } : undefined,
@@ -74,7 +42,7 @@ const call = async (input: Record<string, unknown>, signal?: AbortSignal) =>
     nodeIds: ["a", "c"],
     edgeIds: [],
   });
-  assert.equal(result.selectionRevision, ctx.selectionRevision());
+  assert.equal(result.selectionRevision, context.selectionRevision());
   assert.deepEqual(store.get(graphAtom), original);
   const unchanged = await call({ nodeFilter: { color: "blue" } });
   assert.equal(unchanged.status, "unchanged");
@@ -84,7 +52,7 @@ const call = async (input: Record<string, unknown>, signal?: AbortSignal) =>
     selectedNodes: true,
     dx: 50,
     dy: 0,
-    expectedRevision: ctx.revision(),
+    expectedRevision: context.revision(),
     expectedSelectionRevision: result.selectionRevision,
   })) as { ok: boolean };
   assert.equal(moved.ok, true);
@@ -103,7 +71,7 @@ const call = async (input: Record<string, unknown>, signal?: AbortSignal) =>
   assert.deepEqual(store.get(selectionAtom), { nodeIds: [], edgeIds: ["bc"] });
   const deleted = (await remove.execute({
     selectedEdges: true,
-    expectedRevision: ctx.revision(),
+    expectedRevision: context.revision(),
     expectedSelectionRevision: result.selectionRevision,
   })) as { ok: boolean };
   assert.equal(deleted.ok, true);

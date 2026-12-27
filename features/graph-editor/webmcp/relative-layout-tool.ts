@@ -1,6 +1,6 @@
 import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { isGraphCoordinate } from "../core/graph/graph-coordinates";
-import type { GraphNode } from "../core/graph/model";
+import type { GraphNode, NodePositionMap } from "../core/graph/model";
 import { selectionAtom } from "../shell/state/editor-atoms";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
@@ -13,6 +13,13 @@ import {
   nodeSelectorSchema,
 } from "./tool-primitives";
 import { nodeFilterSchema, resolveFilterTargets } from "./element-filters";
+import { editCancelled } from "./tool-execution";
+import {
+  hasBatchOptions,
+  missingSelectionRevision,
+  targetModeCount,
+} from "./element-input";
+import { createMoveNodesCommand } from "../core/graph/graph-intents";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createRelativeLayoutTool({
@@ -99,22 +106,14 @@ export function createRelativeLayoutTool({
           "align-vertical",
           "place-relative",
         ].includes(input.operation) ||
-        typeof input.expectedRevision !== "string" ||
-        (input.nodes !== undefined &&
-          (!Array.isArray(input.nodes) ||
-            input.nodes.length > GRAPH_MAX_NODES)) ||
-        (input.allNodes !== undefined && typeof input.allNodes !== "boolean") ||
-        (input.selectedNodes !== undefined &&
-          typeof input.selectedNodes !== "boolean") ||
-        (input.expectedSelectionRevision !== undefined &&
-          typeof input.expectedSelectionRevision !== "string") ||
-        (input.selectedNodes === true &&
-          typeof input.expectedSelectionRevision !== "string") ||
-        Number(input.nodes !== undefined) +
-          Number(input.nodeFilter !== undefined) +
-          Number(input.allNodes === true) +
-          Number(input.selectedNodes === true) !==
-          1 ||
+        !hasBatchOptions(input) ||
+        missingSelectionRevision(input) ||
+        targetModeCount(
+          input.nodes,
+          input.nodeFilter,
+          input.selectedNodes,
+          input.allNodes,
+        ) !== 1 ||
         (input.reference !== undefined && !isNodeSelector(input.reference)) ||
         ((input.operation === "translate" ||
           input.operation === "place-relative") &&
@@ -143,35 +142,29 @@ export function createRelativeLayoutTool({
           "The selection changed. Read the current graph summary before arranging selected nodes.",
         );
       const graph = store.get(graphAtom);
-      let filteredNodeIds: Set<string> | undefined;
-      if (input.nodeFilter !== undefined) {
-        const filtered = resolveFilterTargets(
-          graph,
-          input.nodeFilter,
-          undefined,
-        );
-        if (!("nodeIds" in filtered) || !filtered.nodeIds || !filtered.edgeIds)
-          return filtered;
-        filteredNodeIds = filtered.nodeIds;
-      }
-      // This is a node-only operation. Avoid constructing edge-pair keys for
-      // large graphs and imported graphs containing exceptionally long IDs.
-      const resolver = createResolver({ ...graph, edges: [] });
-      const selectors: unknown[] = filteredNodeIds
-        ? [...filteredNodeIds].map((id) => ({ id }))
+      const filtered =
+        input.nodeFilter !== undefined
+          ? resolveFilterTargets(graph, input.nodeFilter, undefined)
+          : undefined;
+      if (filtered && !filtered.ok) return filtered;
+      const selectors =
+        input.selectedNodes === true
+          ? store.get(selectionAtom).nodeIds.map((id) => ({ id }))
+          : (input.nodes ?? []);
+      const targets: GraphNode[] = filtered
+        ? graph.nodes.filter((node) => filtered.nodeIds.has(node.id))
         : input.allNodes === true
-          ? graph.nodes.map((node) => ({ id: node.id }))
-          : input.selectedNodes === true
-            ? store.get(selectionAtom).nodeIds.map((id) => ({ id }))
-            : (input.nodes as unknown[]);
-      if (!selectors.length)
+          ? graph.nodes
+          : [];
+      const count = selectors.length + targets.length;
+      const { node: resolveNode } = createResolver(graph);
+      if (!count)
         return fail("no-targets", "No nodes match the requested target group.");
-      if (input.operation === "place-relative" && selectors.length !== 1)
+      if (input.operation === "place-relative" && count !== 1)
         return fail(
           "invalid-input",
           "place-relative requires exactly one target node.",
         );
-      const targets: GraphNode[] = [];
       const ids = new Set<string>();
       for (const selector of selectors) {
         if (!isNodeSelector(selector))
@@ -179,7 +172,7 @@ export function createRelativeLayoutTool({
             "invalid-input",
             "Identify each target by ID or exact unique label.",
           );
-        const resolved = resolver.node(selector);
+        const resolved = resolveNode(selector);
         if ("error" in resolved) return resolved.error;
         if (ids.has(resolved.value.id))
           return fail(
@@ -191,66 +184,45 @@ export function createRelativeLayoutTool({
       }
       let reference: GraphNode | undefined;
       if (isNodeSelector(input.reference)) {
-        const resolved = resolver.node(input.reference);
+        const resolved = resolveNode(input.reference);
         if ("error" in resolved) return resolved.error;
         reference = resolved.value;
       }
-      const isHorizontal = input.operation === "align-horizontal";
-      const isVertical = input.operation === "align-vertical";
-      const coordinate =
-        isHorizontal || isVertical
-          ? reference
-            ? isHorizontal
-              ? reference.y
-              : reference.x
-            : targets.reduce(
-                (sum, node) =>
-                  sum + (isHorizontal ? node.y : node.x) / targets.length,
-                0,
-              )
-          : undefined;
-      const positions = new Map<string, { x: number; y: number }>();
+      const axis =
+        input.operation === "align-horizontal"
+          ? "y"
+          : input.operation === "align-vertical"
+            ? "x"
+            : undefined;
+      const coordinate = axis
+        ? (reference?.[axis] ??
+          targets.reduce((sum, node) => sum + node[axis] / targets.length, 0))
+        : undefined;
+      const positions: NodePositionMap = Object.create(null);
       for (const node of targets) {
-        const x =
-          input.operation === "translate"
-            ? node.x + (input.dx as number)
-            : input.operation === "place-relative"
-              ? reference!.x + (input.dx as number)
-              : isVertical
-                ? coordinate!
-                : node.x;
-        const y =
-          input.operation === "translate"
-            ? node.y + (input.dy as number)
-            : input.operation === "place-relative"
-              ? reference!.y + (input.dy as number)
-              : isHorizontal
-                ? coordinate!
-                : node.y;
+        const origin = reference ?? node;
+        const x = axis
+          ? axis === "x"
+            ? coordinate
+            : node.x
+          : origin.x + (input.dx as number);
+        const y = axis
+          ? axis === "y"
+            ? coordinate
+            : node.y
+          : origin.y + (input.dy as number);
         if (!isGraphCoordinate(x) || !isGraphCoordinate(y))
           return fail(
             "coordinate-out-of-range",
             "At least one resulting coordinate exceeds graph limits. No nodes were changed.",
           );
-        positions.set(node.id, { x, y });
+        positions[node.id] = { x, y };
       }
-      if (options?.signal.aborted)
-        return fail(
-          "cancelled",
-          "The operation was cancelled before the graph changed.",
-        );
-      const result = store.set(executeCommandAtom, {
-        type: "replace-model",
-        label: "Arrange graph nodes",
-        model: {
-          ...graph,
-          nodes: graph.nodes.map((node) =>
-            positions.has(node.id)
-              ? { ...node, ...positions.get(node.id) }
-              : node,
-          ),
-        },
-      });
+      if (options?.signal.aborted) return editCancelled();
+      const result = store.set(
+        executeCommandAtom,
+        createMoveNodesCommand("Arrange graph nodes", positions),
+      );
       if (result.status === "rejected")
         return fail(result.reason, result.message);
       return {

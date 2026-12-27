@@ -1,47 +1,16 @@
 import assert from "node:assert/strict";
-import { createStore } from "jotai/vanilla";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
+import { createToolContext } from "@/tests/fixtures/webmcp-session";
+import { weightedFilterGraph as fixture } from "@/tests/fixtures/webmcp-graphs";
 import { selectionAtom } from "@/features/graph-editor/shell/state/editor-atoms";
-import {
-  graphAtom,
-  syncExternalGraphAtom,
-} from "@/features/graph-editor/shell/state/graph-atoms";
+import { graphAtom } from "@/features/graph-editor/shell/state/graph-atoms";
 import {
   historyAtom,
   undoAtom,
 } from "@/features/graph-editor/shell/state/history-atoms";
 import { createBatchDeleteTool } from "@/features/graph-editor/webmcp/batch-delete-tool";
 
-const fixture: GraphModel = {
-  ...createEmptyGraphModel({
-    directed: true,
-    weighted: true,
-    allowMultiEdges: true,
-  }),
-  nodes: [
-    { id: "a", label: "A", order: 0, x: 10, y: 20, color: "blue" },
-    { id: "b", label: "B", order: 1, x: 110, y: 20 },
-    { id: "c", label: "C", order: 2, x: 210, y: 20, color: "blue" },
-    { id: "d", label: "C", order: 3, x: 310, y: 20 },
-  ],
-  edges: [
-    { id: "ab", source: "a", target: "b", weight: "9007199254740992" },
-    { id: "bc", source: "b", target: "c", weight: "9007199254740993" },
-    { id: "bd", source: "b", target: "d", weight: "unknown" },
-  ],
-};
-const store = createStore();
-let graphSequence = 0;
-let selectionSequence = 0;
-store.sub(graphAtom, () => graphSequence++);
-store.sub(selectionAtom, () => selectionSequence++);
-const context = {
-  store,
-  revision: () => String(graphSequence),
-  selectionRevision: () => String(selectionSequence),
-  requestFit: () => {},
-};
+const context = createToolContext(fixture);
+const { store } = context;
 const remove = createBatchDeleteTool(context);
 const resultOf = async (input: Record<string, unknown>, signal?: AbortSignal) =>
   (await remove.execute(
@@ -54,7 +23,6 @@ const resultOf = async (input: Record<string, unknown>, signal?: AbortSignal) =>
     deletedEdges?: number;
     nonNumericWeights?: number;
   };
-store.set(syncExternalGraphAtom, structuredClone(fixture));
 
 // Exact decimal filtering deletes only the intended edge and preserves unrelated selection.
 {
