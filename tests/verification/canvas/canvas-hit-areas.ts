@@ -12,20 +12,11 @@ import { createHitAreaSpacing } from "@/features/graph-editor/adapters/cytoscape
 import { contextMenuPosition } from "@/features/graph-editor/canvas/context-menu-position";
 import { edgeDraftSegment } from "@/features/graph-editor/canvas/graph-canvas-edge-draft";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { capsuleGap, capsuleSpine } from "@/tests/fixtures/capsule-gap";
 import { createCalculationCanvas } from "@/tests/fixtures/calculation-canvas";
 
 const close = (actual: number, expected: number) =>
   Math.abs(actual - expected) < 0.01;
-
-/** The distance between two shapes with round ends; negative if they overlap. */
-const distance = (
-  a: { x: number; y: number; width: number; height: number },
-  b: { x: number; y: number; width: number; height: number },
-) => {
-  const straight = (a.width - a.height + b.width - b.height) / 2;
-  const dx = Math.max(0, Math.abs(a.x - b.x) - straight);
-  return Math.hypot(dx, a.y - b.y) - (a.height + b.height) / 2;
-};
 
 function createRandom(seed: number) {
   let state = seed;
@@ -95,12 +86,23 @@ function createRandom(seed: number) {
       height: 51 * zoom,
     }));
     const spaced = createHitAreaSpacing().nodes(vertices);
-    const nearest = (index: number) =>
-      Math.min(
-        ...vertices.flatMap((other, position) =>
-          position === index ? [] : [distance(vertices[index]!, other)],
-        ),
-      );
+    const bodies = vertices.map(capsuleSpine);
+    const targets = spaced.map((node) =>
+      capsuleSpine({ ...node, ...nodeHitAreaSize(node, "select") }),
+    );
+    const nearest = bodies.map(() => Infinity);
+    for (const [i, body] of bodies.entries()) {
+      for (let j = i + 1; j < bodies.length; j++) {
+        const gap = capsuleGap(body, bodies[j]!);
+        nearest[i] = Math.min(nearest[i]!, gap);
+        nearest[j] = Math.min(nearest[j]!, gap);
+        if (gap < 3) continue;
+        assert(
+          capsuleGap(targets[i]!, targets[j]!) > 0,
+          `pressing ${spaced[i]!.id} never reaches the area of ${spaced[j]!.id}`,
+        );
+      }
+    }
     for (const use of ["select", "connect"] as const)
       spaced.forEach((node, index) => {
         const free = nodeHitAreaSize(vertices[index]!, use);
@@ -108,23 +110,11 @@ function createRandom(seed: number) {
         const margin = (area.height - node.height) / 2;
         const wanted = (free.height - node.height) / 2;
         assert(
-          close(margin, Math.min(wanted, Math.max(1, nearest(index) / 3))),
+          close(margin, Math.min(wanted, Math.max(1, nearest[index]! / 3))),
           `${use}: a vertex takes a third of the gap to the nearest one`,
         );
         assert(close(area.width - node.width, area.height - node.height));
       });
-    for (const [index, node] of spaced.entries())
-      for (const other of spaced.slice(index + 1)) {
-        if (distance(node, other) < 3) continue;
-        const between = distance(
-          { ...node, ...nodeHitAreaSize(node, "select") },
-          { ...other, ...nodeHitAreaSize(other, "select") },
-        );
-        assert(
-          between > 0,
-          `pressing ${node.id} never reaches the area of ${other.id}`,
-        );
-      }
   }
 }
 

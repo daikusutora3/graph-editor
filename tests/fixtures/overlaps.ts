@@ -1,3 +1,4 @@
+import { capsuleGap, capsuleSpine } from "./capsule-gap";
 import { indexedNode } from "./indexed-graph";
 import { createEmptyGraphModel } from "../../features/graph-editor/core/graph/graph-factory";
 import type {
@@ -21,16 +22,13 @@ export function countOverlappingPairs(
     const width = nodeGeometryWidth(
       graph.settings.showNodeLabels ? node : { ...node, label: "" },
     );
-    const halfSpan = Math.max(0, width - NODE_SIZE_PX) / 2;
-    return { left: x - halfSpan, right: x + halfSpan, y };
+    return capsuleSpine({ x, y, width, height: NODE_SIZE_PX });
   });
-  const minimum = NODE_SIZE_PX + OVERLAP_GAP_PX - 0.00001;
+  const minimum = OVERLAP_GAP_PX - 0.00001;
   let count = 0;
   for (const [index, a] of spines.entries()) {
     for (let j = index + 1; j < spines.length; j++) {
-      const b = spines[j]!;
-      const gap = Math.max(0, a.left - b.right, b.left - a.right);
-      if (Math.hypot(gap, a.y - b.y) < minimum) count++;
+      if (capsuleGap(a, spines[j]!) < minimum) count++;
     }
   }
   return count;
