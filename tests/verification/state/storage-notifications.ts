@@ -8,15 +8,12 @@ import {
   STORAGE_STATE_EVENT,
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { GRAPH_STORAGE_KEY } from "@/features/graph-editor/adapters/browser/graph-storage-context";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { singleNodeGraph } from "@/tests/fixtures/editor-graph";
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Storage notifications");
-const model = {
-  ...createEmptyGraphModel(),
-  nodes: [{ id: "a", label: "A", order: 0, x: 0, y: 0 }],
-};
+const model = singleNodeGraph();
 let stored = serializeGraphModel(model);
 let writes = 0;
 let notifications = 0;

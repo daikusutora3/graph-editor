@@ -65,10 +65,10 @@ const { edgeDraftAtom, editorModeAtom, selectionAtom } =
 const { graphAtom, syncExternalGraphAtom } =
   await import("@/features/graph-editor/shell/state/graph-atoms.ts");
 
-store.set(syncExternalGraphAtom, {
-  ...store.get(graphAtom),
-  nodes: [{ id: "a", label: "A", order: 0, x: 0, y: 0 }],
-});
+const nodeA = { id: "a", label: "A", order: 0, x: 0, y: 0 };
+const setNodes = (nodes) =>
+  store.set(syncExternalGraphAtom, { ...store.get(graphAtom), nodes });
+setNodes([{ ...nodeA }]);
 store.set(editorModeAtom, "select");
 
 function dispatch(name) {
@@ -198,9 +198,6 @@ assert.equal(
   0,
 );
 
-const nodeA = { id: "a", label: "A", order: 0, x: 0, y: 0 };
-const setNodes = (nodes) =>
-  store.set(syncExternalGraphAtom, { ...store.get(graphAtom), nodes });
 let cancelKey;
 const start = harness(() =>
   CanvasHint({ cancelKey, mobile: true, visible: true }),

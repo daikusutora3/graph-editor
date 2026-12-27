@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createStore } from "jotai/vanilla";
 
 import { selectionColorCommand } from "@/features/graph-editor/canvas/selection-color-actions";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { threeNodePath } from "@/tests/fixtures/editor-graph";
 import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import {
   replaceModelCommand,
@@ -25,22 +25,16 @@ import {
 } from "@/features/graph-editor/shell/state/history-atoms";
 import type { SelectionState } from "@/features/graph-editor/core/view/types";
 
-function fixture(): GraphModel {
-  return {
-    ...createEmptyGraphModel(),
-    nodes: [
-      { id: "a", order: 0, label: "A", x: 0, y: 0 },
-      { id: "b", order: 1, label: "B", x: 100, y: 0, color: "red" },
-      { id: "c", order: 2, label: "C", x: 200, y: 0, color: "yellow" },
-    ],
-    edges: [
-      { id: "ab", source: "a", target: "b", color: "pink" },
-      { id: "bc", source: "b", target: "c", color: "blue" },
-    ],
-  };
+function coloredPath(): GraphModel {
+  const graph = threeNodePath();
+  graph.nodes[1]!.color = "red";
+  graph.nodes[2]!.color = "yellow";
+  graph.edges[0]!.color = "pink";
+  graph.edges[1]!.color = "blue";
+  return graph;
 }
 
-function harness(model = fixture()) {
+function harness(model = coloredPath()) {
   const store = createStore();
   assert.equal(
     store.set(executeCommandAtom, replaceModelCommand(model)).status,
@@ -154,7 +148,7 @@ for (const [selection, type] of [
   );
 }
 
-const paperModel = fixture();
+const paperModel = coloredPath();
 paperModel.nodes[0]!.color = "paper";
 paperModel.edges[0]!.color = "paper";
 const paper = harness(paperModel);

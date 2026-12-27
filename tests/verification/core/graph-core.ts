@@ -29,7 +29,7 @@ import type {
   GraphModel,
 } from "@/features/graph-editor/core/graph/model";
 import { createVerification } from "../assertions";
-import { horizontalPair } from "../../fixtures/editor-graph";
+import { horizontalPair, threeNodePath } from "../../fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Graph core");
 
@@ -323,17 +323,7 @@ expect(
 );
 
 const deletedSelectionModel = applyIntent(
-  {
-    ...createEmptyGraphModel(),
-    nodes: [
-      ...horizontalPair(100),
-      { id: "c", label: "C", order: 2, x: 200, y: 0 },
-    ],
-    edges: [
-      { id: "ab", source: "a", target: "b" },
-      { id: "bc", source: "b", target: "c" },
-    ],
-  },
+  threeNodePath(),
   deleteSelectionCommand({ nodeIds: ["b"], edgeIds: [] }),
 );
 

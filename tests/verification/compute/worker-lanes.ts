@@ -7,15 +7,12 @@ import {
 import { hasComputeJobCoordinates } from "@/features/graph-editor/compute/worker-input";
 import { installWorker } from "@/tests/fixtures/worker-client-harness";
 import { stubProperties } from "@/tests/fixtures/stub-properties";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import { singleNodeGraph } from "@/tests/fixtures/editor-graph";
 import { GRAPH_MAX_ABS_COORDINATE } from "@/features/graph-editor/core/graph/graph-coordinates";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Worker lanes");
-const model = {
-  ...createEmptyGraphModel(),
-  nodes: [{ id: "a", label: "A", order: 0, x: 0, y: 0 }],
-};
+const model = singleNodeGraph();
 const {
   clock,
   events,

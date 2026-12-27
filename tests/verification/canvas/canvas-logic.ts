@@ -1,5 +1,4 @@
 import { nudgeEdgeBend } from "@/features/graph-editor/core/layout/edge-route-geometry";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { resolveEdgeCreation } from "@/features/graph-editor/canvas/graph-canvas-edge-creation";
 import { isEdgeCandidateBlocked } from "@/features/graph-editor/canvas/graph-canvas-edge-draft";
@@ -12,21 +11,12 @@ import { selectionForTarget } from "@/features/graph-editor/shell/state/editor-s
 import { detectBrowserLocale } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { createVerification } from "../assertions";
-import { horizontalPair } from "../../fixtures/editor-graph";
+import { threeNodePath } from "../../fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Canvas logic");
 
-const graph: GraphModel = {
-  ...createEmptyGraphModel({ allowSelfLoops: false, allowMultiEdges: false }),
-  nodes: [
-    ...horizontalPair(100),
-    { id: "c", label: "C", order: 2, x: 200, y: 0 },
-  ],
-  edges: [
-    { id: "ab", source: "a", target: "b" },
-    { id: "bc", source: "b", target: "c", routing: { bowPx: 40, bowT: 0.5 } },
-  ],
-};
+const graph = threeNodePath({ allowSelfLoops: false, allowMultiEdges: false });
+graph.edges[1]!.routing = { bowPx: 40, bowT: 0.5 };
 const messages = messagesByLocale.en;
 const mixedSelection = { nodeIds: ["a", "b"], edgeIds: ["ab"] };
 expect(
