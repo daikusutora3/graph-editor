@@ -52,11 +52,7 @@ export function createFilterSelectionTool({
           "stale-selection",
           "The selection changed. Read it again before selecting.",
         );
-      const resolved = resolveFilterTargets(
-        store.get(graphAtom),
-        input.nodeFilter,
-        input.edgeFilter,
-      );
+      const resolved = resolveFilterTargets(store.get(graphAtom), input);
       if (!resolved.ok) return resolved;
       if (options?.signal.aborted)
         return fail(

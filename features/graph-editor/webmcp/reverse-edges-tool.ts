@@ -89,7 +89,9 @@ export function createReverseEdgesTool(context: WebMcpToolContext): WebMcpTool {
           "undirected-graph",
           "Reversing edges requires a directed graph.",
         );
-      const filtered = resolveBatchFilters(graph, input);
+      const filtered = resolveBatchFilters(graph, {
+        edgeFilter: input.edgeFilter,
+      });
       if (filtered && !filtered.ok) return filtered;
       let targetIds: Set<string>;
       if (filtered) targetIds = filtered.edgeIds;

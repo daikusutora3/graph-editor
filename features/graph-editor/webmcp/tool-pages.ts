@@ -25,9 +25,9 @@ export function pageFields(descriptions: Record<keyof PageInput, string>) {
   };
 }
 
-export function hasValidPage(
-  input: Record<string, unknown>,
-): input is Record<string, unknown> & PageInput {
+export function hasValidPage<Input extends Record<string, unknown>>(
+  input: Input,
+): input is Input & PageInput {
   const { offset, limit, expectedRevision } = input;
   return (
     (offset === undefined ||

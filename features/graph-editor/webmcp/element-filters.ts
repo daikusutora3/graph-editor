@@ -5,6 +5,7 @@ import {
   hasOnly,
   isNodeSelector,
   isRecord,
+  type NodeSelector,
   nodeSelectorSchema,
   resolveUniqueNode,
 } from "./tool-primitives";
@@ -52,23 +53,26 @@ function compareDecimal(a: Decimal, b: Decimal): number {
   return 0;
 }
 
+const neighborDirections = ["all", "in", "out"];
+const filterColorSchema = {
+  type: "string",
+  enum: GRAPH_COLORS,
+  description: "Match this color; paper means the default.",
+};
+
 export const nodeFilterSchema = {
   type: "object",
   description:
     "All conditions must match. The reference node is excluded from its own neighbors.",
   properties: {
-    color: {
-      type: "string",
-      enum: GRAPH_COLORS,
-      description: "Match this color; paper means the default.",
-    },
+    color: filterColorSchema,
     neighborOf: {
       type: "object",
       description:
         "Match neighbors of this node. For directed edges, choose out, in, or all; undirected edges match in either direction.",
       properties: {
         node: nodeSelectorSchema,
-        direction: { type: "string", enum: ["all", "in", "out"] },
+        direction: { type: "string", enum: [...neighborDirections] },
       },
       required: ["node"],
       additionalProperties: false,
@@ -82,11 +86,7 @@ export const edgeFilterSchema = {
   description:
     "All conditions must match. Weights over 256 characters, non-decimal weights, and exponents beyond +/-10000 are excluded and counted.",
   properties: {
-    color: {
-      type: "string",
-      enum: GRAPH_COLORS,
-      description: "Match this color; paper means the default.",
-    },
+    color: filterColorSchema,
     minWeight: {
       type: ["number", "string"],
       description:
@@ -101,80 +101,87 @@ export const edgeFilterSchema = {
   additionalProperties: false,
 };
 
+const nodeFilterKeys = Object.keys(nodeFilterSchema.properties);
+const edgeFilterKeys = Object.keys(edgeFilterSchema.properties);
+const neighborKeys = Object.keys(
+  nodeFilterSchema.properties.neighborOf.properties,
+);
+
+function hasFilterFields(
+  value: unknown,
+  keys: readonly string[],
+): value is Record<string, unknown> {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length > 0 &&
+    hasOnly(value, keys) &&
+    (value.color === undefined ||
+      normalizeGraphColor(value.color) !== undefined)
+  );
+}
+
+function isNeighborFilter(
+  value: unknown,
+): value is { node: NodeSelector; direction?: string } {
+  return (
+    isRecord(value) &&
+    hasOnly(value, neighborKeys) &&
+    isNodeSelector(value.node) &&
+    (value.direction === undefined ||
+      (typeof value.direction === "string" &&
+        neighborDirections.includes(value.direction)))
+  );
+}
+
+type ElementFilters = { nodeFilter?: unknown; edgeFilter?: unknown };
+
 // A batch can target explicit IDs or the current selection without a filter.
 // When a filter is present, an empty match must still reject the edit.
 export function resolveBatchFilters(
   graph: GraphModel,
-  { nodeFilter, edgeFilter }: Record<string, unknown>,
+  filters: ElementFilters,
 ) {
-  if (nodeFilter === undefined && edgeFilter === undefined) return;
-  return resolveFilterTargets(graph, nodeFilter, edgeFilter);
+  if (filters.nodeFilter === undefined && filters.edgeFilter === undefined)
+    return;
+  return resolveFilterTargets(graph, filters);
 }
 
 export function resolveFilterTargets(
   graph: GraphModel,
-  nf: unknown,
-  ef: unknown,
+  { nodeFilter, edgeFilter }: ElementFilters,
   allowEmpty = false,
 ) {
-  const minWeight =
-    isRecord(ef) && ef.minWeight !== undefined
-      ? parseDecimal(ef.minWeight)
-      : undefined;
-  const maxWeight =
-    isRecord(ef) && ef.maxWeight !== undefined
-      ? parseDecimal(ef.maxWeight)
-      : undefined;
+  const invalidNode = "Invalid node filter. Color names are lowercase.";
+  const invalidEdge =
+    "Invalid edge filter. Weight bounds must be valid inclusive decimal numbers.";
+  if (nodeFilter !== undefined && !hasFilterFields(nodeFilter, nodeFilterKeys))
+    return fail("invalid-input", invalidNode);
+
+  const neighbor = nodeFilter?.neighborOf;
+  if (neighbor !== undefined && !isNeighborFilter(neighbor))
+    return fail("invalid-input", invalidNode);
+
+  if (edgeFilter !== undefined && !hasFilterFields(edgeFilter, edgeFilterKeys))
+    return fail("invalid-input", invalidEdge);
+  const minWeight = parseDecimal(edgeFilter?.minWeight);
+  const maxWeight = parseDecimal(edgeFilter?.maxWeight);
   if (
-    nf !== undefined &&
-    (!isRecord(nf) ||
-      !hasOnly(nf, ["color", "neighborOf"]) ||
-      Object.keys(nf).length === 0 ||
-      (nf.color !== undefined && normalizeGraphColor(nf.color) === undefined) ||
-      (nf.neighborOf !== undefined &&
-        (!isRecord(nf.neighborOf) ||
-          !hasOnly(nf.neighborOf, ["node", "direction"]) ||
-          !isNodeSelector(nf.neighborOf.node) ||
-          (nf.neighborOf.direction !== undefined &&
-            !["all", "in", "out"].includes(
-              nf.neighborOf.direction as string,
-            )))))
+    (edgeFilter?.minWeight !== undefined && !minWeight) ||
+    (edgeFilter?.maxWeight !== undefined && !maxWeight) ||
+    (minWeight && maxWeight && compareDecimal(minWeight, maxWeight) > 0)
   )
-    return fail(
-      "invalid-input",
-      "Invalid node filter. Color names are lowercase.",
-    );
-  if (
-    ef !== undefined &&
-    (!isRecord(ef) ||
-      !hasOnly(ef, ["color", "minWeight", "maxWeight"]) ||
-      Object.keys(ef).length === 0 ||
-      (ef.color !== undefined && normalizeGraphColor(ef.color) === undefined) ||
-      (ef.minWeight !== undefined && !minWeight) ||
-      (ef.maxWeight !== undefined && !maxWeight) ||
-      (minWeight && maxWeight && compareDecimal(minWeight, maxWeight) > 0))
-  )
-    return fail(
-      "invalid-input",
-      "Invalid edge filter. Weight bounds must be valid inclusive decimal numbers.",
-    );
+    return fail("invalid-input", invalidEdge);
+
   // Reject own properties whose value is undefined: they are not conditions.
   if (
-    (isRecord(nf) && nf.color === undefined && nf.neighborOf === undefined) ||
-    (isRecord(ef) &&
-      ef.color === undefined &&
-      ef.minWeight === undefined &&
-      ef.maxWeight === undefined)
+    (nodeFilter && nodeFilter.color === undefined && neighbor === undefined) ||
+    (edgeFilter && edgeFilter.color === undefined && !minWeight && !maxWeight)
   )
     return fail(
       "invalid-input",
       "A filter must contain at least one condition.",
     );
-  const nodeFilter = isRecord(nf) ? nf : undefined;
-  const edgeFilter = isRecord(ef) ? ef : undefined;
-  const hasWeightFilter =
-    edgeFilter !== undefined &&
-    (edgeFilter.minWeight !== undefined || edgeFilter.maxWeight !== undefined);
+  const hasWeightFilter = minWeight !== undefined || maxWeight !== undefined;
   if (hasWeightFilter && !graph.settings.weighted)
     return fail(
       "unweighted-graph",
@@ -182,18 +189,15 @@ export function resolveFilterTargets(
     );
 
   let neighbors: Set<string> | undefined;
-  if (nodeFilter && isRecord(nodeFilter.neighborOf)) {
-    const selector = nodeFilter.neighborOf.node;
-    if (!isNodeSelector(selector))
-      return fail("invalid-input", "Invalid neighbor selector.");
-    const reference = resolveUniqueNode(graph.nodes, selector, {
+  if (neighbor) {
+    const reference = resolveUniqueNode(graph.nodes, neighbor.node, {
       missing: "The neighbor reference did not match a node.",
       ambiguous:
         "The neighbor reference matches multiple nodes. Use a node ID.",
     });
     if ("error" in reference) return reference.error;
     const id = reference.value.id;
-    const direction = nodeFilter.neighborOf.direction ?? "all";
+    const direction = neighbor.direction ?? "all";
     neighbors = new Set<string>();
     for (const edge of graph.edges) {
       if (

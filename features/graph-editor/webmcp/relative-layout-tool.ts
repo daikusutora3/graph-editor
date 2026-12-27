@@ -125,7 +125,9 @@ export function createRelativeLayoutTool(
       );
       if (stale) return stale;
       const graph = store.get(graphAtom);
-      const filtered = resolveBatchFilters(graph, input);
+      const filtered = resolveBatchFilters(graph, {
+        nodeFilter: input.nodeFilter,
+      });
       if (filtered && !filtered.ok) return filtered;
       const selectors =
         input.selectedNodes === true

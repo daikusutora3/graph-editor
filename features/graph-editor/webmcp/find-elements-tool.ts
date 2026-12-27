@@ -99,12 +99,7 @@ export function createFindElementsTool({
           );
         }
       } else {
-        const filtered = resolveFilterTargets(
-          graph,
-          input.nodeFilter,
-          input.edgeFilter,
-          true,
-        );
+        const filtered = resolveFilterTargets(graph, input, true);
         if (!filtered.ok) return filtered;
         nonNumericWeights = filtered.nonNumericWeights;
         kind = input.nodeFilter !== undefined ? "nodes" : "edges";

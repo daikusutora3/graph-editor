@@ -53,7 +53,7 @@ export function staleRevision(action: string) {
   );
 }
 
-type NodeSelector =
+export type NodeSelector =
   { id: string; label?: undefined } | { id?: undefined; label: string };
 
 export const nodeSelectorSchema = {

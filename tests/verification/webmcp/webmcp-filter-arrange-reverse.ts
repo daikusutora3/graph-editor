@@ -57,6 +57,25 @@ const initial = structuredClone(store.get(graphAtom));
 const initialSelection = structuredClone(store.get(selectionAtom));
 const initialSelectionRevision = context.selectionRevision();
 
+// Single-kind tools must not resolve an inherited filter for the other kind.
+const translateAll = await arrange.execute({
+  __proto__: { edgeFilter: {} },
+  operation: "translate",
+  allNodes: true,
+  dx: 0,
+  dy: 0,
+  expectedRevision: revision(),
+});
+assert.equal((translateAll as Result).nodeCount, initial.nodes.length);
+const reverseAll = await reverse.execute({
+  __proto__: { nodeFilter: {} },
+  allEdges: true,
+  expectedRevision: revision(),
+});
+assert.equal((reverseAll as Result).reversedEdges, initial.edges.length);
+store.set(undoAtom);
+assert.deepEqual(store.get(graphAtom), initial);
+
 // Filtered translation does not depend on or change the user's selection.
 const moved = await call(arrange, {
   operation: "translate",
