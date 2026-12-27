@@ -20,6 +20,32 @@ import {
 import { createCurveNodeDistance } from "./edge-route-geometry";
 import type { EdgeRoutingMeta } from "./edge-routing";
 
+type Bounds = { x1: number; x2: number; y1: number; y2: number };
+
+function movedObstacle(node: GraphNode) {
+  const measuredWidth = nodeGeometryWidth(node);
+  const measuredHeight = nodeGeometryHeight(node);
+  const span = Math.max(0, (measuredWidth - measuredHeight) / 2);
+  const extra = Math.max(0, (measuredHeight - NODE_SIZE_PX) / 2);
+  return {
+    id: node.id,
+    label: node.label,
+    order: node.order,
+    x: node.x,
+    y: node.y,
+    measuredWidth,
+    measuredHeight,
+    x1: node.x - span - extra,
+    x2: node.x + span + extra,
+    y1: node.y - extra,
+    y2: node.y + extra,
+  };
+}
+
+function outside(a: Bounds, b: Bounds) {
+  return a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2;
+}
+
 export function* interactiveRerouteEdgeIdsTask(
   model: GraphModel,
   previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
@@ -29,18 +55,24 @@ export function* interactiveRerouteEdgeIdsTask(
     return null;
   }
 
-  const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
-  const movedNodes: Array<
-    GraphNode & { measuredWidth: number; measuredHeight?: number }
-  > = [];
+  const nodesById = new Map<NodeId, GraphNode>();
+  const movedNodes: ReturnType<typeof movedObstacle>[] = [];
+  const bounds: Bounds = {
+    x1: Infinity,
+    x2: -Infinity,
+    y1: Infinity,
+    y2: -Infinity,
+  };
   for (const [index, node] of model.nodes.entries()) {
     if (index % 64 === 0) yield;
-    if (movedNodeIds.has(node.id))
-      movedNodes.push({
-        ...node,
-        measuredWidth: nodeGeometryWidth(node),
-        measuredHeight: nodeGeometryHeight(node),
-      });
+    nodesById.set(node.id, node);
+    if (!movedNodeIds.has(node.id)) continue;
+    const obstacle = movedObstacle(node);
+    movedNodes.push(obstacle);
+    bounds.x1 = Math.min(bounds.x1, obstacle.x1);
+    bounds.x2 = Math.max(bounds.x2, obstacle.x2);
+    bounds.y1 = Math.min(bounds.y1, obstacle.y1);
+    bounds.y2 = Math.max(bounds.y2, obstacle.y2);
   }
   const reroute = new Set<EdgeId>();
 
@@ -58,7 +90,12 @@ export function* interactiveRerouteEdgeIdsTask(
         previousMeta,
         movedNodeIds,
       );
-      if (candidate && canRustSelectInteractiveRoute(candidate)) eligible++;
+      if (
+        candidate &&
+        canRustSelectInteractiveRoute(candidate) &&
+        !outside(bounds, straightBounds(candidate))
+      )
+        eligible++;
     }
     if (eligible >= 4)
       rustBatch = createRustInteractiveRerouteBatch(
@@ -99,7 +136,7 @@ export function* interactiveRerouteEdgeIdsTask(
         if (decision === 0) continue;
         if (
           decision === 1 ||
-          (yield* routeNeedsObstacleReroute(candidate, movedNodes))
+          (yield* routeNeedsObstacleReroute(candidate, movedNodes, bounds))
         )
           reroute.add(id);
       }
@@ -118,7 +155,7 @@ export function* interactiveRerouteEdgeIdsTask(
     );
     if (
       !candidate ||
-      (yield* routeNeedsObstacleReroute(candidate, movedNodes))
+      (yield* routeNeedsObstacleReroute(candidate, movedNodes, bounds))
     ) {
       reroute.add(edge.id);
     }
@@ -151,16 +188,10 @@ function routeCandidate(
     : null;
 }
 
-function* routeNeedsObstacleReroute(
-  { source, target, curve }: InteractiveRoutingCandidate,
-  movedNodes: Array<GraphNode & { measuredWidth: number }>,
-): Generator<void, boolean> {
-  const distanceToNode = createCurveNodeDistance(source, target, curve);
-
-  const isStraight =
-    curve.controlPointDistancesPx.every((distance) => distance === 0) &&
-    curve.controlPointWeights.every((weight) => weight >= 0 && weight <= 1);
-
+function straightBounds({
+  source,
+  target,
+}: InteractiveRoutingCandidate): Bounds {
   const margin =
     85 +
     Number.EPSILON *
@@ -172,26 +203,32 @@ function* routeNeedsObstacleReroute(
         Math.abs(target.y),
       ) *
       8;
-  const x1 = Math.min(source.x, target.x) - margin;
-  const x2 = Math.max(source.x, target.x) + margin;
-  const y1 = Math.min(source.y, target.y) - margin;
-  const y2 = Math.max(source.y, target.y) + margin;
+  return {
+    x1: Math.min(source.x, target.x) - margin,
+    x2: Math.max(source.x, target.x) + margin,
+    y1: Math.min(source.y, target.y) - margin,
+    y2: Math.max(source.y, target.y) + margin,
+  };
+}
+
+function* routeNeedsObstacleReroute(
+  candidate: InteractiveRoutingCandidate,
+  movedNodes: ReturnType<typeof movedObstacle>[],
+  bounds: Bounds,
+): Generator<void, boolean> {
+  const { source, target, curve } = candidate;
+  const isStraight =
+    curve.controlPointDistancesPx.every((distance) => distance === 0) &&
+    curve.controlPointWeights.every((weight) => weight >= 0 && weight <= 1);
+  const edgeBounds = isStraight ? straightBounds(candidate) : null;
+  // A drag far from this straight edge can reject the entire selection.
+  if (edgeBounds && outside(bounds, edgeBounds)) return false;
+  const distanceToNode = createCurveNodeDistance(source, target, curve);
   for (const [index, node] of movedNodes.entries()) {
     if (index % 64 === 0) yield;
-    const span = Math.max(
-      0,
-      (node.measuredWidth - nodeGeometryHeight(node)) / 2,
-    );
-    const extra = Math.max(0, (nodeGeometryHeight(node) - NODE_SIZE_PX) / 2);
-    if (
-      isStraight &&
-      (node.x + span + extra < x1 ||
-        node.x - span - extra > x2 ||
-        node.y + extra < y1 ||
-        node.y - extra > y2)
-    )
-      continue;
-    if (distanceToNode(node) < nodeGeometryClearance(node, 84)) {
+    if (edgeBounds && outside(node, edgeBounds)) continue;
+    const clearance = nodeGeometryClearance(node, 84);
+    if (distanceToNode(node, clearance) < clearance) {
       return true;
     }
   }

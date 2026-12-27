@@ -29,6 +29,8 @@ export const EDGE_PAIR_SCORING_WORK_LIMIT = 4_000_000;
 
 export type RoutingWork = {
   units: number;
+  /** End of the current synchronous call, if it has a fixed work budget. */
+  yieldAt?: number;
   pending?: Set<EdgeId>;
   samples: Map<string, EdgeCurvePoint[]>;
   labelAnchors?: Map<
@@ -38,6 +40,8 @@ export type RoutingWork = {
   labelSizes?: Map<EdgeId, { width: number; height: number }>;
 
   stableLabels?: true;
+  /** Node geometry belongs to this task and cannot change between yields. */
+  stableNodes?: true;
 };
 export type ResolvedEdgeRoutingOptions = {
   avoidNodes: boolean;

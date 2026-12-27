@@ -7,7 +7,10 @@ import {
   updateNodeCommand,
 } from "@/features/graph-editor/core/graph/graph-intents";
 import { serializeGraphModel } from "@/features/graph-editor/core/graph/graph-json";
-import { prepareGraphPatch } from "@/features/graph-editor/core/graph/graph-patch";
+import {
+  createGraphPatches,
+  prepareGraphPatch,
+} from "@/features/graph-editor/core/graph/graph-patch";
 import type {
   GraphModel,
   GraphPatch,
@@ -87,6 +90,53 @@ expect(
   "explicit patch order still reorders IDs",
 );
 const inserted = { id: "c", label: "C", order: 2, x: 200, y: 0 };
+{
+  const a = graph.nodes[0]!;
+  const b = graph.nodes[1]!;
+  const changedA = { ...a, x: -10 };
+  const changedB = { ...b, label: "edited" };
+  const changedEdge = { ...graph.edges[0]!, weight: "5" };
+  const before = { ...graph, nodes: [a, b, inserted] };
+  const clone = structuredClone(before);
+  expect(
+    isDeepStrictEqual(createGraphPatches(before, clone), {
+      forward: {},
+      backward: {},
+    }),
+    "Equivalent copies do not create history entries",
+  );
+  const updated = {
+    ...before,
+    nodes: [changedA, b, inserted],
+    edges: [changedEdge],
+  };
+  expect(
+    isDeepStrictEqual(createGraphPatches(before, updated), {
+      forward: { nodes: { put: [changedA] }, edges: { put: [changedEdge] } },
+      backward: { nodes: { put: [a] }, edges: { put: graph.edges } },
+    }),
+    "In-place edits store only changed items in both directions",
+  );
+  const d = { ...inserted, id: "d" };
+  const reordered = { ...before, nodes: [changedB, d, changedA] };
+  const { forward, backward } = createGraphPatches(before, reordered);
+  expect(
+    isDeepStrictEqual(forward.nodes, {
+      remove: ["c"],
+      put: [changedB, d, changedA],
+      order: ["b", "d", "a"],
+    }) &&
+      isDeepStrictEqual(backward.nodes, {
+        remove: ["d"],
+        put: [a, b, inserted],
+        order: ["a", "b", "c"],
+      }) &&
+      isDeepStrictEqual(prepareGraphPatch(before, forward).after, reordered) &&
+      isDeepStrictEqual(prepareGraphPatch(reordered, backward).after, clone) &&
+      isDeepStrictEqual(before, clone),
+    "Mixed edits, reordering and replacement preserve each direction's item order",
+  );
+}
 expect(
   isDeepStrictEqual(
     prepareGraphPatch(graph, {

@@ -300,6 +300,31 @@ expect(
   dragIds(true)?.length === 0 && dragIds(false)?.length === 0,
   "the same drag at default height retains its original 84px threshold",
 );
+Object.assign(moved[0]!, { x: 433.99, y: 0, measuredWidth: 348 });
+expect(
+  dragIds(true)?.length === 128 && dragIds(false)?.length === 128,
+  "the dragged selection bounds must include the rounded ends of a wide node",
+);
+moved[0]!.x = 434;
+expect(
+  dragIds(true)?.length === 0 && dragIds(false)?.length === 0,
+  "the 84px threshold is strict at the end of a wide node",
+);
+moved[0]!.x = 5000;
+withRustKernelSuppressed(() => {
+  const task = interactiveRerouteEdgeIdsTask(dragModel, previous, movedIds);
+  let step = task.next();
+  let pauses = 0;
+  while (!step.done) {
+    pauses++;
+    step = task.next();
+  }
+  expect(
+    step.value?.size === 0 &&
+      pauses <= dragModel.edges.length + Math.ceil(dragModel.nodes.length / 64),
+    "distant straight edges skip the per-obstacle loop while remaining cancellable",
+  );
+});
 
 const previousPosition = node("obstacle", 0, 35);
 const cloned = structuredClone({

@@ -4,7 +4,11 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import { updateNodeCommand } from "@/features/graph-editor/core/graph/graph-intents";
+import {
+  setSelectionColorsCommand,
+  updateEdgeCommand,
+  updateNodeCommand,
+} from "@/features/graph-editor/core/graph/graph-intents";
 import * as currentJson from "@/features/graph-editor/core/graph/graph-json";
 import * as currentTransaction from "@/features/graph-editor/core/graph/graph-transaction";
 import * as currentPatch from "@/features/graph-editor/core/graph/graph-patch";
@@ -64,6 +68,13 @@ for (const [name, count, edgeCount, label, styled] of [
   const raw = referenceJson.serializeGraphModel(graph);
   assert.equal(currentJson.serializeGraphModel(graph), raw);
   const command = updateNodeCommand("n0", { x: 17 });
+  const edgeCommand = updateEdgeCommand("e0", { label: "changed" });
+  const colorCommand = setSelectionColorsCommand({
+    nodeIds: graph.nodes.map((node) => node.id),
+    edgeIds: graph.edges.map((edge) => edge.id),
+    nodeColor: "green",
+    edgeColor: "green",
+  });
   const patch = { nodes: { put: [{ ...graph.nodes[0]!, x: 17 }] } };
   for (const [operation, reference, candidate] of [
     [
@@ -75,6 +86,17 @@ for (const [name, count, edgeCount, label, styled] of [
       "transaction",
       () => referenceTransaction.prepareGraphTransaction(graph, command, 0),
       () => currentTransaction.prepareGraphTransaction(graph, command, 0),
+    ],
+    [
+      "edge edit",
+      () => referenceTransaction.prepareGraphTransaction(graph, edgeCommand, 0),
+      () => currentTransaction.prepareGraphTransaction(graph, edgeCommand, 0),
+    ],
+    [
+      "recolor all",
+      () =>
+        referenceTransaction.prepareGraphTransaction(graph, colorCommand, 0),
+      () => currentTransaction.prepareGraphTransaction(graph, colorCommand, 0),
     ],
     [
       "history patch",

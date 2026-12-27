@@ -1,18 +1,25 @@
 import { normalizeEdgeRoutingOverride } from "../graph/edge-routing-overrides";
-import type { EdgeId, GraphModel } from "../graph/model";
+import type { EdgeId, GraphEdge, GraphModel } from "../graph/model";
 
 import type { EdgeRoutingMeta } from "./edge-routing";
 
-type EdgeRoutingContinuitySnapshot = {
-  topologyByEdgeId: ReadonlyMap<EdgeId, string>;
-  automaticMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>;
+type AutomaticRoute = Pick<GraphEdge, "source" | "target"> & {
+  meta: EdgeRoutingMeta;
 };
+type EdgeRoutingContinuitySnapshot = ReadonlyMap<EdgeId, AutomaticRoute>;
 
 export const emptyEdgeRoutingContinuitySnapshot =
-  (): EdgeRoutingContinuitySnapshot => ({
-    topologyByEdgeId: new Map(),
-    automaticMeta: new Map(),
-  });
+  (): EdgeRoutingContinuitySnapshot => new Map();
+
+function matchingRoute(
+  snapshot: EdgeRoutingContinuitySnapshot,
+  edge: GraphEdge,
+) {
+  const previous = snapshot.get(edge.id);
+  return previous?.source === edge.source && previous.target === edge.target
+    ? previous
+    : undefined;
+}
 
 export function readPreviousAutomaticRoutingMeta(
   graph: GraphModel,
@@ -21,15 +28,8 @@ export function readPreviousAutomaticRoutingMeta(
   const previousMeta = new Map<EdgeId, EdgeRoutingMeta>();
 
   for (const edge of graph.edges) {
-    if (snapshot.topologyByEdgeId.get(edge.id) !== edgeRoutingTopology(edge)) {
-      continue;
-    }
-
-    const previous = snapshot.automaticMeta.get(edge.id);
-
-    if (previous) {
-      previousMeta.set(edge.id, previous);
-    }
+    const previous = matchingRoute(snapshot, edge);
+    if (previous) previousMeta.set(edge.id, previous.meta);
   }
 
   return previousMeta;
@@ -40,36 +40,19 @@ export function updateAutomaticRoutingSnapshot(
   previousSnapshot: EdgeRoutingContinuitySnapshot,
   renderedMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
 ): EdgeRoutingContinuitySnapshot {
-  const topologyByEdgeId = new Map<EdgeId, string>();
-  const automaticMeta = new Map<EdgeId, EdgeRoutingMeta>();
+  const snapshot = new Map<EdgeId, AutomaticRoute>();
 
   for (const edge of graph.edges) {
-    const topology = edgeRoutingTopology(edge);
-    topologyByEdgeId.set(edge.id, topology);
-
-    if (!normalizeEdgeRoutingOverride(edge.routing)) {
-      const rendered = renderedMeta.get(edge.id);
-
-      if (rendered) {
-        automaticMeta.set(edge.id, rendered);
-      }
+    // Undoing a bend needs the last automatic route for these exact endpoints.
+    if (normalizeEdgeRoutingOverride(edge.routing)) {
+      const previous = matchingRoute(previousSnapshot, edge);
+      if (previous) snapshot.set(edge.id, previous);
       continue;
     }
-
-    if (previousSnapshot.topologyByEdgeId.get(edge.id) !== topology) {
-      continue;
-    }
-
-    const previousAutomatic = previousSnapshot.automaticMeta.get(edge.id);
-
-    if (previousAutomatic) {
-      automaticMeta.set(edge.id, previousAutomatic);
-    }
+    const meta = renderedMeta.get(edge.id);
+    if (meta)
+      snapshot.set(edge.id, { source: edge.source, target: edge.target, meta });
   }
 
-  return { topologyByEdgeId, automaticMeta };
-}
-
-function edgeRoutingTopology(edge: GraphModel["edges"][number]) {
-  return JSON.stringify([edge.source, edge.target]);
+  return snapshot;
 }

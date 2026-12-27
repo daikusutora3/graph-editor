@@ -11,12 +11,50 @@ import type {
   GraphNode,
 } from "@/features/graph-editor/core/graph/model";
 import { createLoopGroupRoutingTask } from "@/features/graph-editor/core/layout/edge-routing-loops";
+import { loopHitsNode } from "@/features/graph-editor/core/layout/loop-geometry";
 import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
 import { createVerification } from "../assertions";
 
 import referenceContracts from "@/tests/fixtures/loop-placement-contracts.json";
 
 const { expect, finish } = createVerification("Loop preparation");
+const obstacle = {
+  id: "obstacle",
+  order: 0,
+  label: "",
+  x: 0,
+  y: 0,
+  measuredWidth: 88,
+};
+expect(
+  !loopHitsNode(
+    [
+      { x: 38, y: 24 },
+      { x: -50, y: 0 },
+      { x: 0, y: -30 },
+    ],
+    obstacle,
+    30,
+  ),
+  "touching the rounded corner or either axis at clearance is not a hit",
+);
+expect(
+  loopHitsNode(
+    [
+      { x: 50, y: 50 },
+      { x: -37.99, y: -24 },
+    ],
+    obstacle,
+    30,
+  ),
+  "one sample inside the rounded corner is enough to count the obstacle",
+);
+const tallObstacle = { ...obstacle, measuredHeight: 68 };
+expect(
+  !loopHitsNode([{ x: 0, y: 40 }], tallObstacle, 30) &&
+    loopHitsNode([{ x: 0, y: 39.99 }], tallObstacle, 30),
+  "measured node height adjusts the clearance without relaxing the strict threshold",
+);
 await initializeRustKernelFromBytes(readFileSync(`public${RUST_KERNEL_URL}`));
 let fixtures = 0;
 for (const count of [1, 2, 8, 32, 64, 128]) {
@@ -161,7 +199,10 @@ function drain(
 ) {
   const options = makeOptions();
   if (!cacheLabels) delete options.work.labelSizes;
-  if (stableLabels) options.work.stableLabels = true;
+  if (stableLabels) {
+    options.work.stableLabels = true;
+    options.work.stableNodes = true;
+  }
   const task = createLoopGroupRoutingTask(
     graph.source,
     graph.nodes,

@@ -192,6 +192,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "algorithmic-samples.ts",
   ],
   webmcp: [
+    "webmcp-loading.mjs",
     "webmcp-registration.ts",
     ...suiteSet(
       "webmcp",

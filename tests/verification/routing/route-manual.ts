@@ -83,6 +83,22 @@ const snapshotDuringEdit = updateAutomaticRoutingSnapshot(
   automaticSnapshot,
   manualDuringEdit,
 );
+const reversed = {
+  ...manualGraph,
+  edges: [{ ...manualGraph.edges[0]!, source: "b", target: "a" }],
+};
+expect(
+  readPreviousAutomaticRoutingMeta(reversed, snapshotDuringEdit).size === 0 &&
+    readPreviousAutomaticRoutingMeta(
+      manualGraph,
+      updateAutomaticRoutingSnapshot(
+        reversed,
+        snapshotDuringEdit,
+        manualDuringEdit,
+      ),
+    ).size === 0,
+  "Reusing an ID with different endpoints discards the old automatic route",
+);
 const automaticAfterUndo = computeEdgeRouting(
   { ...manualGraph, edges: [{ ...manualGraph.edges[0]!, routing: undefined }] },
   {

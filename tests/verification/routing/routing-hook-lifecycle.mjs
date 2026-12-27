@@ -47,11 +47,17 @@ const originalCompute = (...args) => {
   }
 };
 const originalCacheKey = routing.createEdgeRoutingCacheKey;
+const originalProgress = routing.edgeRoutingProgress;
+let progressReads = 0;
 let cacheKeyCalls = 0,
   provisional = [],
   fallbackTasks = [];
 mock.module(feature("core/layout/edge-routing.ts"), () => ({
   ...routing,
+  edgeRoutingProgress: (routes) => {
+    progressReads++;
+    return originalProgress(routes);
+  },
   createEdgeRoutingCacheKey: (...args) => {
     cacheKeyCalls++;
     return originalCacheKey(...args);
@@ -185,6 +191,41 @@ function runFrame() {
 }
 
 {
+  const { state, hook } = fixture(0);
+  assert.equal(hook.value.routingReady, true);
+  assert.equal(hook.value.edgeRoutingMeta.size, 0);
+  assert.equal(provisional.length, 0);
+  assert.equal(requests.length, 0, "An empty editor needs no routing Worker");
+  const node = { id: "a", label: "A", order: 0, x: 0, y: 0 };
+  state.graph = { ...state.graph, nodes: [node] };
+  hook.render();
+  const controller = new AbortController();
+  const route = () => hook.value.routeGraph(state.graph, controller.signal);
+  assert.equal((await route()).size, 0);
+  controller.abort();
+  assert.equal(await route(), null);
+  assert.equal(measurements.length, 0);
+  assert.equal(requests.length, 0, "Isolated nodes have no edges to route");
+
+  const isolated = state.graph;
+  state.graph = {
+    ...isolated,
+    edges: [{ id: "aa", source: "a", target: "a" }],
+  };
+  hook.render();
+  assert.equal(requests.length, 1);
+  assert.equal(hook.value.routingReady, false);
+  state.graph = isolated;
+  hook.render();
+  assert(requests[0].signal.aborted, "Removing the last edge cancels routing");
+  complete(requests[0]);
+  await hook.flush();
+  assert.equal(hook.value.routingReady, true);
+  assert.equal(hook.value.edgeRoutingMeta.size, 0);
+  assert.equal(requests.length, 1);
+  hook.unmount();
+}
+{
   const { state, hook } = fixture(1000);
   assert.equal(
     measurements.length,
@@ -213,6 +254,13 @@ function runFrame() {
   complete(requests[0]);
   await hook.flush();
   assert.equal(hook.value.routingReady, true);
+  const reads = progressReads;
+  for (let i = 0; i < 10; i++) hook.render();
+  assert.equal(
+    progressReads,
+    reads,
+    "Rerenders reuse the 5,000-edge progress check",
+  );
   assert.equal(
     cacheKeyCalls,
     keyCalls,

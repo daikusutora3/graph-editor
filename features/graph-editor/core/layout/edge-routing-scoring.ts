@@ -80,11 +80,8 @@ export function scoreCurveNodeAndShape(
     }
 
     options.work.units += NODE_CHECK_UNITS;
-    const distance = distanceToNode(node);
-    const overlap = Math.max(
-      0,
-      nodeGeometryClearance(node, options.nodeClearancePx) - distance,
-    );
+    const clearance = nodeGeometryClearance(node, options.nodeClearancePx);
+    const overlap = Math.max(0, clearance - distanceToNode(node, clearance));
 
     if (overlap > 0) {
       collisionCount += 1;

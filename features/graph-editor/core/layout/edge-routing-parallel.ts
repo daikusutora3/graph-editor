@@ -188,16 +188,12 @@ export function duplicateBowSpacing(
 export function orderParallelEdges(
   edges: GraphEdge[],
   previousMeta: ReadonlyMap<EdgeId, EdgeRoutingMeta>,
-  originalEdgeOrder: ReadonlyMap<EdgeId, number>,
 ) {
-  return edges.toSorted((a, b) => {
-    const previousBowDifference =
+  // Groups are built in model order. Stable sorting preserves ties.
+  if (edges.length < 2 || !previousMeta.size) return edges;
+  return edges.toSorted(
+    (a, b) =>
       canonicalPreviousBow(a, previousMeta) -
-      canonicalPreviousBow(b, previousMeta);
-
-    return (
-      previousBowDifference ||
-      (originalEdgeOrder.get(a.id) ?? 0) - (originalEdgeOrder.get(b.id) ?? 0)
-    );
-  });
+      canonicalPreviousBow(b, previousMeta),
+  );
 }

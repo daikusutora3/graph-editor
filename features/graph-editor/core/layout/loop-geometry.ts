@@ -129,3 +129,23 @@ export function nativeLoopSamplePoints(
     }
   return points;
 }
+
+/** Each obstacle can contribute at most one collision to a loop's score. */
+export function loopHitsNode(
+  samples: readonly { x: number; y: number }[],
+  node: GraphNode,
+  baseClearance: number,
+) {
+  const clearance = nodeGeometryClearance(node, baseClearance);
+  const halfSpan = Math.max(
+    0,
+    (nodeGeometryWidth(node) - nodeGeometryHeight(node)) / 2,
+  );
+  for (const point of samples) {
+    const dy = Math.abs(point.y - node.y);
+    if (dy >= clearance) continue;
+    const dx = Math.max(0, Math.abs(point.x - node.x) - halfSpan);
+    if (dx < clearance && Math.hypot(dx, dy) < clearance) return true;
+  }
+  return false;
+}

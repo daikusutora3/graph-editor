@@ -1,6 +1,6 @@
 import { serializeGraphModel } from "./graph-json";
 import { graphIntentLabel } from "./graph-intents";
-import { diffGraphModels } from "./graph-patch";
+import { createGraphPatches } from "./graph-patch";
 import { reduceGraphIntent } from "./graph-reducer";
 import type { GraphIntent, GraphModel, GraphTransaction } from "./model";
 
@@ -22,7 +22,7 @@ export function prepareGraphTransaction(
       throw new Error("Graph operation would drop edges");
   }
   const serialized = serializeGraphModel(after);
-  const forward = diffGraphModels(before, after);
+  const { forward, backward } = createGraphPatches(before, after);
 
   if (!forward.nodes && !forward.edges && !forward.settings) {
     return null;
@@ -34,7 +34,7 @@ export function prepareGraphTransaction(
     transaction: {
       label: graphIntentLabel(intent),
       forward,
-      backward: diffGraphModels(after, before),
+      backward,
       beforeRevision,
       afterRevision: beforeRevision + 1,
     },

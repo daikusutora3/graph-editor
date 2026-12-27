@@ -12,7 +12,13 @@ import {
   canonicalRoutingEdge,
 } from "./edge-routing-shared";
 import { createLoopGroupRoutingTask } from "./edge-routing-loops";
-import type { EdgeId, GraphEdge, GraphModel } from "../graph/model";
+import type {
+  EdgeId,
+  GraphEdge,
+  GraphModel,
+  GraphNode,
+  NodeId,
+} from "../graph/model";
 import {
   offsetEdgeCurve,
   singleBowCurve,
@@ -30,7 +36,8 @@ export function groupEdges(
   resolvedOptions: ResolvedEdgeRoutingOptions,
 ) {
   const routeGroups = new Map<string, GraphEdge[]>();
-  const nodesById = new Map(model.nodes.map((node) => [node.id, node]));
+  const nodesById = new Map<NodeId, GraphNode>();
+  for (const node of model.nodes) nodesById.set(node.id, node);
 
   for (const edge of model.edges) {
     const key = edgePairKey(edge.source, edge.target, false);
@@ -43,12 +50,6 @@ export function groupEdges(
     }
   }
 
-  const duplicateKeys = getDuplicateKeys(model);
-
-  const originalEdgeOrder = new Map(
-    model.edges.map((edge, index) => [edge.id, index]),
-  );
-
   const chordLength = (edges: GraphEdge[]) => {
     const edge = edges[0];
     const source = edge && nodesById.get(edge.source),
@@ -58,21 +59,22 @@ export function groupEdges(
       : 0;
   };
   const orderedGroups = resolvedOptions.avoidNodes
-    ? [...routeGroups]
-        .toSorted(
-          ([a, aEdges], [b, bEdges]) =>
-            chordLength(bEdges) - chordLength(aEdges) ||
-            (a < b ? -1 : a > b ? 1 : 0),
+    ? Array.from(routeGroups, ([key, edges]) => ({
+        key,
+        edges,
+        length: chordLength(edges),
+      }))
+        .sort(
+          (a, b) =>
+            b.length - a.length || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
         )
-        .map(([, edges]) => edges)
+        .map(({ edges }) => edges)
     : [...routeGroups.values()];
 
   return {
     routeGroups,
     orderedGroups,
     nodesById,
-    duplicateKeys,
-    originalEdgeOrder,
   };
 }
 
@@ -108,14 +110,18 @@ export function* routeEdgeGroups(
   meta: Map<EdgeId, EdgeRoutingMeta>,
   skipManualReconciliation: boolean,
 ): Generator<void> {
-  const { orderedGroups, nodesById, duplicateKeys, originalEdgeOrder } = groups;
-  function setCurve(edge: GraphEdge, curve: EdgeCurveGeometry) {
+  const { orderedGroups, nodesById } = groups;
+  function setCurve(
+    edge: GraphEdge,
+    curve: EdgeCurveGeometry,
+    duplicate: boolean,
+  ) {
     meta.set(
       edge.id,
       applyRoutingOverride(edge, {
         ...curve,
         bowPx: representativeBow(curve),
-        duplicate: duplicateKeys.has(duplicateEdgeKey(model, edge)),
+        duplicate,
         loopDirectionDeg: resolvedOptions.loopDirectionDeg,
         loopSweepDeg: resolvedOptions.loopSweepDeg,
       }),
@@ -137,8 +143,10 @@ export function* routeEdgeGroups(
       continue;
     }
 
-    if (edges.every((edge) => edge.source === edge.target)) {
-      const source = nodesById.get(edges[0]?.source ?? "");
+    const firstGroupEdge = edges[0];
+    if (!firstGroupEdge) continue;
+    if (firstGroupEdge.source === firstGroupEdge.target) {
+      const source = nodesById.get(firstGroupEdge.source);
       const placements = source
         ? yield* createLoopGroupRoutingTask(
             source,
@@ -157,7 +165,7 @@ export function* routeEdgeGroups(
             bowPx: 0,
             controlPointDistancesPx: [0],
             controlPointWeights: [0.5],
-            duplicate: duplicateKeys.has(duplicateEdgeKey(model, edge)),
+            duplicate: edges.length > 1,
             loopDirectionDeg: resolvedOptions.loopDirectionDeg,
             loopSweepDeg: resolvedOptions.loopSweepDeg,
             ...placement,
@@ -167,8 +175,6 @@ export function* routeEdgeGroups(
       continue;
     }
 
-    const firstGroupEdge = edges[0];
-    if (!firstGroupEdge) continue;
     if (resolvedOptions.separateParallelEdges && edges.length === 1) {
       const curve = yield* chooseEdgeCurve(
         canonicalRoutingEdge(firstGroupEdge),
@@ -178,14 +184,18 @@ export function* routeEdgeGroups(
         resolvedOptions,
         meta,
       );
-      setCurve(firstGroupEdge, orientCanonicalCurve(firstGroupEdge, curve));
+      setCurve(
+        firstGroupEdge,
+        orientCanonicalCurve(firstGroupEdge, curve),
+        false,
+      );
       continue;
     }
     const orderedEdges = orderParallelEdges(
       edges,
       resolvedOptions.previousMeta,
-      originalEdgeOrder,
     );
+    const isDuplicate = duplicateTest(edges, model.settings.directed);
     const center = (orderedEdges.length - 1) / 2;
     const duplicateBowPx = duplicateBowSpacing(
       orderedEdges.length,
@@ -229,7 +239,7 @@ export function* routeEdgeGroups(
       );
       const curve = orientCanonicalCurve(edge, canonicalCurve);
 
-      setCurve(edge, curve);
+      setCurve(edge, curve, isDuplicate(edge));
     }
   }
 }
@@ -264,23 +274,13 @@ function applyRoutingOverride(
   };
 }
 
-function getDuplicateKeys(model: GraphModel) {
-  const edgeCounts = new Map<string, number>();
-  const duplicateKeys = new Set<string>();
-
-  for (const edge of model.edges) {
-    const key = duplicateEdgeKey(model, edge);
-    const count = (edgeCounts.get(key) ?? 0) + 1;
-    edgeCounts.set(key, count);
-
-    if (count === 2) {
-      duplicateKeys.add(key);
-    }
-  }
-
-  return duplicateKeys;
-}
-
-function duplicateEdgeKey(model: GraphModel, edge: GraphEdge) {
-  return edgePairKey(edge.source, edge.target, model.settings.directed);
+// A group already shares one unordered pair. Only directed graphs need to
+// distinguish parallel edges from a single edge in the opposite direction.
+function duplicateTest(edges: GraphEdge[], directed: boolean) {
+  if (!directed || edges.length < 2) return () => edges.length > 1;
+  const source = edges[0]!.source;
+  let forward = 0;
+  for (const edge of edges) if (edge.source === source) forward++;
+  const reverse = edges.length - forward;
+  return (edge: GraphEdge) => (edge.source === source ? forward : reverse) > 1;
 }

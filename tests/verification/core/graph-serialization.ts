@@ -293,6 +293,23 @@ function verifyIndependentContracts() {
       (error) => error instanceof GraphContractError && error.reason === reason,
     );
   accepted(createEmptyGraphModel());
+  const proxied = fixture();
+  proxied.edges[0] = new Proxy(
+    { ...proxied.edges[0]!, extra: undefined },
+    {
+      get: (edge, key) =>
+        key === "extra" ? "visible" : Reflect.get(edge, key),
+    },
+  );
+  rejected(proxied);
+  const hiddenRouting = fixture();
+  Object.defineProperty(hiddenRouting.edges[0]!.routing!, "bowT", {
+    enumerable: false,
+  });
+  rejected(hiddenRouting);
+  const symbolField = fixture();
+  Object.assign(symbolField.nodes[0]!, { [Symbol("metadata")]: true });
+  accepted(symbolField);
   for (let mask = 0; mask < 16; mask++) {
     const graph = fixture();
     const edge = graph.edges[0]!;

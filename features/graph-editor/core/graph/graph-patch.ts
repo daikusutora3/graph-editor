@@ -1,6 +1,6 @@
 import { sameSerializableValue } from "./graph-utils";
 import { serializeGraphModel } from "./graph-json";
-import type { GraphModel, GraphPatch } from "./model";
+import type { ElementPatch, GraphModel, GraphPatch } from "./model";
 
 export function prepareGraphPatch(model: GraphModel, patch: GraphPatch) {
   const next: GraphModel = {
@@ -15,56 +15,91 @@ export function prepareGraphPatch(model: GraphModel, patch: GraphPatch) {
 
 function patchElements<T extends { id: string }>(
   items: T[],
-  patch: { remove?: string[]; put?: T[]; order?: string[] },
+  { remove, put, order }: ElementPatch<T>,
 ) {
-  const existingIds = new Set(items.map((item) => item.id));
-  const removedIds = new Set(patch.remove ?? []);
-  const puts = new Map((patch.put ?? []).map((item) => [item.id, item]));
-  return reorderById(
-    [
-      ...items
-        .filter((item) => !removedIds.has(item.id))
-        .map((item) => puts.get(item.id) ?? item),
-      ...[...puts.values()].filter((item) => !existingIds.has(item.id)),
-    ],
-    patch.order,
-  );
+  const removed = remove && new Set(remove);
+  const puts = new Map<string, T>();
+  for (const item of put ?? []) puts.set(item.id, item);
+  const result: T[] = [];
+  for (const item of items) {
+    const replacement = puts.get(item.id);
+    if (replacement) puts.delete(item.id);
+    if (!removed?.has(item.id)) result.push(replacement ?? item);
+  }
+  for (const inserted of puts.values()) result.push(inserted);
+  return reorderById(result, order);
 }
 
 export function diffGraphModels(
   before: GraphModel,
   after: GraphModel,
 ): GraphPatch {
-  const patch: GraphPatch = {};
+  return createGraphPatches(before, after).forward;
+}
+
+export function createGraphPatches(before: GraphModel, after: GraphModel) {
+  const forward: GraphPatch = {};
+  const backward: GraphPatch = {};
   const nodes = diffElements(before.nodes, after.nodes);
   const edges = diffElements(before.edges, after.edges);
-  if (nodes) patch.nodes = nodes;
-  if (edges) patch.edges = edges;
-
-  if (!sameSerializableValue(before.settings, after.settings)) {
-    patch.settings = after.settings;
+  if (nodes) {
+    forward.nodes = nodes.forward;
+    backward.nodes = nodes.backward;
+  }
+  if (edges) {
+    forward.edges = edges.forward;
+    backward.edges = edges.backward;
   }
 
-  return patch;
+  if (!sameSerializableValue(before.settings, after.settings)) {
+    forward.settings = after.settings;
+    backward.settings = before.settings;
+  }
+
+  return { forward, backward };
 }
 
 function diffElements<T extends { id: string }>(before: T[], after: T[]) {
   if (before === after) return undefined;
-  const beforeById = new Map(before.map((item) => [item.id, item]));
-  const afterIds = new Set(after.map((item) => item.id));
-  const orderChanged = !sameIdOrder(before, after);
-  const remove = before
-    .filter((item) => !afterIds.has(item.id))
-    .map((item) => item.id);
-  const put = after.filter(
-    (item) => !sameSerializableValue(beforeById.get(item.id), item),
-  );
-  if (remove.length === 0 && put.length === 0 && !orderChanged)
-    return undefined;
+  const put: T[] = [];
+  // Moves, bends and style edits keep the ID order. Compare once for both
+  // directions without allocating an index for every node and edge.
+  if (sameIdOrder(before, after)) {
+    const restore: T[] = [];
+    for (let i = 0; i < after.length; i++) {
+      if (sameSerializableValue(before[i], after[i])) continue;
+      put.push(after[i]!);
+      restore.push(before[i]!);
+    }
+    return put.length
+      ? { forward: { put }, backward: { put: restore } }
+      : undefined;
+  }
+
+  // Keep changed and removed items in their original order for undo.
+  const restore = new Map<string, T>();
+  for (const item of before) restore.set(item.id, item);
+  const removed = new Set(restore.keys());
+  const inserted: string[] = [];
+  for (const item of after) {
+    const previous = restore.get(item.id);
+    if (!previous) inserted.push(item.id);
+    else removed.delete(item.id);
+    if (previous && sameSerializableValue(previous, item))
+      restore.delete(item.id);
+    else put.push(item);
+  }
   return {
-    ...(remove.length > 0 ? { remove } : {}),
-    ...(put.length > 0 ? { put } : {}),
-    ...(orderChanged ? { order: after.map((item) => item.id) } : {}),
+    forward: {
+      ...(removed.size > 0 ? { remove: [...removed] } : {}),
+      ...(put.length > 0 ? { put } : {}),
+      order: after.map((item) => item.id),
+    },
+    backward: {
+      ...(inserted.length > 0 ? { remove: inserted } : {}),
+      ...(restore.size > 0 ? { put: [...restore.values()] } : {}),
+      order: before.map((item) => item.id),
+    },
   };
 }
 
@@ -73,11 +108,14 @@ function reorderById<T extends { id: string }>(items: T[], order?: string[]) {
     return items;
   }
 
-  const byId = new Map(items.map((item) => [item.id, item]));
-  return order.flatMap((id) => {
+  const byId = new Map<string, T>();
+  for (const item of items) byId.set(item.id, item);
+  const ordered: T[] = [];
+  for (const id of order) {
     const item = byId.get(id);
-    return item ? [item] : [];
-  });
+    if (item) ordered.push(item);
+  }
+  return ordered;
 }
 
 function sameIdOrder<T extends { id: string }>(a: T[], b: T[]) {

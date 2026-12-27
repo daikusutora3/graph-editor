@@ -4,7 +4,7 @@ import { useStore } from "jotai";
 import { useEffect } from "react";
 
 import { useGraphCanvasApi } from "../canvas/GraphCanvasProvider";
-import { registerGraphWebMcp, type GraphModelContext } from "./graph-webmcp";
+import type { GraphModelContext } from "./graph-webmcp";
 
 export function useGraphWebMcp(ready: boolean) {
   const store = useStore();
@@ -16,6 +16,19 @@ export function useGraphWebMcp(ready: boolean) {
     ).modelContext;
     if (!modelContext || typeof modelContext.registerTool !== "function")
       return;
-    return registerGraphWebMcp(modelContext, store, requestFit);
+    let active = true;
+    let dispose: (() => void) | undefined;
+    void import("./graph-webmcp")
+      .then(({ registerGraphWebMcp }) => {
+        if (active)
+          dispose = registerGraphWebMcp(modelContext, store, requestFit);
+      })
+      .catch(() => {
+        // A failed optional module must not prevent local editing.
+      });
+    return () => {
+      active = false;
+      dispose?.();
+    };
   }, [ready, requestFit, store]);
 }

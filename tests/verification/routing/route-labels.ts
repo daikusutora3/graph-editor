@@ -24,6 +24,33 @@ import {
 
 const { expect, finish } = createVerification("Route labels");
 
+for (const origin of [0, 999_999_000]) {
+  const [source, target] = graphFixture([]).nodes;
+  const start = { ...source!, x: origin, y: origin };
+  const end = { ...target!, x: origin + 240, y: origin };
+  const straight = createCurveNodeDistance(start, end, routeMeta(0));
+  const curved = createCurveNodeDistance(start, end, routeMeta(160));
+  for (const offset of [29.999999, 30, 30.000001, 120]) {
+    const obstacle = {
+      ...start,
+      x: origin + 120,
+      y: origin + offset,
+      measuredWidth: 88,
+    };
+    expect(
+      straight(obstacle) === obstacle.y - origin &&
+        straight(obstacle, 30) === Math.min(30, obstacle.y - origin),
+      "the distance cap preserves strict clearance even at large coordinates",
+    );
+    const nearCurve = { ...obstacle, y: obstacle.y + 80 };
+    const distance = curved(nearCurve);
+    expect(
+      distance < offset && curved(nearCurve, 30) === Math.min(30, distance),
+      "curved piece bounds include subdivision error before skipping a near miss",
+    );
+  }
+}
+
 {
   const base: GraphModel = {
     ...graphFixture([]),
