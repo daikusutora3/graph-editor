@@ -6,7 +6,7 @@ import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Image export ownership");
 const frames: FrameRequestCallback[] = [];
-Object.assign(globalThis, {
+const restoreGlobals = stubProperties(globalThis, {
   document: { fonts: { ready: Promise.resolve() } },
   requestAnimationFrame: (callback: FrameRequestCallback) =>
     frames.push(callback),
@@ -30,19 +30,22 @@ function fixture() {
   const suppressSelectionSyncRef = { current: false };
   const edgeSourceNodeIdRef: { current: string | null } = { current: "a" };
   const renders: { selected: string[]; source: string[] }[] = [];
-  const completions: {
-    resolve: (blob: Blob) => void;
-    reject: (error: Error) => void;
-  }[] = [];
+  const completions: PromiseWithResolvers<Blob>[] = [];
   cy.png = (() => {
     renders.push({
       selected: cy.elements(":selected").map((el) => el.id()),
       source: cy.nodes(".edge-source").map((el) => el.id()),
     });
-    return new Promise<Blob>((resolve, reject) =>
-      completions.push({ resolve, reject }),
-    );
+    const pending = Promise.withResolvers<Blob>();
+    completions.push(pending);
+    return pending.promise;
   }) as Core["png"];
+  const exportPng = createGraphImageExporter({
+    cyRef,
+    selectionRef,
+    suppressSelectionSyncRef,
+    edgeSourceNodeIdRef,
+  });
   return {
     cy,
     cyRef,
@@ -50,13 +53,37 @@ function fixture() {
     suppressSelectionSyncRef,
     edgeSourceNodeIdRef,
     renders,
-    completions,
-    exportPng: createGraphImageExporter({
-      cyRef,
-      selectionRef,
-      suppressSelectionSyncRef,
-      edgeSourceNodeIdRef,
-    }),
+    exportPng,
+    finishPng(result: string | Error) {
+      const pending = completions.shift();
+      if (!pending) throw new Error("No pending PNG encoding");
+      if (result instanceof Error) pending.reject(result);
+      else pending.resolve(new Blob([result]));
+    },
+    // Attach the rejection handler before triggering destruction or cancellation.
+    exportExpectingFailure(signal?: AbortSignal) {
+      return exportPng(signal ? { ...detail, signal } : detail).then(
+        () => false,
+        (error: unknown) =>
+          !signal || (signal.aborted && error === signal.reason),
+      );
+    },
+    [Symbol.dispose]() {
+      if (!cy.destroyed()) cy.destroy();
+    },
+  };
+}
+
+function delayFonts() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const restore = stubProperties(document.fonts, { ready: promise });
+  return {
+    finish: resolve,
+    restore,
+    [Symbol.dispose]() {
+      resolve();
+      restore();
+    },
   };
 }
 
@@ -73,96 +100,81 @@ async function paint() {
 }
 
 {
-  const f = fixture();
-  try {
-    const first = f.exportPng(detail);
-    await paint();
-    const second = f.exportPng(detail);
-    const third = f.exportPng({ ...detail, includeSelection: true });
-    await microtasks();
-    expect(
-      f.renders.length === 1 && frames.length === 0,
-      "only one renderer mutation/encoding is in flight",
-    );
-    expect(
-      f.suppressSelectionSyncRef.current,
-      "selection stays suppressed until encoding completes",
-    );
-    f.completions.shift()!.resolve(new Blob(["preview"]));
-    await first;
-    await paint();
-    expect(
-      f.suppressSelectionSyncRef.current &&
-        f.renders[1]!.selected.length === 0 &&
-        f.renders[1]!.source.length === 0,
-      "the second export excludes selection and draft-source paint after the first restores them",
-    );
-    f.completions.shift()!.resolve(new Blob(["copy"]));
-    await second;
-    await paint();
-    expect(
-      f.renders[2]!.selected.join() === "a",
-      "a queued include-selection request retains its own settings",
-    );
-    f.completions.shift()!.resolve(new Blob(["save"]));
-    expect(
-      (await (await third).text()) === "save",
-      "each request receives its own encoded blob",
-    );
-    expect(
-      !f.suppressSelectionSyncRef.current &&
-        f.cy.getElementById("a").selected(),
-      "the final export restores selection and releases suppression",
-    );
-  } finally {
-    f.cy.destroy();
-  }
-}
-{
-  const f = fixture();
-  try {
-    const first = f.exportPng(detail).then(
-      () => false,
-      () => true,
-    );
-    await paint();
-    const second = f.exportPng(detail);
-    f.completions.shift()!.reject(new Error("injected PNG failure"));
-    expect(await first, "PNG failures reject the original request");
-    await paint();
-    expect(
-      f.renders[1]!.selected.length === 0,
-      "a failed request does not poison the export queue",
-    );
-    f.selectionRef.current = { nodeIds: ["b"], edgeIds: [] };
-    f.edgeSourceNodeIdRef.current = null;
-    f.completions.shift()!.resolve(new Blob(["next"]));
-    await second;
-    expect(
-      f.cy.getElementById("b").selected() &&
-        !f.cy.getElementById("a").selected() &&
-        f.cy.nodes(".edge-source").length === 0,
-      "restoration preserves selection changes and canceled draft sources during encoding",
-    );
-    expect(
-      !f.suppressSelectionSyncRef.current,
-      "failure and recovery leave no suppression owner behind",
-    );
-  } finally {
-    f.cy.destroy();
-  }
-}
-{
-  const f = fixture();
+  using f = fixture();
   const first = f.exportPng(detail);
   await paint();
-  const queued = f.exportPng(detail).then(
-    () => false,
-    () => true,
+  const second = f.exportPng(detail);
+  const third = f.exportPng({ ...detail, includeSelection: true });
+  await microtasks();
+  expect(
+    f.renders.length === 1 && frames.length === 0,
+    "only one renderer mutation/encoding is in flight",
   );
+  expect(
+    f.suppressSelectionSyncRef.current,
+    "selection stays suppressed until encoding completes",
+  );
+  f.finishPng("preview");
+  await first;
+  await paint();
+  expect(
+    f.suppressSelectionSyncRef.current &&
+      f.renders[1]!.selected.length === 0 &&
+      f.renders[1]!.source.length === 0,
+    "the second export excludes selection and draft-source paint after the first restores them",
+  );
+  f.finishPng("copy");
+  await second;
+  await paint();
+  expect(
+    f.renders[2]!.selected.join() === "a",
+    "a queued include-selection request retains its own settings",
+  );
+  f.finishPng("save");
+  expect(
+    (await (await third).text()) === "save",
+    "each request receives its own encoded blob",
+  );
+  expect(
+    !f.suppressSelectionSyncRef.current && f.cy.getElementById("a").selected(),
+    "the final export restores selection and releases suppression",
+  );
+}
+{
+  using f = fixture();
+  const first = f.exportExpectingFailure();
+  await paint();
+  const second = f.exportPng(detail);
+  f.finishPng(new Error("injected PNG failure"));
+  expect(await first, "PNG failures reject the original request");
+  await paint();
+  expect(
+    f.renders[1]!.selected.length === 0,
+    "a failed request does not poison the export queue",
+  );
+  f.selectionRef.current = { nodeIds: ["b"], edgeIds: [] };
+  f.edgeSourceNodeIdRef.current = null;
+  f.finishPng("next");
+  await second;
+  expect(
+    f.cy.getElementById("b").selected() &&
+      !f.cy.getElementById("a").selected() &&
+      f.cy.nodes(".edge-source").length === 0,
+    "restoration preserves selection changes and canceled draft sources during encoding",
+  );
+  expect(
+    !f.suppressSelectionSyncRef.current,
+    "failure and recovery leave no suppression owner behind",
+  );
+}
+{
+  using f = fixture();
+  const first = f.exportPng(detail);
+  await paint();
+  const queued = f.exportExpectingFailure();
   f.cy.destroy();
   f.cyRef.current = null;
-  f.completions.shift()!.resolve(new Blob(["old"]));
+  f.finishPng("old");
   await first;
   expect(await queued, "queued work rejects after its canvas is destroyed");
   expect(
@@ -179,7 +191,7 @@ await verifyLabelBackground("black", "rgb(0,0,0)");
 await verifyLabelBackground("transparent", "rgb(249,250,251)");
 
 {
-  const f = fixture();
+  using f = fixture();
   const replacement = cytoscape({
     headless: true,
     elements: [{ data: { id: "a" } }, { data: { id: "b" } }],
@@ -191,10 +203,7 @@ await verifyLabelBackground("transparent", "rgb(249,250,251)");
     return Promise.resolve(new Blob(["replacement"]));
   }) as Core["png"];
   try {
-    const pending = f.exportPng(detail).then(
-      () => false,
-      () => true,
-    );
+    const pending = f.exportExpectingFailure();
     await microtasks();
     expect(
       frames.length === 1 && f.suppressSelectionSyncRef.current,
@@ -218,19 +227,15 @@ await verifyLabelBackground("transparent", "rgb(249,250,251)");
       "an old request does not restore selection or draft paint onto the replacement Core",
     );
   } finally {
-    f.cy.destroy();
     replacement.destroy();
   }
 }
 
 {
-  const f = fixture();
+  using f = fixture();
   const originalStartBatch = f.cy.startBatch.bind(f.cy);
   try {
-    const pending = f.exportPng(detail).then(
-      () => false,
-      () => true,
-    );
+    const pending = f.exportExpectingFailure();
     await paint();
     let failRestoration = true;
     f.cy.startBatch = (() => {
@@ -240,7 +245,7 @@ await verifyLabelBackground("transparent", "rgb(249,250,251)");
       }
       return originalStartBatch();
     }) as Core["startBatch"];
-    f.completions.shift()!.resolve(new Blob(["encoded"]));
+    f.finishPng("encoded");
     expect(
       (await pending) && !f.suppressSelectionSyncRef.current,
       "a restoration exception still releases suppression in the outer finally",
@@ -252,7 +257,7 @@ await verifyLabelBackground("transparent", "rgb(249,250,251)");
       f.renders[1]!.selected.join() === "b",
       "a restoration exception does not poison later exports or their current selection",
     );
-    f.completions.shift()!.resolve(new Blob(["recovered"]));
+    f.finishPng("recovered");
     await recovered;
     expect(
       !f.suppressSelectionSyncRef.current,
@@ -260,106 +265,84 @@ await verifyLabelBackground("transparent", "rgb(249,250,251)");
     );
   } finally {
     f.cy.startBatch = originalStartBatch;
-    f.cy.destroy();
   }
 }
 
 {
-  const f = fixture();
-  try {
-    const first = f.exportPng(detail);
-    await paint();
-    const oldPreview = new AbortController();
-    const canceled = f.exportPng({ ...detail, signal: oldPreview.signal }).then(
-      () => false,
-      (error: unknown) => error === oldPreview.signal.reason,
-    );
-    const action = f.exportPng({ ...detail, includeSelection: true });
-    oldPreview.abort();
-    expect(
-      await canceled,
-      "a queued canceled preview settles before encoding completes",
-    );
-    f.completions.shift()!.resolve(new Blob(["first"]));
-    await first;
-    await paint();
-    expect(
-      f.renders.length === 2 && f.renders[1]!.selected.join() === "a",
-      "superseded preview work is skipped and an explicit action retains its policy",
-    );
-    f.completions.shift()!.resolve(new Blob(["action"]));
-    await action;
-  } finally {
-    f.cy.destroy();
-  }
+  using f = fixture();
+  const first = f.exportPng(detail);
+  await paint();
+  const oldPreview = new AbortController();
+  const canceled = f.exportExpectingFailure(oldPreview.signal);
+  const action = f.exportPng({ ...detail, includeSelection: true });
+  oldPreview.abort();
+  expect(
+    await canceled,
+    "a queued canceled preview settles before encoding completes",
+  );
+  f.finishPng("first");
+  await first;
+  await paint();
+  expect(
+    f.renders.length === 2 && f.renders[1]!.selected.join() === "a",
+    "superseded preview work is skipped and an explicit action retains its policy",
+  );
+  f.finishPng("action");
+  await action;
 }
 
 {
-  const f = fixture();
-  try {
-    const controller = new AbortController();
-    const preview = f
-      .exportPng({ ...detail, signal: controller.signal })
-      .catch((error: unknown) => error);
-    await paint();
-    const action = f.exportPng(detail);
-    controller.abort();
-    expect(
-      (await preview) === controller.signal.reason,
-      "the preview caller stops waiting for an obsolete active PNG",
-    );
-    await microtasks();
-    expect(
-      f.renders.length === 1 && f.suppressSelectionSyncRef.current,
-      "active encoding keeps exclusive selection ownership until it settles",
-    );
-    f.selectionRef.current = { nodeIds: ["b"], edgeIds: [] };
-    f.completions.shift()!.resolve(new Blob(["obsolete"]));
-    await paint();
-    f.completions.shift()!.resolve(new Blob(["action"]));
-    await action;
-    expect(
-      f.renders.length === 2 &&
-        f.cy.getElementById("b").selected() &&
-        !f.suppressSelectionSyncRef.current,
-      "the next action proceeds after cancellation and restores current selection",
-    );
-  } finally {
-    f.cy.destroy();
-  }
+  using f = fixture();
+  const controller = new AbortController();
+  const preview = f.exportExpectingFailure(controller.signal);
+  await paint();
+  const action = f.exportPng(detail);
+  controller.abort();
+  expect(
+    await preview,
+    "the preview caller stops waiting for an obsolete active PNG",
+  );
+  await microtasks();
+  expect(
+    f.renders.length === 1 && f.suppressSelectionSyncRef.current,
+    "active encoding keeps exclusive selection ownership until it settles",
+  );
+  f.selectionRef.current = { nodeIds: ["b"], edgeIds: [] };
+  f.finishPng("obsolete");
+  await paint();
+  f.finishPng("action");
+  await action;
+  expect(
+    f.renders.length === 2 &&
+      f.cy.getElementById("b").selected() &&
+      !f.suppressSelectionSyncRef.current,
+    "the next action proceeds after cancellation and restores current selection",
+  );
 }
 
 {
-  const f = fixture();
-  const { promise, resolve: finishFonts } = Promise.withResolvers<void>();
-  const restoreFonts = stubProperties(document.fonts, { ready: promise });
-  try {
-    const controller = new AbortController();
-    const preview = f
-      .exportPng({ ...detail, signal: controller.signal })
-      .catch((error: unknown) => error);
-    await microtasks();
-    controller.abort();
-    expect(
-      (await preview) === controller.signal.reason,
-      "cancellation settles a preview while fonts are unresolved",
-    );
-    await microtasks();
-    expect(
-      !f.suppressSelectionSyncRef.current && f.renders.length === 0,
-      "pre-encoding cancellation restores selection and releases the renderer",
-    );
-    restoreFonts();
-    const action = f.exportPng(detail);
-    await paint();
-    f.completions.shift()!.resolve(new Blob(["action"]));
-    await action;
-  } finally {
-    finishFonts();
-    restoreFonts();
-    f.cy.destroy();
-  }
+  using f = fixture();
+  using fonts = delayFonts();
+  const controller = new AbortController();
+  const preview = f.exportExpectingFailure(controller.signal);
+  await microtasks();
+  controller.abort();
+  expect(
+    await preview,
+    "cancellation settles a preview while fonts are unresolved",
+  );
+  await microtasks();
+  expect(
+    !f.suppressSelectionSyncRef.current && f.renders.length === 0,
+    "pre-encoding cancellation restores selection and releases the renderer",
+  );
+  fonts.restore();
+  const action = f.exportPng(detail);
+  await paint();
+  f.finishPng("action");
+  await action;
 }
+restoreGlobals();
 finish();
 
 async function verifyLabelBackground(
@@ -415,50 +398,43 @@ async function verifyLabelBackground(
 }
 
 async function verifyPrePaintChanges(includeSelection: boolean) {
-  const f = fixture();
-  const { promise, resolve: finishFonts } = Promise.withResolvers<void>();
-  const restoreFonts = stubProperties(document.fonts, { ready: promise });
-  try {
-    const pending = f.exportPng({ ...detail, includeSelection });
-    await microtasks();
-    expect(
-      f.renders.length === 0 &&
-        frames.length === 0 &&
-        f.suppressSelectionSyncRef.current,
-      "fonts must finish before an export requests its paint frame",
-    );
-    f.selectionRef.current = { nodeIds: ["b"], edgeIds: [] };
-    f.edgeSourceNodeIdRef.current = "b";
-    f.cy.nodes(".edge-source").removeClass("edge-source");
-    f.cy.getElementById("b").addClass("edge-source");
+  using f = fixture();
+  using fonts = delayFonts();
+  const pending = f.exportPng({ ...detail, includeSelection });
+  await microtasks();
+  expect(
+    f.renders.length === 0 &&
+      frames.length === 0 &&
+      f.suppressSelectionSyncRef.current,
+    "fonts must finish before an export requests its paint frame",
+  );
+  f.selectionRef.current = { nodeIds: ["b"], edgeIds: [] };
+  f.edgeSourceNodeIdRef.current = "b";
+  f.cy.nodes(".edge-source").removeClass("edge-source");
+  f.cy.getElementById("b").addClass("edge-source");
 
-    f.cy.getElementById("a").select();
-    finishFonts();
-    await microtasks();
-    f.edgeSourceNodeIdRef.current = "a";
-    f.cy.nodes(".edge-source").removeClass("edge-source");
-    f.cy.getElementById("a").addClass("edge-source");
-    await paint();
-    expect(
-      f.renders[0]!.selected.join() === (includeSelection ? "b" : "") &&
-        f.renders[0]!.source.join() === (includeSelection ? "a" : ""),
-      `${includeSelection ? "included" : "excluded"} selection and draft policy is reapplied immediately before PNG capture`,
-    );
-    f.completions.shift()!.resolve(new Blob(["latest"]));
-    await pending;
-    expect(
-      f.cy.getElementById("b").selected() &&
-        !f.cy.getElementById("a").selected() &&
-        f.cy
-          .nodes(".edge-source")
-          .map((node) => node.id())
-          .join() === "a" &&
-        !f.suppressSelectionSyncRef.current,
-      "restoration uses the latest selection and draft after font/frame changes",
-    );
-  } finally {
-    finishFonts();
-    restoreFonts();
-    f.cy.destroy();
-  }
+  f.cy.getElementById("a").select();
+  fonts.finish();
+  await microtasks();
+  f.edgeSourceNodeIdRef.current = "a";
+  f.cy.nodes(".edge-source").removeClass("edge-source");
+  f.cy.getElementById("a").addClass("edge-source");
+  await paint();
+  expect(
+    f.renders[0]!.selected.join() === (includeSelection ? "b" : "") &&
+      f.renders[0]!.source.join() === (includeSelection ? "a" : ""),
+    `${includeSelection ? "included" : "excluded"} selection and draft policy is reapplied immediately before PNG capture`,
+  );
+  f.finishPng("latest");
+  await pending;
+  expect(
+    f.cy.getElementById("b").selected() &&
+      !f.cy.getElementById("a").selected() &&
+      f.cy
+        .nodes(".edge-source")
+        .map((node) => node.id())
+        .join() === "a" &&
+      !f.suppressSelectionSyncRef.current,
+    "restoration uses the latest selection and draft after font/frame changes",
+  );
 }
