@@ -3,10 +3,11 @@ import type {
   GraphEdge,
   GraphModel,
 } from "@/features/graph-editor/core/graph/model";
-import {
+import type {
   createEdgeRoutingTask,
-  type EdgeRoutingMeta,
+  EdgeRoutingMeta,
 } from "@/features/graph-editor/core/layout/edge-routing";
+import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
 
 export const baseGraph = graphFixture([
   { id: "ab-1", source: "a", target: "b" },
@@ -73,4 +74,31 @@ export function routingSignature(routes: ReadonlyMap<string, EdgeRoutingMeta>) {
       route.loopSweepDeg,
     ]),
   );
+}
+
+export function routingOptions(
+  overrides: Partial<ResolvedEdgeRoutingOptions> = {},
+): ResolvedEdgeRoutingOptions {
+  return {
+    avoidNodes: true,
+    work: {
+      units: 0,
+      samples: new Map(),
+      labelAnchors: new Map(),
+      labelSizes: new Map(),
+    },
+    candidateBowPx: [0, 16, -16, 64, -64, 180, -180],
+    duplicateBowPx: 36,
+    loopDirectionDeg: -45,
+    loopDirectionStepDeg: 42,
+    loopSweepDeg: 70,
+    loopSweepStepDeg: 16,
+    maxLoopSweepDeg: 120,
+    nodeClearancePx: 30,
+    previousMeta: new Map(),
+    rerouteEdgeIds: null,
+    separateParallelEdges: true,
+    variant: 0,
+    ...overrides,
+  };
 }

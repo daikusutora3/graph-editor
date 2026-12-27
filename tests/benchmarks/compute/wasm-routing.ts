@@ -1,7 +1,7 @@
-import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 /* oxlint-disable no-await-in-loop -- Measure one global backend at a time. */
 import { readFileSync } from "node:fs";
 
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   getRustKernelReady,
@@ -12,8 +12,6 @@ import {
   scoreRustCurveLabelOverlap,
   type RoutingLabelObstacle,
 } from "@/features/graph-editor/compute/wasm-routing";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
   edgeCurveMidpoint,
   type EdgeCurveGeometry,
@@ -24,11 +22,12 @@ import {
   scoreCurveLabelOverlap,
   scoreCurveNodeAndShape,
 } from "@/features/graph-editor/core/layout/edge-routing-scoring";
-import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
+import { routingOptions } from "../../fixtures/route-examples";
+import { mixedRoutingGraph } from "../../fixtures/routing-benchmarks";
 import { median } from "../statistics";
 
 const bytes = readFileSync(`${process.cwd()}/public${RUST_KERNEL_URL}`);
-const graph = fixture(1000, 160);
+const graph = mixedRoutingGraph(1000, 160);
 const source = graph.nodes[0]!;
 const target = graph.nodes[1]!;
 const edge = graph.edges[0]!;
@@ -38,8 +37,8 @@ const curves: EdgeCurveGeometry[] = [
   { controlPointDistancesPx: [128], controlPointWeights: [0.3] },
   { controlPointDistancesPx: [64, -64], controlPointWeights: [0.2, 0.8] },
 ];
-const opts = options();
-const smaller = fixture(40, 55);
+const opts = routingOptions({ candidateBowPx: [0, 64, -64] });
+const smaller = mixedRoutingGraph(40, 55);
 const nearby = graph.nodes.slice(0, 300);
 const scenarios = [
   {
@@ -199,50 +198,4 @@ for (const mode of ["javascript", "rust"] as const) {
       if (!sameResult) process.exitCode = 1;
     }
   }
-}
-
-function fixture(nodeCount: number, edgeCount: number): GraphModel {
-  return {
-    ...createEmptyGraphModel({ autoEdgeRouting: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: index % 5 === 0 ? "long vertex label" : String(index),
-      x: index < 2 ? index * 440 - 220 : ((index * 73) % 600) - 300,
-      y: index < 2 ? 0 : ((index * 137) % 400) - 200,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${(index * 2) % nodeCount}`,
-      target: `n${(index * 2 + 1) % nodeCount}`,
-      label: "edge label",
-      ...(index === 0
-        ? {}
-        : { routing: { bowPx: index % 2 === 0 ? 128 : -128 } }),
-    })),
-  };
-}
-
-function options(): ResolvedEdgeRoutingOptions {
-  return {
-    avoidNodes: true,
-    work: {
-      units: 0,
-      samples: new Map(),
-      labelAnchors: new Map(),
-      labelSizes: new Map(),
-    },
-    candidateBowPx: [0, 64, -64],
-    duplicateBowPx: 36,
-    loopDirectionDeg: -45,
-    loopDirectionStepDeg: 42,
-    loopSweepDeg: 70,
-    loopSweepStepDeg: 16,
-    maxLoopSweepDeg: 120,
-    nodeClearancePx: 30,
-    previousMeta: new Map(),
-    rerouteEdgeIds: null,
-    separateParallelEdges: true,
-    variant: 0,
-  };
 }

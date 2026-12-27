@@ -1,4 +1,3 @@
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import {
   connectedComponents,
   isBipartite,
@@ -7,7 +6,6 @@ import {
   orderIndex,
   stronglyConnectedComponents,
 } from "@/features/graph-editor/core/graph/graph-analysis";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { layoutBfs } from "@/features/graph-editor/layouts/layout-traversal";
 import {
   layoutDag,
@@ -15,14 +13,15 @@ import {
   sortLayerByBarycenter,
 } from "@/features/graph-editor/layouts/layout-layered";
 import { createVerification } from "../assertions";
+import { directedTopology } from "../../fixtures/layout-topology";
 
 const { expect, finish } = createVerification("Layout topology");
 
 for (let mask = 0; mask < 1 << 9; mask += 1) {
-  const edges = Array.from({ length: 9 }, (_, bit) => bit)
+  const edges: [number, number][] = Array.from({ length: 9 }, (_, bit) => bit)
     .filter((bit) => mask & (1 << bit))
     .map((bit) => [Math.floor(bit / 3), bit % 3]);
-  const graph = fixture(3, edges);
+  const graph = directedTopology(3, edges);
   const reachable = Array.from({ length: 3 }, () => [false, false, false]);
   for (const [source, target] of edges) reachable[source]![target] = true;
   for (let via = 0; via < 3; via += 1) {
@@ -55,7 +54,7 @@ for (let mask = 0; mask < 1 << 9; mask += 1) {
   }
 }
 
-const readyOrderDag = fixture(6, [
+const readyOrderDag = directedTopology(6, [
   [0, 1],
   [0, 4],
   [1, 4],
@@ -75,7 +74,7 @@ expect(
   "all initial DAG roots share the first layer",
 );
 
-const parallel = fixture(3, [
+const parallel = directedTopology(3, [
   [0, 1],
   [0, 1],
   [1, 2],
@@ -92,11 +91,11 @@ expect(
   "DAG predicate requires directed settings",
 );
 expect(
-  !isDirectedAcyclic(fixture(5, [[4, 4]])),
+  !isDirectedAcyclic(directedTopology(5, [[4, 4]])),
   "a self-loop is a cycle even after an acyclic prefix",
 );
 
-const sccGraph = fixture(5, [
+const sccGraph = directedTopology(5, [
   [0, 1],
   [1, 0],
   [1, 2],
@@ -116,7 +115,7 @@ expect(
   "condensation graph keeps source components before their successors",
 );
 
-const disconnected = fixture(7, [
+const disconnected = directedTopology(7, [
   [0, 1],
   [1, 2],
   [3, 4],
@@ -140,7 +139,7 @@ expect(
     }),
   "BFS root priority and disconnected-component spacing stay exact",
 );
-const isolated = layoutBfs(fixture(1000, []), "n777");
+const isolated = layoutBfs(directedTopology(1000, []), "n777");
 expect(
   Object.keys(isolated).length === 1000 &&
     isolated.n777!.x === -74925 &&
@@ -175,21 +174,3 @@ expect(
 finish(
   "Layout topology verification passed (512 directed graphs and layout contracts)",
 );
-
-function fixture(count: number, edges: number[][]): GraphModel {
-  return {
-    ...createEmptyGraphModel({ directed: true }),
-    nodes: Array.from({ length: count }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: String(index),
-      x: index * 100,
-      y: 0,
-    })),
-    edges: edges.map(([source, target], index) => ({
-      id: `e${index}`,
-      source: `n${source}`,
-      target: `n${target}`,
-    })),
-  };
-}

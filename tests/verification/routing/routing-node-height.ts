@@ -25,7 +25,7 @@ import {
 import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge-routing-curves";
 import { countCurveNodeCollisions } from "@/features/graph-editor/core/layout/edge-routing-collisions";
 import { scoreCurveNodeAndShape } from "@/features/graph-editor/core/layout/edge-routing-scoring";
-import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
+import { routingOptions } from "../../fixtures/route-examples";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
 import { createVerification } from "../assertions";
 
@@ -60,29 +60,6 @@ const model = {
   nodes: [source, target, node("obstacle", 0, 35)],
   edges: [edge],
 };
-function options(): ResolvedEdgeRoutingOptions {
-  return {
-    avoidNodes: true,
-    work: {
-      units: 0,
-      samples: new Map(),
-      labelAnchors: new Map(),
-      labelSizes: new Map(),
-    },
-    candidateBowPx: [0, 16, -16, 64, -64, 180, -180],
-    duplicateBowPx: 36,
-    loopDirectionDeg: -45,
-    loopDirectionStepDeg: 42,
-    loopSweepDeg: 70,
-    loopSweepStepDeg: 16,
-    maxLoopSweepDeg: 120,
-    nodeClearancePx: 30,
-    previousMeta: new Map(),
-    rerouteEdgeIds: null,
-    separateParallelEdges: true,
-    variant: 0,
-  };
-}
 
 const plain = {
   ...model,
@@ -178,7 +155,7 @@ for (const height of [32, 48, 72, 96]) {
       controlPointDistancesPx: [bow],
       controlPointWeights: [0.5],
     };
-    const opts = options();
+    const opts = routingOptions();
     const js = withRustKernelSuppressed(() =>
       scoreCurveNodeAndShape(curve, source, target, edge, nodes, opts),
     );

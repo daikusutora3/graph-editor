@@ -13,10 +13,7 @@ import {
   normalizeLoopStepSize,
   normalizeDegrees,
 } from "@/features/graph-editor/core/layout/loop-geometry";
-import {
-  edgeLabelSize,
-  type ResolvedEdgeRoutingOptions,
-} from "@/features/graph-editor/core/layout/edge-routing-shared";
+import { edgeLabelSize } from "@/features/graph-editor/core/layout/edge-routing-shared";
 import {
   createEdgeRoutingCacheKey,
   createEdgeRoutingTask,
@@ -29,6 +26,7 @@ import {
   finishTask,
   canonicalSignature,
   graphFixture,
+  routingOptions,
 } from "../../fixtures/route-examples";
 
 const { expect, finish } = createVerification("Route loops");
@@ -263,22 +261,11 @@ function verifyLoopGroupGeometry() {
 }
 
 function verifyLoopRoutingWork() {
-  const options: ResolvedEdgeRoutingOptions = {
-    avoidNodes: true,
+  const options = routingOptions({
     work: { units: 0, samples: new Map() },
     candidateBowPx: [],
-    duplicateBowPx: 36,
-    loopDirectionDeg: -45,
-    loopDirectionStepDeg: 42,
-    loopSweepDeg: 70,
-    loopSweepStepDeg: 16,
-    maxLoopSweepDeg: 120,
     nodeClearancePx: 42,
-    previousMeta: new Map(),
-    rerouteEdgeIds: null,
-    separateParallelEdges: true,
-    variant: 0,
-  };
+  });
   for (const translation of [0, 1e9, 1e20]) {
     for (const label of ["A", "長いラベル".repeat(20)]) {
       const source = {

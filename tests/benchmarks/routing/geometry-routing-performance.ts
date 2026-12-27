@@ -18,6 +18,7 @@ import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import { outputSignature } from "../../fixtures/signatures";
 import { createCalculationCanvas } from "../../fixtures/calculation-canvas";
+import { routingFixture } from "../../fixtures/routing-benchmarks";
 import { timeOperation } from "../measurements";
 import { reportMetrics } from "../report";
 
@@ -73,12 +74,10 @@ for (const [name, nodeCount, edgeCount, parallel] of [
   ["parallel", 100, 300, true],
   ["sparse", 100, 20, false],
 ] as const) {
-  const graph = routingFixture(
-    nodeCount,
-    edgeCount,
+  const graph = routingFixture(nodeCount, edgeCount, {
     parallel,
-    name === "sparse",
-  );
+    sparseColumns: name === "sparse" ? 10 : undefined,
+  });
   for (const backend of ["JS", "Wasm"] as const) {
     let lastCalls: RustKernelCalls = {};
     const metric = measure(`${name}: ${backend} routing`, () => {
@@ -111,27 +110,4 @@ function measure(name: string, run: () => unknown, output?: () => unknown) {
   };
   metrics.push(metric);
   return metric;
-}
-
-function routingFixture(
-  nodeCount: number,
-  edgeCount: number,
-  parallel: boolean,
-  sparse: boolean,
-): GraphModel {
-  return {
-    ...createEmptyGraphModel({ autoEdgeRouting: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: index % 5 === 0 ? "long vertex label" : String(index),
-      x: sparse ? (index % 10) * 250 : ((index * 73) % 400) - 200,
-      y: sparse ? Math.floor(index / 10) * 250 : ((index * 137) % 280) - 140,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${parallel ? index % 20 : (index * 7) % nodeCount}`,
-      target: `n${parallel ? (index % 20) + 1 : (index * 7 + 1) % nodeCount}`,
-    })),
-  };
 }

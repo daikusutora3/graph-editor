@@ -31,7 +31,7 @@ import {
   scoreCurveLabelOverlap,
   scoreCurveNodeAndShape,
 } from "@/features/graph-editor/core/layout/edge-routing-scoring";
-import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
+import { routingOptions } from "../../fixtures/route-examples";
 import {
   createSampleGraph,
   type SampleGraphKind,
@@ -45,30 +45,6 @@ let seed = 3971;
 function random() {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return seed / 2 ** 32;
-}
-
-function options(): ResolvedEdgeRoutingOptions {
-  return {
-    avoidNodes: true,
-    work: {
-      units: 0,
-      samples: new Map(),
-      labelAnchors: new Map(),
-      labelSizes: new Map(),
-    },
-    candidateBowPx: [0, 16, -16, 64, -64, 180, -180],
-    duplicateBowPx: 36,
-    loopDirectionDeg: -45,
-    loopDirectionStepDeg: 42,
-    loopSweepDeg: 70,
-    loopSweepStepDeg: 16,
-    maxLoopSweepDeg: 120,
-    nodeClearancePx: 30,
-    previousMeta: new Map(),
-    rerouteEdgeIds: null,
-    separateParallelEdges: true,
-    variant: 0,
-  };
 }
 
 function fixture(): GraphModel {
@@ -134,7 +110,7 @@ const curves: EdgeCurveGeometry[] = [
 ];
 
 function scores(curve: EdgeCurveGeometry) {
-  const opts = options();
+  const opts = routingOptions();
   const node = scoreCurveNodeAndShape(
     curve,
     source,
@@ -176,7 +152,7 @@ const pairEdges = [
   { id: "loop", source: "a", target: "a", label: "L" },
 ];
 for (const includeParallelLabels of [false, true]) {
-  const opts = options();
+  const opts = routingOptions();
   const score = scoreCurveLabelOverlap(
     pairEdge,
     pairEdges,
@@ -193,7 +169,7 @@ for (const includeParallelLabels of [false, true]) {
 }
 pairEdges[3]!.source = pairEdge.target;
 pairEdges[3]!.target = pairEdge.source;
-const mutatedPairOptions = options();
+const mutatedPairOptions = routingOptions();
 expect(
   scoreCurveLabelOverlap(
     pairEdge,
@@ -242,7 +218,7 @@ function completeRoutes(graph: GraphModel) {
 }
 const referenceRoutes = routeModels.map(completeRoutes);
 function loopScore(nodes: GraphNode[]) {
-  const opts = options();
+  const opts = routingOptions();
   const score = runTask(scoreLoopDirectionTask(23, source, nodes, opts));
   const units = opts.work.units;
   opts.work.units = 0;
@@ -331,7 +307,7 @@ const mutable = [
 ] as (GraphNode & { measuredWidth?: number })[];
 const straight = curves[1]!;
 function mutationScore() {
-  const opts = options();
+  const opts = routingOptions();
   return scoreCurveNodeAndShape(straight, source, target, edge, mutable, opts);
 }
 mutationScore();
@@ -471,7 +447,7 @@ const wasmDegenerate = scoreCurveNodeAndShape(
   source,
   degenerate,
   model.nodes,
-  options(),
+  routingOptions(),
 );
 resetRustKernelForTests();
 const jsDegenerate = scoreCurveNodeAndShape(
@@ -480,7 +456,7 @@ const jsDegenerate = scoreCurveNodeAndShape(
   source,
   degenerate,
   model.nodes,
-  options(),
+  routingOptions(),
 );
 expect(
   wasmDegenerate.collisions === jsDegenerate.collisions,
@@ -504,7 +480,7 @@ for (const translation of [0, 1e9, 1e20]) {
         y: -translation + offset,
       },
     ];
-    const actualOptions = options();
+    const actualOptions = routingOptions();
     const actual = scoreCurveNodeAndShape(
       straight,
       a,
@@ -514,7 +490,7 @@ for (const translation of [0, 1e9, 1e20]) {
       actualOptions,
     );
     resetRustKernelForTests();
-    const referenceOptions = options();
+    const referenceOptions = routingOptions();
     const expected = scoreCurveNodeAndShape(
       straight,
       a,
@@ -549,7 +525,7 @@ const positive = scoreCurveNodeAndShape(
   target,
   edge,
   symmetryNodes,
-  options(),
+  routingOptions(),
 );
 const negative = scoreCurveNodeAndShape(
   { controlPointDistancesPx: [-64], controlPointWeights: [0.5] },
@@ -557,7 +533,7 @@ const negative = scoreCurveNodeAndShape(
   target,
   edge,
   symmetryNodes,
-  options(),
+  routingOptions(),
 );
 expect(
   positive.score === negative.score,
@@ -587,7 +563,7 @@ const extremeScore = () =>
     extremeTarget,
     extremeEdge,
     extremeModel.nodes,
-    options(),
+    routingOptions(),
   );
 expect(
   scoreRustCurveNodeAndShape(

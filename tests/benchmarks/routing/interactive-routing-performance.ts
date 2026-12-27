@@ -4,10 +4,9 @@ import cytoscape from "cytoscape";
 import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
 import { computeCytoscapeEdgeRoutingMeta } from "@/features/graph-editor/adapters/cytoscape/cytoscape-routing";
 import { graphModelToCytoscapeElements } from "@/features/graph-editor/adapters/cytoscape/cytoscape-adapter";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { outputSignature } from "../../fixtures/signatures";
 import { createCytoscapeRoutingTask } from "@/tests/fixtures/cytoscape-routing";
+import { routingGrid } from "../../fixtures/routing-benchmarks";
 import { upperMedian } from "../statistics";
 import { reportMetrics } from "../report";
 import { argument } from "../cli";
@@ -31,7 +30,7 @@ const createTask =
   reference?.createCytoscapeRoutingTask ?? createCytoscapeRoutingTask;
 
 for (const longLabels of [false, true]) {
-  const graph = fixture(longLabels);
+  const graph = routingGrid(longLabels);
   let previousMeta = computeCytoscapeEdgeRoutingMeta(graph, {
     mode: "quality",
   });
@@ -114,27 +113,3 @@ for (const longLabels of [false, true]) {
 }
 
 reportMetrics(metrics);
-
-function fixture(longLabels: boolean): GraphModel {
-  return {
-    ...createEmptyGraphModel({ allowMultiEdges: true, autoEdgeRouting: true }),
-    nodes: Array.from({ length: 1000 }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label:
-        longLabels && index >= 500 ? "長いラベル".repeat(20) : String(index),
-      x: index < 500 ? (index % 25) * 120 : 10000 + (index % 25) * 120,
-      y: Math.floor(index / 25) * 120,
-    })),
-    edges: Array.from({ length: 500 }, (_, index) => [
-      ...(index % 25 < 24
-        ? [{ id: `h${index}`, source: `n${index}`, target: `n${index + 1}` }]
-        : []),
-      ...(index < 475
-        ? [{ id: `v${index}`, source: `n${index}`, target: `n${index + 25}` }]
-        : []),
-    ])
-      .flat()
-      .slice(0, 400),
-  };
-}

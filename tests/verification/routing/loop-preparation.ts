@@ -11,7 +11,7 @@ import type {
 } from "@/features/graph-editor/core/graph/model";
 import { createLoopGroupRoutingTask } from "@/features/graph-editor/core/layout/edge-routing-loops";
 import { loopHitsNode } from "@/features/graph-editor/core/layout/loop-geometry";
-import type { ResolvedEdgeRoutingOptions } from "@/features/graph-editor/core/layout/edge-routing-shared";
+import { routingOptions } from "../../fixtures/route-examples";
 import { outputSignature } from "../../fixtures/signatures";
 import referenceContracts from "@/tests/fixtures/loop-placement-contracts.json";
 import { createVerification } from "../assertions";
@@ -284,21 +284,9 @@ function fixture(
   return { source, nodes, edges };
 }
 
-function makeOptions(): ResolvedEdgeRoutingOptions {
-  return {
-    avoidNodes: true,
+function makeOptions() {
+  return routingOptions({
     work: { units: 0, samples: new Map(), labelSizes: new Map() },
     candidateBowPx: [],
-    duplicateBowPx: 36,
-    loopDirectionDeg: -45,
-    loopDirectionStepDeg: 42,
-    loopSweepDeg: 70,
-    loopSweepStepDeg: 16,
-    maxLoopSweepDeg: 120,
-    nodeClearancePx: 30,
-    previousMeta: new Map(),
-    rerouteEdgeIds: null,
-    separateParallelEdges: true,
-    variant: 0,
-  };
+  });
 }

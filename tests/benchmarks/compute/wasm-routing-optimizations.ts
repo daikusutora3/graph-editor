@@ -4,10 +4,14 @@ import { pathToFileURL } from "node:url";
 import { SLICE_MS } from "@/features/graph-editor/compute/run-in-slices";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import { initializeRustKernelFromBytes } from "@/features/graph-editor/compute/rust-kernel";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import { outputSignature } from "../../fixtures/signatures";
+import {
+  mixedRoutingGraph,
+  routingGrid,
+  routingFixture,
+} from "../../fixtures/routing-benchmarks";
 import { optionalPath } from "../cli";
 import { upperMedian } from "../statistics";
 import { initializeCheckout } from "./checkout";
@@ -27,11 +31,11 @@ await initializeRustKernelFromBytes(
 backends.push({ name: "after", route: createEdgeRoutingTask });
 
 const fixtures: [string, GraphModel][] = [
-  ["quality 40/55", mixedGraph(40, 55)],
-  ["sparse valid 1000/400", sparseGraph()],
-  ["dense 150/220", denseGraph(150, 220)],
-  ["parallel 100/300", denseGraph(100, 300, true)],
-  ["dense one edge 1000/1", mixedGraph(1000, 1)],
+  ["quality 40/55", mixedRoutingGraph(40, 55)],
+  ["sparse valid 1000/400", routingGrid()],
+  ["dense 150/220", routingFixture(150, 220)],
+  ["parallel 100/300", routingFixture(100, 300, { parallel: true })],
+  ["dense one edge 1000/1", mixedRoutingGraph(1000, 1)],
 ];
 
 function measureRouting(backend: Backend, model: GraphModel) {
@@ -123,68 +127,3 @@ function compareRouting(name: string, model: GraphModel) {
 
 for (const [name, model] of fixtures)
   console.log(JSON.stringify(compareRouting(name, model)));
-
-function mixedGraph(nodeCount: number, edgeCount: number): GraphModel {
-  return {
-    ...createEmptyGraphModel({ autoEdgeRouting: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, i) => ({
-      id: `n${i}`,
-      order: i,
-      label: i % 5 === 0 ? "long vertex label" : String(i),
-      x: i < 2 ? i * 440 - 220 : ((i * 73) % 600) - 300,
-      y: i < 2 ? 0 : ((i * 137) % 400) - 200,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, i) => ({
-      id: `e${i}`,
-      source: `n${(i * 2) % nodeCount}`,
-      target: `n${(i * 2 + 1) % nodeCount}`,
-      label: "edge label",
-      ...(i === 0 ? {} : { routing: { bowPx: i % 2 === 0 ? 128 : -128 } }),
-    })),
-  };
-}
-
-function sparseGraph(): GraphModel {
-  return {
-    ...createEmptyGraphModel({ autoEdgeRouting: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: 1000 }, (_, i) => ({
-      id: `n${i}`,
-      order: i,
-      label: String(i),
-      x: i < 500 ? (i % 25) * 120 : 10000 + (i % 25) * 120,
-      y: Math.floor(i / 25) * 120,
-    })),
-    edges: Array.from({ length: 500 }, (_, i) => [
-      ...(i % 25 < 24
-        ? [{ id: `h${i}`, source: `n${i}`, target: `n${i + 1}` }]
-        : []),
-      ...(i < 475
-        ? [{ id: `v${i}`, source: `n${i}`, target: `n${i + 25}` }]
-        : []),
-    ])
-      .flat()
-      .slice(0, 400),
-  };
-}
-
-function denseGraph(
-  nodeCount: number,
-  edgeCount: number,
-  parallel = false,
-): GraphModel {
-  return {
-    ...createEmptyGraphModel({ autoEdgeRouting: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, i) => ({
-      id: `n${i}`,
-      order: i,
-      label: i % 5 === 0 ? "long vertex label" : String(i),
-      x: ((i * 73) % 400) - 200,
-      y: ((i * 137) % 280) - 140,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, i) => ({
-      id: `e${i}`,
-      source: `n${parallel ? i % 20 : (i * 7) % nodeCount}`,
-      target: `n${parallel ? (i % 20) + 1 : (i * 7 + 1) % nodeCount}`,
-    })),
-  };
-}

@@ -1,8 +1,5 @@
-import { createMeasurements } from "../measurements";
-import { reportMetrics } from "../report";
 import { pathToFileURL } from "node:url";
 
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import * as currentAnalysis from "@/features/graph-editor/core/graph/graph-analysis";
 import {
@@ -17,6 +14,9 @@ import {
 } from "@/features/graph-editor/layouts/layout-layered";
 import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-force";
+import { directedTopology } from "../../fixtures/layout-topology";
+import { createMeasurements } from "../measurements";
+import { reportMetrics } from "../report";
 import { argument } from "../cli";
 
 const currentLayouts = {
@@ -38,15 +38,15 @@ const layouts: typeof currentLayouts = referenceDir
   : currentLayouts;
 const iterations = 7;
 const { measure, metrics } = createMeasurements(iterations);
-const isolated = fixture(1000, []);
-const denseDag = fixture(
+const isolated = directedTopology(1000, []);
+const denseDag = directedTopology(
   1000,
   Array.from({ length: 5000 }, (_, index) => [
     index % 500,
     500 + ((index * 73 + Math.floor(index / 500)) % 500),
   ]),
 );
-const path = fixture(
+const path = directedTopology(
   1000,
   Array.from({ length: 999 }, (_, index) => [index, index + 1]),
 );
@@ -63,9 +63,12 @@ for (const [name, graph] of [
 }
 
 for (const count of [20, 100, 200, 300]) {
-  const graph = fixture(count, [
-    ...Array.from({ length: count - 1 }, (_, index) => [index, index + 1]),
-    ...Array.from({ length: count }, (_, index) => [
+  const graph = directedTopology(count, [
+    ...Array.from({ length: count - 1 }, (_, index): [number, number] => [
+      index,
+      index + 1,
+    ]),
+    ...Array.from({ length: count }, (_, index): [number, number] => [
       index,
       (index * 31 + 1) % count,
     ]),
@@ -100,24 +103,6 @@ measure("20 random force contracts", () =>
 
 if (reportMetrics({ iterations, metrics }).changed) process.exitCode = 1;
 
-function fixture(count: number, edges: number[][]): GraphModel {
-  return {
-    ...createEmptyGraphModel({ directed: true }),
-    nodes: Array.from({ length: count }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: String(index),
-      x: index * 100,
-      y: 0,
-    })),
-    edges: edges.map(([source, target], index) => ({
-      id: `e${index}`,
-      source: `n${source}`,
-      target: `n${target}`,
-    })),
-  };
-}
-
 function randomFixture(seed: number) {
   let state = seed + 1;
   const random = () => {
@@ -125,7 +110,7 @@ function randomFixture(seed: number) {
     return state / 2 ** 32;
   };
   const count = 4 + (seed % 27);
-  const graph = fixture(
+  const graph = directedTopology(
     count,
     Array.from({ length: count * 2 }, () => [
       Math.floor(random() * (count + 1)),

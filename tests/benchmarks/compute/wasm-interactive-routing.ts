@@ -1,8 +1,8 @@
-import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { runTask } from "@/features/graph-editor/compute/run-in-slices";
 import { RUST_KERNEL_URL } from "@/features/graph-editor/compute/kernel-asset";
 import {
   initializeRustKernelFromBytes,
@@ -15,6 +15,7 @@ import {
   resolveRoutingMode,
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
+import { routingGridEdges } from "../../fixtures/routing-benchmarks";
 import { optionalPath } from "../cli";
 import { median } from "../statistics";
 
@@ -113,14 +114,7 @@ function measure(run: () => Set<string> | null) {
 }
 
 function fixture(edgeCount: number): GraphModel {
-  const gridEdges = Array.from({ length: 500 }, (_, i) => [
-    ...(i % 25 < 24
-      ? [{ id: `h${i}`, source: `n${i}`, target: `n${i + 1}` }]
-      : []),
-    ...(i < 475
-      ? [{ id: `v${i}`, source: `n${i}`, target: `n${i + 25}` }]
-      : []),
-  ]).flat();
+  const gridEdges = routingGridEdges();
   const manyEdges = Array.from({ length: 5000 }, (_, i) => ({
     id: `e${i}`,
     source: `n${i % 500}`,

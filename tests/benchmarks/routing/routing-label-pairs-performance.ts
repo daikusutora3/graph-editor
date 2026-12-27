@@ -9,10 +9,9 @@ import {
   withRustKernelDiagnostics,
   type RustKernelCalls,
 } from "@/features/graph-editor/compute/rust-kernel";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
-import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import { createEdgeRoutingTask } from "@/features/graph-editor/core/layout/edge-routing";
 import { fileIdentity, outputSignature } from "../../fixtures/signatures";
+import { routingFixture } from "../../fixtures/routing-benchmarks";
 import { argument } from "../cli";
 import { upperMedian } from "../statistics";
 
@@ -74,22 +73,11 @@ for (const [name, nodeCount, edgeCount, labels, parallel, sparse] of [
   ["sparse", 1000, 400, true, false, true],
   ["one edge", 1000, 1, true, false, true],
 ] as const) {
-  const graph: GraphModel = {
-    ...createEmptyGraphModel({ autoEdgeRouting: true, allowMultiEdges: true }),
-    nodes: Array.from({ length: nodeCount }, (_, index) => ({
-      id: `n${index}`,
-      order: index,
-      label: index % 5 === 0 ? "long vertex label" : `${index}`,
-      x: sparse ? (index % 32) * 250 : ((index * 73) % 400) - 200,
-      y: sparse ? Math.floor(index / 32) * 250 : ((index * 137) % 280) - 140,
-    })),
-    edges: Array.from({ length: edgeCount }, (_, index) => ({
-      id: `e${index}`,
-      source: `n${parallel ? index % 20 : (index * 7) % nodeCount}`,
-      target: `n${parallel ? (index % 20) + 1 : (index * 7 + 1) % nodeCount}`,
-      ...(labels ? { label: `edge ${index}` } : {}),
-    })),
-  };
+  const graph = routingFixture(nodeCount, edgeCount, {
+    parallel,
+    labels,
+    sparseColumns: sparse ? 32 : undefined,
+  });
   const saved = JSON.stringify(graph);
   const current: number[] = [];
   const previous: number[] = [];
