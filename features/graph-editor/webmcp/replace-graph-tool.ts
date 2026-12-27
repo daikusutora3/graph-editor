@@ -2,7 +2,6 @@ import {
   GRAPH_MAX_INPUT_CHARS,
   GRAPH_MAX_JSON_CHARS,
 } from "../core/graph/graph-limits";
-import { evaluateGraphInput } from "../io/import-graph";
 import { replaceGraphModelAtom } from "../shell/state/editor-actions";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { defineToolInput, fail } from "./tool-primitives";
@@ -95,26 +94,27 @@ export function createReplaceGraphTool({
       ) {
         return fail("input-limit", "The input exceeds the graph size limit.");
       }
-      if (input.expectedRevision !== revision()) {
-        return fail(
-          "stale-revision",
-          "The graph has changed. Read it again before replacing it.",
-        );
-      }
+      const {
+        input: text,
+        format,
+        expectedRevision,
+        directed,
+        weighted,
+        indexBase,
+      } = input;
+      if (expectedRevision !== revision()) return staleReplacement();
       let result;
       try {
-        result = evaluateGraphInput(input.input, {
-          ...(input.format === "json" ? {} : store.get(graphAtom).settings),
-          format: input.format as ExplicitImportFormat,
-          ...(input.directed === undefined
-            ? {}
-            : { directed: input.directed as boolean }),
-          ...(input.weighted === undefined
-            ? {}
-            : { weighted: input.weighted as boolean }),
-          ...(input.indexBase === undefined
-            ? {}
-            : { indexBase: input.indexBase as 0 | 1 }),
+        const { evaluateGraphInput } = await import("../io/import-graph");
+        // A graph edit or an unmount can occur while the parser is loading.
+        if (options?.signal.aborted) return editCancelled();
+        if (expectedRevision !== revision()) return staleReplacement();
+        result = evaluateGraphInput(text, {
+          ...(format === "json" ? {} : store.get(graphAtom).settings),
+          format: format as ExplicitImportFormat,
+          ...(directed === undefined ? {} : { directed: directed as boolean }),
+          ...(weighted === undefined ? {} : { weighted: weighted as boolean }),
+          ...(indexBase === undefined ? {} : { indexBase: indexBase as 0 | 1 }),
         }).result;
       } catch {
         return fail(
@@ -124,7 +124,7 @@ export function createReplaceGraphTool({
       }
       if (
         result.status !== "success" &&
-        !(result.status === "empty" && input.format === "json")
+        !(result.status === "empty" && format === "json")
       ) {
         return {
           ...fail(
@@ -158,4 +158,11 @@ export function createReplaceGraphTool({
       }
     },
   };
+}
+
+function staleReplacement() {
+  return fail(
+    "stale-revision",
+    "The graph has changed. Read it again before replacing it.",
+  );
 }

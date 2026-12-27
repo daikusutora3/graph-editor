@@ -19,6 +19,8 @@ import {
   tikzDueTextAtom,
   tikzHasWaitingTextAtom,
   tikzIsMissingAtom,
+  tikzLoadFailedAtom,
+  tikzRetryAtom,
   tikzSessionAtom,
   toStoredTikz,
 } from "../../shell/state/tikz-atoms";
@@ -31,6 +33,7 @@ export function useTikzSync(enabled: boolean) {
   const routed = useRoutedGraph(enabled);
   // Opening a text needs a new session, while the graph is still the same one.
   const isMissing = useAtomValue(tikzIsMissingAtom);
+  const retry = useAtomValue(tikzRetryAtom);
   const sync = useSetAtom(syncTikzAtom);
 
   useEffect(() => {
@@ -38,7 +41,7 @@ export function useTikzSync(enabled: boolean) {
     const controller = new AbortController();
     void sync(routed, controller.signal);
     return () => controller.abort();
-  }, [isMissing, routed, sync]);
+  }, [isMissing, retry, routed, sync]);
 }
 
 /** Carries drawing over into the TikZ text and typed text over into the graph. */
@@ -47,6 +50,8 @@ export function useTikzSession() {
   const session = useAtomValue(tikzSessionAtom);
   const dueText = useAtomValue(tikzDueTextAtom);
   const hasWaitingText = useAtomValue(tikzHasWaitingTextAtom);
+  const loadFailed = useAtomValue(tikzLoadFailedAtom);
+  const retry = useSetAtom(tikzRetryAtom);
   const [hasStoredDraft] = useState(() => readStoredTikz()?.draft != null);
   const apply = useSetAtom(applyTikzDraftAtom);
   const { adoptRoutes, isGraphInView, requestFit, routeGraph } =
@@ -57,6 +62,12 @@ export function useTikzSession() {
     isOpen ||
       (session ? session.draft !== null : hasStoredDraft || hasWaitingText),
   );
+
+  useEffect(() => {
+    if (!loadFailed) return;
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [loadFailed, retry]);
 
   useEffect(() => {
     const pointers = trackCanvasPointers();

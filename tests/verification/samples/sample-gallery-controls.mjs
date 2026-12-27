@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory.ts";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages.ts";
+import { sampleMessagesByLocale } from "@/features/graph-editor/i18n/sample-messages";
 import { sampleGraphGroups } from "@/features/graph-editor/samples/registry.ts";
 
 let locale = "en";
@@ -76,24 +77,33 @@ function inputOf(tree) {
 
 for (locale of ["ja", "en", "zh-Hans"]) {
   states = [];
-  const messages = messagesByLocale[locale];
+  const copy = sampleMessagesByLocale[locale];
   const tree = render();
   const header = renderToStaticMarkup(tree.props.children[0]);
   assert(header.includes('<label for="sample-search"'));
-  assert(header.includes(messages.samples.searchAria));
+  assert(header.includes(copy.searchAria));
   assert(header.includes('<label for="sample-category"'));
-  assert(header.includes(messages.samples.category));
+  assert(header.includes(copy.category));
   assert(header.includes('id="sample-search"'));
   assert(header.includes('id="sample-category"'));
   assert(!header.includes("placeholder="), "search retains a visible label");
 
+  inputOf(tree).props.onChange({
+    target: { value: "　０−１  ｂＦＳ 双端队列 最短路 " },
+  });
+  assert(
+    findElement(
+      render(),
+      (element) => element.props.sample?.kind === "zeroOne",
+    ),
+    "normalized queries search all languages regardless of the selected locale",
+  );
   inputOf(tree).props.onChange({ target: { value: "no-such-sample-12345" } });
   const searched = render();
   const clearSearch = findElement(
     searched,
     (element) =>
-      element.type === IconButton &&
-      element.props.label === messages.samples.clearSearch,
+      element.type === IconButton && element.props.label === copy.clearSearch,
   );
   assert(clearSearch);
   activeElement = clearSearch;
@@ -117,8 +127,7 @@ for (locale of ["ja", "en", "zh-Hans"]) {
   const resetFilters = findElement(
     filtered,
     (element) =>
-      element.type === Button &&
-      element.props.children === messages.samples.clearFilters,
+      element.type === Button && element.props.children === copy.clearFilters,
   );
   assert(resetFilters, "an unmatched query offers filter recovery");
   activeElement = resetFilters;

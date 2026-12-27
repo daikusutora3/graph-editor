@@ -26,7 +26,7 @@ function reference(input: string): NumericImportMatrix | null {
   const size = rows.length;
   if (!size || rows.some((row) => row.length !== size)) return null;
   const values: number[][] = [];
-  const entries: NonNullable<NumericImportMatrix["entries"]> = [];
+  const entries: NumericImportMatrix["entries"] = [];
   let isSymmetric = true;
   let hasWeightedValue = false;
   let directedEdgeCount = 0;
@@ -61,24 +61,13 @@ function reference(input: string): NumericImportMatrix | null {
 
 function signature(result: NumericImportMatrix | null) {
   if (!result) return "null";
-  let entries = result.entries;
-  if (!entries) {
-    entries = [];
-    outer: for (let source = 0; source < result.size; source++) {
-      for (let target = 0; target < result.size; target++) {
-        const value = result.values![source]![target]!;
-        if (value !== 0) entries.push({ source, target, value });
-        if (entries.length === GRAPH_MAX_EDGES * 2) break outer;
-      }
-    }
-  }
   return JSON.stringify([
     result.size,
     result.isSymmetric,
     result.hasWeightedValue,
     result.directedEdgeCount,
     result.undirectedEdgeCount,
-    entries,
+    result.entries,
   ]);
 }
 
@@ -130,6 +119,18 @@ check(
 check(
   "all-one over edge limit",
   matrix(128, () => "1"),
+  true,
+);
+check(
+  "single-digit weights, asymmetric only beyond the stored-entry cap",
+  matrix(
+    128,
+    (source, target) =>
+      source === 127 && target === 126
+        ? "0"
+        : String(((source + target) % 9) + 1),
+    ",",
+  ),
   true,
 );
 check(
@@ -186,7 +187,7 @@ for (const token of [
     false,
   );
 }
-for (const separator of ["\u00a0", "\u2003", "\ufeff"]) {
+for (const separator of ["\u00a0", "\u2003", "\u2028", "\ufeff"]) {
   check(
     `Unicode separator ${separator.charCodeAt(0).toString(16)}`,
     matrix(128, (source, target) => (source === target ? "1" : "0"), separator),
@@ -206,6 +207,14 @@ check(
   false,
 );
 check("last row too long", `${matrix(128, () => "0")} 0`, false);
+const compact = sparsePathMatrix(128);
+check("invalid compact digit", compact.replace("1", "."), false);
+check("invalid compact separator", compact.replace(" ", "+"), false);
+check(
+  "unequal row lengths with the correct total length",
+  compact.replace(" ", "").replace("\n1", "\n10"),
+  false,
+);
 check(
   "weighted three-by-three ambiguous edge pairs",
   "10 11 2\n12 13 3\n14 15 4",

@@ -18,6 +18,7 @@ import type { CopyState } from "./graph-io-types";
 import type { GraphModel } from "../../core/graph/model";
 import {
   tikzHasTextAtom,
+  tikzLoadFailedAtom,
   tikzSessionAtom,
   type TikzSession,
 } from "../../shell/state/tikz-atoms";
@@ -41,10 +42,12 @@ function useGraphExportResult(
     enabled && format === "tikz" && graph !== null && graph.nodes.length > 0;
   // Once the graph has been opened as TikZ, that text is the one to export.
   const hasText = useAtomValue(isTikz ? tikzHasTextAtom : noTextAtom);
+  const loadFailed = useAtomValue(hasText ? tikzLoadFailedAtom : noTextAtom);
   const session = useAtomValue(isTikz ? tikzSessionAtom : noSessionAtom);
   useTikzSync(hasText);
   const result = useMemo(() => {
     if (!enabled || !graph) return emptyResult;
+    if (loadFailed) return { text: "", blocked: true, pending: false };
     if (hasText)
       return session?.graph === graph
         ? {
@@ -67,7 +70,7 @@ function useGraphExportResult(
     } catch {
       return { text: "", blocked: true, pending: false };
     }
-  }, [completed, enabled, format, graph, hasText, isTikz, session]);
+  }, [completed, enabled, format, graph, hasText, isTikz, loadFailed, session]);
 
   useEffect(() => {
     if (!isTikz || hasText || completed?.graph === graph) return;

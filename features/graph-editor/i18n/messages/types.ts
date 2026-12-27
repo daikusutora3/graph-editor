@@ -269,33 +269,34 @@ export type Messages = {
       string
     >;
   };
-  samples: {
-    searchAria: string;
-    clearSearch: string;
-    empty: string;
-    category: string;
-    allCategories: string;
-    clearFilters: string;
-    generationSettings: string;
-    requiredSettings: string;
-    fillParameters: string;
-    integerParameters: string;
-    updatingPreview: string;
-    adjustedParameters: (values: string) => string;
-    parameterLabels: Record<SampleParameterLabelKey, string>;
-    resetParameters: string;
-    copyInput: string;
-    copyInputHelp: (indexBase: number, weighted: boolean) => string;
-    sizedCreate: string;
-    group: Record<SampleGraphGroupKey, { label: string }>;
-    item: Partial<
-      Record<
-        SampleGraphKind,
-        {
-          title?: string;
-          subtitle: string;
-        }
-      >
-    >;
-  };
+};
+
+export type SampleMessages = {
+  searchAria: string;
+  clearSearch: string;
+  empty: string;
+  category: string;
+  allCategories: string;
+  clearFilters: string;
+  generationSettings: string;
+  requiredSettings: string;
+  fillParameters: string;
+  integerParameters: string;
+  updatingPreview: string;
+  adjustedParameters: (values: string) => string;
+  parameterLabels: Record<SampleParameterLabelKey, string>;
+  resetParameters: string;
+  copyInput: string;
+  copyInputHelp: (indexBase: number, weighted: boolean) => string;
+  sizedCreate: string;
+  group: Record<SampleGraphGroupKey, { label: string }>;
+  item: Partial<
+    Record<
+      SampleGraphKind,
+      {
+        title?: string;
+        subtitle: string;
+      }
+    >
+  >;
 };

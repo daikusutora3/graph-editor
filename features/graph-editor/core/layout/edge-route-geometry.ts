@@ -310,7 +310,7 @@ export function createCurveNodeDistance(
     visit(segment, 0);
   // Collision callers only need min(distance, clearance). Omitting the cap
   // still returns the full distance for geometry queries.
-  return (node: GraphNode, cap = Infinity) => {
+  const measure = (node: GraphNode, cap = Infinity) => {
     const span = Math.max(
       0,
       (nodeGeometryWidth(node) - nodeGeometryHeight(node)) / 2,
@@ -341,6 +341,39 @@ export function createCurveNodeDistance(
       );
     }
     return minimum;
+  };
+  if (source.x !== target.x || source.y !== target.y) return measure;
+  return reuseCoincidentDistance(measure, source, target);
+}
+
+// Before layout many edges and obstacles may share one point. For that point
+// the distance depends only on the horizontal span and the requested cap.
+function reuseCoincidentDistance(
+  measure: (node: GraphNode, cap: number) => number,
+  source: EdgeCurvePoint,
+  target: EdgeCurvePoint,
+) {
+  const { x, y } = source;
+  let lastSpan = NaN,
+    lastCap = NaN,
+    distance = NaN;
+  return (node: GraphNode, cap = Infinity) => {
+    if (
+      node.x !== x ||
+      node.y !== y ||
+      source.x !== x ||
+      source.y !== y ||
+      target.x !== x ||
+      target.y !== y
+    )
+      return measure(node, cap);
+    const span = nodeGeometryWidth(node) - nodeGeometryHeight(node);
+    if (span !== lastSpan || !Object.is(cap, lastCap)) {
+      distance = measure(node, cap);
+      lastSpan = span;
+      lastCap = cap;
+    }
+    return distance;
   };
 }
 

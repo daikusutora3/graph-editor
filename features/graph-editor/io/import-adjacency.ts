@@ -12,9 +12,8 @@ import {
   readImportSettings,
 } from "./import-utils";
 import type { NodeId } from "../core/graph/model";
-import { importTextLimitWarning } from "./import-text-limits";
 import type { ImportResult, ImportWarning } from "./import-types";
-import { parseAdjacencyTarget, type ImportSource } from "./import-source";
+import type { ImportSource } from "./import-source";
 
 export function tryImportAdjacencyMatrix(
   source: ImportSource,
@@ -66,15 +65,11 @@ export function tryImportAdjacencyMatrix(
 
   model.nodes = createIndexedNodes(size, settings.indexBase);
 
-  const addMatrixEdge = (
-    sourceIndex: number,
-    targetIndex: number,
-    value: number,
-  ) => {
-    if (!settings.directed && targetIndex < sourceIndex) return;
-    const sourceNode = model.nodes[sourceIndex];
-    const targetNode = model.nodes[targetIndex];
-    if (!sourceNode || !targetNode) return;
+  for (const { source: from, target, value } of matrix.entries) {
+    if (!directed && target < from) continue;
+    const sourceNode = model.nodes[from];
+    const targetNode = model.nodes[target];
+    if (!sourceNode || !targetNode) continue;
     model.edges.push(
       createEdge({
         id: `e${model.edges.length}`,
@@ -83,20 +78,6 @@ export function tryImportAdjacencyMatrix(
         weight: settings.weighted ? String(value) : undefined,
       }),
     );
-  };
-  if (matrix.values) {
-    matrix.values.forEach((row, sourceIndex) => {
-      row.forEach((value, targetIndex) => {
-        if (value !== 0) addMatrixEdge(sourceIndex, targetIndex, value);
-      });
-    });
-  } else {
-    for (const {
-      source: sourceIndex,
-      target: targetIndex,
-      value,
-    } of matrix.entries)
-      addMatrixEdge(sourceIndex, targetIndex, value);
   }
 
   return {
@@ -111,56 +92,12 @@ export function tryImportAdjacencyList(
   importSource: ImportSource,
   options: ImportOptions,
 ): ImportResult | null {
-  const { lines } = importSource;
-  let separator: string | undefined;
-  let entryCount = 0;
-  let hasWeightedTargets = false;
-  const uniqueLabels = new Set<string>();
-  const rowScan = {};
-  for (const line of lines) {
-    const row = importSource.readAdjacencyRow(line.text);
-    if (!row || (separator !== undefined && separator !== row.separator)) {
-      return null;
-    }
-    separator = row.separator;
-    const targets = row.targetTokens;
-    entryCount += targets.length;
-    if (row.lastScan === rowScan) continue;
-    row.lastScan = rowScan;
-    const sourceWarning = importTextLimitWarning(
-      row.sourceLabel,
-      "node-label",
-      line.number,
-    );
-    if (sourceWarning)
-      return importFailure(
-        sourceWarning,
-        options,
-        "Adjacency list",
-        "adjacency-list",
-      );
-    uniqueLabels.add(row.sourceLabel);
-    for (const token of targets) {
-      const target = parseAdjacencyTarget(token);
-      const targetWarning =
-        importTextLimitWarning(target.label, "node-label", line.number) ??
-        (target.weight === undefined
-          ? undefined
-          : importTextLimitWarning(target.weight, "edge-weight", line.number));
-      if (targetWarning)
-        return importFailure(
-          targetWarning,
-          options,
-          "Adjacency list",
-          "adjacency-list",
-        );
-      uniqueLabels.add(target.label);
-      if (target.weight != null) hasWeightedTargets = true;
-    }
-  }
-  if (separator === undefined) return null;
-  const adjacencySeparator = separator;
-  const nodeCount = uniqueLabels.size;
+  const { warning, list } = importSource.adjacencyList;
+  if (warning)
+    return importFailure(warning, options, "Adjacency list", "adjacency-list");
+  if (!list) return null;
+  const { labels, separator, entryCount, hasWeightedTargets, rows } = list;
+  const nodeCount = labels.size;
 
   if (nodeCount > GRAPH_MAX_NODES) {
     return importLimitFailure(
@@ -185,8 +122,8 @@ export function tryImportAdjacencyList(
 
   const settings = readImportSettings({
     ...options,
-    indexBase: detectIndexBase(uniqueLabels, options.indexBase),
-    directed: options.directed || adjacencySeparator === "->",
+    indexBase: detectIndexBase(labels, options.indexBase),
+    directed: options.directed || separator === "->",
     weighted: Boolean(hasWeightedTargets || options.weighted),
   });
   const model = createEmptyGraphModel(settings);
@@ -194,28 +131,20 @@ export function tryImportAdjacencyList(
   const seenUndirected = new Set<string>();
   const warnings: ImportWarning[] = [];
 
-  lines.forEach((line) => {
-    const row = importSource.readAdjacencyRow(line.text)!;
+  rows.forEach(({ number, row }) => {
     const { sourceLabel } = row;
 
     if (!sourceLabel) {
-      warnings.push({ code: "missing-source", line: line.number });
+      warnings.push({ code: "missing-source", line: number });
       return;
     }
 
     const source = ensureNodeByLabel(model, idByLabel, sourceLabel);
-    const targets = row.targetTokens;
-
-    targets.forEach((targetToken) => {
-      const parsedTarget = parseAdjacencyTarget(targetToken);
-      const { label: targetLabel } = parsedTarget;
-
+    row.targets.forEach(({ label: targetLabel, weight }) => {
       if (!targetLabel) {
-        warnings.push({ code: "missing-target", line: line.number });
+        warnings.push({ code: "missing-target", line: number });
         return;
       }
-
-      const weight = parsedTarget.weight ?? "1";
       const target = ensureNodeByLabel(model, idByLabel, targetLabel);
 
       if (!settings.directed) {
@@ -231,7 +160,7 @@ export function tryImportAdjacencyList(
           id: `e${model.edges.length}`,
           source,
           target,
-          weight: settings.weighted ? weight : undefined,
+          weight: settings.weighted ? (weight ?? "1") : undefined,
         }),
       );
     });

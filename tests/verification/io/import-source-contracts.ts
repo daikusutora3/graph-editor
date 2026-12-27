@@ -146,6 +146,46 @@ for (const weightKind of ["number", "string", "number"] as const) {
   );
 }
 
+const missingSources = evaluateGraphInput(": b\nb:\n: b\nb:", {
+  format: "adjacency-list",
+}).result;
+expect(
+  missingSources.model.nodes.length === 1 &&
+    missingSources.model.nodes[0]?.label === "b" &&
+    JSON.stringify(missingSources.warnings) ===
+      JSON.stringify([
+        { code: "missing-source", line: 1 },
+        { code: "missing-source", line: 3 },
+      ]),
+  "repeated missing sources retain physical line numbers and do not hide later bare sources",
+);
+const longTarget = "界".repeat(257);
+const mixed = "a: b\n# skipped\nb: " + longTarget + "\nc -> d";
+const mixedWarning = evaluateGraphInput(mixed, {
+  format: "adjacency-list",
+}).result.warnings[0];
+expect(
+  mixedWarning?.code === "text-too-long" &&
+    mixedWarning.line === 3 &&
+    !analyzeGraphInput(mixed).candidates.some(
+      (candidate) => candidate.formatKind === "adjacency-list",
+    ),
+  "an earlier explicit text warning survives a later mixed separator that invalidates detection",
+);
+const overCap = "a: " + "b ".repeat(MAX_IMPORT_ADJACENCY_ENTRIES + 1);
+expect(
+  evaluateGraphInput(overCap + "\na: " + longTarget).result.warnings[0]
+    ?.code === "text-too-long" &&
+    !analyzeGraphInput(overCap + "\na: b:c").recommendedFormat,
+  "validation after the entry cap still detects oversized text and malformed target labels",
+);
+expect(
+  analyzeGraphInput("a:b c d")
+    .candidates.map((candidate) => candidate.formatKind)
+    .join(",") === "adjacency-list,edge-pairs",
+  "a separator joined to a target preserves the three-column edge-pairs alternative",
+);
+
 for (const separator of [
   " ",
   "\t",

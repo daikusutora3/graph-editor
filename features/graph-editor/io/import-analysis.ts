@@ -3,7 +3,6 @@ import {
   GRAPH_MAX_JSON_CHARS,
   GRAPH_MAX_NODES,
 } from "../core/graph/graph-limits";
-import { edgePairKey } from "../core/graph/edge-constraints";
 import type { GraphModel } from "../core/graph/model";
 import {
   looksLikeGraphJson,
@@ -16,18 +15,13 @@ import type {
   ImportMatchStrength,
   ImportWarning,
 } from "./import-types";
-import {
-  MAX_IMPORT_ADJACENCY_ENTRIES,
-  type ImportOptions,
-  readLines,
-} from "./import-utils";
+import { type ImportOptions, readLines } from "./import-utils";
 import { importCandidate } from "./import-candidates";
 import { describeImportWarning } from "./import-warning-text";
 import { importTikz, isTikzInput } from "./import-tikz";
 import {
   createImportSource,
   looksLikeWeightedEdgePairs,
-  parseAdjacencyTarget,
   type ImportSource,
 } from "./import-source";
 import type { TreeFormat } from "./import-tree";
@@ -170,8 +164,27 @@ function collectCandidates(
   source: ImportSource,
   options: ImportOptions,
 ): ImportCandidate[] {
+  const { list } = source.adjacencyList;
+  if (list) {
+    // Every row contains ':' or '->', ruling out all numeric headers and
+    // matrices. Only a two- or three-column edge list can also match.
+    const candidates: ImportCandidate[] = [];
+    if (!list.hasMissingLabel)
+      candidates.push(
+        importCandidate(
+          "adjacency-list",
+          "exact",
+          list.labels.size,
+          list.edgeCount(Boolean(options.directed)),
+        ),
+      );
+    if (list.maxTargets <= 3) {
+      const pairs = probeLooseEdgeList(source);
+      if (pairs) candidates.push(pairs);
+    }
+    return candidates;
+  }
   return [
-    probeAdjacencyList(source, options),
     probeAdjacencyMatrix(source, options),
     probeTree(source, "parent-list"),
     probeTree(source, "tree-edge-list"),
@@ -179,58 +192,6 @@ function collectCandidates(
     probeStructuredEdgeList(source),
     probeLooseEdgeList(source),
   ].filter((candidate): candidate is ImportCandidate => candidate !== null);
-}
-
-function probeAdjacencyList(
-  source: ImportSource,
-  options: ImportOptions,
-): ImportCandidate | null {
-  let expectedSeparator: string | undefined;
-  const labels = new Set<string>();
-  const rowScan = {};
-  let entryCount = 0;
-  const undirectedPairs = new Set<string>();
-
-  for (const line of source.lines) {
-    const row = source.readAdjacencyRow(line.text);
-    if (
-      !row ||
-      (expectedSeparator !== undefined && expectedSeparator !== row.separator)
-    ) {
-      return null;
-    }
-    expectedSeparator = row.separator;
-    const { sourceLabel } = row;
-    if (!sourceLabel) {
-      return null;
-    }
-
-    entryCount += row.targetTokens.length;
-    if (row.lastScan === rowScan) continue;
-    row.lastScan = rowScan;
-    labels.add(sourceLabel);
-    for (const token of row.targetTokens) {
-      const targetLabel = parseAdjacencyTarget(token).label;
-      if (!targetLabel) {
-        return null;
-      }
-      labels.add(targetLabel);
-      if (
-        !options.directed &&
-        expectedSeparator !== "->" &&
-        entryCount <= MAX_IMPORT_ADJACENCY_ENTRIES
-      )
-        undirectedPairs.add(edgePairKey(sourceLabel, targetLabel, false));
-    }
-  }
-
-  const edgeCount =
-    entryCount > MAX_IMPORT_ADJACENCY_ENTRIES
-      ? undefined
-      : options.directed || expectedSeparator === "->"
-        ? entryCount
-        : undirectedPairs.size;
-  return importCandidate("adjacency-list", "exact", labels.size, edgeCount);
 }
 
 function probeAdjacencyMatrix(
@@ -295,13 +256,7 @@ function probeStructuredEdgeList(source: ImportSource): ImportCandidate | null {
   if (edgeCount > 0 && dataRows.length === 0) {
     return null;
   }
-  let zeroBased = 0;
-  let oneBased = 0;
-  for (const row of dataRows) {
-    if (endpointsInRange(row, 0, nodeCount - 1)) zeroBased++;
-    if (endpointsInRange(row, 1, nodeCount)) oneBased++;
-  }
-  const validRowCount = Math.max(zeroBased, oneBased);
+  const validRowCount = countValidEndpoints(dataRows, nodeCount);
   const complete = source.lines.length - 1 === edgeCount;
   if (validRowCount < dataRows.length) {
     // The first line still looks like "N M", so a few bad rows should not turn it
@@ -328,21 +283,20 @@ function probeStructuredEdgeList(source: ImportSource): ImportCandidate | null {
   );
 }
 
-function endpointsInRange(
-  [left, right]: string[],
-  minimum: number,
-  maximum: number,
-) {
-  const from = Number(left);
-  const to = Number(right);
-  return (
-    Number.isInteger(from) &&
-    Number.isInteger(to) &&
-    from >= minimum &&
-    from <= maximum &&
-    to >= minimum &&
-    to <= maximum
-  );
+// Both endpoints and all rows must use one consistent index base.
+function countValidEndpoints(rows: string[][], nodeCount: number) {
+  let zeroBased = 0;
+  let oneBased = 0;
+  for (const row of rows) {
+    const from = Number(row[0]);
+    const to = Number(row[1]);
+    if (!Number.isInteger(from) || !Number.isInteger(to)) continue;
+    if (from >= 0 && to >= 0 && from <= nodeCount - 1 && to <= nodeCount - 1)
+      zeroBased++;
+    if (from >= 1 && to >= 1 && from <= nodeCount && to <= nodeCount)
+      oneBased++;
+  }
+  return Math.max(zeroBased, oneBased);
 }
 
 function probeLooseEdgeList(source: ImportSource): ImportCandidate | null {
@@ -355,23 +309,25 @@ function probeLooseEdgeList(source: ImportSource): ImportCandidate | null {
   }
 
   const labels = new Set<string>();
-  for (const row of source.rows) {
+  const rows = source.rows;
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]!;
+    if (index && row === rows[index - 1]) continue;
     labels.add(row[0]!);
     labels.add(row[1]!);
   }
   const couldBeWeightedSquareRows =
-    source.rows.length === 3 &&
-    source.rows.every((row) => row.length === 3) &&
-    source.rows.some((row) =>
+    rows.length === 3 &&
+    rows.every((row) => row.length === 3) &&
+    rows.some((row) =>
       row.some((token) => Number(token) !== 0 && Number(token) !== 1),
     ) &&
-    (source.rows.every((row) => endpointsInRange(row, 0, 2)) ||
-      source.rows.every((row) => endpointsInRange(row, 1, 3)));
+    countValidEndpoints(rows, 3) === rows.length;
 
   return importCandidate(
     "edge-pairs",
     couldBeWeightedSquareRows ? "strong" : "fallback",
     labels.size,
-    source.rows.length,
+    rows.length,
   );
 }

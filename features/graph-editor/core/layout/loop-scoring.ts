@@ -9,7 +9,7 @@ import {
 } from "./edge-routing-shared";
 import { hasLoopOverride } from "../graph/edge-routing-overrides";
 import type { EdgeCurvePoint } from "./edge-route-geometry";
-import { scoreRustLoopObstacles } from "../../compute/wasm-routing";
+import type { LoopObstacles } from "./loop-obstacles";
 import type { GraphNode, GraphEdge, EdgeId } from "../graph/model";
 import { nodeGeometryWidth, nodeGeometryHeight } from "../graph/node-size";
 import {
@@ -19,11 +19,8 @@ import {
   normalizeDegrees,
   loopLabelPoint,
   labelTouchesSource,
-  loopHitsNode,
   nativeLoopSamplePoints,
 } from "./loop-geometry";
-
-const LOOP_CLEARANCE_PX = 30;
 
 export function* sizeLoopPlacements(
   source: GraphNode,
@@ -121,7 +118,7 @@ export function* scoreLoopLayout(
   source: GraphNode,
   edges: GraphEdge[],
   layout: Map<EdgeId, LoopPlacement>,
-  nodes: GraphNode[],
+  obstacles: LoopObstacles,
   options: ResolvedEdgeRoutingOptions,
   extent: LoopExtent,
 ): Generator<void, number> {
@@ -150,37 +147,9 @@ export function* scoreLoopLayout(
         labelTouchesSource(source, point, edgeLabelSize(edge, options.work))
       )
         collisions++;
-      if (nodes.length > 0) {
+      if (obstacles) {
         const samples = nativeLoopSamplePoints(source, route, extent);
-        yield;
-        const rustScores = scoreRustLoopObstacles(
-          nodes,
-          samples,
-          LOOP_CLEARANCE_PX,
-          { x1: -Infinity, y1: -Infinity, x2: Infinity, y2: Infinity },
-          true,
-        );
-        // Batch up to 576 samples on snapshots, but keep the same synchronous
-        // draft boundary and yield before each potentially mutable obstacle.
-        const batch = options.work.stableNodes ? 32 : 1;
-        for (let index = 0; index < nodes.length; index++) {
-          if (
-            index > 0 &&
-            (index % batch === 0 ||
-              options.work.units >= (options.work.yieldAt ?? Infinity))
-          )
-            yield;
-          if (rustScores) {
-            const resultIndex = index * 3;
-            options.work.units += rustScores[resultIndex + 1]!;
-            collisions += rustScores[resultIndex + 2]!;
-            continue;
-          }
-          // Charge the full sample count even when the first point hits.
-          options.work.units += samples.length;
-          if (loopHitsNode(samples, nodes[index]!, LOOP_CLEARANCE_PX))
-            collisions++;
-        }
+        collisions += yield* obstacles(samples);
       }
     }
     route.status = collisions ? "unresolved" : "ready";

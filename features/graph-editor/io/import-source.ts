@@ -1,20 +1,13 @@
-import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
+import { readAdjacencyList } from "./import-adjacency-source";
 import { readRustNumericMatrix } from "../compute/wasm-import";
 import type { NumericImportMatrix } from "./import-types";
 import { readTreeInput, type TreeFormat } from "./import-tree";
 import {
+  MAX_IMPORT_ADJACENCY_ENTRIES,
   type ImportOptions,
   type ParsedLine,
   splitTokens,
 } from "./import-utils";
-
-type AdjacencyRow = {
-  separator: string;
-  sourceLabel: string;
-  targetTokens: string[];
-
-  lastScan: object | undefined;
-};
 
 export function createImportSource(lines: ParsedLine[]) {
   let firstRow: string[] | undefined;
@@ -24,30 +17,26 @@ export function createImportSource(lines: ParsedLine[]) {
   const trees: Partial<Record<TreeFormat, ReturnType<typeof readTreeInput>>> =
     {};
   let edgeList: ReturnType<typeof readStructuredEdgeList> | undefined;
-  const adjacencyRows = new Map<string, AdjacencyRow | null>();
-  let previousAdjacencyText: string | undefined;
-  let previousAdjacencyRow: AdjacencyRow | null = null;
+  let adjacency: ReturnType<typeof readAdjacencyList> | undefined;
   return {
     lines,
-    readAdjacencyRow(text: string) {
-      if (text === previousAdjacencyText) return previousAdjacencyRow;
-      let row = adjacencyRows.get(text);
-      if (row === undefined) {
-        row = readAdjacencyRow(text);
-
-        if (adjacencyRows.size < GRAPH_MAX_NODES) adjacencyRows.set(text, row);
-      }
-      previousAdjacencyText = text;
-      previousAdjacencyRow = row;
-      return row;
+    get adjacencyList() {
+      return (adjacency ??= readAdjacencyList(lines));
     },
     get firstRow() {
       return (firstRow ??= splitTokens(lines[0]?.text ?? ""));
     },
     get rows() {
-      return (rows ??= lines.map((line, index) =>
-        index === 0 ? this.firstRow : splitTokens(line.text),
-      ));
+      if (rows) return rows;
+      // Parsers only read these tokens. Keep a row for each physical line
+      // but split runs of identical rows once, even for oversized inputs.
+      let tokens = this.firstRow;
+      rows = lines.map(({ text }, index) => {
+        if (index && text !== lines[index - 1]!.text)
+          tokens = splitTokens(text);
+        return tokens;
+      });
+      return rows;
     },
     get dataRows() {
       return (dataRows ??= this.rows.slice(1));
@@ -56,17 +45,17 @@ export function createImportSource(lines: ParsedLine[]) {
       return (trees[kind] ??= readTreeInput(this, kind));
     },
     get structuredEdgeList() {
-      if (edgeList === undefined)
-        edgeList = readStructuredEdgeList(
-          this.firstRow,
-          this.dataRows,
-          lines[0],
-        );
-      return edgeList;
+      return (edgeList ??= readStructuredEdgeList(this.firstRow, this));
     },
     get matrix() {
+      // Two- and three-column inputs can also be edge lists. Share their tokens.
       if (matrix === undefined)
-        matrix = readRustNumericMatrix(lines) ?? readNumericMatrix(this.rows);
+        matrix =
+          readRustNumericMatrix(lines) ??
+          readNumericMatrix(
+            lines,
+            lines.length <= 3 ? this.rows : (rows ?? [this.firstRow]),
+          );
       return matrix;
     },
   };
@@ -74,15 +63,17 @@ export function createImportSource(lines: ParsedLine[]) {
 
 export type ImportSource = ReturnType<typeof createImportSource>;
 
+type EdgeListSource = { lines: ParsedLine[]; readonly dataRows: string[][] };
+
 export function readStructuredEdgeList(
   header: string[],
-  rows: string[][],
-  first: ParsedLine | undefined,
+  source: EdgeListSource,
 ) {
+  const first = source.lines[0];
   const line = first?.number ?? 1;
   const nodeCount = Number(header[0]);
   const edgeCount = Number(header[1]);
-  if (!isStructuredEdgeListHeader(header, rows))
+  if (!isStructuredEdgeListHeader(header, source))
     return {
       warning: {
         code: "expected-header",
@@ -94,6 +85,7 @@ export function readStructuredEdgeList(
     return { warning: { code: "invalid-node-count", line } as const };
   if (!Number.isInteger(edgeCount) || edgeCount < 0)
     return { warning: { code: "invalid-edge-count", line } as const };
+  const rows = source.dataRows;
   return {
     nodeCount,
     edgeCount,
@@ -101,14 +93,15 @@ export function readStructuredEdgeList(
   };
 }
 
-function isStructuredEdgeListHeader(header: string[], dataRows: string[][]) {
+// Keep dataRows lazy. A matrix may already have been parsed without JS tokens.
+function isStructuredEdgeListHeader(header: string[], source: EdgeListSource) {
   if (header.length === 2) return true;
   return (
     header.length === 3 &&
     header.every((token) => /^\d+$/.test(token)) &&
-    dataRows.length === Number(header[1]) &&
-    dataRows.every((row) => row.length === 3) &&
-    dataRows.some((row) => !Number.isFinite(Number(row[2])))
+    source.lines.length - 1 === Number(header[1]) &&
+    source.dataRows.every((row) => row.length === 3) &&
+    source.dataRows.some((row) => !Number.isFinite(Number(row[2])))
   );
 }
 
@@ -142,64 +135,53 @@ export function inferEdgeListWeightKind(
     : fallback;
 }
 
-function readAdjacencyRow(text: string): AdjacencyRow | null {
-  const separator = text.match(/->|:/)?.[0];
-  if (separator === undefined) return null;
-  const separatorIndex = text.indexOf(separator);
-  const targetTokens = splitTokens(
-    text.slice(separatorIndex + separator.length),
-  );
-
-  if (
-    targetTokens.some(
-      (token) =>
-        /->|:/.test(token) && /->|:/.test(parseAdjacencyTarget(token).label),
-    )
-  )
-    return null;
-  return {
-    separator,
-    sourceLabel: text.slice(0, separatorIndex).trim(),
-    targetTokens,
-    lastScan: undefined,
-  };
-}
-
-export function parseAdjacencyTarget(token: string) {
-  const weightedMatch = token.match(/^(.+)\(([^()]*)\)$/);
-  if (!weightedMatch) return { label: token, weight: undefined };
-  const [, label = "", weight = ""] = weightedMatch;
-  return { label: label.trim(), weight: weight.trim() || "1" };
-}
-
-function readNumericMatrix(rows: string[][]): NumericImportMatrix | null {
-  const size = rows.length;
-  if (size < 1 || rows.some((row) => row.length !== size)) return null;
-  const values: number[][] = [];
+function readNumericMatrix(
+  lines: ParsedLine[],
+  rows?: string[][],
+): NumericImportMatrix | null {
+  const size = lines.length;
+  const minWidth = 2 * size - 1;
+  if (!size || lines.some(({ text }) => text.length < minWidth)) return null;
+  // Save only the upper triangle, and only while symmetry is possible.
+  const upper: (Float64Array | undefined)[] = [];
+  const entries: NumericImportMatrix["entries"] = [];
   let isSymmetric = true;
   let hasWeightedValue = false;
   let directedEdgeCount = 0;
   let undirectedEdgeCount = 0;
   for (let source = 0; source < size; source += 1) {
-    const row = rows[source]!;
-    const numericRow: number[] = [];
+    const { text } = lines[source]!;
+    // A row of single digits needs no individual strings or number conversions.
+    const row =
+      rows?.[source] ??
+      (text.length === minWidth && /^\d(?:[\s,]\d)*$/.test(text)
+        ? null
+        : splitTokens(text));
+    if (row && row.length !== size) return null;
+    const mirrored = upper[source];
     for (let target = 0; target < size; target += 1) {
-      const value = Number(row[target]);
+      const value = row
+        ? Number(row[target])
+        : text.charCodeAt(2 * target) - 48;
       if (!Number.isFinite(value)) return null;
-      numericRow.push(value);
-      if (target < source && value !== values[target]?.[source])
+      if (target < source && value !== (mirrored?.[target] ?? 0))
         isSymmetric = false;
       if (value !== 0) {
+        if (isSymmetric && source < target)
+          (upper[target] ??= new Float64Array(target))[source] = value;
         directedEdgeCount += 1;
         if (target >= source) undirectedEdgeCount += 1;
         if (value !== 1) hasWeightedValue = true;
+        // Counting continues beyond the cap so diagnostics still report totals.
+        if (entries.length < MAX_IMPORT_ADJACENCY_ENTRIES)
+          entries.push({ source, target, value });
       }
     }
-    values.push(numericRow);
+    upper[source] = undefined;
   }
   return {
     size,
-    values,
+    entries,
     isSymmetric,
     hasWeightedValue,
     directedEdgeCount,

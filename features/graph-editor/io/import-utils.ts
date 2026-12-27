@@ -26,16 +26,24 @@ export const MAX_IMPORT_ADJACENCY_ENTRIES = GRAPH_MAX_EDGES * 2;
 
 export function readLines(input: string): ParsedLine[] {
   const lines: ParsedLine[] = [];
+  const hasComments = input.includes("#") || input.includes("//");
   let start = 0;
-  let number = 1;
-  while (start <= input.length) {
+  for (let number = 1; start < input.length; number++) {
+    if (input[start] === "\n") {
+      start++;
+      continue;
+    }
     const newline = input.indexOf("\n", start);
     const end = newline < 0 ? input.length : newline;
-    const text = stripComment(input.slice(start, end)).trim();
-    if (text) lines.push({ number, text });
-    if (newline < 0) break;
-    start = newline + 1;
-    number += 1;
+    if (
+      !hasComments ||
+      (input[start] !== "#" && !input.startsWith("//", start))
+    ) {
+      const line = input.slice(start, end);
+      const text = (hasComments ? stripComment(line) : line).trim();
+      if (text) lines.push({ number, text });
+    }
+    start = end + 1;
   }
   return lines;
 }

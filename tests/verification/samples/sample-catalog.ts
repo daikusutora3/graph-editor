@@ -4,6 +4,7 @@ import {
   sampleGraphKinds,
 } from "@/features/graph-editor/samples/sample-graphs";
 import { sampleGraphGroups } from "@/features/graph-editor/samples/registry";
+import { createSampleSearch } from "@/features/graph-editor/samples/sample-search";
 import { sampleExpectations } from "@/tests/fixtures/sample-expectations";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
 import {
@@ -28,6 +29,28 @@ const definitionKinds = sampleGraphGroups.flatMap((group) =>
   group.samples.map((sample) => sample.kind),
 );
 const definitionKindSet = new Set(definitionKinds);
+
+let indexed = 0;
+const search = createSampleSearch((group) => {
+  indexed++;
+  return [group];
+});
+if (search("   ", "all") !== sampleGraphGroups || indexed)
+  fail("the unfiltered gallery does not build search strings");
+for (const group of sampleGraphGroups) {
+  const results = search(group.key, group.key);
+  if (
+    results.length !== 1 ||
+    results[0].samples.some(
+      (sample, index) => sample !== group.samples[index],
+    ) ||
+    results[0].samples.length !== group.samples.length
+  )
+    fail("category matches preserve sample order and card identities");
+}
+search("not-in-the-catalog", "all");
+if (indexed !== definitionKinds.length)
+  fail("the search index reads translations once per sample across filters");
 
 if (definitionKindSet.size !== definitionKinds.length) {
   fail("sample definitions contain duplicate kinds");

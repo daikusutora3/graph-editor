@@ -12,8 +12,9 @@ import {
 } from "react";
 import type { GraphModel } from "../../core/graph/model";
 import { useI18n } from "../../i18n/I18nProvider";
-import { messagesByLocale } from "../../i18n/messages";
-import { matchesSampleQuery } from "../../samples/sample-search";
+import { sampleMessagesByLocale } from "../../i18n/sample-messages";
+
+import { createSampleSearch } from "../../samples/sample-search";
 import {
   sampleGraphCount,
   sampleGraphGroups,
@@ -38,13 +39,22 @@ import { surface, textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 import { type SampleValues, SampleCard } from "./SampleCard";
 
+const searchSamples = createSampleSearch((group, kind) =>
+  Object.values(sampleMessagesByLocale).flatMap((copy) => [
+    copy.group[group].label,
+    copy.item[kind]?.title ?? "",
+    copy.item[kind]?.subtitle ?? "",
+  ]),
+);
+
 export function SampleGalleryPane({
   onSampleApplied,
 }: {
   onSampleApplied: () => void;
 }) {
   const store = useStore();
-  const { messages } = useI18n();
+  const { locale, messages } = useI18n();
+  const copy = sampleMessagesByLocale[locale];
   const applyGraphModel = useApplyGraphModel();
   const searchRef = useRef<HTMLInputElement | null>(null);
   const searchId = useId();
@@ -59,26 +69,7 @@ export function SampleGalleryPane({
     Partial<Record<SampleGraphKind, SampleValues>>
   >({});
   const filteredSampleGroups = useMemo(
-    () =>
-      sampleGraphGroups
-        .filter((group) => category === "all" || group.key === category)
-        .map((group) => ({
-          ...group,
-          samples: group.samples.filter((sample) =>
-            matchesSampleQuery(sampleQuery, [
-              sample.kind,
-              sample.label,
-              sample.subtitle,
-              sample.searchTerms ?? "",
-              ...Object.values(messagesByLocale).flatMap((copy) => [
-                copy.samples.group[group.key].label,
-                copy.samples.item[sample.kind]?.title ?? "",
-                copy.samples.item[sample.kind]?.subtitle ?? "",
-              ]),
-            ]),
-          ),
-        }))
-        .filter((group) => group.samples.length > 0),
+    () => searchSamples(sampleQuery, category),
     [category, sampleQuery],
   );
   const filteredSampleCount = filteredSampleGroups.reduce(
@@ -112,7 +103,7 @@ export function SampleGalleryPane({
         <div className="grid min-w-0 gap-2 @min-[30rem]/sample-filters:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
           <ControlRow
             htmlFor={searchId}
-            label={messages.samples.searchAria}
+            label={copy.searchAria}
             layout="stacked"
           >
             <div
@@ -141,7 +132,7 @@ export function SampleGalleryPane({
               </output>
               {sampleQuery ? (
                 <IconButton
-                  label={messages.samples.clearSearch}
+                  label={copy.clearSearch}
                   size="xs"
                   className="text-[var(--muted)]"
                   onClick={clearSearch}
@@ -153,7 +144,7 @@ export function SampleGalleryPane({
           </ControlRow>
           <ControlRow
             htmlFor={categoryId}
-            label={messages.samples.category}
+            label={copy.category}
             layout="stacked"
           >
             <Select
@@ -163,10 +154,10 @@ export function SampleGalleryPane({
                 setCategory(event.target.value as SampleGraphGroupKey | "all")
               }
             >
-              <option value="all">{messages.samples.allCategories}</option>
+              <option value="all">{copy.allCategories}</option>
               {sampleGraphGroups.map((group) => (
                 <option key={group.key} value={group.key}>
-                  {messages.samples.group[group.key].label}
+                  {copy.group[group.key].label}
                 </option>
               ))}
             </Select>
@@ -178,7 +169,7 @@ export function SampleGalleryPane({
         tabIndex={0}
         className="ge-scrollbar ge-focus ge-focus-inset flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pb-4"
       >
-        <Disclosure label={messages.samples.generationSettings}>
+        <Disclosure label={copy.generationSettings}>
           <div className="flex flex-wrap gap-2">
             <label className="flex min-w-0 flex-[1_1_9rem] flex-col gap-1">
               <span className={fieldLabel}>{messages.settings.direction}</span>
@@ -230,13 +221,13 @@ export function SampleGalleryPane({
               </Select>
             </label>
           </div>
-          <p className={textStyle.note}>{messages.samples.requiredSettings}</p>
+          <p className={textStyle.note}>{copy.requiredSettings}</p>
         </Disclosure>
         {filteredSampleGroups.length > 0 ? (
           filteredSampleGroups.map((group) => (
             <section key={group.key} className="flex shrink-0 flex-col gap-2.5">
               <h3 className="px-0.5 text-control font-semibold text-[var(--text)]">
-                {messages.samples.group[group.key].label}
+                {copy.group[group.key].label}
               </h3>
               <div className={SAMPLE_GALLERY_GRID_CLASS}>
                 {group.samples.map((sample) => (
@@ -260,10 +251,10 @@ export function SampleGalleryPane({
             )}
           >
             <div className="text-sm font-semibold text-[var(--text)]">
-              {messages.samples.empty}
+              {copy.empty}
             </div>
             <Button variant="secondary" onClick={clearFilters}>
-              {messages.samples.clearFilters}
+              {copy.clearFilters}
             </Button>
           </div>
         )}

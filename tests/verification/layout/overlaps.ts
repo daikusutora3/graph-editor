@@ -11,8 +11,10 @@ import {
 } from "@/tests/fixtures/overlap-coordinate-goldens";
 import {
   countOverlappingPairs,
+  overlapGraph,
   overlapVerificationFixtures,
 } from "@/tests/fixtures/overlaps";
+import { indexedNode } from "../../fixtures/indexed-graph";
 import { createVerification } from "../assertions";
 import { finishTask } from "../../fixtures/finish-task";
 
@@ -111,6 +113,28 @@ function verifyCoordinates(name: string, graph: GraphModel) {
     `${name}: resumable and synchronous calculations agree`,
   );
   return result;
+}
+
+// The narrow middle node is already out of reach, but the wide node after
+// it can still extend back to the first node in the horizontal sweep.
+for (const [offset, expected] of [
+  [0.00002, "resolved"],
+  [0.000005, "unchanged"],
+] as const) {
+  const graph = overlapGraph(
+    [
+      indexedNode(0, 0, 0),
+      indexedNode(1, 100, 100),
+      { ...indexedNode(2, 210 - offset, 0), measuredWidth: 348 },
+      indexedNode(3, 2000, 0),
+    ],
+    { snapToGrid: false },
+  );
+  const result = verifyCoordinates(`horizontal sweep at ${offset}`, graph);
+  expect(
+    result.status === expected,
+    "A later wide node respects the same clearance tolerance on the x axis",
+  );
 }
 
 const nativeHypot = Math.hypot;

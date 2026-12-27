@@ -22,6 +22,26 @@ import { finishTask } from "../../fixtures/finish-task";
 
 const { expect, finish } = createVerification("Route labels");
 
+{
+  const [source, target] = horizontalPair(0);
+  const distance = createCurveNodeDistance(source, target, routeMeta(120));
+  const obstacle = { ...source, measuredWidth: 48, measuredHeight: 48 };
+  expect(
+    distance(obstacle, 30) === 0 && distance({ ...obstacle }, 30) === 0,
+    "coincident obstacles share the distance to a collapsed route",
+  );
+  obstacle.x += 45;
+  expect(
+    distance(obstacle, 30) === 30 && distance(obstacle) === 45,
+    "a moved obstacle is measured again with the requested cap",
+  );
+  obstacle.measuredWidth = 108;
+  expect(
+    distance(obstacle) === 15,
+    "the current horizontal span still applies off the shared point",
+  );
+}
+
 for (const origin of [0, 999_999_000]) {
   const [source, target] = horizontalPair(240);
   const start = { ...source, x: origin, y: origin };

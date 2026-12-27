@@ -1,4 +1,5 @@
-import { exportGraph, type GraphExportFormat } from "../io/export-graph";
+import { serializeGraphModel } from "../core/graph/graph-json";
+import type { GraphExportFormat } from "../io/export-graph";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { getExportNodeEntries } from "../io/export-node-labels";
 import { defineToolInput, fail } from "./tool-primitives";
@@ -49,6 +50,8 @@ export function createExportGraphTool({
       try {
         const format = (input.format ?? "json") as GraphExportFormat;
         const graph = store.get(graphAtom);
+        const graphRevision = revision();
+        const allowLargeOutput = input.allowLargeOutput === true;
         const numericFormat = [
           "edge-list",
           "adjacency-list",
@@ -56,9 +59,12 @@ export function createExportGraphTool({
         ].includes(format);
         const output = {
           ok: true,
-          revision: revision(),
+          revision: graphRevision,
           format,
-          graph: exportGraph(graph, format),
+          graph:
+            format === "json"
+              ? serializeGraphModel(graph)
+              : (await import("../io/export-graph")).exportGraph(graph, format),
           ...(numericFormat
             ? {
                 nodeLabelsRenumbered: getExportNodeEntries(graph).some(
@@ -68,13 +74,13 @@ export function createExportGraphTool({
             : {}),
         };
         const outputChars = JSON.stringify(output).length;
-        if (outputChars > OUTPUT_LIMIT && input.allowLargeOutput !== true)
+        if (outputChars > OUTPUT_LIMIT && !allowLargeOutput)
           return {
             ...fail(
               "output-too-large",
               "The complete export exceeds the response limit. Use get_graph_summary or find_graph_elements to inspect only what you need; set allowLargeOutput to true only when the full export is needed.",
             ),
-            revision: revision(),
+            revision: graphRevision,
             outputChars,
           };
         return output;

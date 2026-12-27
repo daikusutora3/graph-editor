@@ -2,7 +2,7 @@ mod geometry;
 
 use crate::nodes::RoutingNodes;
 use crate::numeric::{coordinate_scale, hypot, routing_tolerance};
-use geometry::{minimum_node_distance, Curve};
+use geometry::{Curve, CurveDistances};
 use std::slice;
 
 #[cfg(test)]
@@ -84,6 +84,7 @@ fn score_node_shape(
     clearance: f64,
 ) -> [f64; 3] {
     let (pieces, _) = curve.subdivide(None);
+    let mut distances = CurveDistances::new(&pieces);
     let offset = curve.maximum_offset();
     let mut collisions = 0.0;
     let mut penetration = 0.0;
@@ -91,7 +92,7 @@ fn score_node_shape(
     for (node, half_height) in candidate_nodes(nodes, curve, excluded, offset + clearance + 120.0) {
         let node_clearance = (clearance + half_height - 24.0).max(0.0);
         units += 1.0;
-        let minimum = minimum_node_distance(&pieces, node, half_height, node_clearance);
+        let minimum = distances.minimum(node, half_height, node_clearance);
         let overlap = (node_clearance - minimum).max(0.0);
         if overlap > 0.0 {
             collisions += 1.0;
@@ -118,6 +119,7 @@ fn count_node_collisions(nodes: RoutingNodes<'_>, curve: &Curve, excluded: [f64;
     let coordinate_scale = coordinate_scale(curve.source, curve.target).max(offset);
     let tolerance = routing_tolerance(coordinate_scale);
     let (pieces, mut needs_js) = curve.subdivide(Some(tolerance));
+    let mut distances = CurveDistances::new(&pieces);
     let mut collisions = 0.0;
     let mut units = 0.0;
     for (node, half_height) in candidate_nodes(nodes, curve, excluded, offset + 48.0) {
@@ -128,8 +130,7 @@ fn count_node_collisions(nodes: RoutingNodes<'_>, curve: &Curve, excluded: [f64;
             .max(node[1].abs())
             .max(node[2].abs());
         let tolerance = routing_tolerance(node_scale);
-        let minimum =
-            minimum_node_distance(&pieces, node, half_height, node_clearance + tolerance * 2.0);
+        let minimum = distances.minimum(node, half_height, node_clearance + tolerance * 2.0);
         if (minimum - node_clearance).abs() <= tolerance
             || (!pieces.is_empty() && !minimum.is_finite())
         {

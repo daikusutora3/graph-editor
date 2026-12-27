@@ -8,10 +8,9 @@ export type NumericImportMatrix = {
   hasWeightedValue: boolean;
   directedEdgeCount: number;
   undirectedEdgeCount: number;
-} & (
-  | { entries: MatrixEntry[]; values?: undefined }
-  | { values: number[][]; entries?: undefined }
-);
+  /** Nonzero cells in row order, up to twice the edge limit. */
+  entries: MatrixEntry[];
+};
 
 export type ImportFormatKind =
   | "contest-edge-list"

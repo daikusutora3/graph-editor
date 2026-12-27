@@ -1,5 +1,7 @@
 import { mock } from "bun:test";
 import * as importUtils from "@/features/graph-editor/io/import-utils";
+import { sparsePathMatrix } from "../../fixtures/import-inputs";
+import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { createVerification } from "../assertions";
 
 const { expect, finish } = createVerification("Structured import source reuse");
@@ -77,6 +79,43 @@ for (const [kind, input] of [
     );
   }
 }
+
+const wideList = "a: b c d e\nb: f";
+tokenReads = 0;
+expect(
+  evaluateGraphInput(wideList).result.model.edges.length === 5 &&
+    tokenReads === 2,
+  "wide adjacency lists only tokenize their targets once per row",
+);
+
+tokenReads = 0;
+const repeats = evaluateGraphInput("2 4\n0 1\n0 1\n0 2\n# skipped\n0 2", {
+  indexBase: 0,
+});
+expect(
+  tokenReads === 3 &&
+    repeats.result.model.edges.length === 2 &&
+    repeats.result.warnings
+      .filter((warning) => warning.code === "node-out-of-range")
+      .map((warning) => warning.line)
+      .join(",") === "4,6",
+  "consecutive duplicate rows share tokens but retain every edge and original warning line",
+);
+
+const matrix = sparsePathMatrix(128);
+function verifyMatrixTokens(runtime) {
+  tokenReads = 0;
+  const { result, analysis } = evaluateGraphInput(matrix);
+  expect(
+    result.model.edges.length === 127 &&
+      analysis.recommendedFormat === "adjacency-matrix" &&
+      tokenReads === 1,
+    runtime + " compact matrix detection only tokenizes the header row",
+  );
+}
+verifyMatrixTokens("js");
+await loadTestKernel();
+verifyMatrixTokens("wasm");
 
 const partialInput = "3 3\n# skipped comment\n0 1 8\n1 2\n0 4 5\n2 0 9\n";
 const partialOptions = { weighted: true, indexBase: 0 };

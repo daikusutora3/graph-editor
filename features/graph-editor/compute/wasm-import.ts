@@ -15,11 +15,17 @@ export function readRustNumericMatrix(
   if (lines.some((line) => line.text.includes("\n"))) return null;
   const text = lines.map((line) => line.text).join("\n");
 
+  // The compact kernel already checks each digit and separator. Avoid
+  // scanning the same input here, but reject non-integer rows early when
+  // they would require allocating the variable-width symmetry table.
+  const minimumLength = 2 * size * size - 1;
+  if (text.length < minimumLength) return null;
   if (
-    text.includes(".") ||
-    text.includes("e") ||
-    text.includes("E") ||
-    /[^0-9+,\- \t\r\n\v\f]/.test(text)
+    text.length > minimumLength &&
+    (text.includes(".") ||
+      text.includes("e") ||
+      text.includes("E") ||
+      /[^0-9+,\- \t\r\n\v\f]/.test(text))
   )
     return null;
 

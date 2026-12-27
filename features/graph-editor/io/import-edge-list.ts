@@ -20,11 +20,7 @@ export function importStructuredEdgeList(
   const { lines } = source;
   // A structured header requires whitespace, even when edge rows use commas.
   const list = lines[0]?.text.includes(",")
-    ? readStructuredEdgeList(
-        lines[0].text.split(/\s+/),
-        source.dataRows,
-        lines[0],
-      )
+    ? readStructuredEdgeList(lines[0].text.split(/\s+/), source)
     : source.structuredEdgeList;
   if (list.warning)
     return { model: createEmptyGraphModel(settings), warnings: [list.warning] };

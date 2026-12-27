@@ -14,7 +14,6 @@ pub(super) struct Piece {
     max_x: f64,
     min_y: f64,
     max_y: f64,
-    coordinate_scale: f64,
 }
 impl Piece {
     fn new(line: LineSegment, error: f64) -> Self {
@@ -27,22 +26,14 @@ impl Piece {
             max_x: start.x.max(end.x),
             min_y: start.y.min(end.y),
             max_y: start.y.max(end.y),
-            coordinate_scale: coordinate_scale(start, end),
         }
     }
 
-    fn cannot_improve(&self, left: Point, right: Point, minimum: f64) -> bool {
-        let x_gap = (left.x - self.max_x).max(self.min_x - right.x).max(0.0);
-        let y_gap = (left.y - self.max_y).max(self.min_y - left.y).max(0.0);
-        let scale = self
-            .coordinate_scale
-            .max(left.x.abs())
-            .max(right.x.abs())
-            .max(left.y.abs())
-            .max(minimum.abs())
-            .max(self.error.abs());
-        let guard = 1e-9_f64.max(f64::EPSILON * scale * 64.0);
-        x_gap.max(y_gap) - self.error > minimum + guard
+    fn cannot_improve(&self, left: Point, right: Point, threshold: f64) -> bool {
+        left.y - self.max_y - self.error > threshold
+            || self.min_y - left.y - self.error > threshold
+            || left.x - self.max_x - self.error > threshold
+            || self.min_x - right.x - self.error > threshold
     }
 }
 
@@ -241,21 +232,57 @@ fn sample_lengths(points: &[Point]) -> impl Iterator<Item = f64> + '_ {
         .map(|pair| hypot(pair[1].x - pair[0].x, pair[1].y - pair[0].y))
 }
 
-// Candidate scoring stops at the clearance. Final-route checks include a
-// tolerance band so a near tie can be sent back to the JavaScript reference.
-pub(super) fn minimum_node_distance(
-    pieces: &[Piece],
-    node: &[f64; 3],
-    half_height: f64,
-    mut minimum: f64,
-) -> f64 {
-    let span = (node[2] - half_height).max(0.0);
-    let spine = LineSegment::spine(node[0], node[1], span);
-    for piece in pieces {
-        if !piece.cannot_improve(spine.start, spine.end, minimum) {
-            minimum = minimum.min(piece.line.distance_to_spine(&spine) - piece.error);
+pub(super) struct CurveDistances<'a> {
+    pieces: &'a [Piece],
+    scale: f64,
+    // Overlapping nodes can share one measurement, but never a work unit.
+    // The same spine at another height can have a different clearance cap.
+    previous: Option<([f64; 3], f64, f64)>,
+}
+
+impl<'a> CurveDistances<'a> {
+    pub(super) fn new(pieces: &'a [Piece]) -> Self {
+        let scale = pieces.iter().fold(1.0_f64, |scale, piece| {
+            scale
+                .max(coordinate_scale(piece.line.start, piece.line.end))
+                .max(piece.error)
+        });
+        Self {
+            pieces,
+            scale,
+            previous: None,
         }
     }
 
-    minimum
+    // Candidate scoring stops at the clearance. Final-route checks include a
+    // tolerance band so a near tie can be sent back to the JavaScript reference.
+    // Keep a single copy of the hot loop in the two Wasm entry points.
+    #[inline(never)]
+    pub(super) fn minimum(&mut self, node: &[f64; 3], half_height: f64, cap: f64) -> f64 {
+        let span = (node[2] - half_height).max(0.0);
+        let key = [node[0], node[1], span];
+        if let Some((previous, limit, value)) = self.previous {
+            if previous == key && cap == limit {
+                return value;
+            }
+        }
+        let mut minimum = cap;
+        let spine = LineSegment::spine(node[0], node[1], span);
+        // The minimum can only decrease from the cap and is never less than
+        // -max(error). A single conservative rounding guard covers every piece.
+        let magnitude = self
+            .scale
+            .max(spine.start.x.abs())
+            .max(spine.end.x.abs())
+            .max(node[1].abs())
+            .max(minimum.abs());
+        let guard = 1e-9_f64.max(f64::EPSILON * magnitude * 64.0);
+        for piece in self.pieces {
+            if !piece.cannot_improve(spine.start, spine.end, minimum + guard) {
+                minimum = minimum.min(piece.line.distance_to_spine(&spine) - piece.error);
+            }
+        }
+        self.previous = Some((key, cap, minimum));
+        minimum
+    }
 }

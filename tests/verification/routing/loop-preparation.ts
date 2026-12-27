@@ -5,6 +5,7 @@ import type {
 } from "@/features/graph-editor/core/graph/model";
 import { createLoopGroupRoutingTask } from "@/features/graph-editor/core/layout/edge-routing-loops";
 import { loopHitsNode } from "@/features/graph-editor/core/layout/loop-geometry";
+import { createLoopObstacles } from "@/features/graph-editor/core/layout/loop-obstacles";
 
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { routingOptions } from "../../fixtures/route-examples";
@@ -50,6 +51,78 @@ expect(
     loopHitsNode([{ x: 0, y: 39.99 }], tallObstacle, 30),
   "measured node height adjusts the clearance without relaxing the strict threshold",
 );
+// One run crosses two batches. The final nodes test unequal widths, heights,
+// the side caps, and equal heights with a gap between widely spaced samples.
+for (const shift of [0, 1e9, -1e9, 1e20]) {
+  const nodes = Array.from({ length: 102 }, (_, index) => ({
+    ...obstacle,
+    x: shift + (index < 34 ? 0 : index % 23),
+    y: shift + (index < 34 ? 0 : 1),
+    measuredWidth: index < 34 ? 88 : index < 76 ? 540 : 80,
+    measuredHeight: index < 100 ? 48 : 68,
+  }));
+  const work = makeOptions().work;
+  work.stableNodes = true;
+  const count = createLoopObstacles(nodes, work)!;
+  for (const points of [
+    [
+      [38, 24],
+      [-50, 0],
+      [0, -30],
+    ],
+    [
+      [-37.99, -24],
+      [360, 120],
+    ],
+    [
+      [0, -50],
+      [0, 50],
+    ],
+    [
+      [0, -50],
+      [0, 50],
+      [0, 0],
+    ],
+    [
+      [49, 0],
+      [51, 0],
+    ],
+    [
+      [0, 40],
+      [0, 40.1],
+    ],
+  ] as const) {
+    const samples = points.map(([x, y]) => ({ x: shift + x, y: shift + y }));
+    const expected = nodes.filter((node) =>
+      samples.some((point) => {
+        const span = Math.max(
+          0,
+          (node.measuredWidth - node.measuredHeight) / 2,
+        );
+        const dx = Math.max(0, Math.abs(node.x - point.x) - span);
+        return (
+          Math.hypot(dx, node.y - point.y) < 30 + (node.measuredHeight - 48) / 2
+        );
+      }),
+    ).length;
+    work.units = 0;
+    work.yieldAt = samples.length * 12 + 1;
+    const task = count(samples);
+    let step = task.next();
+    const trace: number[] = [];
+    while (!step.done) {
+      trace.push(work.units / samples.length);
+      if (work.units >= work.yieldAt!) work.yieldAt = undefined;
+      step = task.next();
+    }
+    expect(
+      step.value === expected &&
+        work.units === nodes.length * samples.length &&
+        trace.join(",") === "0,13,32,64,96",
+      "shared obstacle hits agree with the full distance scan and resume on the original batch boundaries",
+    );
+  }
+}
 await loadTestKernel();
 let fixtures = 0;
 for (const count of [1, 2, 8, 32, 64, 128]) {

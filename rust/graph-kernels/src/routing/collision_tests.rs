@@ -254,6 +254,27 @@ fn prepared_distances_and_guarded_rejection_match_original_bits() {
 }
 
 #[test]
+fn coincident_obstacles_preserve_distinct_spans_caps_and_work() {
+    let mut nodes = Vec::new();
+    let mut heights = Vec::new();
+    for (x, y, width, height) in [
+        (0.0, 35.0, 24.0, 24.0),
+        (0.0, 35.0, 40.0, 40.0),
+        (150.0, 0.0, 24.0, 24.0),
+        (150.0, 0.0, 80.0, 24.0),
+        (150.0, 30.0, 80.0, 24.0),
+    ] {
+        for _ in 0..8 {
+            nodes.extend([x, y, width]);
+            heights.push(height);
+        }
+    }
+    for check in [Check::Candidate(30.0), Check::Final] {
+        run(&nodes, &heights, &STRAIGHT, HORIZONTAL, NO_ENDPOINTS, check);
+    }
+}
+
+#[test]
 fn candidate_unbounded_coordinates_and_widths_match_original() {
     for shift in [0.0, 1e20, -1e150] {
         let nodes = [

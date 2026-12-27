@@ -168,6 +168,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "tikz-random.ts",
     "tikz-lines.ts",
     "tikz-session.ts",
+    "tikz-loading.mjs",
     "tikz-hook.mjs",
     "tikz-entry-ui.tsx",
     "import-tikz.ts",

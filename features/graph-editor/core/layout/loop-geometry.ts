@@ -154,22 +154,60 @@ export function nativeLoopSamplePoints(
   return points;
 }
 
+export function loopSampleBounds(samples: readonly { x: number; y: number }[]) {
+  let x1 = Infinity,
+    y1 = Infinity,
+    x2 = -Infinity,
+    y2 = -Infinity;
+  for (const { x, y } of samples) {
+    x1 = Math.min(x1, x);
+    y1 = Math.min(y1, y);
+    x2 = Math.max(x2, x);
+    y2 = Math.max(y2, y);
+  }
+  return { x1, y1, x2, y2 };
+}
+
 /** Each obstacle can contribute at most one collision to a loop's score. */
 export function loopHitsNode(
   samples: readonly { x: number; y: number }[],
   node: GraphNode,
   baseClearance: number,
+  bounds?: ReturnType<typeof loopSampleBounds>,
 ) {
   const clearance = nodeGeometryClearance(node, baseClearance);
+  if (
+    bounds &&
+    (bounds.y1 - node.y >= clearance || node.y - bounds.y2 >= clearance)
+  )
+    return false;
   const halfSpan = Math.max(
     0,
     (nodeGeometryWidth(node) - nodeGeometryHeight(node)) / 2,
   );
+  // Keep the same order of subtraction as the point test at strict boundaries.
+  if (
+    bounds &&
+    (bounds.x1 - node.x - halfSpan >= clearance ||
+      node.x - bounds.x2 - halfSpan >= clearance)
+  )
+    return false;
+  // If every point is over the straight part of a wide node, either vertical
+  // extremum inside the clearance is already a witness.
+  if (
+    bounds &&
+    bounds.x2 - node.x <= halfSpan &&
+    node.x - bounds.x1 <= halfSpan &&
+    (Math.abs(bounds.y1 - node.y) < clearance ||
+      Math.abs(bounds.y2 - node.y) < clearance)
+  )
+    return true;
   for (const point of samples) {
     const dy = Math.abs(point.y - node.y);
-    if (dy >= clearance) continue;
+    if (!(dy < clearance)) continue;
     const dx = Math.max(0, Math.abs(point.x - node.x) - halfSpan);
-    if (dx < clearance && Math.hypot(dx, dy) < clearance) return true;
+    if (dx === 0 || (dx < clearance && Math.hypot(dx, dy) < clearance))
+      return true;
   }
   return false;
 }

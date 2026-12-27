@@ -14,6 +14,7 @@ import {
 import { copyTextToClipboard } from "../../adapters/browser/file-actions";
 import type { GraphModel, GraphSettings } from "../../core/graph/model";
 import { useI18n } from "../../i18n/I18nProvider";
+import { sampleMessagesByLocale } from "../../i18n/sample-messages";
 import { exportEdgeList } from "../../io/export-edge-list";
 import {
   getSampleParameters,
@@ -52,9 +53,10 @@ export const SampleCard = memo(function SampleCard({
   onApply: (model: GraphModel) => void;
 }) {
   const { locale, messages } = useI18n();
-  const title = messages.samples.item[sample.kind]?.title ?? sample.label;
+  const copy = sampleMessagesByLocale[locale];
+  const title = copy.item[sample.kind]?.title ?? sample.label;
   const subtitle =
-    messages.samples.item[sample.kind]?.subtitle ??
+    copy.item[sample.kind]?.subtitle ??
     (locale === "ja" ? sample.subtitle : sample.label);
   const parameters = useMemo(
     () => getSampleParameters(sample.kind),
@@ -96,7 +98,7 @@ export const SampleCard = memo(function SampleCard({
     )
     .map(
       (parameter) =>
-        `${messages.samples.parameterLabels[parameter.key]} = ${normalized[parameter.key]}`,
+        `${copy.parameterLabels[parameter.key]} = ${normalized[parameter.key]}`,
     );
   const previewRef = useRef<HTMLSpanElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -146,10 +148,7 @@ export const SampleCard = memo(function SampleCard({
   const currentModel = () =>
     createSampleGraph(sample.kind, settings, normalized);
   const copyHelp = model
-    ? messages.samples.copyInputHelp(
-        model.settings.indexBase,
-        model.settings.weighted,
-      )
+    ? copy.copyInputHelp(model.settings.indexBase, model.settings.weighted)
     : undefined;
   const copyInput = async () => {
     const version = ++copyVersion.current;
@@ -232,11 +231,11 @@ export const SampleCard = memo(function SampleCard({
             className="text-xs leading-snug text-[var(--muted)] tabular-nums"
           >
             {missingValue ? (
-              messages.samples.fillParameters
+              copy.fillParameters
             ) : invalidValue ? (
-              messages.samples.integerParameters
+              copy.integerParameters
             ) : previewUpdating ? (
-              messages.samples.updatingPreview
+              copy.updatingPreview
             ) : model ? (
               <span data-sample-stats>
                 {messages.starter.previewStats(
@@ -259,7 +258,7 @@ export const SampleCard = memo(function SampleCard({
           <CardNumberInput
             key={parameter.key}
             parameter={parameter}
-            label={messages.samples.parameterLabels[parameter.key]}
+            label={copy.parameterLabels[parameter.key]}
             value={rawValues[parameter.key] ?? ""}
             describedBy={`${noticeId} ${adjustmentsId}`}
             onChange={(value) =>
@@ -279,7 +278,7 @@ export const SampleCard = memo(function SampleCard({
               previewUpdating ||
               copyStatus === "copying"
             }
-            aria-label={`${title}: ${messages.samples.copyInput}`}
+            aria-label={`${title}: ${copy.copyInput}`}
             aria-description={copyHelp}
             tooltip={copyHelp}
             tooltipSide="top-start"
@@ -295,7 +294,7 @@ export const SampleCard = memo(function SampleCard({
                   ? messages.common.failed
                   : copyStatus === "copying"
                     ? messages.common.copying
-                    : messages.samples.copyInput}
+                    : copy.copyInput}
             </span>
           </Button>
           {parametersChanged ? (
@@ -303,8 +302,8 @@ export const SampleCard = memo(function SampleCard({
             <IconButton
               size="sm"
               className="absolute top-1.5 right-1.5"
-              label={`${title}: ${messages.samples.resetParameters}`}
-              tooltip={messages.samples.resetParameters}
+              label={`${title}: ${copy.resetParameters}`}
+              tooltip={copy.resetParameters}
               tooltipSide="top"
               onClick={(event) => {
                 // This button disappears, so keep focus on the card.
@@ -320,12 +319,12 @@ export const SampleCard = memo(function SampleCard({
           <Button
             type="submit"
             disabled={missingValue || invalidValue || previewUpdating}
-            aria-label={`${title}: ${messages.samples.sizedCreate}`}
+            aria-label={`${title}: ${copy.sizedCreate}`}
             size="sm"
             variant="secondary"
             className="px-3"
           >
-            {messages.samples.sizedCreate}
+            {copy.sizedCreate}
           </Button>
         </div>
         <div
@@ -338,7 +337,7 @@ export const SampleCard = memo(function SampleCard({
           !invalidValue &&
           !previewUpdating ? (
             <p data-sample-adjustments>
-              {messages.samples.adjustedParameters(adjustments.join(", "))}
+              {copy.adjustedParameters(adjustments.join(", "))}
             </p>
           ) : null}
         </div>

@@ -6,7 +6,11 @@ import {
   nodeGeometryClearance,
   NODE_SIZE_PX,
 } from "../graph/node-size";
-import { loopSamplePoints, normalizeDegrees } from "./loop-geometry";
+import {
+  loopSampleBounds,
+  loopSamplePoints,
+  normalizeDegrees,
+} from "./loop-geometry";
 
 export function* createLoopDirectionTask(
   source: GraphNode,
@@ -96,10 +100,11 @@ export function* scoreLoopDirectionTask(
   const slack =
     Number.EPSILON * Math.max(1, Math.abs(source.x), Math.abs(source.y)) * 8;
   const reach = options.nodeClearancePx + slack;
-  const minX = Math.min(...loopPoints.map((point) => point.x)) - reach;
-  const maxX = Math.max(...loopPoints.map((point) => point.x)) + reach;
-  const minY = Math.min(...loopPoints.map((point) => point.y)) - reach;
-  const maxY = Math.max(...loopPoints.map((point) => point.y)) + reach;
+  const bounds = loopSampleBounds(loopPoints);
+  const minX = bounds.x1 - reach;
+  const maxX = bounds.x2 + reach;
+  const minY = bounds.y1 - reach;
+  const maxY = bounds.y2 + reach;
   let score =
     Math.abs(normalizeDegrees(directionDeg - options.loopDirectionDeg)) * 0.01;
   let rustScores: Float64Array | null = null;

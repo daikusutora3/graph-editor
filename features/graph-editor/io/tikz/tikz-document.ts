@@ -23,6 +23,7 @@ import {
   toCanvasPoint,
   type TikzView,
 } from "./tikz-graph";
+import type { TikzRecord } from "./tikz-record";
 import { parseTikz } from "./tikz-parse";
 import type { TikzEdge, TikzPicture } from "./tikz-picture";
 import { normalizeLabel } from "./tikz-text";
@@ -45,6 +46,19 @@ export function* createTikzDocumentTask(
 ): Generator<void, TikzDocument> {
   const { text, ...rest } = yield* createTikzTask(model, routes);
   return { picture: parseTikz(text), generated: true, ...rest };
+}
+
+/** Null when the record does not fit its own text. */
+export function fromTikzRecord({
+  text,
+  ...rest
+}: TikzRecord): TikzDocument | null {
+  const picture = parseTikz(text);
+  return picture.problems.length === 0 &&
+    picture.nodes.length === rest.nodeIds.length &&
+    picture.edges.length === rest.edgeIds.length
+    ? { picture, ...rest }
+    : null;
 }
 
 /** Rounding a coordinate moves a node by less than this. */

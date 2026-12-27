@@ -9,12 +9,17 @@ import { surface, textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
+import { integrityCopy } from "../../i18n/integrity-copy";
 import { tikzCopy } from "../../i18n/tikz-copy";
 import { lineAt } from "../../io/tikz/tikz-lines";
 import type { TikzProblem } from "../../io/tikz/tikz-picture";
 import type { SourceRange } from "../../io/tikz/tikz-source";
 import { graphIsEmptyAtom } from "../../shell/state/graph-atoms";
-import { tikzSessionAtom } from "../../shell/state/tikz-atoms";
+import {
+  tikzLoadFailedAtom,
+  tikzRetryAtom,
+  tikzSessionAtom,
+} from "../../shell/state/tikz-atoms";
 import { PanelHeader } from "../chrome/PanelHeader";
 import { HistoryButtons } from "../chrome/ToolbarButtons";
 import { TikzCopyButton } from "./TikzCopyButton";
@@ -39,11 +44,12 @@ export function TikzDock({
   onClose: () => void;
   onCopyFailed: (message: string) => void;
 }) {
-  const { locale } = useI18n();
+  const { locale, messages } = useI18n();
   const copy = tikzCopy[locale];
   const errorId = useId();
   const store = useStore();
   const session = useAtomValue(tikzSessionAtom);
+  const loadFailed = useAtomValue(tikzLoadFailedAtom);
   const isEmpty = useAtomValue(graphIsEmptyAtom);
   const fieldRef = useRef<TikzFieldHandle | null>(null);
   const [isFocused, setIsFocused] = useState(false);
@@ -107,6 +113,14 @@ export function TikzDock({
         {mobile ? <HistoryButtons /> : null}
         <TikzCopyButton stacked={mobile} onFailed={onCopyFailed} />
       </PanelHeader>
+      {loadFailed ? (
+        <div role="alert" className="flex items-center gap-3 p-3">
+          {messages.common.failed}
+          <Button variant="secondary" onClick={() => store.set(tikzRetryAtom)}>
+            {integrityCopy[locale].retry}
+          </Button>
+        </div>
+      ) : null}
       <TikzField
         ref={fieldRef}
         errorId={errorId}

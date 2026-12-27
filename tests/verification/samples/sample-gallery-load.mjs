@@ -58,6 +58,7 @@ mock.module("@/components/ui/TooltipLayer.tsx", () => ({
 const controlledError = new Error("Controlled panel module load failure");
 let rejectLoad;
 let galleryLoads = 0;
+let galleryMessages = 0;
 let filePanelLoads = 0;
 const gate = failure
   ? new Promise((_, reject) => {
@@ -67,6 +68,9 @@ const gate = failure
 plugin({
   name: "detect-panel-imports",
   setup(build) {
+    build.onLoad({ filter: /\/sample-messages\.ts$/ }, () => {
+      galleryMessages++;
+    });
     build.onLoad({ filter: /SampleGalleryPane\.tsx$/ }, async () => {
       galleryLoads++;
       if (scenario === "reject") await gate;
@@ -109,8 +113,6 @@ Object.assign(globalThis, {
 const { Provider } = await import("jotai");
 const { I18nProvider } =
   await import("@/features/graph-editor/i18n/I18nProvider.tsx");
-const { messagesByLocale } =
-  await import("@/features/graph-editor/i18n/messages.ts");
 const { GraphCanvasProvider } =
   await import("@/features/graph-editor/canvas/GraphCanvasProvider.tsx");
 const { EditorChrome } =
@@ -173,6 +175,11 @@ try {
     "the gallery loads only in the sample view",
   );
   assert.equal(
+    galleryMessages,
+    Number(scenario === "success"),
+    "only the opened gallery loads sample translations",
+  );
+  assert.equal(
     filePanelLoads,
     Number(!gallery && scenario !== "idle"),
     "the editor and sample view skip the file panels",
@@ -216,7 +223,9 @@ try {
     const card = html.match(
       /<form[^>]*data-sample-kind="path".*?<\/form>/s,
     )?.[0];
-    const { title, subtitle } = messagesByLocale.en.samples.item.path ?? {};
+    const { sampleMessagesByLocale } =
+      await import("@/features/graph-editor/i18n/sample-messages");
+    const { title, subtitle } = sampleMessagesByLocale.en.item.path ?? {};
     for (const text of [title, subtitle].filter(Boolean))
       assert(card?.includes(text), `the path card shows "${text}"`);
     assert(title ?? subtitle, "the path sample has a name to check");

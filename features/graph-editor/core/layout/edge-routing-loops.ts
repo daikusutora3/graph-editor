@@ -24,6 +24,7 @@ import {
   loopLabelPoint,
   labelTouchesSource,
 } from "./loop-geometry";
+import { createLoopObstacles } from "./loop-obstacles";
 import { sizeLoopPlacements, scoreLoopLayout } from "./loop-scoring";
 
 export function* createLoopGroupRoutingTask(
@@ -87,6 +88,7 @@ export function* createLoopGroupRoutingTask(
         nearby.push(node);
     }
   }
+  const obstacles = createLoopObstacles(nearby, options.work);
   let best = new Map<EdgeId, LoopPlacement>();
   let bestScore = Infinity;
 
@@ -111,7 +113,7 @@ export function* createLoopGroupRoutingTask(
       source,
       edges,
       layout,
-      nearby,
+      obstacles,
       options,
       extent,
     );
