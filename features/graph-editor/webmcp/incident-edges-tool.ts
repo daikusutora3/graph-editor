@@ -1,6 +1,12 @@
-import { createToolPage, hasValidPage, pageFields } from "./tool-pages";
+import {
+  createToolPage,
+  hasValidPage,
+  pageFields,
+  pageRevision,
+} from "./tool-pages";
 import { graphAtom } from "../shell/state/graph-atoms";
 import {
+  defineToolInput,
   staleRevision,
   fail,
   isNodeSelector,
@@ -14,37 +20,37 @@ export function createIncidentEdgesTool({
   store,
   revision,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      node: {
+        ...nodeSelectorSchema,
+        description: "Identify the node by ID or an exact unique label.",
+      },
+      direction: {
+        type: "string",
+        enum: ["all", "in", "out"],
+        description:
+          "Directed edges: incoming, outgoing, or both. Defaults to all. For undirected graphs all three mean incident edges.",
+      },
+      ...pageFields({
+        offset: "Zero-based offset within matching edges; defaults to 0.",
+        limit: "Maximum number of edges per page; defaults to 10.",
+        expectedRevision:
+          "Revision from an earlier graph read; prevents mixing pages after edits.",
+      }),
+    },
+    ["node"],
+  );
   return {
     name: "get_incident_edges",
     description:
       "Find edges and neighboring nodes connected to one node without exporting the graph. For directed graphs choose incoming, outgoing or all edges. For undirected graphs every direction returns the same incident edges. Parallel edges appear separately and self-loops appear once.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        node: {
-          ...nodeSelectorSchema,
-          description: "Identify the node by ID or an exact unique label.",
-        },
-        direction: {
-          type: "string",
-          enum: ["all", "in", "out"],
-          description:
-            "Directed edges: incoming, outgoing, or both. Defaults to all. For undirected graphs all three mean incident edges.",
-        },
-        ...pageFields({
-          offset: "Zero-based offset within matching edges; defaults to 0.",
-          limit: "Maximum number of edges per page; defaults to 10.",
-          expectedRevision:
-            "Revision from an earlier graph read; prevents mixing pages after edits.",
-        }),
-      },
-      required: ["node"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: async (input) => {
       if (
-        !hasValidPage(input, ["node", "direction"]) ||
+        !hasValidKeys(input) ||
+        !hasValidPage(input) ||
         !isNodeSelector(input.node) ||
         (input.direction !== undefined &&
           input.direction !== "all" &&
@@ -56,13 +62,8 @@ export function createIncidentEdgesTool({
           "Provide a node selector, direction all, in or out, an optional nonnegative offset, and a limit from 1 to 10.",
         );
       }
-      const currentRevision = revision();
-      if (
-        input.expectedRevision !== undefined &&
-        input.expectedRevision !== currentRevision
-      ) {
-        return staleRevision("continuing");
-      }
+      const currentRevision = pageRevision(input, revision());
+      if (currentRevision === null) return staleRevision("continuing");
       const graph = store.get(graphAtom);
       const matched = resolveUniqueNode(graph.nodes, input.node, {
         ambiguous:

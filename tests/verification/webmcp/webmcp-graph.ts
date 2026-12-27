@@ -14,6 +14,7 @@ const {
   tools: registered,
   context,
   dispose,
+  call,
   read,
   getTool,
 } = await createWebMcpSession(undefined, () => fits++);
@@ -37,6 +38,19 @@ assert.equal(
 const before = await read();
 assert.equal(before.ok, true);
 assert.equal(typeof before.revision, "string");
+await Promise.all(
+  [...registered.values()].map(async (tool) => {
+    assert.equal(tool.inputSchema.additionalProperties, false, tool.name);
+    const result = await call(tool.name, { constructor: "unknown" });
+    assert.equal(result.code, "invalid-input", tool.name);
+  }),
+);
+
+const inherited = {
+  __proto__: { expectedRevision: before.revision },
+  action: "undo",
+};
+assert.equal((await call("edit_history", inherited)).code, "invalid-input");
 const emptyHistory = (await summary.execute({})) as {
   history: {
     canUndo: boolean;

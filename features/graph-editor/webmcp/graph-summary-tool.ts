@@ -1,8 +1,13 @@
-import { createToolPage, hasValidPage, pageFields } from "./tool-pages";
+import {
+  createToolPage,
+  hasValidPage,
+  pageFields,
+  pageRevision,
+} from "./tool-pages";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
 import { historyAtom, futureAtom } from "../shell/state/history-atoms";
-import { fail } from "./tool-primitives";
+import { defineToolInput, fail } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 import { OUTPUT_LIMIT, graphStorageState } from "./tool-execution";
 
@@ -22,31 +27,29 @@ export function createGraphSummaryTool({
   revision,
   selectionRevision,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput({
+    section: {
+      type: "string",
+      enum: ["summary", "nodes", "edges"],
+      description: "Summary by default; nodes or edges lists elements.",
+    },
+    ...pageFields({
+      offset: "Zero-based offset for nodes or edges; defaults to 0.",
+      limit: "Maximum elements per page; defaults to 10.",
+      expectedRevision:
+        "Revision from the first page; prevents mixing pages after edits.",
+    }),
+  });
   return {
     name: "get_graph_summary",
     description:
       "Inspect the graph before editing: obtain revision, counts, settings, selection, history and save status. Browse pages, or use find_graph_elements for specific nodes and edges. Pass expectedRevision to keep pages consistent. Selection has its own revision, independent of the graph revision.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        section: {
-          type: "string",
-          enum: ["summary", "nodes", "edges"],
-          description: "Summary by default; nodes or edges lists elements.",
-        },
-        ...pageFields({
-          offset: "Zero-based offset for nodes or edges; defaults to 0.",
-          limit: "Maximum elements per page; defaults to 10.",
-          expectedRevision:
-            "Revision from the first page; prevents mixing pages after edits.",
-        }),
-      },
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: async (input) => {
       if (
-        !hasValidPage(input, ["section"]) ||
+        !hasValidKeys(input) ||
+        !hasValidPage(input) ||
         (input.section !== undefined &&
           !["summary", "nodes", "edges"].includes(input.section as string))
       ) {
@@ -55,10 +58,8 @@ export function createGraphSummaryTool({
           "Choose summary, nodes, or edges, an offset of at least 0, and a limit from 1 to 10.",
         );
       }
-      if (
-        input.expectedRevision !== undefined &&
-        input.expectedRevision !== revision()
-      ) {
+      const currentRevision = pageRevision(input, revision());
+      if (currentRevision === null) {
         return fail(
           "stale-revision",
           "The graph changed. Read the first page again before continuing.",
@@ -73,7 +74,7 @@ export function createGraphSummaryTool({
       const section = input.section ?? "summary";
       const base = {
         ok: true,
-        revision: revision(),
+        revision: currentRevision,
         nodeCount: graph.nodes.length,
         edgeCount: graph.edges.length,
         settings: graph.settings,
@@ -104,7 +105,7 @@ export function createGraphSummaryTool({
             "output-too-large",
             "One element exceeds the response limit. Use an explicit full export if its complete contents are needed.",
           ),
-          revision: revision(),
+          revision: currentRevision,
         }),
       });
     },

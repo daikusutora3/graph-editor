@@ -4,10 +4,10 @@ import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  defineToolInput,
   expectedRevisionSchema,
   createResolver,
   fail,
-  hasOnly,
   isNodeSelector,
   isRecord,
   edgeSelectorSchema,
@@ -26,7 +26,7 @@ import {
   targetModeCount,
 } from "./element-input";
 import {
-  batchCommandResult,
+  commandResult,
   checkBatchRevisions,
   editCancelled,
 } from "./tool-execution";
@@ -34,52 +34,51 @@ import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createBatchDeleteTool(context: WebMcpToolContext): WebMcpTool {
   const { store } = context;
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      nodes: {
+        type: "array",
+        maxItems: GRAPH_MAX_NODES,
+        items: nodeSelectorSchema,
+        description: "Nodes identified by ID or exact unique label.",
+      },
+      edges: {
+        type: "array",
+        maxItems: GRAPH_MAX_EDGES,
+        items: edgeSelectorSchema,
+        description:
+          "Edges by ID or unique endpoints. Parallel edges require an ID.",
+      },
+      nodeFilter: {
+        ...nodeFilterSchema,
+        description:
+          "Delete nodes matching these conditions without changing the selection. Do not combine with nodes or selectedNodes.",
+      },
+      edgeFilter: {
+        ...edgeFilterSchema,
+        description:
+          "Delete edges matching these conditions without changing the selection. Do not combine with edges or selectedEdges. Weight bounds are inclusive; use decimal strings for exact large values. Non-comparable weights are counted and excluded.",
+      },
+      selectedNodes: {
+        type: "boolean",
+        description:
+          "Delete all currently selected nodes; omit nodes. Requires expectedSelectionRevision. Connected edges are also deleted.",
+      },
+      selectedEdges: {
+        type: "boolean",
+        description:
+          "Delete all currently selected edges; omit edges. Requires expectedSelectionRevision.",
+      },
+      expectedSelectionRevision: batchSelectionRevisionSchema,
+      expectedRevision: expectedRevisionSchema,
+    },
+    ["expectedRevision"],
+  );
   return {
     name: "delete_graph_elements",
     description:
       "Delete nodes and/or edges in one undo step. Specify IDs or labels, current selection, or conditions such as color, neighbors, or weight. Filters do not change the screen selection; deleted selected elements are removed from it. Deleting nodes also removes their connected edges. Report nonNumericWeights if greater than zero.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        nodes: {
-          type: "array",
-          maxItems: GRAPH_MAX_NODES,
-          items: nodeSelectorSchema,
-          description: "Nodes identified by ID or exact unique label.",
-        },
-        edges: {
-          type: "array",
-          maxItems: GRAPH_MAX_EDGES,
-          items: edgeSelectorSchema,
-          description:
-            "Edges by ID or unique endpoints. Parallel edges require an ID.",
-        },
-        nodeFilter: {
-          ...nodeFilterSchema,
-          description:
-            "Delete nodes matching these conditions without changing the selection. Do not combine with nodes or selectedNodes.",
-        },
-        edgeFilter: {
-          ...edgeFilterSchema,
-          description:
-            "Delete edges matching these conditions without changing the selection. Do not combine with edges or selectedEdges. Weight bounds are inclusive; use decimal strings for exact large values. Non-comparable weights are counted and excluded.",
-        },
-        selectedNodes: {
-          type: "boolean",
-          description:
-            "Delete all currently selected nodes; omit nodes. Requires expectedSelectionRevision. Connected edges are also deleted.",
-        },
-        selectedEdges: {
-          type: "boolean",
-          description:
-            "Delete all currently selected edges; omit edges. Requires expectedSelectionRevision.",
-        },
-        expectedSelectionRevision: batchSelectionRevisionSchema,
-        expectedRevision: expectedRevisionSchema,
-      },
-      required: ["expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: {
       readOnlyHint: false,
       untrustedContentHint: false,
@@ -99,20 +98,7 @@ export function createBatchDeleteTool(context: WebMcpToolContext): WebMcpTool {
           "invalid-input",
           "Choose one target mode per element type: explicit list, selection, or filter.",
         );
-      if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "nodes",
-          "edges",
-          "selectedNodes",
-          "selectedEdges",
-          "nodeFilter",
-          "edgeFilter",
-          "expectedSelectionRevision",
-          "expectedRevision",
-        ]) ||
-        !hasBatchOptions(input)
-      )
+      if (!hasValidKeys(input) || !hasBatchOptions(input))
         return fail(
           "invalid-input",
           "Provide node and/or edge selectors and the current revision.",
@@ -126,11 +112,7 @@ export function createBatchDeleteTool(context: WebMcpToolContext): WebMcpTool {
       if (stale) return stale;
       const graph = store.get(graphAtom);
       const selection = store.get(selectionAtom);
-      const filtered = resolveBatchFilters(
-        graph,
-        input.nodeFilter,
-        input.edgeFilter,
-      );
+      const filtered = resolveBatchFilters(graph, input);
       if (filtered && !filtered.ok) return filtered;
       const nodes: unknown[] =
         input.selectedNodes === true
@@ -181,7 +163,7 @@ export function createBatchDeleteTool(context: WebMcpToolContext): WebMcpTool {
           edgeIds: [...edgeIds],
         }),
       );
-      return batchCommandResult(context, result, (after) => ({
+      return commandResult(context, result, (after) => ({
         deletedNodes: graph.nodes.length - after.nodes.length,
         deletedEdges: graph.edges.length - after.edges.length,
         ...(filtered ? { nonNumericWeights: filtered.nonNumericWeights } : {}),

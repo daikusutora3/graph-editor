@@ -1,9 +1,4 @@
-import {
-  hasOnly,
-  isRecord,
-  type Resolution,
-  type ToolFailure,
-} from "./tool-primitives";
+import type { Resolution, ToolFailure } from "./tool-primitives";
 
 const MAX_PAGE_SIZE = 10;
 const MATCH_PAGE_CHARS = 12_000;
@@ -31,14 +26,8 @@ export function pageFields(descriptions: Record<keyof PageInput, string>) {
 }
 
 export function hasValidPage(
-  input: unknown,
-  toolKeys: readonly string[],
+  input: Record<string, unknown>,
 ): input is Record<string, unknown> & PageInput {
-  if (
-    !isRecord(input) ||
-    !hasOnly(input, [...toolKeys, "offset", "limit", "expectedRevision"])
-  )
-    return false;
   const { offset, limit, expectedRevision } = input;
   return (
     (offset === undefined ||
@@ -52,6 +41,12 @@ export function hasValidPage(
         limit <= MAX_PAGE_SIZE)) &&
     (expectedRevision === undefined || typeof expectedRevision === "string")
   );
+}
+
+export function pageRevision({ expectedRevision }: PageInput, current: string) {
+  return expectedRevision === undefined || expectedRevision === current
+    ? current
+    : null;
 }
 
 export function createToolPage<Items extends readonly object[]>(

@@ -5,7 +5,7 @@ import {
   redoAtom,
   undoAtom,
 } from "../shell/state/history-atoms";
-import { staleRevision, fail, isRecord, hasOnly } from "./tool-primitives";
+import { defineToolInput, staleRevision, fail } from "./tool-primitives";
 import { editCancelled } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
@@ -13,33 +13,30 @@ export function createHistoryTool({
   store,
   revision,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      action: {
+        type: "string",
+        enum: ["undo", "redo"],
+        description:
+          "Undo the most recent change or redo the last undone change.",
+      },
+      expectedRevision: {
+        type: "string",
+        description: "Current graph revision obtained from a graph read tool.",
+      },
+    },
+    ["action", "expectedRevision"],
+  );
   return {
     name: "edit_history",
     description:
       "Undo or redo the most recent editor change, including a change made by the user. Read the current revision before acting. History is available only during the current editor session.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        action: {
-          type: "string",
-          enum: ["undo", "redo"],
-          description:
-            "Undo the most recent change or redo the last undone change.",
-        },
-        expectedRevision: {
-          type: "string",
-          description:
-            "Current graph revision obtained from a graph read tool.",
-        },
-      },
-      required: ["action", "expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: false },
     execute: async (input, options) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, ["action", "expectedRevision"]) ||
+        !hasValidKeys(input) ||
         (input.action !== "undo" && input.action !== "redo") ||
         typeof input.expectedRevision !== "string"
       ) {

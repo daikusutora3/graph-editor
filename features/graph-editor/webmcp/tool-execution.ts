@@ -31,18 +31,25 @@ export function checkBatchRevisions(
     );
 }
 
-export function batchCommandResult(
-  { revision, selectionRevision }: WebMcpToolContext,
+export function commandResult(
+  {
+    revision,
+    selectionRevision,
+  }: {
+    revision: () => string;
+    selectionRevision?: () => string;
+  },
   result: CommandResult,
   details: (after: GraphModel) => Record<string, unknown>,
 ) {
   if (result.status === "rejected") return fail(result.reason, result.message);
+  const fields = details(result.graph);
   return {
     ok: true,
     status: result.status,
     revision: revision(),
-    selectionRevision: selectionRevision(),
-    ...details(result.graph),
+    ...(selectionRevision && { selectionRevision: selectionRevision() }),
+    ...fields,
   };
 }
 

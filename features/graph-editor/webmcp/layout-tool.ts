@@ -6,7 +6,7 @@ import {
 } from "../layouts/manual-layouts";
 import { applyManualLayoutAtom } from "../shell/state/editor-actions";
 import { graphAtom } from "../shell/state/graph-atoms";
-import { fail, isRecord, hasOnly } from "./tool-primitives";
+import { defineToolInput, fail, isRecord } from "./tool-primitives";
 import { tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
@@ -27,33 +27,31 @@ export function createLayoutTool({
   revision,
   requestFit,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      kind: {
+        type: "string",
+        enum: kinds,
+        description:
+          "Layout: force, bfs, spread, tree, dagLayer, bipartite, scc, radial, circle, grid, line, or concentric.",
+      },
+      expectedRevision: {
+        type: "string",
+        description: "Current graph revision obtained from a graph read tool.",
+      },
+      rootNodeId: {
+        type: "string",
+        description:
+          "Optional existing node ID for bfs, tree, or radial layout.",
+      },
+    },
+    ["kind", "expectedRevision"],
+  );
   return {
     name: "apply_layout",
     description:
       "Arrange the current graph using an editor layout. For BFS, tree and radial layouts, optionally specify rootNodeId; otherwise the layout chooses its default root. The change can be undone.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        kind: {
-          type: "string",
-          enum: kinds,
-          description:
-            "Layout: force, bfs, spread, tree, dagLayer, bipartite, scc, radial, circle, grid, line, or concentric.",
-        },
-        expectedRevision: {
-          type: "string",
-          description:
-            "Current graph revision obtained from a graph read tool.",
-        },
-        rootNodeId: {
-          type: "string",
-          description:
-            "Optional existing node ID for bfs, tree, or radial layout.",
-        },
-      },
-      required: ["kind", "expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: false },
     execute: async (input, options) => {
       if (!isRecord(input)) {
@@ -63,7 +61,7 @@ export function createLayoutTool({
         );
       }
       if (
-        !hasOnly(input, ["kind", "expectedRevision", "rootNodeId"]) ||
+        !hasValidKeys(input) ||
         typeof input.kind !== "string" ||
         !kinds.includes(input.kind as LayoutKind) ||
         typeof input.expectedRevision !== "string" ||

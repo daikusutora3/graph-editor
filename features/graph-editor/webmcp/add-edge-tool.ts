@@ -6,16 +6,15 @@ import { addEdgeCommand } from "../core/graph/graph-intents";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  defineToolInput,
   staleRevision,
   expectedRevisionSchema,
   fail,
-  hasOnly,
-  isRecord,
   isNodeSelector,
   resolveUniqueNode,
 } from "./tool-primitives";
 import { isWeight } from "./element-input";
-import { editCancelled } from "./tool-execution";
+import { commandResult, editCancelled } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 const nodeSelectorSchema = {
@@ -38,30 +37,28 @@ export function createAddEdgeTool({
   store,
   revision,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      source: nodeSelectorSchema,
+      target: nodeSelectorSchema,
+      weight: {
+        type: ["string", "number"],
+        description:
+          "Weight for a weighted graph; defaults to 1. Numbers and text are accepted.",
+      },
+      expectedRevision: expectedRevisionSchema,
+    },
+    ["source", "target", "expectedRevision"],
+  );
   return {
     name: "add_edge",
     description:
       "Add an edge between two existing nodes without replacing the graph. Identify endpoints by id or exact unique label. Read the graph first and pass its revision. Undo is available in the editor.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        source: nodeSelectorSchema,
-        target: nodeSelectorSchema,
-        weight: {
-          type: ["string", "number"],
-          description:
-            "Weight for a weighted graph; defaults to 1. Numbers and text are accepted.",
-        },
-        expectedRevision: expectedRevisionSchema,
-      },
-      required: ["source", "target", "expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: true },
     execute: async (input, options) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, ["source", "target", "weight", "expectedRevision"]) ||
+        !hasValidKeys(input) ||
         !isNodeSelector(input.source) ||
         !isNodeSelector(input.target) ||
         typeof input.expectedRevision !== "string" ||
@@ -110,16 +107,11 @@ export function createAddEdgeTool({
             : undefined,
         }),
       );
-      if (result.status === "rejected")
-        return fail(result.reason, result.message);
-      return {
-        ok: true,
-        status: result.status,
-        revision: revision(),
+      return commandResult({ revision }, result, () => ({
         edgeId: id,
         sourceId: source.value.id,
         targetId: target.value.id,
-      };
+      }));
     },
   };
 }

@@ -1,6 +1,6 @@
 import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
-import { staleRevision, fail, hasOnly, isRecord } from "./tool-primitives";
+import { defineToolInput, staleRevision, fail } from "./tool-primitives";
 import {
   edgeFilterSchema,
   nodeFilterSchema,
@@ -13,37 +13,30 @@ export function createFilterSelectionTool({
   revision,
   selectionRevision,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      nodeFilter: nodeFilterSchema,
+      edgeFilter: edgeFilterSchema,
+      expectedRevision: {
+        type: "string",
+        description: "Current graph revision from get_graph_summary.",
+      },
+      expectedSelectionRevision: {
+        type: "string",
+        description: "Current selection.revision from get_graph_summary.",
+      },
+    },
+    ["expectedRevision", "expectedSelectionRevision"],
+  );
   return {
     name: "select_graph_elements",
     description:
       "Select matching nodes and/or edges on screen, replacing the previous selection. Selection is not undoable. To edit matching elements without changing selection, pass filters directly to the editing tool. Report any nonNumericWeights excluded from a weight filter.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        nodeFilter: nodeFilterSchema,
-        edgeFilter: edgeFilterSchema,
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from get_graph_summary.",
-        },
-        expectedSelectionRevision: {
-          type: "string",
-          description: "Current selection.revision from get_graph_summary.",
-        },
-      },
-      required: ["expectedRevision", "expectedSelectionRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: true },
     execute: async (input, options) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "nodeFilter",
-          "edgeFilter",
-          "expectedRevision",
-          "expectedSelectionRevision",
-        ]) ||
+        !hasValidKeys(input) ||
         typeof input.expectedRevision !== "string" ||
         typeof input.expectedSelectionRevision !== "string" ||
         (input.nodeFilter === undefined && input.edgeFilter === undefined)

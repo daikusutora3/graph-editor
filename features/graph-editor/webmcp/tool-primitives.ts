@@ -12,6 +12,31 @@ export function hasOnly(
   return Object.keys(value).every((key) => keys.includes(key));
 }
 
+/** Keep the accepted keys in sync with the published schema. Tools check values. */
+export function defineToolInput<Fields extends Record<string, object>>(
+  properties: Fields,
+  required: (keyof Fields & string)[] = [],
+) {
+  const keys = Object.keys(properties);
+  return {
+    inputSchema: {
+      type: "object",
+      properties,
+      ...(required.length ? { required: [...required] } : {}),
+      additionalProperties: false,
+    },
+    hasValidKeys(
+      input: unknown,
+    ): input is Partial<Record<keyof Fields, unknown>> {
+      return (
+        isRecord(input) &&
+        hasOnly(input, keys) &&
+        required.every((key) => Object.hasOwn(input, key))
+      );
+    },
+  };
+}
+
 export function fail(code: string, message: string) {
   return { ok: false as const, code, message };
 }

@@ -1,7 +1,7 @@
 import { exportGraph, type GraphExportFormat } from "../io/export-graph";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { getExportNodeEntries } from "../io/export-node-labels";
-import { fail, hasOnly, isRecord } from "./tool-primitives";
+import { defineToolInput, fail } from "./tool-primitives";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 import { OUTPUT_LIMIT } from "./tool-execution";
 
@@ -17,31 +17,27 @@ export function createExportGraphTool({
   store,
   revision,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput({
+    format: {
+      type: "string",
+      enum: exportFormats,
+      description: "Output format; defaults to json.",
+    },
+    allowLargeOutput: {
+      type: "boolean",
+      description:
+        "Allow a full response over 16,000 characters when a complete export is needed. Defaults to false.",
+    },
+  });
   return {
     name: "get_graph",
     description:
       "Export the complete graph as text. For editing, use get_graph_summary or find_graph_elements. Large exports are limited unless allowLargeOutput is explicitly true; use it only when the complete export is needed. JSON preserves all fields. Numeric formats may renumber node labels.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        format: {
-          type: "string",
-          enum: exportFormats,
-          description: "Output format; defaults to json.",
-        },
-        allowLargeOutput: {
-          type: "boolean",
-          description:
-            "Allow a full response over 16,000 characters when a complete export is needed. Defaults to false.",
-        },
-      },
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: async (input) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, ["format", "allowLargeOutput"]) ||
+        !hasValidKeys(input) ||
         (input.allowLargeOutput !== undefined &&
           typeof input.allowLargeOutput !== "boolean") ||
         (input.format !== undefined &&

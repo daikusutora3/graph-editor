@@ -5,16 +5,15 @@ import { selectionAtom } from "../shell/state/editor-atoms";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  defineToolInput,
   expectedRevisionSchema,
   createResolver,
   edgeSelectorSchema,
   fail,
-  hasOnly,
-  isRecord,
 } from "./tool-primitives";
 import { edgeFilterSchema, resolveBatchFilters } from "./element-filters";
 import {
-  batchCommandResult,
+  commandResult,
   checkBatchRevisions,
   editCancelled,
 } from "./tool-execution";
@@ -27,51 +26,42 @@ import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 export function createReverseEdgesTool(context: WebMcpToolContext): WebMcpTool {
   const { store } = context;
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      edges: {
+        type: "array",
+        maxItems: GRAPH_MAX_EDGES,
+        items: edgeSelectorSchema,
+        description: "Explicit edge IDs or unique endpoint selectors.",
+      },
+      edgeFilter: edgeFilterSchema,
+      allEdges: {
+        type: "boolean",
+        description: "Reverse all edges; omit edges and selectedEdges.",
+      },
+      selectedEdges: {
+        type: "boolean",
+        description:
+          "Reverse selected edges; requires expectedSelectionRevision and excludes edges/allEdges.",
+      },
+      expectedRevision: expectedRevisionSchema,
+      expectedSelectionRevision: {
+        type: "string",
+        description:
+          "Selection revision from get_graph_summary; required for selectedEdges.",
+      },
+    },
+    ["expectedRevision"],
+  );
   return {
     name: "reverse_edges",
     description:
       "Reverse directed edges in one undo step. Choose explicit edges, edgeFilter, selectedEdges, or allEdges. A filter preserves the current selection. Self-loops stay unchanged; invalid reversals reject the entire request. Report any nonNumericWeights excluded from a weight filter.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        edges: {
-          type: "array",
-          maxItems: GRAPH_MAX_EDGES,
-          items: edgeSelectorSchema,
-          description: "Explicit edge IDs or unique endpoint selectors.",
-        },
-        edgeFilter: edgeFilterSchema,
-        allEdges: {
-          type: "boolean",
-          description: "Reverse all edges; omit edges and selectedEdges.",
-        },
-        selectedEdges: {
-          type: "boolean",
-          description:
-            "Reverse selected edges; requires expectedSelectionRevision and excludes edges/allEdges.",
-        },
-        expectedRevision: expectedRevisionSchema,
-        expectedSelectionRevision: {
-          type: "string",
-          description:
-            "Selection revision from get_graph_summary; required for selectedEdges.",
-        },
-      },
-      required: ["expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: false },
     execute: async (input, options) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "edges",
-          "edgeFilter",
-          "allEdges",
-          "selectedEdges",
-          "expectedRevision",
-          "expectedSelectionRevision",
-        ]) ||
+        !hasValidKeys(input) ||
         !hasBatchOptions(input) ||
         missingSelectionRevision(input) ||
         targetModeCount(
@@ -99,7 +89,7 @@ export function createReverseEdgesTool(context: WebMcpToolContext): WebMcpTool {
           "undirected-graph",
           "Reversing edges requires a directed graph.",
         );
-      const filtered = resolveBatchFilters(graph, undefined, input.edgeFilter);
+      const filtered = resolveBatchFilters(graph, input);
       if (filtered && !filtered.ok) return filtered;
       let targetIds: Set<string>;
       if (filtered) targetIds = filtered.edgeIds;
@@ -141,7 +131,7 @@ export function createReverseEdgesTool(context: WebMcpToolContext): WebMcpTool {
       const result = reversible.length
         ? store.set(executeCommandAtom, reverseEdgesCommand([...movingIds]))
         : { status: "noop" as const, graph };
-      return batchCommandResult(context, result, () => ({
+      return commandResult(context, result, () => ({
         reversedEdges: reversible.length,
         unchangedSelfLoops: loops,
         ...(filtered ? { nonNumericWeights: filtered.nonNumericWeights } : {}),

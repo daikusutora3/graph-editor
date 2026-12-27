@@ -5,7 +5,7 @@ import {
 import { evaluateGraphInput } from "../io/import-graph";
 import { replaceGraphModelAtom } from "../shell/state/editor-actions";
 import { graphAtom } from "../shell/state/graph-atoms";
-import { fail, hasOnly, isRecord } from "./tool-primitives";
+import { defineToolInput, fail } from "./tool-primitives";
 import { editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
@@ -26,44 +26,42 @@ export function createReplaceGraphTool({
   revision,
   requestFit,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      input: {
+        type: "string",
+        description: "Complete graph data in the specified format.",
+      },
+      format: {
+        type: "string",
+        enum: importFormats,
+        description: "The input format; json accepts the JSON from get_graph.",
+      },
+      expectedRevision: {
+        type: "string",
+        description: "Revision from the latest graph read.",
+      },
+      directed: {
+        type: "boolean",
+        description: "Use directed edges for text formats.",
+      },
+      weighted: {
+        type: "boolean",
+        description: "Use edge weights for text formats.",
+      },
+      indexBase: {
+        type: "integer",
+        enum: [0, 1],
+        description: "Default node numbering base for text formats.",
+      },
+    },
+    ["input", "format", "expectedRevision"],
+  );
   return {
     name: "replace_graph",
     description:
       "Replace the entire graph from explicitly formatted input, preserving current settings for text input. Read the revision with get_graph_summary first. Changes affect the editor, can be undone in this session, and save asynchronously; incomplete imports are rejected.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        input: {
-          type: "string",
-          description: "Complete graph data in the specified format.",
-        },
-        format: {
-          type: "string",
-          enum: importFormats,
-          description:
-            "The input format; json accepts the JSON from get_graph.",
-        },
-        expectedRevision: {
-          type: "string",
-          description: "Revision from the latest graph read.",
-        },
-        directed: {
-          type: "boolean",
-          description: "Use directed edges for text formats.",
-        },
-        weighted: {
-          type: "boolean",
-          description: "Use edge weights for text formats.",
-        },
-        indexBase: {
-          type: "integer",
-          enum: [0, 1],
-          description: "Default node numbering base for text formats.",
-        },
-      },
-      required: ["input", "format", "expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: {
       readOnlyHint: false,
       untrustedContentHint: true,
@@ -71,15 +69,7 @@ export function createReplaceGraphTool({
     },
     execute: async (input, options) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "input",
-          "format",
-          "expectedRevision",
-          "directed",
-          "weighted",
-          "indexBase",
-        ]) ||
+        !hasValidKeys(input) ||
         typeof input.input !== "string" ||
         typeof input.format !== "string" ||
         !importFormats.includes(input.format as ExplicitImportFormat) ||

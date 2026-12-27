@@ -8,17 +8,16 @@ import { selectionAtom } from "../shell/state/editor-atoms";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  defineToolInput,
   expectedRevisionSchema,
   createResolver,
   fail,
-  hasOnly,
   isNodeSelector,
-  isRecord,
   nodeSelectorSchema,
 } from "./tool-primitives";
 import { nodeFilterSchema, resolveBatchFilters } from "./element-filters";
 import {
-  batchCommandResult,
+  commandResult,
   checkBatchRevisions,
   editCancelled,
 } from "./tool-execution";
@@ -34,75 +33,61 @@ export function createRelativeLayoutTool(
   context: WebMcpToolContext,
 ): WebMcpTool {
   const { store } = context;
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      operation: {
+        type: "string",
+        enum: [
+          "translate",
+          "align-horizontal",
+          "align-vertical",
+          "place-relative",
+        ],
+      },
+      nodes: {
+        type: "array",
+        maxItems: GRAPH_MAX_NODES,
+        items: nodeSelectorSchema,
+        description: "Explicit node IDs or exact unique labels.",
+      },
+      nodeFilter: nodeFilterSchema,
+      allNodes: { type: "boolean", description: "Target every node." },
+      selectedNodes: {
+        type: "boolean",
+        description:
+          "Target selected nodes; requires expectedSelectionRevision.",
+      },
+      reference: {
+        ...nodeSelectorSchema,
+        description:
+          "Alignment anchor, or reference position for place-relative.",
+      },
+      dx: {
+        type: "number",
+        description: "Horizontal offset in graph units, positive to the right.",
+      },
+      dy: {
+        type: "number",
+        description: "Vertical offset in graph units, positive downwards.",
+      },
+      expectedRevision: expectedRevisionSchema,
+      expectedSelectionRevision: {
+        type: "string",
+        description:
+          "Current selection revision from get_graph_summary; required for selectedNodes.",
+      },
+    },
+    ["operation", "expectedRevision"],
+  );
   return {
     name: "arrange_graph_nodes",
     description:
       "Arrange nodes in one undo step. Translate by dx/dy; align horizontally or vertically using a reference or the targets' mean coordinate; place one node relative to a reference. Choose nodes, nodeFilter, allNodes or selectedNodes. Filtered operations preserve the current selection.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        operation: {
-          type: "string",
-          enum: [
-            "translate",
-            "align-horizontal",
-            "align-vertical",
-            "place-relative",
-          ],
-        },
-        nodes: {
-          type: "array",
-          maxItems: GRAPH_MAX_NODES,
-          items: nodeSelectorSchema,
-          description: "Explicit node IDs or exact unique labels.",
-        },
-        nodeFilter: nodeFilterSchema,
-        allNodes: { type: "boolean", description: "Target every node." },
-        selectedNodes: {
-          type: "boolean",
-          description:
-            "Target selected nodes; requires expectedSelectionRevision.",
-        },
-        reference: {
-          ...nodeSelectorSchema,
-          description:
-            "Alignment anchor, or reference position for place-relative.",
-        },
-        dx: {
-          type: "number",
-          description:
-            "Horizontal offset in graph units, positive to the right.",
-        },
-        dy: {
-          type: "number",
-          description: "Vertical offset in graph units, positive downwards.",
-        },
-        expectedRevision: expectedRevisionSchema,
-        expectedSelectionRevision: {
-          type: "string",
-          description:
-            "Current selection revision from get_graph_summary; required for selectedNodes.",
-        },
-      },
-      required: ["operation", "expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: true },
     execute: async (input, options) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "operation",
-          "nodes",
-          "nodeFilter",
-          "allNodes",
-          "selectedNodes",
-          "reference",
-          "dx",
-          "dy",
-          "expectedRevision",
-          "expectedSelectionRevision",
-        ]) ||
+        !hasValidKeys(input) ||
         typeof input.operation !== "string" ||
         ![
           "translate",
@@ -140,7 +125,7 @@ export function createRelativeLayoutTool(
       );
       if (stale) return stale;
       const graph = store.get(graphAtom);
-      const filtered = resolveBatchFilters(graph, input.nodeFilter, undefined);
+      const filtered = resolveBatchFilters(graph, input);
       if (filtered && !filtered.ok) return filtered;
       const selectors =
         input.selectedNodes === true
@@ -219,7 +204,7 @@ export function createRelativeLayoutTool(
         executeCommandAtom,
         createMoveNodesCommand("Arrange graph nodes", positions),
       );
-      return batchCommandResult(context, result, () => ({
+      return commandResult(context, result, () => ({
         nodeCount: targets.length,
         ...(coordinate === undefined
           ? {}

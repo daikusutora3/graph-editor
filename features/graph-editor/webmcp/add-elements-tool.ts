@@ -32,6 +32,7 @@ import { nodeGeometryHeight, nodeGeometryWidth } from "../core/graph/node-size";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
 import {
+  defineToolInput,
   staleRevision,
   fail,
   hasOnly,
@@ -48,7 +49,7 @@ import {
   isEdgeColor,
   hasBatchOptions,
 } from "./element-input";
-import { editCancelled, tryRequestFit } from "./tool-execution";
+import { commandResult, editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 const GAP = 16;
@@ -128,74 +129,69 @@ export function createAddElementsTool({
   revision,
   requestFit,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      nodes: {
+        type: "array",
+        maxItems: GRAPH_MAX_NODES,
+        description:
+          "New nodes; give unique labels to refer to them in the edges array.",
+        items: {
+          type: "object",
+          properties: {
+            label: {
+              type: "string",
+              description: "Node label; omit for the next unused number.",
+            },
+            position: {
+              type: "object",
+              description:
+                "Optional explicit graph coordinates; otherwise placed automatically.",
+              properties: { x: { type: "number" }, y: { type: "number" } },
+              required: ["x", "y"],
+              additionalProperties: false,
+            },
+            color: { type: "string", enum: SELECTABLE_NODE_COLORS },
+          },
+          additionalProperties: false,
+        },
+      },
+      edges: {
+        type: "array",
+        maxItems: GRAPH_MAX_EDGES,
+        description:
+          "New edges between existing or newly added nodes; duplicate labels require existing IDs.",
+        items: {
+          type: "object",
+          properties: {
+            source: nodeSelectorSchema,
+            target: nodeSelectorSchema,
+            weight: {
+              type: ["string", "number"],
+              description: "Weight for weighted graphs; defaults to 1.",
+            },
+            label: { type: "string", description: "Optional edge label." },
+            color: { type: "string", enum: SELECTABLE_EDGE_COLORS },
+          },
+          required: ["source", "target"],
+          additionalProperties: false,
+        },
+      },
+      expectedRevision: {
+        type: "string",
+        description: "Current graph revision from get_graph_summary.",
+      },
+    },
+    ["expectedRevision"],
+  );
   return {
     name: "add_graph_elements",
     description:
       "Add multiple nodes and edges to the current graph atomically in one undo step. Edges can connect existing nodes or newly added nodes by exact unique label. Existing elements and settings are preserved.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        nodes: {
-          type: "array",
-          maxItems: GRAPH_MAX_NODES,
-          description:
-            "New nodes; give unique labels to refer to them in the edges array.",
-          items: {
-            type: "object",
-            properties: {
-              label: {
-                type: "string",
-                description: "Node label; omit for the next unused number.",
-              },
-              position: {
-                type: "object",
-                description:
-                  "Optional explicit graph coordinates; otherwise placed automatically.",
-                properties: { x: { type: "number" }, y: { type: "number" } },
-                required: ["x", "y"],
-                additionalProperties: false,
-              },
-              color: { type: "string", enum: SELECTABLE_NODE_COLORS },
-            },
-            additionalProperties: false,
-          },
-        },
-        edges: {
-          type: "array",
-          maxItems: GRAPH_MAX_EDGES,
-          description:
-            "New edges between existing or newly added nodes; duplicate labels require existing IDs.",
-          items: {
-            type: "object",
-            properties: {
-              source: nodeSelectorSchema,
-              target: nodeSelectorSchema,
-              weight: {
-                type: ["string", "number"],
-                description: "Weight for weighted graphs; defaults to 1.",
-              },
-              label: { type: "string", description: "Optional edge label." },
-              color: { type: "string", enum: SELECTABLE_EDGE_COLORS },
-            },
-            required: ["source", "target"],
-            additionalProperties: false,
-          },
-        },
-        expectedRevision: {
-          type: "string",
-          description: "Current graph revision from get_graph_summary.",
-        },
-      },
-      required: ["expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: true },
     execute: async (input, options) => {
-      if (
-        !isRecord(input) ||
-        !hasOnly(input, ["nodes", "edges", "expectedRevision"]) ||
-        !hasBatchOptions(input)
-      )
+      if (!hasValidKeys(input) || !hasBatchOptions(input))
         return fail(
           "invalid-input",
           "Provide node and/or edge definitions and the current graph revision.",
@@ -377,24 +373,18 @@ export function createAddElementsTool({
         label: "Add graph elements",
         model: { ...model, edges: [...graph.edges, ...edges] },
       });
-      if (result.status === "rejected")
-        return fail(result.reason, result.message);
-      const fitRequested =
-        result.status === "applied" &&
-        placed.length > 0 &&
-        tryRequestFit(requestFit, result.graph);
-      return {
-        ok: true,
-        status: result.status,
-        revision: revision(),
+      return commandResult({ revision }, result, (after) => ({
         nodeCount: placed.length,
         edgeCount: edges.length,
         nodeIds: placed.slice(0, 10).map((node) => node.id),
         edgeIds: edges.slice(0, 10).map((edge) => edge.id),
         nodeIdsTruncated: placed.length > 10,
         edgeIdsTruncated: edges.length > 10,
-        fitRequested,
-      };
+        fitRequested:
+          result.status === "applied" &&
+          placed.length > 0 &&
+          tryRequestFit(requestFit, after),
+      }));
     },
   };
 }

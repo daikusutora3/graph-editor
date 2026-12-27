@@ -27,12 +27,13 @@ import {
   targetModeCount,
 } from "./element-input";
 import {
-  batchCommandResult,
+  commandResult,
   checkBatchRevisions,
   editCancelled,
 } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 import {
+  defineToolInput,
   expectedRevisionSchema,
   createResolver,
   edgeSelectorSchema,
@@ -51,110 +52,109 @@ import {
 
 export function createBatchEditTool(context: WebMcpToolContext): WebMcpTool {
   const { store } = context;
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      nodes: {
+        type: "array",
+        maxItems: GRAPH_MAX_NODES,
+        description:
+          "Node updates. Each must have a label, color or position, unless nodeColor is provided.",
+        items: {
+          type: "object",
+          properties: {
+            node: nodeSelectorSchema,
+            label: { type: "string" },
+            color: { type: "string", enum: SELECTABLE_NODE_COLORS },
+            position: {
+              type: "object",
+              description:
+                "New position in graph coordinates; supply both x and y.",
+              properties: {
+                x: coordinateSchema,
+                y: coordinateSchema,
+              },
+              required: ["x", "y"],
+              additionalProperties: false,
+            },
+          },
+          required: ["node"],
+          additionalProperties: false,
+        },
+      },
+      edges: {
+        type: "array",
+        maxItems: GRAPH_MAX_EDGES,
+        description:
+          "Edge updates. Each needs a weight, label or color, or a shared edgeColor or edgeWeight.",
+        items: {
+          type: "object",
+          properties: {
+            edge: edgeSelectorSchema,
+            weight: { type: ["string", "number"] },
+            label: { type: "string" },
+            color: { type: "string", enum: SELECTABLE_EDGE_COLORS },
+          },
+          required: ["edge"],
+          additionalProperties: false,
+        },
+      },
+      nodeColor: {
+        type: "string",
+        enum: SELECTABLE_NODE_COLORS,
+        description:
+          "Apply one color to every listed node. Do not combine with per-node colors.",
+      },
+      edgeColor: {
+        type: "string",
+        enum: SELECTABLE_EDGE_COLORS,
+        description:
+          "Apply one color to every listed edge. Do not combine with per-edge colors.",
+      },
+      edgeWeight: {
+        type: ["string", "number"],
+        description:
+          "Set one weight for every targeted edge. Use strings for exact digits; omit per-edge weights.",
+      },
+      nodeFilter: {
+        ...nodeFilterSchema,
+        description:
+          "Color matching nodes using nodeColor without changing the selection.",
+      },
+      edgeFilter: {
+        ...edgeFilterSchema,
+        description:
+          "Change matching edges with edgeColor and/or edgeWeight. Weight bounds are inclusive; decimal strings preserve precision.",
+      },
+      allNodes: {
+        type: "boolean",
+        description:
+          "Set to true with nodeColor to color all nodes; omit nodes.",
+      },
+      allEdges: {
+        type: "boolean",
+        description:
+          "Target all edges with edgeColor and/or edgeWeight; omit edges.",
+      },
+      selectedNodes: {
+        type: "boolean",
+        description:
+          "Color all currently selected nodes using nodeColor; omit nodes and allNodes. Requires expectedSelectionRevision.",
+      },
+      selectedEdges: {
+        type: "boolean",
+        description:
+          "Target selected edges with edgeColor and/or edgeWeight. Requires expectedSelectionRevision.",
+      },
+      expectedSelectionRevision: batchSelectionRevisionSchema,
+      expectedRevision: expectedRevisionSchema,
+    },
+    ["expectedRevision"],
+  );
   return {
     name: "update_graph_elements",
     description:
       "Edit nodes and edges atomically in one undo step. Target explicit items, all, the current selection, or matching filters. Filters use shared colors or edge weights and do not change the selection. Report nonNumericWeights when greater than zero.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        nodes: {
-          type: "array",
-          maxItems: GRAPH_MAX_NODES,
-          description:
-            "Node updates. Each must have a label, color or position, unless nodeColor is provided.",
-          items: {
-            type: "object",
-            properties: {
-              node: nodeSelectorSchema,
-              label: { type: "string" },
-              color: { type: "string", enum: SELECTABLE_NODE_COLORS },
-              position: {
-                type: "object",
-                description:
-                  "New position in graph coordinates; supply both x and y.",
-                properties: {
-                  x: coordinateSchema,
-                  y: coordinateSchema,
-                },
-                required: ["x", "y"],
-                additionalProperties: false,
-              },
-            },
-            required: ["node"],
-            additionalProperties: false,
-          },
-        },
-        edges: {
-          type: "array",
-          maxItems: GRAPH_MAX_EDGES,
-          description:
-            "Edge updates. Each needs a weight, label or color, or a shared edgeColor or edgeWeight.",
-          items: {
-            type: "object",
-            properties: {
-              edge: edgeSelectorSchema,
-              weight: { type: ["string", "number"] },
-              label: { type: "string" },
-              color: { type: "string", enum: SELECTABLE_EDGE_COLORS },
-            },
-            required: ["edge"],
-            additionalProperties: false,
-          },
-        },
-        nodeColor: {
-          type: "string",
-          enum: SELECTABLE_NODE_COLORS,
-          description:
-            "Apply one color to every listed node. Do not combine with per-node colors.",
-        },
-        edgeColor: {
-          type: "string",
-          enum: SELECTABLE_EDGE_COLORS,
-          description:
-            "Apply one color to every listed edge. Do not combine with per-edge colors.",
-        },
-        edgeWeight: {
-          type: ["string", "number"],
-          description:
-            "Set one weight for every targeted edge. Use strings for exact digits; omit per-edge weights.",
-        },
-        nodeFilter: {
-          ...nodeFilterSchema,
-          description:
-            "Color matching nodes using nodeColor without changing the selection.",
-        },
-        edgeFilter: {
-          ...edgeFilterSchema,
-          description:
-            "Change matching edges with edgeColor and/or edgeWeight. Weight bounds are inclusive; decimal strings preserve precision.",
-        },
-        allNodes: {
-          type: "boolean",
-          description:
-            "Set to true with nodeColor to color all nodes; omit nodes.",
-        },
-        allEdges: {
-          type: "boolean",
-          description:
-            "Target all edges with edgeColor and/or edgeWeight; omit edges.",
-        },
-        selectedNodes: {
-          type: "boolean",
-          description:
-            "Color all currently selected nodes using nodeColor; omit nodes and allNodes. Requires expectedSelectionRevision.",
-        },
-        selectedEdges: {
-          type: "boolean",
-          description:
-            "Target selected edges with edgeColor and/or edgeWeight. Requires expectedSelectionRevision.",
-        },
-        expectedSelectionRevision: batchSelectionRevisionSchema,
-        expectedRevision: expectedRevisionSchema,
-      },
-      required: ["expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: true },
     execute: async (input, options) => {
       const missingRevision = missingSelectionRevision(input);
@@ -182,22 +182,7 @@ export function createBatchEditTool(context: WebMcpToolContext): WebMcpTool {
           "selectedEdges requires edgeColor or edgeWeight and cannot be combined with edges or allEdges.",
         );
       if (
-        !isRecord(input) ||
-        !hasOnly(input, [
-          "nodes",
-          "edges",
-          "nodeColor",
-          "edgeColor",
-          "edgeWeight",
-          "nodeFilter",
-          "edgeFilter",
-          "allNodes",
-          "allEdges",
-          "selectedNodes",
-          "selectedEdges",
-          "expectedSelectionRevision",
-          "expectedRevision",
-        ]) ||
+        !hasValidKeys(input) ||
         !hasBatchOptions(input) ||
         (input.nodeColor !== undefined && !isNodeColor(input.nodeColor)) ||
         (input.edgeColor !== undefined && !isEdgeColor(input.edgeColor)) ||
@@ -239,11 +224,7 @@ export function createBatchEditTool(context: WebMcpToolContext): WebMcpTool {
           "Switch to a weighted graph before editing weights.",
         );
       const selection = store.get(selectionAtom);
-      const filtered = resolveBatchFilters(
-        graph,
-        input.nodeFilter,
-        input.edgeFilter,
-      );
+      const filtered = resolveBatchFilters(graph, input);
       if (filtered && !filtered.ok) return filtered;
       const nodes: unknown[] =
         filtered && input.nodeFilter !== undefined
@@ -386,7 +367,7 @@ export function createBatchEditTool(context: WebMcpToolContext): WebMcpTool {
         label: "Edit graph elements",
         model,
       });
-      return batchCommandResult(context, result, () => ({
+      return commandResult(context, result, () => ({
         nodeCount: nodePatches.size,
         edgeCount: edgePatches.size,
         ...(filtered && input.edgeFilter !== undefined

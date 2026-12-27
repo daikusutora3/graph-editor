@@ -1,7 +1,13 @@
-import { createToolPage, hasValidPage, pageFields } from "./tool-pages";
+import {
+  createToolPage,
+  hasValidPage,
+  pageFields,
+  pageRevision,
+} from "./tool-pages";
 import type { GraphEdge, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import {
+  defineToolInput,
   staleRevision,
   matchingNodes,
   createNodeResolver,
@@ -22,38 +28,36 @@ export function createFindElementsTool({
   store,
   revision,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput({
+    node: {
+      ...nodeSelectorSchema,
+      description:
+        "Find nodes with this ID or exact label. Duplicate labels return multiple candidates.",
+    },
+    edge: {
+      ...edgeSelectorSchema,
+      description:
+        "Find an edge ID or edges between two uniquely identified nodes. Parallel edges return multiple candidates.",
+    },
+    nodeFilter: nodeFilterSchema,
+    edgeFilter: edgeFilterSchema,
+    ...pageFields({
+      offset: "Zero-based offset within matching elements, default 0.",
+      limit: "Maximum candidates to return, default 10.",
+      expectedRevision:
+        "Revision from an earlier read; prevents mixing results after edits.",
+    }),
+  });
   return {
     name: "find_graph_elements",
     description:
       "Find nodes or edges by selector or filter, without changing the graph or selection. Returns the total match count and bounded pages. Use expectedRevision across pages.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        node: {
-          ...nodeSelectorSchema,
-          description:
-            "Find nodes with this ID or exact label. Duplicate labels return multiple candidates.",
-        },
-        edge: {
-          ...edgeSelectorSchema,
-          description:
-            "Find an edge ID or edges between two uniquely identified nodes. Parallel edges return multiple candidates.",
-        },
-        nodeFilter: nodeFilterSchema,
-        edgeFilter: edgeFilterSchema,
-        ...pageFields({
-          offset: "Zero-based offset within matching elements, default 0.",
-          limit: "Maximum candidates to return, default 10.",
-          expectedRevision:
-            "Revision from an earlier read; prevents mixing results after edits.",
-        }),
-      },
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: async (input) => {
       if (
-        !hasValidPage(input, ["node", "edge", "nodeFilter", "edgeFilter"]) ||
+        !hasValidKeys(input) ||
+        !hasValidPage(input) ||
         [input.node, input.edge, input.nodeFilter, input.edgeFilter].filter(
           (value) => value !== undefined,
         ).length !== 1 ||
@@ -65,13 +69,8 @@ export function createFindElementsTool({
           "Provide exactly one node, edge, nodeFilter or edgeFilter, an optional offset and a limit from 1 to 10.",
         );
       }
-      const currentRevision = revision();
-      if (
-        input.expectedRevision !== undefined &&
-        input.expectedRevision !== currentRevision
-      ) {
-        return staleRevision("continuing");
-      }
+      const currentRevision = pageRevision(input, revision());
+      if (currentRevision === null) return staleRevision("continuing");
       const graph = store.get(graphAtom);
       let matches: GraphNode[] | GraphEdge[];
       let kind: "nodes" | "edges";

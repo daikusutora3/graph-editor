@@ -13,9 +13,9 @@ import type { GraphModel } from "../core/graph/model";
 import { nodeGeometryHeight, nodeGeometryWidth } from "../core/graph/node-size";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { executeCommandAtom } from "../shell/state/history-atoms";
-import { staleRevision, fail, isRecord, hasOnly } from "./tool-primitives";
+import { defineToolInput, staleRevision, fail } from "./tool-primitives";
 import { isLabel, isPosition, coordinateSchema } from "./element-input";
-import { editCancelled, tryRequestFit } from "./tool-execution";
+import { commandResult, editCancelled, tryRequestFit } from "./tool-execution";
 import type { WebMcpTool, WebMcpToolContext } from "./webmcp-types";
 
 const GAP = 16;
@@ -62,43 +62,40 @@ export function createAddNodeTool({
   revision,
   requestFit,
 }: WebMcpToolContext): WebMcpTool {
+  const { inputSchema, hasValidKeys } = defineToolInput(
+    {
+      label: {
+        type: "string",
+        description:
+          "Optional node label, up to 256 Unicode code points. Omit for the next available number.",
+      },
+      position: {
+        type: "object",
+        description:
+          "Optional explicit graph coordinates; omitted positions are chosen to avoid nodes.",
+        properties: {
+          x: coordinateSchema,
+          y: coordinateSchema,
+        },
+        required: ["x", "y"],
+        additionalProperties: false,
+      },
+      expectedRevision: {
+        type: "string",
+        description: "Current graph revision obtained from a graph read tool.",
+      },
+    },
+    ["expectedRevision"],
+  );
   return {
     name: "add_node",
     description:
       "Add one node without changing existing nodes. Supply a label and optional position, or let the editor place it near the graph. Read the graph first and pass its revision. Undo is available.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        label: {
-          type: "string",
-          description:
-            "Optional node label, up to 256 Unicode code points. Omit for the next available number.",
-        },
-        position: {
-          type: "object",
-          description:
-            "Optional explicit graph coordinates; omitted positions are chosen to avoid nodes.",
-          properties: {
-            x: coordinateSchema,
-            y: coordinateSchema,
-          },
-          required: ["x", "y"],
-          additionalProperties: false,
-        },
-        expectedRevision: {
-          type: "string",
-          description:
-            "Current graph revision obtained from a graph read tool.",
-        },
-      },
-      required: ["expectedRevision"],
-      additionalProperties: false,
-    },
+    inputSchema,
     annotations: { readOnlyHint: false, untrustedContentHint: false },
     execute: async (input, options) => {
       if (
-        !isRecord(input) ||
-        !hasOnly(input, ["label", "position", "expectedRevision"]) ||
+        !hasValidKeys(input) ||
         typeof input.expectedRevision !== "string" ||
         (input.label !== undefined && !isLabel(input.label)) ||
         (input.position !== undefined && !isPosition(input.position))
@@ -140,22 +137,16 @@ export function createAddNodeTool({
         executeCommandAtom,
         addNodeCommand({ id, label, ...position }),
       );
-      if (result.status === "rejected")
-        return fail(result.reason, result.message);
-      if (result.status !== "applied")
+      if (result.status === "noop")
         return fail(
           "node-not-added",
           "The node could not be added. Read the graph before retrying.",
         );
-      const fitRequested = tryRequestFit(requestFit, result.graph);
-      return {
-        ok: true,
-        status: result.status,
-        revision: revision(),
+      return commandResult({ revision }, result, (after) => ({
         nodeId: id,
         position,
-        fitRequested,
-      };
+        fitRequested: tryRequestFit(requestFit, after),
+      }));
     },
   };
 }

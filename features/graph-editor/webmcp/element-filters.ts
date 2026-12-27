@@ -105,8 +105,7 @@ export const edgeFilterSchema = {
 // When a filter is present, an empty match must still reject the edit.
 export function resolveBatchFilters(
   graph: GraphModel,
-  nodeFilter: unknown,
-  edgeFilter: unknown,
+  { nodeFilter, edgeFilter }: Record<string, unknown>,
 ) {
   if (nodeFilter === undefined && edgeFilter === undefined) return;
   return resolveFilterTargets(graph, nodeFilter, edgeFilter);
