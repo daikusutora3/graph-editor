@@ -16,6 +16,7 @@ import {
   packPositionGroups,
 } from "@/features/graph-editor/layouts/layout-geometry";
 
+import { finishTaskWithSteps } from "../../fixtures/finish-task";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { layoutPath } from "../../fixtures/layout-topology";
 import { disconnectedForceFixture } from "@/tests/fixtures/disconnected-force";
@@ -93,8 +94,7 @@ const manyComponents = disconnectedForceFixture(300, 5000);
 const savedComponents = JSON.stringify(manyComponents);
 const NativeSet = globalThis.Set;
 let membershipReads = 0;
-let manyPositions;
-let manySteps = 0;
+let many;
 try {
   globalThis.Set = class CountingSet<T> extends NativeSet<T> {
     override has(value: T) {
@@ -102,16 +102,11 @@ try {
       return super.has(value);
     }
   };
-  const task = createForceLayoutTask(manyComponents);
-  let step;
-  do {
-    step = task.next();
-    manySteps++;
-  } while (!step.done);
-  manyPositions = step.value;
+  many = finishTaskWithSteps(createForceLayoutTask(manyComponents));
 } finally {
   globalThis.Set = NativeSet;
 }
+const { value: manyPositions, steps: manySteps } = many;
 expect(
   membershipReads < 20_000,
   "disconnected force classification does not scan every edge per component",

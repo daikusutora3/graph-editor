@@ -15,6 +15,7 @@ import {
   lineCycleGraph,
   withDocumentNodeOrder,
 } from "../../fixtures/cycle-graphs";
+import { finishTaskWithSteps } from "../../fixtures/finish-task";
 import { outputSignature, sha256 } from "../../fixtures/signatures";
 
 // A change in rank convention would shift the baseline even with identical timings.
@@ -82,10 +83,15 @@ measure(
   () => calls.push("cleanup"),
 );
 assert.deepEqual(calls, ["run", "cleanup", "run", "cleanup", "run", "cleanup"]);
-measureSliced("resumed", function* () {
+function* resumedRoutes() {
   yield;
   return routes;
+}
+assert.deepEqual(finishTaskWithSteps(resumedRoutes()), {
+  value: routes,
+  steps: 2,
 });
+measureSliced("resumed", resumedRoutes);
 assert.deepEqual(
   metrics.map((item) => item.signature),
   [outputSignature(routes), outputSignature(routes)],

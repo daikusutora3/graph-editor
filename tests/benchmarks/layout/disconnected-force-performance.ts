@@ -8,6 +8,7 @@ import {
 } from "@/features/graph-editor/compute/rust-kernel";
 import { createForceLayoutTask } from "@/features/graph-editor/layouts/layout-force";
 
+import { finishTaskWithSteps } from "../../fixtures/finish-task";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { outputSignature } from "../../fixtures/signatures";
 import { disconnectedForceFixture } from "../../fixtures/disconnected-force";
@@ -43,19 +44,20 @@ for (const nodeCount of [100, 300]) {
   const signatures = new Set<string>();
   const stepCounts = new Set<number>();
   const kernels: RustKernelCalls = {};
+  const runLayout = () => finishTaskWithSteps(createTask(graph));
   for (let pass = 0; pass < PASSES; pass++) {
     const started = performance.now();
     let result;
     for (let run = 0; run < RUNS_PER_PASS; run++) {
       result =
         pass === 0 && run === 0
-          ? withRustKernelDiagnostics(kernels, finishTask)
-          : finishTask();
+          ? withRustKernelDiagnostics(kernels, runLayout)
+          : runLayout();
     }
     const elapsed = (performance.now() - started) / RUNS_PER_PASS;
     if (pass >= WARMUPS) times.push(elapsed);
     stepCounts.add(result!.steps);
-    signatures.add(outputSignature(result!.positions));
+    signatures.add(outputSignature(result!.value));
   }
   assert.equal(
     JSON.stringify(graph),
@@ -86,17 +88,6 @@ for (const nodeCount of [100, 300]) {
       ...(before ? { beforeMs: before.medianMs } : {}),
     }),
   );
-
-  function finishTask() {
-    const task = createTask(graph);
-    let steps = 0;
-    let step;
-    do {
-      step = task.next();
-      steps++;
-    } while (!step.done);
-    return { positions: step.value, steps };
-  }
 }
 saveReport({
   passes: PASSES,

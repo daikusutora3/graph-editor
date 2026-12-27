@@ -14,6 +14,7 @@ import {
 } from "@/features/graph-editor/core/layout/edge-routing";
 import { interactiveRerouteEdgeIdsTask } from "@/features/graph-editor/core/layout/interactive-routing";
 
+import { finishTaskWithSteps } from "../../fixtures/finish-task";
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { cycleEdges } from "../../fixtures/cycle-graphs";
 import { seededRandom } from "@/tests/fixtures/random";
@@ -52,22 +53,14 @@ function compare(
   previous: Map<string, EdgeRoutingMeta>,
   moved: Set<string>,
 ) {
-  const drain = (javascript: boolean) => {
-    const task = interactiveRerouteEdgeIdsTask(model, previous, moved);
-    let yields = 0;
-    let step = javascript
-      ? withRustKernelSuppressed(() => task.next())
-      : task.next();
-    while (!step.done) {
-      yields++;
-      step = javascript
-        ? withRustKernelSuppressed(() => task.next())
-        : task.next();
-    }
-    return { ids: step.value ? [...step.value] : null, yields };
+  const drain = () => {
+    const { value, steps } = finishTaskWithSteps(
+      interactiveRerouteEdgeIdsTask(model, previous, moved),
+    );
+    return { ids: value ? [...value] : null, yields: steps - 1 };
   };
-  const before = drain(true);
-  const after = drain(false);
+  const before = withRustKernelSuppressed(drain);
+  const after = drain();
   expect(
     JSON.stringify(before.ids) === JSON.stringify(after.ids),
     `${name}: exact ordered reroute IDs agree`,
@@ -80,7 +73,7 @@ function compare(
     `${name}: resumable task yields`,
   );
   cases++;
-  return { ...after, referenceYields: before.yields };
+  return { yields: after.yields, referenceYields: before.yields };
 }
 
 const model = fixture();

@@ -6,6 +6,7 @@ import { projectedEdgeObstacles } from "@/features/graph-editor/core/layout/edge
 
 import { loadTestKernel } from "../../fixtures/wasm-kernel";
 import { seededRandom } from "@/tests/fixtures/random";
+import { runAlternatingPair } from "../measurements";
 import { median } from "../statistics";
 
 await loadTestKernel();
@@ -70,30 +71,33 @@ for (const wide of [false, true]) {
 }
 
 function measurePair(javascript: () => unknown, wasm: () => unknown) {
-  const times: [number[], number[]] = [[], []];
+  const javascriptTimes: number[] = [];
+  const wasmTimes: number[] = [];
   let referenceSignature: string | undefined;
   for (let pass = 0; pass < 12; pass++) {
-    const signatures: string[] = [];
-
-    for (const backend of pass % 2 === 0 ? [0, 1] : [1, 0]) {
-      const run = backend === 0 ? javascript : wasm;
+    const measure = (run: () => unknown, times: number[]) => {
       let result: unknown;
       const start = performance.now();
       for (let repeat = 0; repeat < 50; repeat++) result = run();
       const elapsed = (performance.now() - start) / 50;
-      if (pass >= 5) times[backend]!.push(elapsed);
-      signatures[backend] = JSON.stringify(result);
-    }
+      if (pass >= 5) times.push(elapsed);
+      return JSON.stringify(result);
+    };
+    const [before, after] = runAlternatingPair(
+      pass,
+      () => measure(javascript, javascriptTimes),
+      () => measure(wasm, wasmTimes),
+    );
     if (
-      signatures[0] !== signatures[1] ||
-      (referenceSignature !== undefined && signatures[0] !== referenceSignature)
+      before !== after ||
+      (referenceSignature !== undefined && before !== referenceSignature)
     ) {
       throw new Error(`projection output signatures differ on pass ${pass}`);
     }
-    referenceSignature = signatures[0];
+    referenceSignature = before;
   }
   return {
-    javascriptMedianMs: median(times[0]),
-    wasmMedianMs: median(times[1]),
+    javascriptMedianMs: median(javascriptTimes),
+    wasmMedianMs: median(wasmTimes),
   };
 }
