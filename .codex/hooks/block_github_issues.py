@@ -46,37 +46,33 @@ ISSUE_BROWSER_BIND = re.compile(
 ISSUE_BROWSER_READ = re.compile(
     r"\s*await\s+(?:issueTab\.getAXState|cua\.getState)\(\s*\);?\s*"
 )
+_GSC_RESOURCE = r"resource_id=https%3A%2F%2Fgraph-editor\.daikusutora3\.workers\.dev%2F"
+_GSC_READ_CALL = (
+    r"\.(?:getAXState|getScreenshot|getAXStateAndScreenshot)"
+    r"\(\s*\);?\s*"
+)
 GSC_BROWSER_BIND = re.compile(
     r"\s*let\s+gscTab\s*=\s*await\s+cua\.getTab\(\s*"
     r"\{\s*url:\s*['\"]https://search\.google\.com/search-console/index\?"
-    r"resource_id=https%3A%2F%2Fgraph-editor\.daikusutora3\.workers\.dev%2F"
+    rf"{_GSC_RESOURCE}"
     r"&hl=ja['\"]\s*\}\s*,\s*\{\s*browser:\s*['\"]2['\"]\s*\}"
     r"\s*\);?\s*"
 )
-GSC_BROWSER_READ = re.compile(
-    r"\s*await\s+gscTab\.(?:getAXState|getScreenshot|getAXStateAndScreenshot)"
-    r"\(\s*\);?\s*"
-)
+GSC_BROWSER_READ = re.compile(rf"\s*await\s+gscTab{_GSC_READ_CALL}")
 GSC_PERFORMANCE_OPEN = re.compile(
     r"\s*let\s+perfTab\s*=\s*await\s+cua\.createBrowserTab\(\s*['\"]2['\"]\s*,\s*"
     r"['\"]https://search\.google\.com/search-console/performance/search-analytics\?"
-    r"resource_id=https%3A%2F%2Fgraph-editor\.daikusutora3\.workers\.dev%2F"
+    rf"{_GSC_RESOURCE}"
     r"['\"]\s*\);?\s*"
 )
-GSC_PERFORMANCE_READ = re.compile(
-    r"\s*await\s+perfTab\.(?:getAXState|getScreenshot|getAXStateAndScreenshot)"
-    r"\(\s*\);?\s*"
-)
+GSC_PERFORMANCE_READ = re.compile(rf"\s*await\s+perfTab{_GSC_READ_CALL}")
 GSC_SITEMAP_OPEN = re.compile(
     r"\s*let\s+sitemapTab\s*=\s*await\s+cua\.createBrowserTab\(\s*['\"]2['\"]\s*,\s*"
     r"['\"]https://search\.google\.com/search-console/sitemaps\?"
-    r"resource_id=https%3A%2F%2Fgraph-editor\.daikusutora3\.workers\.dev%2F"
+    rf"{_GSC_RESOURCE}"
     r"['\"]\s*\);?\s*"
 )
-GSC_SITEMAP_READ = re.compile(
-    r"\s*await\s+sitemapTab\.(?:getAXState|getScreenshot|getAXStateAndScreenshot)"
-    r"\(\s*\);?\s*"
-)
+GSC_SITEMAP_READ = re.compile(rf"\s*await\s+sitemapTab{_GSC_READ_CALL}")
 
 
 _LOCAL_GRAPH_ORIGIN = r"http://127\.0\.0\.1:332[34]"
