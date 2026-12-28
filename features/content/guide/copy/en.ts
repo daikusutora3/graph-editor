@@ -174,17 +174,17 @@ export const guide: GuideCopy = {
             {
               title: "Open the code",
               description:
-                "In Export, choose TikZ (TeX) and then Edit TikZ, or press T. On desktop the code sits beside the drawing; on phones it takes its place.",
+                "Choose Edit TikZ in Export or the top-left menu, or press T. On desktop, drag the right edge of the code panel to resize it beside the drawing. On phones, the code fills the screen.",
             },
             {
               title: "Change the code or the drawing",
               description:
-                "Edit a coordinate, label, or edge, and the drawing follows. Move a node, and its coordinate in the code changes. The lines of selected nodes and edges are highlighted.",
+                "Edit a coordinate or label to update the drawing. Move a node to change its coordinates in the code. Select a node or edge to highlight its lines. In Select mode, click a command to select its node or edge.",
             },
             {
               title: "Close the code",
               description:
-                "Press × or T to go back to the drawing alone. Your comments and formatting stay in the code while you draw. Undo takes back changes made on either side.",
+                "Click × or press Esc in the code field. Outside a text field, T also closes the code. Your comments and formatting stay in the code while you draw. Undo takes back changes made on either side.",
             },
           ],
         },
@@ -192,13 +192,19 @@ export const guide: GuideCopy = {
           id: "paste",
           title: "Open TikZ code you already have",
           navTitle: "Open TikZ code",
-          text: "Paste everything from `\\begin{tikzpicture}` to `\\end{tikzpicture}` into Load or the TikZ panel. If you paste a whole document, its first picture is read. Loops with `\\foreach`, `scope`, relative positions such as `right=of`, and your own styles are supported.",
+          text: "In Load, choose a .tex file or paste code, then select Open graph and code. You can edit the first `tikzpicture` in a document. Copy TikZ copies that picture. Save document keeps the surrounding text and all other figures. Loops with `\\foreach`, `scope`, relative positions such as `right=of`, and your own styles are supported.",
         },
         {
           id: "mistakes",
           title: "Unfinished lines and mistakes",
           navTitle: "Fixing mistakes",
-          text: "If a line cannot be read, the editor shows its number and how to fix it. The drawing stays as it was and follows again once the line is fixed. If you close the code before that, Unfinished TikZ at the top left of the drawing takes you back to it. To give up your changes, choose Back to the drawing.",
+          text: "Click a message below the code to jump to its line. The drawing stays as it was until you fix any errors. If you close the code first, choose Unfinished TikZ to continue. To discard your changes, choose Back to the drawing.",
+        },
+        {
+          id: "save",
+          title: "Save the code you are editing",
+          navTitle: "Save code",
+          text: "Choose Save as .tex or press ⌘S or Ctrl+S in the code field to save the current text, including unfinished edits. Export uses the last code applied to the drawing. Wrap lines only changes how the code looks on screen.",
         },
         {
           id: "limits",
@@ -236,7 +242,7 @@ export const guide: GuideCopy = {
           id: "tikz",
           title: "TikZ for TeX documents",
           navTitle: "TikZ",
-          text: "Choose TikZ (TeX), then copy the code or save a .tex file, which Load can open again. The packages you need are listed in the comments at the top. Japanese labels need LuaLaTeX with luatexja; other Unicode labels need a suitable engine and fonts.",
+          text: "In Export, select TikZ (TeX) and use Copy TikZ to paste the drawing into your document. For your first generated drawing, use Copy preamble to add the required packages. You can reopen a saved .tex file with Load. Japanese labels need LuaLaTeX with luatexja. Other Unicode labels need a suitable engine and fonts.",
         },
         {
           id: "autosave",

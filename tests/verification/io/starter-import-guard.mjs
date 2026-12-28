@@ -12,6 +12,7 @@ import {
 const store = Jotai.createStore();
 let applications = 0;
 let closes = 0;
+let openedTikz = 0;
 
 mock.module("react", () => ({
   ...React,
@@ -52,6 +53,7 @@ const { useGraphStarterState: renderStarterState } =
 const starter = renderStarterState({
   open: true,
   onClose: () => closes++,
+  onOpenTikz: () => openedTikz++,
   textareaRef: { current: null },
 });
 
@@ -85,6 +87,16 @@ for (const input of [
     "rejected input preserves history by reference",
   );
 }
+assert.equal(
+  openedTikz,
+  0,
+  "ordinary imports and rejected inputs do not open TikZ",
+);
+starter.applyText(
+  "\\begin{tikzpicture}\\node (a) at (0,0) {A};\\end{tikzpicture}",
+);
+assert.equal(openedTikz, 1, "valid TeX opens the code alongside the drawing");
+assert.equal(closes, 1, "opening TikZ handles closing the import panel");
 console.log(
   "Starter import guard passed (current-input rejection preserves graph/history before debounced validation)",
 );

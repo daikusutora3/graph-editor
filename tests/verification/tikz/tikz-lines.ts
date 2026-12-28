@@ -5,13 +5,16 @@ import {
 import {
   countLines,
   findSelectedLines,
+  findTikzTarget,
   lineAt,
 } from "@/features/graph-editor/io/tikz/tikz-lines";
 import { createVerification } from "../assertions";
 import {
   AUTOMATON,
   createTikzPair,
+  FOREACH,
   HANDWRITTEN,
+  SCOPES,
 } from "@/tests/fixtures/tikz-fixtures";
 
 const { expect, finish } = createVerification("TikZ lines");
@@ -211,5 +214,69 @@ for (const [title, found, expected] of [
     found === expected,
     `${title} should mark the lines ${expected || "of nothing"}, not ${found}`,
   );
+
+// A caret addresses an element, even if several share a line or a statement.
+for (const [text, positions] of [
+  [
+    LONG,
+    [
+      ["  \\node", "node", 0],
+      ["fill=red", "node", 0],
+      ["(2,0)", "node", 1],
+      ["--", "edge", 0],
+    ],
+  ],
+  [
+    HANDWRITTEN,
+    [
+      ["(a) at", "node", 0],
+      [" \\node[fill=yellow", "node", 0],
+      ["fill=yellow", "node", 1],
+      ["% KEEP", null],
+      ["grid", null],
+    ],
+  ],
+  [
+    AUTOMATON,
+    [
+      ["loop above", "edge", 3],
+      ["loop below", "edge", 5],
+      ["\\path", null],
+    ],
+  ],
+  [
+    SCOPES,
+    [
+      ["{b} (q)", "edge", 1],
+      ["{s}", "node", 3],
+      ["{t}", "node", 4],
+    ],
+  ],
+  [
+    FOREACH,
+    [
+      ["\\foreach", null],
+      ["thick", null],
+    ],
+  ],
+] as const) {
+  const pair = createTikzPair();
+  pair.type(text);
+  for (const [token, kind, index] of positions) {
+    const position = text.indexOf(token);
+    const target = findTikzTarget(pair.document, position);
+    expect(
+      position >= 0 &&
+        (kind === null
+          ? target === null
+          : kind === "node"
+            ? target?.kind === kind &&
+              target.nodeId === pair.document.nodeIds[index]
+            : target?.kind === kind &&
+              target.edgeId === pair.document.edgeIds[index]),
+      "caret on " + token + " should identify only its own element",
+    );
+  }
+}
 
 finish();

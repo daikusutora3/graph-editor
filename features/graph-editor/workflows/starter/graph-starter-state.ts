@@ -32,12 +32,14 @@ type GraphStarterStateOptions = {
 
   previewEnabled: boolean;
   onClose: () => void;
+  onOpenTikz?: () => void;
 };
 
 export function useGraphStarterState({
   open,
   previewEnabled,
   onClose,
+  onOpenTikz,
 }: GraphStarterStateOptions) {
   const graphSettings = useAtomValue(graphSettingsAtom);
   const applyGraphModel = useApplyGraphModel();
@@ -133,7 +135,10 @@ export function useGraphStarterState({
     setInputText("");
     setImportFormat("auto");
     importFormatRef.current = "auto";
-    close();
+    if (currentAnalysis.recommendedFormat === "tikz" && onOpenTikz) {
+      cancelFileRead();
+      onOpenTikz();
+    } else close();
   };
 
   const setInput = (value: string) => {

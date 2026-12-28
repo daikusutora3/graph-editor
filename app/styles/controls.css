@@ -114,11 +114,20 @@
   background: color-mix(in srgb, var(--faint) 45%, transparent);
 }
 
-/* Lines of code run past the edge, so their field scrolls sideways. What is
-   around the field scrolls it up and down. */
+/* The field handles horizontal scrolling, its parent vertical scrolling. */
 .ge-code-field {
   overscroll-behavior: contain auto;
   touch-action: pan-x pan-y;
+}
+
+/* Keep logical line numbers in step with the textarea at every width. */
+.ge-code-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-break: auto;
+  text-rendering: auto;
+  tab-size: 4;
 }
 
 /* The lower edge of a panel darkens while more content follows, so a panel that

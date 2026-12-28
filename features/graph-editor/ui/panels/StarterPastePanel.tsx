@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { contentNavigationCopy } from "@/lib/content-navigation";
 import { appGuidePaths } from "@/lib/site-paths";
 import { useI18n } from "../../i18n/I18nProvider";
+import { tikzCopy } from "../../i18n/tikz-copy";
 import { formatImportWarning } from "../../i18n/import-warning-messages";
 import type {
   ImportAnalysis,
@@ -94,7 +95,15 @@ export function StarterPasteBody({
               ? messages.starter.needsReview
               : messages.chrome.starterWaiting;
 
-  const guideHref = `${appGuidePaths[locale]}#${importFormat === "adjacency-matrix" ? "adjacency-matrix" : ["auto", "contest-edge-list", "edge-pairs"].includes(importFormat) ? "edge-list" : "guide-import"}`;
+  const guideSection =
+    importFormat === "tikz" || analysis?.recommendedFormat === "tikz"
+      ? "guide-tikz"
+      : importFormat === "adjacency-matrix"
+        ? "adjacency-matrix"
+        : ["auto", "contest-edge-list", "edge-pairs"].includes(importFormat)
+          ? "edge-list"
+          : "guide-import";
+  const guideHref = `${appGuidePaths[locale]}#${guideSection}`;
   const statusTone =
     hasIssues && inputText.trim()
       ? issueSeverity === "error"
@@ -304,13 +313,15 @@ export function StarterPasteFooter({
   starter: StarterState;
   onUseSample: () => void;
 }) {
-  const { messages } = useI18n();
+  const { messages, locale } = useI18n();
   const inputStatus = getStarterInputStatus(starter);
   const canApply = canApplyStarterInput(inputStatus);
   const actionLabel =
     inputStatus === "warning"
       ? messages.starter.applyWithWarnings
-      : messages.chrome.starterApply;
+      : canApply && starter.analysis?.recommendedFormat === "tikz"
+        ? tikzCopy[locale].open
+        : messages.chrome.starterApply;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const applyShortcut = shortcutKeys[platform]?.apply;

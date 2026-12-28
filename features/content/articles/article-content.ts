@@ -218,7 +218,7 @@ const articleText: Record<Locale, readonly ArticleText[]> = {
           title: "図を graph.tex に保存する",
           paragraphs: [
             "上の図から `graph.tex` を保存すれば、そのまま次の手順に進めます。自分の図を使うときは、エディタで「書き出し」→「TikZ (TeX)」→「.tex で保存」を選びます。",
-            "`graph.tex` に入っているのは図のコードです。あとで直したくなったら、エディタの「読み込み」で開きます。図を見ながらコードも書き換えるなら、「書き出し」の「TikZを編集」を押します。",
+            "`graph.tex` を「読み込み」で開くと、図とコードを編集できます。作図中は「書き出し」か左上のメニューで「TikZを編集」を選ぶか、T キーを押します。",
           ],
         },
         {
@@ -336,7 +336,7 @@ const articleText: Record<Locale, readonly ArticleText[]> = {
           title: "Save graph.tex",
           paragraphs: [
             "Download `graph.tex` from the example above, or choose Export → TikZ (TeX) to save your own diagram.",
-            "The exported file contains the picture without a document class. To change it later, open it with Load in Graph Editor. To edit the code beside the drawing, choose Edit TikZ in Export.",
+            "Open `graph.tex` with Load to edit the picture and its code. While drawing, choose Edit TikZ in Export or the top-left menu, or press T.",
           ],
         },
         {
@@ -452,7 +452,7 @@ const articleText: Record<Locale, readonly ArticleText[]> = {
           title: "保存 graph.tex",
           paragraphs: [
             "从上图下载 `graph.tex`，或在编辑器中选择“导出”→“TikZ (TeX)”来保存自己的图。",
-            "导出的文件只有图的代码，没有文档头。以后想修改时，在编辑器的“加载”中打开它即可。想对照着图修改代码时，点击“导出”中的“编辑 TikZ”。",
+            "在“加载”中打开 `graph.tex` 即可编辑图和代码。画图时，在“导出”或左上角菜单中选择“编辑 TikZ”，也可以按 T 键。",
           ],
         },
         {

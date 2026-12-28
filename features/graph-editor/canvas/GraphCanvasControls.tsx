@@ -34,7 +34,7 @@ export function GraphCanvasControls({
     return (
       <div
         className={cn(
-          "pointer-events-none absolute right-4 bottom-4 left-[calc(var(--ge-canvas-left)+1rem)] z-40 grid items-end gap-3",
+          "@container/canvas-controls pointer-events-none absolute right-4 bottom-4 left-[calc(var(--ge-canvas-left)+1rem)] z-40 grid items-end gap-3",
           layout === "compact"
             ? "grid-cols-[minmax(0,1fr)_auto]"
             : "grid-cols-[1fr_auto_1fr]",
@@ -43,7 +43,7 @@ export function GraphCanvasControls({
         {layout === "desktop" ? <span /> : null}
         <div className="flex min-w-0 justify-center">{children}</div>
         <div className="flex justify-end">
-          <ZoomControls {...zoom} />
+          <ZoomControls {...zoom} hasSelection={Boolean(children)} />
         </div>
       </div>
     );
@@ -63,13 +63,14 @@ export function GraphCanvasControls({
 
 function ZoomControls({
   disabled,
+  hasSelection,
   maxZoom,
   minZoom,
   zoomPercent,
   onFitView,
   onResetZoom,
   onZoom,
-}: ZoomControlsProps) {
+}: ZoomControlsProps & { hasSelection: boolean }) {
   const { messages } = useI18n();
   const minZoomPercent = Math.round(minZoom * 100);
   const maxZoomPercent = Math.round(maxZoom * 100);
@@ -83,37 +84,45 @@ function ZoomControls({
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
-      <IconButton
-        className="size-11"
-        disabled={zoomOutDisabled}
-        label={messages.canvas.zoomOut}
-        size="lg"
-        tooltipSide="top"
-        onClick={() => onZoom(-1)}
+      {/* Keep Fit available when the selection takes most of a narrow canvas. */}
+      <div
+        className={cn(
+          "contents",
+          hasSelection && "@max-[560px]/canvas-controls:hidden",
+        )}
       >
-        <Minus className="size-icon-sm" />
-      </IconButton>
-      <Button
-        aria-label={messages.canvas.resetZoom(zoomPercent)}
-        tooltip={messages.canvas.resetZoom(zoomPercent)}
-        tooltipSide="top"
-        disabled={disabled}
-        className="h-11 min-w-[60px] px-2 font-mono tabular-nums touch:min-w-14"
-        onClick={onResetZoom}
-      >
-        {zoomPercent}%
-      </Button>
-      <IconButton
-        className="size-11"
-        disabled={zoomInDisabled}
-        label={messages.canvas.zoomIn}
-        size="lg"
-        tooltipSide="top"
-        onClick={() => onZoom(1)}
-      >
-        <Plus className="size-icon-sm" />
-      </IconButton>
-      <span aria-hidden="true" className="mx-1 h-6 w-px bg-[var(--line)]" />
+        <IconButton
+          className="size-11"
+          disabled={zoomOutDisabled}
+          label={messages.canvas.zoomOut}
+          size="lg"
+          tooltipSide="top"
+          onClick={() => onZoom(-1)}
+        >
+          <Minus className="size-icon-sm" />
+        </IconButton>
+        <Button
+          aria-label={messages.canvas.resetZoom(zoomPercent)}
+          tooltip={messages.canvas.resetZoom(zoomPercent)}
+          tooltipSide="top"
+          disabled={disabled}
+          className="h-11 min-w-[60px] px-2 font-mono tabular-nums touch:min-w-14"
+          onClick={onResetZoom}
+        >
+          {zoomPercent}%
+        </Button>
+        <IconButton
+          className="size-11"
+          disabled={zoomInDisabled}
+          label={messages.canvas.zoomIn}
+          size="lg"
+          tooltipSide="top"
+          onClick={() => onZoom(1)}
+        >
+          <Plus className="size-icon-sm" />
+        </IconButton>
+        <span aria-hidden="true" className="mx-1 h-6 w-px bg-[var(--line)]" />
+      </div>
       <IconButton
         className="size-11"
         disabled={disabled}

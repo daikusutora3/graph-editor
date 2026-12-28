@@ -109,7 +109,7 @@ export function resolveGraphEditorShortcut(
     return { type: "set-mode", mode };
   }
 
-  if (key === "t") {
+  if (key === "t" && !event.repeat) {
     return { type: "toggle-view" };
   }
 

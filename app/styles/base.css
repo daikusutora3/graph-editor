@@ -13,7 +13,11 @@
 /* The canvas starts right of the TikZ text while that is open. On phones the
    text lies on top of it. */
 [data-layout] {
-  --ge-dock-width: clamp(24rem, 34vw, 34rem);
+  --ge-dock-width: clamp(
+    22rem,
+    var(--ge-tikz-width, clamp(24rem, 40vw, 40rem)),
+    min(65vw, 100vw - 22rem)
+  );
   --ge-canvas-left: 0px;
   --ge-unfinished-tikz-height: 0px;
 }

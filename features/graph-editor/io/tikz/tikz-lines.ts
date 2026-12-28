@@ -1,4 +1,4 @@
-import type { SelectionState } from "../../core/view/types";
+import type { SelectionState, SelectionTarget } from "../../core/view/types";
 import type { TikzDocument } from "./tikz-document";
 import { createPositionMover } from "./tikz-draft";
 import type { TikzEdge, TikzNode, TikzPicture } from "./tikz-picture";
@@ -57,6 +57,41 @@ export function findSelectedLines(
     else lines.push({ first: line, last });
   }
   return lines;
+}
+
+/** The element under the caret. Don't guess when a loop or a joint owns it. */
+export function findTikzTarget(
+  { picture, nodeIds, edgeIds }: TikzDocument,
+  position: number,
+): SelectionTarget | null {
+  const { text, statements } = picture;
+  // Home and vertical motion often land in the indent before the command.
+  if (text[position - 1] !== ";")
+    while (text[position] === " " || text[position] === "\t") position++;
+  const contains = ({ start, end }: SourceRange) =>
+    start <= position && position < end;
+  const statement =
+    statements.find(contains) ??
+    (text[position - 1] === ";"
+      ? statements.find(({ end }) => end === position)
+      : null);
+  if (!statement) return null;
+  const { nodes, edges } = statement;
+  const single = nodes.length + edges.length === 1;
+  let target: SelectionTarget | null = null;
+  for (const index of nodes) {
+    if (!single && !contains(nodeRange(picture, picture.nodes[index]!)))
+      continue;
+    if (target) return null;
+    target = { kind: "node", nodeId: nodeIds[index]! };
+  }
+  for (const index of edges) {
+    if (!single && !contains(edgeRange(picture, picture.edges[index]!)))
+      continue;
+    if (target) return null;
+    target = { kind: "edge", edgeId: edgeIds[index]! };
+  }
+  return target;
 }
 
 /** A node on a path is only a part of its statement. */

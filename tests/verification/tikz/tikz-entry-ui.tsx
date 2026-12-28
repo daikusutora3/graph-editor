@@ -3,6 +3,7 @@ import { createStore, Provider } from "jotai";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { downloadGraphText } from "@/features/graph-editor/adapters/browser/file-actions";
 import {
   createEdge,
   createEmptyGraphModel,
@@ -13,6 +14,13 @@ import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { SUPPORTED_LOCALES, type Locale } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { tikzCopy } from "@/features/graph-editor/i18n/tikz-copy";
+import { parseTikz } from "@/features/graph-editor/io/tikz/tikz-parse";
+import {
+  TIKZ_PREAMBLE,
+  generatedTikzOutput,
+  tikzOutput,
+  tikzSetupEnd,
+} from "@/features/graph-editor/io/tikz/tikz-output";
 import {
   commitGraphAtom,
   graphAtom,
@@ -20,6 +28,8 @@ import {
 import {
   applyTikzDraftAtom,
   syncTikzAtom,
+  tikzCurrentTextAtom,
+  tikzSessionAtom,
   tikzTextAtom,
   typeTikzAtom,
 } from "@/features/graph-editor/shell/state/tikz-atoms";
@@ -29,6 +39,7 @@ import {
   MobileTopRow,
 } from "@/features/graph-editor/ui/chrome/EditorToolbar";
 import { TikzDock } from "@/features/graph-editor/ui/tikz/TikzDock";
+import { ExportPanelBody } from "@/features/graph-editor/ui/panels/ExportPanel";
 import { UnfinishedTikzButton } from "@/features/graph-editor/ui/tikz/UnfinishedTikzButton";
 
 const store = createStore();
@@ -68,6 +79,11 @@ const unfinishedButtons = (locale: Locale) =>
     ),
   );
 const nothing = [[], []];
+const dock = (locale: Locale, mobile = false) =>
+  show(
+    locale,
+    <TikzDock mobile={mobile} onClose={ignore} onFileError={ignore} />,
+  );
 
 for (const locale of SUPPORTED_LOCALES) {
   const messages = messagesByLocale[locale];
@@ -86,23 +102,27 @@ for (const locale of SUPPORTED_LOCALES) {
   );
   assert.deepEqual(unfinishedButtons(locale), nothing);
 
-  const dock = (mobile: boolean) =>
-    show(
-      locale,
-      <TikzDock mobile={mobile} onClose={ignore} onCopyFailed={ignore} />,
-    );
+  assert.equal(store.get(tikzCurrentTextAtom), null);
+  assert.equal(dock(locale).match(/<button[^>]+ disabled=""/g)?.length, 2);
   assert.deepEqual(
-    names(dock(false)),
-    [copy.copy, messages.common.close],
-    `${locale}: the code is copied and closed from its own header`,
+    names(dock(locale)),
+    [
+      messages.chrome.saveAs("tex"),
+      copy.copy,
+      messages.common.close,
+      copy.wrap,
+    ],
+    `${locale}: the code can be saved, copied and wrapped from the dock`,
   );
   assert.deepEqual(
-    names(dock(true)),
+    names(dock(locale, true)),
     [
       messages.toolbar.undo,
       messages.toolbar.redo,
+      messages.chrome.saveAs("tex"),
       copy.copy,
       messages.common.close,
+      copy.wrap,
     ],
     `${locale}: on phones the header stands in for the bar that is hidden`,
   );
@@ -131,10 +151,79 @@ const { signal } = new AbortController();
 await store.set(syncTikzAtom, { graph, routes }, signal);
 const text = store.get(tikzTextAtom);
 assert(text);
+assert(dock("ja").includes(tikzCopy.ja.applied));
+assert(dock("ja").includes('wrap="soft"'));
+assert(dock("ja").includes('aria-keyshortcuts="Control+S Meta+S"'));
+const picture = parseTikz(text);
+const output = tikzOutput(picture);
+assert.deepEqual(output, generatedTikzOutput(text));
+assert(output.generated);
+assert(output.figure.startsWith("\\begin{tikzpicture}"));
+assert(output.figure.endsWith("\\end{tikzpicture}"));
+assert.equal(tikzSetupEnd(picture), text.indexOf("  \\node"));
+assert.equal(
+  TIKZ_PREAMBLE,
+  "\\usepackage{tikz}\n\\usetikzlibrary{arrows.meta,shapes.misc}",
+);
+const crlf = text.replaceAll("\n", "\r\n");
+assert.equal(tikzSetupEnd(parseTikz(crlf)), crlf.indexOf("  \\node"));
+for (const locale of SUPPORTED_LOCALES) {
+  const copy = tikzCopy[locale];
+  const desktop = dock(locale);
+  assert(names(desktop).includes(copy.showSetup(9)));
+  assert(desktop.includes(copy.resize));
+  assert(!dock(locale, true).includes(copy.resize));
+  const panel = show(
+    locale,
+    <ExportPanelBody
+      exportFormat="tikz"
+      exportText={output.figure}
+      output={output}
+      pending={false}
+      hidePreview
+      onExportFormatChange={ignore}
+    />,
+  );
+  assert(names(panel).includes(copy.preamble));
+  assert(
+    !panel.includes("\\begin{tikzpicture}"),
+    "do not repeat the visible code",
+  );
+}
+const bare = "\\node (a) at (0,0) {図};";
+assert.equal(tikzOutput(parseTikz(bare)).figure, bare);
+const firstFigure =
+  "\\begin {tikzpicture}\r\n% \\end{tikzpicture}\r\n" +
+  bare +
+  "\r\n\\end {tikzpicture}";
+const manuscript = [
+  "% \\begin{tikzpicture} commented out",
+  "\\documentclass{article}",
+  "\\begin{document}",
+  "本文の前半",
+  firstFigure,
+  "本文の後半",
+  output.figure,
+  "\\end{document}",
+].join("\r\n");
+assert.deepEqual(tikzOutput(parseTikz(manuscript)), {
+  figure: firstFigure,
+  document: true,
+  generated: false,
+});
+for (const source of [
+  manuscript,
+  text.replace("\\begin", "\\newcommand{\\myname}{A}\n\\begin"),
+  text.replace("\\definecolor", "% my comment\n  \\definecolor"),
+  text + output.figure,
+])
+  assert.equal(tikzSetupEnd(parseTikz(source)), 0, "keep user code visible");
 
 async function type(next: string) {
   store.set(typeTikzAtom, next, store.get(tikzTextAtom)!);
   const whileTyping = unfinishedButtons("ja");
+  if (store.get(tikzSessionAtom)?.draft)
+    assert(dock("ja").includes(tikzCopy.ja.applying));
   await store.set(
     applyTikzDraftAtom,
     {
@@ -162,13 +251,74 @@ const commented = store.get(tikzTextAtom)!;
 const unfinished = commented.replace("{A};", "{A}");
 assert.notEqual(unfinished, commented);
 await type(unfinished);
-for (const locale of SUPPORTED_LOCALES)
+for (const locale of SUPPORTED_LOCALES) {
+  const rendered = dock(locale);
+  assert(rendered.includes(tikzCopy[locale].draft));
+  assert(names(rendered).includes(tikzCopy[locale].saveDraft));
+  assert(names(rendered).includes(tikzCopy[locale].copyDraft));
+  assert(!rendered.includes(tikzCopy[locale].applied));
+  assert(rendered.includes('aria-invalid="true"'));
+  assert(rendered.includes('data-tikz-lines="error"'));
+  assert(!rendered.includes('disabled=""'));
   assert.deepEqual(
     unfinishedButtons(locale),
     [[tikzCopy[locale].unfinished], [tikzCopy[locale].unfinished]],
     `${locale}: text that the drawing cannot follow stays within reach`,
   );
+}
+
+// Saving in the dock keeps unfinished edits. Export still uses the drawing.
+assert.equal(store.get(tikzSessionAtom)?.document.picture.text, commented);
+const draft = store.get(tikzCurrentTextAtom);
+assert.equal(draft, unfinished);
+const link = { href: "", download: "", click: ignore, remove: ignore };
+Object.assign(document, {
+  createElement: () => link,
+  body: { appendChild: ignore },
+});
+downloadGraphText(draft, "tikz");
+assert.match(link.download, /\.tex$/);
+const saved = await fetch(link.href);
+assert.match(saved.headers.get("content-type") ?? "", /application\/x-tex/);
+assert.equal(await saved.text(), unfinished);
+URL.revokeObjectURL(link.href);
+
 await type(commented);
 assert.deepEqual(unfinishedButtons("ja"), nothing, "until it can be read");
+
+await type(manuscript);
+assert.equal(store.get(tikzCurrentTextAtom), manuscript);
+for (const locale of SUPPORTED_LOCALES) {
+  const actions = names(dock(locale));
+  assert(actions.includes(tikzCopy[locale].saveDocument));
+  assert(actions.includes(tikzCopy[locale].copy));
+}
+
+await type(
+  commented.replace(
+    "\\end{tikzpicture}",
+    "\\draw (0,0) grid (2,2);\n\\draw (1,1) circle (1);\n\\end{tikzpicture}",
+  ),
+);
+for (const locale of SUPPORTED_LOCALES) {
+  const rendered = dock(locale);
+  const copy = tikzCopy[locale];
+  assert(rendered.includes(copy.partial));
+  assert(rendered.includes(copy.notice["not-drawn"]));
+  assert(rendered.includes(copy.next + " (1/2)"));
+  assert(!rendered.includes('aria-invalid="true"'));
+}
+await type("\n".repeat(9000) + commented);
+assert(dock("ja").includes('wrap="off"'));
+assert(
+  !names(dock("ja")).includes(tikzCopy.ja.wrap),
+  "large inputs use the compact gutter",
+);
+store.set(commitGraphAtom, createEmptyGraphModel());
+assert.equal(
+  store.get(tikzCurrentTextAtom),
+  null,
+  "waiting for the new graph must not offer the previous text",
+);
 
 console.log("TikZ stays out of the way of drawing in every locale");

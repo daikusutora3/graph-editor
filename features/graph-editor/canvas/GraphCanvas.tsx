@@ -99,6 +99,9 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
   // Beside the text, a wide window has only as much room as a medium one.
   const barLayout =
     view === "tikz" && layout === "desktop" ? "compact" : layout;
+  // With the dock open on a medium screen the color swatches need a menu.
+  const selectionLayout =
+    view === "tikz" && layout === "compact" ? "mobile" : barLayout;
   const mode = useAtomValue(editorModeAtom);
   const [edgeDraft, setEdgeDraft] = useAtom(edgeDraftAtom);
   const selection = useAtomValue(selectionAtom);
@@ -469,7 +472,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
             <SelectionActionBar
               graph={graph}
               selection={selection}
-              layout={barLayout}
+              layout={selectionLayout}
               onSetSelectionColor={setSelectionColor}
               onReverseEdges={reverseSelectionEdges}
               onResetEdgeCurve={resetEdgeCurve}

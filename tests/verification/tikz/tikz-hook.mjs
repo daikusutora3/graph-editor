@@ -26,6 +26,8 @@ const nextSlot = (create) => {
 };
 mock.module("react", () => ({
   ...React,
+  useMemo: (create) => create(),
+  useCallback: (callback) => callback,
   useState: (initial) => {
     const slot = nextSlot(() => ({
       value: typeof initial === "function" ? initial() : initial,
@@ -158,5 +160,80 @@ async function verifyView(view) {
 
 await verifyView("tikz");
 await verifyView("visual");
+
+const figure = picture("q", "r");
+const manuscript = [
+  "\\documentclass{article}",
+  "\\begin{document}",
+  "Before",
+  figure,
+  "After",
+  picture("s"),
+  "\\end{document}",
+].join("\n");
+store.set(openTikzAtom, manuscript);
+await settle();
+assert.equal(labels(), "q,r");
+let copied;
+const link = { click() {}, remove() {} };
+Object.defineProperty(globalThis, "navigator", {
+  value: {
+    clipboard: {
+      writeText: async (text) => {
+        copied = text;
+      },
+    },
+  },
+});
+Object.assign(document, {
+  createElement: () => link,
+  body: { appendChild() {} },
+});
+const { useGraphExport: renderExport } =
+  await import("@/features/graph-editor/ui/io/use-graph-export");
+slots = [];
+function panel(visible = true, editing = true) {
+  cursor = 0;
+  const result = renderExport(store.get(graphAtom), visible, editing);
+  effects.splice(0).forEach((run) => run());
+  return result;
+}
+const applied = panel();
+assert.equal(applied.exportFormat, "tikz");
+assert.equal(applied.output.document, true);
+await applied.copyExport();
+assert.equal(
+  copied,
+  figure.trimEnd(),
+  "only the first picture reaches the clipboard",
+);
+applied.saveExportTxt();
+assert.match(link.download, /\.tex$/);
+assert.equal(
+  await (await fetch(link.href)).text(),
+  manuscript,
+  "download preserves the whole manuscript",
+);
+store.set(typeTikzAtom, manuscript.replace("{q};", "{q}"), manuscript);
+const pending = panel();
+assert(pending.excludesDraft);
+assert.equal(
+  pending.exportText,
+  figure.trimEnd(),
+  "the export panel keeps the last applied version",
+);
+pending.setExportFormat("json");
+assert.equal(panel().exportFormat, "json", "other formats remain selectable");
+panel(false);
+assert.equal(
+  panel().exportFormat,
+  "tikz",
+  "reopening during editing defaults to TikZ",
+);
+assert.equal(
+  panel(true, false).exportFormat,
+  "json",
+  "the drawing remembers the last manual choice",
+);
 
 console.log("TikZ hook: typed and opened texts reach the graph in both views");

@@ -112,6 +112,7 @@ export function useGraphEditorShortcuts() {
           setPanel(toggleEditorPanel(panel, shortcut.panel));
           return true;
         case "toggle-view":
+          setPanel(null);
           setView((view) => (view === "tikz" ? "visual" : "tikz"));
           return true;
         case "fit-view":

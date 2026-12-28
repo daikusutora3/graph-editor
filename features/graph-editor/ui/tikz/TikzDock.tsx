@@ -1,29 +1,43 @@
 "use client";
 
 import { useAtomValue, useStore } from "jotai";
-import { CircleAlert, Info } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  ArrowDown,
+  Check,
+  CircleAlert,
+  Download,
+  Info,
+  WrapText,
+} from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/controls";
 import { surface, textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 
+import { downloadGraphText } from "../../adapters/browser/file-actions";
 import { useI18n } from "../../i18n/I18nProvider";
 import { integrityCopy } from "../../i18n/integrity-copy";
+import { shortcutKeys } from "../../i18n/shortcuts";
 import { tikzCopy } from "../../i18n/tikz-copy";
-import { lineAt } from "../../io/tikz/tikz-lines";
+import { countLines, lineAt } from "../../io/tikz/tikz-lines";
+import { tikzOutput } from "../../io/tikz/tikz-output";
 import type { TikzProblem } from "../../io/tikz/tikz-picture";
 import type { SourceRange } from "../../io/tikz/tikz-source";
 import { graphIsEmptyAtom } from "../../shell/state/graph-atoms";
 import {
+  tikzCurrentTextAtom,
   tikzLoadFailedAtom,
   tikzRetryAtom,
   tikzSessionAtom,
 } from "../../shell/state/tikz-atoms";
 import { PanelHeader } from "../chrome/PanelHeader";
 import { HistoryButtons } from "../chrome/ToolbarButtons";
+import { useShortcutPlatform } from "../hooks/shortcut-platform";
 import { TikzCopyButton } from "./TikzCopyButton";
 import { TikzField, type TikzFieldHandle } from "./TikzField";
+import { MAX_WRAPPED_LINES } from "./TikzLineLayout";
+import { TikzResizeHandle } from "./TikzResizeHandle";
 
 /** Half-typed text is no mistake yet, so messages wait for a pause. */
 const PAUSE_MS = 1000;
@@ -38,29 +52,47 @@ type Message = {
 export function TikzDock({
   mobile,
   onClose,
-  onCopyFailed,
+  onFileError,
 }: {
   mobile: boolean;
   onClose: () => void;
-  onCopyFailed: (message: string) => void;
+  onFileError: (message: string) => void;
 }) {
   const { locale, messages } = useI18n();
   const copy = tikzCopy[locale];
   const errorId = useId();
   const store = useStore();
   const session = useAtomValue(tikzSessionAtom);
+  const currentText = useAtomValue(tikzCurrentTextAtom);
+  const current = currentText !== null;
   const loadFailed = useAtomValue(tikzLoadFailedAtom);
   const isEmpty = useAtomValue(graphIsEmptyAtom);
   const fieldRef = useRef<TikzFieldHandle | null>(null);
   const [isFocused, setIsFocused] = useState(false);
+  const [wrap, setWrap] = useState(true);
+  const keys = shortcutKeys[useShortcutPlatform()];
   const { isTyping, onType, onLeave } = useTyping();
-  const noticeRef = useRef(0);
-
   const draft = session?.draft;
-  const problem = (!isTyping && draft?.problems?.[0]) || null;
+  const picture = session?.document.picture;
+  const output = useMemo(
+    () => (picture ? tikzOutput(picture) : null),
+    [picture],
+  );
+  const source = draft?.text ?? picture?.text ?? "";
+  const canWrap = useMemo(
+    () => countLines(source) <= MAX_WRAPPED_LINES,
+    [source],
+  );
+  const problems = isTyping ? null : draft?.problems;
+  const notices = draft ? null : picture?.notices;
+  // A fresh parse has fresh ranges, so start at its first item again.
+  const [chosen, setChosen] = useState<SourceRange | null>(null);
+  const entries: readonly SourceRange[] = problems ?? notices ?? [];
+  const index = chosen ? Math.max(0, entries.indexOf(chosen)) : 0;
+  const problem = problems?.[index] ?? null;
+  const notice = notices?.[index];
   // A limit is about the whole text, not about one of its lines.
   const isLocated = problem !== null && problem.end > 0;
-  const notices = draft ? [] : (session?.document.picture.notices ?? []);
   const describe = (): Message | null => {
     if (problem && draft) {
       const text = copy.problem[problem.code](problem.detail);
@@ -71,9 +103,15 @@ export function TikzDock({
           }
         : { kind: "limit", text };
     }
-    if (notices.length > 0)
-      return { kind: "notices", text: copy.notShown(notices.length) };
-    return isEmpty ? { kind: "empty", text: copy.emptyNote } : null;
+    if (notice && picture)
+      return {
+        kind: "notices",
+        text: copy.line(
+          lineAt(picture.text, notice.start) + 1,
+          copy.notice[notice.code],
+        ),
+      };
+    return current && isEmpty ? { kind: "empty", text: copy.emptyNote } : null;
   };
   const latest = describe();
   const message = useSettledMessage(
@@ -81,15 +119,28 @@ export function TikzDock({
     Boolean(draft) && (isTyping || !draft?.problems),
   );
   const isError = message?.kind === "problem" || message?.kind === "limit";
-
-  const showProblem = () => {
-    const place = draft?.problems?.[0];
-    if (place) fieldRef.current?.select(placeToFix(place));
+  const saveLabel = draft
+    ? copy.saveDraft
+    : output?.document
+      ? copy.saveDocument
+      : messages.chrome.saveAs("tex");
+  const save = () => {
+    const text = store.get(tikzCurrentTextAtom);
+    if (!text) return;
+    try {
+      downloadGraphText(text, "tikz");
+    } catch {
+      onFileError(copy.saveFailure);
+    }
   };
-  const showNextNotice = () => {
-    const notice = notices[noticeRef.current % notices.length];
-    noticeRef.current += 1;
-    if (notice) fieldRef.current?.select(notice);
+
+  const showEntry = (at: number) => {
+    const entry = entries[at];
+    if (!entry) return;
+    setChosen(entry);
+    const issue = problems?.[at];
+    if (issue?.end !== 0)
+      fieldRef.current?.select(issue ? placeToFix(issue) : entry);
   };
   const discard = () => {
     const document = store.get(tikzSessionAtom)?.document;
@@ -101,6 +152,24 @@ export function TikzDock({
       // Marks what takes room away from the canvas, which it covers on phones.
       data-editor-dock={mobile ? undefined : ""}
       aria-label={copy.title}
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.keyCode === 229 ||
+          event.altKey ||
+          event.shiftKey
+        )
+          return;
+        if (event.metaKey || event.ctrlKey) {
+          if (event.key.toLowerCase() !== "s") return;
+          event.preventDefault();
+          if (!event.repeat) save();
+        } else if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
       className={cn(
         surface.floating,
         "ge-code-panel ge-fade-in absolute top-[calc(var(--ge-top-chrome-bottom,70px)+8px)] z-[65] flex flex-col overflow-hidden rounded-xl",
@@ -109,9 +178,29 @@ export function TikzDock({
           : "bottom-4 left-4 w-[var(--ge-dock-width)]",
       )}
     >
-      <PanelHeader closeKey="T" title={copy.title} onClose={onClose}>
+      <PanelHeader closeKey="Esc" title={copy.title} onClose={onClose}>
         {mobile ? <HistoryButtons /> : null}
-        <TikzCopyButton stacked={mobile} onFailed={onCopyFailed} />
+        <Button
+          aria-label={saveLabel}
+          aria-keyshortcuts="Control+S Meta+S"
+          disabled={!currentText}
+          layout={mobile ? "stacked" : "inline"}
+          tooltip={keys ? `${saveLabel} (${keys.mod}S)` : undefined}
+          onClick={save}
+        >
+          <Download
+            className={mobile ? "size-icon-lg" : "size-4"}
+            aria-hidden="true"
+          />
+          {mobile ? ".tex" : saveLabel}
+        </Button>
+        <TikzCopyButton
+          text={currentText}
+          figure={output?.figure}
+          draft={!!draft}
+          stacked={mobile}
+          onFailed={onFileError}
+        />
       </PanelHeader>
       {loadFailed ? (
         <div role="alert" className="flex items-center gap-3 p-3">
@@ -123,6 +212,7 @@ export function TikzDock({
       ) : null}
       <TikzField
         ref={fieldRef}
+        wrap={canWrap && wrap}
         errorId={errorId}
         problem={isLocated ? problem : null}
         onFocusChange={(focused) => {
@@ -135,7 +225,7 @@ export function TikzDock({
         <div
           data-tikz-status={isError ? "error" : "ok"}
           className={cn(
-            "flex shrink-0 flex-wrap items-center gap-x-2 border-t border-[var(--hair)] p-1.5",
+            "ge-scrollbar flex max-h-[35%] shrink-0 flex-wrap items-center gap-x-2 overflow-y-auto border-t border-[var(--hair)] p-1.5",
             message.kind === "empty" && "short:hidden",
           )}
         >
@@ -148,8 +238,8 @@ export function TikzDock({
               wrap
               // Next to a long button, the text keeps a line of its own.
               className="min-w-0 grow basis-40 justify-start text-left"
-              disabled={message.kind === "limit"}
-              onClick={isError ? showProblem : showNextNotice}
+              disabled={message.kind === "limit" || !entries.length}
+              onClick={() => showEntry(index)}
             >
               {/* The icon belongs to the first line, however many there are. */}
               <span className="flex items-start gap-1.5">
@@ -165,6 +255,18 @@ export function TikzDock({
               </span>
             </Button>
           )}
+          {entries.length > 1 ? (
+            <Button
+              size="sm"
+              aria-label={`${copy.next} (${index + 1}/${entries.length})`}
+              tooltip={copy.next}
+              tooltipSide="top"
+              onClick={() => showEntry((index + 1) % entries.length)}
+            >
+              {index + 1}/{entries.length}
+              <ArrowDown aria-hidden="true" className="size-3.5" />
+            </Button>
+          ) : null}
           {isError ? (
             <Button
               variant="secondary"
@@ -179,10 +281,46 @@ export function TikzDock({
           ) : null}
         </div>
       ) : null}
+      <div
+        data-tikz-status="ok"
+        className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--hair)] py-1 pr-1.5 pl-4"
+      >
+        <span
+          className={cn(textStyle.note, "flex min-w-0 items-center gap-1.5")}
+        >
+          {loadFailed ? null : !current || (draft && !problem) ? (
+            copy.applying
+          ) : problem ? (
+            <span className="text-[var(--danger)]">{copy.draft}</span>
+          ) : notice ? (
+            copy.partial
+          ) : (
+            <>
+              <Check
+                className="size-3.5 shrink-0 text-[var(--success-text)]"
+                aria-hidden="true"
+              />
+              {copy.applied}
+            </>
+          )}
+        </span>
+        {canWrap ? (
+          <Button
+            size="sm"
+            active={wrap}
+            aria-pressed={wrap}
+            onClick={() => setWrap(!wrap)}
+          >
+            <WrapText className="size-4" aria-hidden="true" />
+            {copy.wrap}
+          </Button>
+        ) : null}
+      </div>
       {/* While typing, a message must not talk over what is being typed. */}
       <p role="status" className="sr-only">
         {isFocused || !problem ? null : latest?.text}
       </p>
+      {!mobile ? <TikzResizeHandle label={copy.resize} /> : null}
     </section>
   );
 }

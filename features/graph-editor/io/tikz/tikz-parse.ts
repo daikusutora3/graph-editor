@@ -66,6 +66,10 @@ export function parseTikz(text: string): TikzPicture {
     ...collectElements(ctx),
     statements: ctx.statements,
     body: { start: bodyStart, end: bodyEnd },
+    environment:
+      begin && closing
+        ? { start: begin.start, end: bodyEnd + closing[0].length }
+        : null,
     definitionsEnd: ctx.definitionsEnd,
     options,
     begin: begin && {

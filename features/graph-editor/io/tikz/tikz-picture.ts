@@ -141,6 +141,8 @@ export type TikzPicture = {
   options: SourceRange | null;
   /** Null for statements without a surrounding environment. */
   begin: SourceRange | null;
+  /** The complete first tikzpicture, including both environment commands. */
+  environment: SourceRange | null;
   frame: TikzFrame;
   styles: TikzStyles;
   colors: TikzColorTable;

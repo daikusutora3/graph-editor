@@ -1,19 +1,22 @@
 "use client";
 
-import { useAtom, useAtomValue } from "jotai";
+import { useAtomValue } from "jotai";
+import { SquarePen } from "lucide-react";
+import { Button, Kbd } from "@/components/ui/controls";
 import { useEffect, useRef } from "react";
 import type { ThemeMode } from "@/lib/theme";
 import type { GraphModel } from "../../core/graph/model";
 import type { EditorLayout, EditorPanel } from "../../core/view/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { integrityCopy } from "../../i18n/integrity-copy";
+import { tikzCopy } from "../../i18n/tikz-copy";
 import type { ShortcutPlatform } from "../../i18n/shortcuts";
-import { editorViewAtom } from "../../shell/state/editor-atoms";
 import { graphChangeCountAtom } from "../../shell/state/graph-atoms";
 import { inactiveGraphRevisionAtom } from "../../shell/state/chrome-atoms";
 import { useGraphStarterState } from "../../workflows/starter/graph-starter-state";
 import { EditorPanelShell } from "./EditorPanelShell";
 import { ExportPanelBody, ExportPanelFooter } from "../panels/ExportPanel";
+import { tikzEntryProps } from "../panels/tikz-entry";
 import { useGraphIOScreenshot } from "../io/graph-io-screenshot";
 import { useGraphExport } from "../io/use-graph-export";
 import { PngPanelBody, PngPanelFooter } from "../panels/PngPanel";
@@ -32,6 +35,8 @@ export type FilePanelProps = {
   theme: ThemeMode;
   shortcutPlatform: ShortcutPlatform;
   close: () => void;
+  onEditTikz?: () => void;
+  onOpenTikz: () => void;
   onUseSample: () => void;
 };
 
@@ -45,19 +50,22 @@ export function FilePanels({
   theme,
   shortcutPlatform,
   close,
+  onEditTikz,
+  onOpenTikz,
   onUseSample,
 }: FilePanelProps) {
   const { messages, locale } = useI18n();
   const integrity = integrityCopy[locale];
   const mobile = layout === "mobile";
-  const [editorView, setEditorView] = useAtom(editorViewAtom);
-  const drawing = editorView === "visual";
   const graphRevision = useAtomValue(
     visiblePanel === "png" ? graphChangeCountAtom : inactiveGraphRevisionAtom,
   );
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const exportVisible = panel === "export" || visiblePanel === "export";
-  const exportPanel = useGraphExport(graph, exportVisible);
+  const exportPanel = useGraphExport(graph, exportVisible, !onEditTikz);
+  const tikz = tikzCopy[locale];
+  const document = exportPanel.output?.document;
+  const draft = exportPanel.excludesDraft;
   const screenshot = useGraphIOScreenshot({
     graphRevision,
     isGraphEmpty: graphIsEmpty,
@@ -68,6 +76,7 @@ export function FilePanels({
     open: panel === "starter",
     previewEnabled: visiblePanel === "starter",
     onClose: close,
+    onOpenTikz,
   });
 
   useEffect(() => {
@@ -97,11 +106,40 @@ export function FilePanels({
           {...shellProps}
           meta={nodeEdgeMeta}
           title={messages.chrome.export}
+          headerActions={
+            onEditTikz ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                active
+                aria-label={tikz.edit}
+                {...tikzEntryProps(onEditTikz)}
+              >
+                <SquarePen className="size-3.5 shrink-0" aria-hidden="true" />
+                {tikz.edit}
+                {!mobile ? <Kbd>T</Kbd> : null}
+              </Button>
+            ) : undefined
+          }
           footer={
             <ExportPanelFooter
               copyState={exportPanel.copyState}
               disabled={!exportPanel.exportText}
               extension={exportPanel.extension}
+              saveLabel={
+                draft
+                  ? tikz.saveApplied
+                  : document
+                    ? tikz.saveDocument
+                    : undefined
+              }
+              copyLabel={
+                draft
+                  ? tikz.copyApplied
+                  : exportPanel.exportFormat === "tikz"
+                    ? tikz.copy
+                    : undefined
+              }
               onCopy={() => void exportPanel.copyExport()}
               onSaveTxt={exportPanel.saveExportTxt}
             />
@@ -112,15 +150,18 @@ export function FilePanels({
             exportFormat={exportPanel.exportFormat}
             exportText={exportPanel.exportText}
             exportWarning={
-              exportPanel.blocked ? integrity.exportBlocked : undefined
+              exportPanel.blocked
+                ? integrity.exportBlocked
+                : exportPanel.excludesDraft
+                  ? tikzCopy[locale].exportDrawing
+                  : undefined
             }
-            onEditTikz={
-              drawing
-                ? () => {
-                    setEditorView("tikz");
-                    close();
-                  }
-                : undefined
+            output={exportPanel.output}
+            hidePreview={
+              !onEditTikz &&
+              !draft &&
+              !!exportPanel.output &&
+              exportPanel.copyState !== "blocked"
             }
             onExportFormatChange={exportPanel.setExportFormat}
           />

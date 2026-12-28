@@ -1,7 +1,7 @@
 "use client";
 
-import { ClipboardCopy, Download, SquarePen } from "lucide-react";
-import { memo, useId, useMemo } from "react";
+import { Braces, ClipboardCopy, Download } from "lucide-react";
+import { memo, useId, useMemo, useState } from "react";
 
 import {
   Button,
@@ -14,6 +14,9 @@ import {
 import { integrityCopy } from "../../i18n/integrity-copy";
 import { inputGuidanceCopy } from "../../i18n/input-guidance-copy";
 import { tikzCopy } from "../../i18n/tikz-copy";
+import { TIKZ_PREAMBLE, type tikzOutput } from "../../io/tikz/tikz-output";
+import { copyTextToClipboard } from "../../adapters/browser/file-actions";
+import { useTimedState } from "../hooks/use-timed-state";
 import {
   GRAPH_EXPORT_FORMATS,
   type GraphExportFormat,
@@ -29,29 +32,25 @@ export function ExportPanelBody({
   exportText,
   exportWarning,
   pending,
-  onEditTikz,
+  output,
+  hidePreview = false,
   onExportFormatChange,
 }: {
   exportFormat: GraphExportFormat;
   exportText: string;
   exportWarning?: string;
   pending: boolean;
-  /** Set where the TikZ text is not open already. */
-  onEditTikz?: () => void;
+  output: ReturnType<typeof tikzOutput> | null;
+  hidePreview?: boolean;
   onExportFormatChange: (format: GraphExportFormat) => void;
 }) {
   const { messages, locale } = useI18n();
   const formatId = useId();
-  const lineLayout = useExportLineLayout(exportText);
-  const lines = useMemo(
-    () => (exportText ? exportText.split("\n") : []),
-    [exportText],
+  const copy = tikzCopy[locale];
+  const hasUnicode = useMemo(
+    () => !!output?.generated && /[^\t\n\r -~]/.test(exportText),
+    [exportText, output],
   );
-  const lineNumbers = useMemo(
-    () => lines.map((_, index) => String(index + 1)),
-    [lines],
-  );
-  const hasUnicode = useMemo(() => /[^\n -~]/.test(exportText), [exportText]);
 
   return (
     <>
@@ -74,88 +73,150 @@ export function ExportPanelBody({
             </option>
           ))}
         </Select>
-        {exportFormat === "tikz" && onEditTikz ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            tooltip={`${tikzCopy[locale].edit} (T)`}
-            tooltipSide="bottom-end"
-            onClick={onEditTikz}
-          >
-            <SquarePen className="size-3.5 shrink-0" aria-hidden="true" />
-            {tikzCopy[locale].edit}
-          </Button>
-        ) : null}
       </div>
       {exportWarning ? <Notice>{exportWarning}</Notice> : null}
       <div className="flex min-h-0 flex-col gap-1.5">
-        <div
-          className={cn(
-            surface.inset,
-            "grid min-h-[clamp(120px,32dvh,240px)] grid-cols-[max-content_minmax(0,1fr)] content-start py-3",
-          )}
-        >
-          <div
-            aria-hidden="true"
-            className="min-w-7 pr-2 text-right font-mono text-control leading-[1.6] whitespace-pre text-[var(--muted)] tabular-nums select-none"
-          >
-            <ExportText lines={lineNumbers} />
-          </div>
-          <pre
-            ref={lineLayout.ref}
-            role="region"
-            tabIndex={0}
-            aria-busy={pending || lineLayout.pending}
-            aria-label={messages.exportPanel.exportedAria(
-              messages.exportPanel.formats[exportFormat],
-            )}
-            className="ge-focus ge-focus-inset m-0 overflow-x-auto border-l border-[var(--hair)] pl-2.5 font-mono text-control leading-[1.6] whitespace-pre text-[var(--text)] tabular-nums"
-          >
-            {lineLayout.pending ? (
-              <span className="text-[var(--muted)]">
-                {messages.exportPanel.preparing}
-              </span>
-            ) : lineLayout.layout ? (
-              <span
-                className="relative block h-[1lh]"
-                style={{ width: lineLayout.layout.width }}
-              >
-                {lineLayout.layout.chunks.map((chunk) => (
-                  <span
-                    key={chunk.x}
-                    data-export-line-chunk
-                    className="absolute top-0 h-[1lh]"
-                    style={{
-                      left: chunk.x,
-                      width: chunk.width,
-                      contentVisibility: "auto",
-                      containIntrinsicSize: `auto ${chunk.width}px auto 1lh`,
-                    }}
-                  >
-                    {chunk.text}
-                  </span>
-                ))}
-              </span>
-            ) : exportText ? (
-              <ExportText lines={lines} wide />
-            ) : (
-              <span className="text-[var(--muted)]">
-                {pending
-                  ? messages.exportPanel.preparing
-                  : messages.exportPanel.emptyPlaceholder}
-              </span>
-            )}
-          </pre>
-        </div>
+        {!hidePreview ? (
+          <ExportPreview
+            exportFormat={exportFormat}
+            exportText={exportText}
+            pending={pending}
+          />
+        ) : null}
         <p className={cn(textStyle.note, "shrink-0")}>
           {exportFormat === "tikz"
-            ? messages.exportPanel.tikzNote(hasUnicode)
+            ? output?.document
+              ? copy.documentNote
+              : output?.generated
+                ? messages.exportPanel.tikzNote(hasUnicode)
+                : output
+                  ? copy.fragmentNote
+                  : null
             : exportFormat === "json"
               ? messages.exportPanel.jsonNote
               : integrityCopy[locale].textNote}
         </p>
+        {output?.generated ? <CopyPreamble /> : null}
       </div>
     </>
+  );
+}
+
+function CopyPreamble() {
+  const { messages, locale } = useI18n();
+  const [copied, setCopied] = useTimedState(false, 2500);
+  const [blocked, setBlocked] = useState(false);
+  return (
+    <>
+      <Button
+        className="self-start text-[var(--accent-text)]"
+        size="sm"
+        onClick={async () => {
+          const success = await copyTextToClipboard(TIKZ_PREAMBLE);
+          setCopied(success);
+          setBlocked(!success);
+        }}
+      >
+        <Braces className="size-4" aria-hidden="true" />
+        {tikzCopy[locale].preamble}
+      </Button>
+      <span
+        role="status"
+        className={copied || blocked ? textStyle.note : "sr-only"}
+      >
+        {copied
+          ? messages.chrome.copied
+          : blocked
+            ? messages.chrome.copyFailed
+            : null}
+      </span>
+      {blocked ? (
+        <pre className="font-mono text-control break-all whitespace-pre-wrap select-all">
+          {TIKZ_PREAMBLE}
+        </pre>
+      ) : null}
+    </>
+  );
+}
+
+function ExportPreview({
+  exportFormat,
+  exportText,
+  pending,
+}: {
+  exportFormat: GraphExportFormat;
+  exportText: string;
+  pending: boolean;
+}) {
+  const { messages } = useI18n();
+  const lineLayout = useExportLineLayout(exportText);
+  const lines = useMemo(
+    () => (exportText ? exportText.split("\n") : []),
+    [exportText],
+  );
+  const lineNumbers = useMemo(
+    () => lines.map((_, index) => String(index + 1)),
+    [lines],
+  );
+  return (
+    <div
+      className={cn(
+        surface.inset,
+        "grid min-h-[clamp(120px,32dvh,240px)] grid-cols-[max-content_minmax(0,1fr)] content-start py-3",
+      )}
+    >
+      <div
+        aria-hidden="true"
+        className="min-w-7 pr-2 text-right font-mono text-control leading-[1.6] whitespace-pre text-[var(--muted)] tabular-nums select-none"
+      >
+        <ExportText lines={lineNumbers} />
+      </div>
+      <pre
+        ref={lineLayout.ref}
+        role="region"
+        tabIndex={0}
+        aria-busy={pending || lineLayout.pending}
+        aria-label={messages.exportPanel.exportedAria(
+          messages.exportPanel.formats[exportFormat],
+        )}
+        className="ge-focus ge-focus-inset m-0 overflow-x-auto border-l border-[var(--hair)] pl-2.5 font-mono text-control leading-[1.6] whitespace-pre text-[var(--text)] tabular-nums"
+      >
+        {lineLayout.pending ? (
+          <span className="text-[var(--muted)]">
+            {messages.exportPanel.preparing}
+          </span>
+        ) : lineLayout.layout ? (
+          <span
+            className="relative block h-[1lh]"
+            style={{ width: lineLayout.layout.width }}
+          >
+            {lineLayout.layout.chunks.map((chunk) => (
+              <span
+                key={chunk.x}
+                data-export-line-chunk
+                className="absolute top-0 h-[1lh]"
+                style={{
+                  left: chunk.x,
+                  width: chunk.width,
+                  contentVisibility: "auto",
+                  containIntrinsicSize: `auto ${chunk.width}px auto 1lh`,
+                }}
+              >
+                {chunk.text}
+              </span>
+            ))}
+          </span>
+        ) : exportText ? (
+          <ExportText lines={lines} wide />
+        ) : (
+          <span className="text-[var(--muted)]">
+            {pending
+              ? messages.exportPanel.preparing
+              : messages.exportPanel.emptyPlaceholder}
+          </span>
+        )}
+      </pre>
+    </div>
   );
 }
 
@@ -192,12 +253,16 @@ export function ExportPanelFooter({
   copyState,
   disabled,
   extension,
+  copyLabel,
+  saveLabel,
   onCopy,
   onSaveTxt,
 }: {
   copyState: CopyState;
   disabled: boolean;
   extension: string;
+  copyLabel?: string;
+  saveLabel?: string;
   onCopy: () => void;
   onSaveTxt: () => void;
 }) {
@@ -216,7 +281,7 @@ export function ExportPanelFooter({
           onClick={onSaveTxt}
         >
           <Download className="size-icon-sm shrink-0" aria-hidden="true" />
-          {messages.chrome.saveAs(extension)}
+          {saveLabel ?? messages.chrome.saveAs(extension)}
         </Button>
         <Button
           disabled={disabled}
@@ -239,7 +304,7 @@ export function ExportPanelFooter({
             ? messages.chrome.copied
             : copyState === "blocked"
               ? messages.chrome.copyFailed
-              : messages.chrome.copy}
+              : (copyLabel ?? messages.chrome.copy)}
         </Button>
       </PanelActions>
       <p

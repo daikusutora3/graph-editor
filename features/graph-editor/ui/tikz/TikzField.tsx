@@ -1,21 +1,22 @@
 "use client";
 
 import { useAtomValue, useSetAtom, useStore } from "jotai";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import {
-  memo,
   useCallback,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type Ref,
 } from "react";
 
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/controls";
 
 import {
   replaceFieldText,
@@ -26,19 +27,24 @@ import { tikzCopy } from "../../i18n/tikz-copy";
 import {
   countLines,
   findSelectedLines,
+  findTikzTarget,
   lineAt,
   type LineRange,
 } from "../../io/tikz/tikz-lines";
 import { changedRange } from "../../io/tikz/tikz-draft";
+import { tikzSetupEnd } from "../../io/tikz/tikz-output";
 import type { SourceRange } from "../../io/tikz/tikz-source";
-import { selectionAtom } from "../../shell/state/editor-atoms";
+import { editorModeAtom, selectionAtom } from "../../shell/state/editor-atoms";
+import { selectionForTarget } from "../../shell/state/editor-selection";
 import { resolveGraphEditorShortcut } from "../../shell/state/editor-shortcuts";
 import { redoAtom, undoAtom } from "../../shell/state/history-atoms";
 import {
+  tikzCurrentTextAtom,
   tikzSessionAtom,
   tikzTextAtom,
   typeTikzAtom,
 } from "../../shell/state/tikz-atoms";
+import { MAX_WRAPPED_LINES, TikzLineLayout } from "./TikzLineLayout";
 
 export type TikzFieldHandle = {
   /** Selects a part of the text and scrolls to it. */
@@ -59,6 +65,7 @@ export function TikzField({
   errorId,
   problem,
   ref,
+  wrap: wrapRequested,
   onFocusChange,
   onType,
 }: {
@@ -66,6 +73,7 @@ export function TikzField({
   errorId: string;
   problem: SourceRange | null;
   ref: Ref<TikzFieldHandle>;
+  wrap: boolean;
   onFocusChange: (focused: boolean) => void;
   onType: () => void;
 }) {
@@ -80,7 +88,24 @@ export function TikzField({
   const redo = useSetAtom(redoAtom);
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const [lineCount, setLineCount] = useState(1);
+  const rowsRef = useRef<HTMLDivElement | null>(null);
+  const [fieldText, setFieldText] = useState(() => text ?? "");
+  const lineCount = useMemo(() => countLines(fieldText), [fieldText]);
+  // During composition the native field can be ahead of the session.
+  const wrap = wrapRequested && lineCount <= MAX_WRAPPED_LINES;
+  const [expanded, setExpanded] = useState(false);
+  const picture = session?.document.picture;
+  const setup = useMemo(
+    () =>
+      picture
+        ? picture.text.slice(0, tikzSetupEnd(picture)).replaceAll("\r\n", "\n")
+        : "",
+    [picture],
+  );
+  const setupLines =
+    setup && fieldText.startsWith(setup) ? countLines(setup) - 1 : 0;
+  const folded = !expanded && setupLines > 0;
+  const Chevron = folded ? ChevronRight : ChevronDown;
   /** What the field held when the graph last heard about it. */
   const reportedRef = useRef("");
   /** The text last written into the field, which the browser cannot undo. */
@@ -91,10 +116,14 @@ export function TikzField({
   const reveal = useCallback(({ first, last }: LineRange) => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    const { lineHeight, paddingTop } = getComputedStyle(scroller);
-    const height = parseFloat(lineHeight);
-    const top = parseFloat(paddingTop) + first * height;
-    const bottom = top + (last - first + 1) * height;
+    const height = parseFloat(getComputedStyle(scroller).lineHeight);
+    const origin = (scroller.firstElementChild as HTMLElement).offsetTop;
+    const rows = rowsRef.current?.children;
+    const start = rows?.[first] as HTMLElement | undefined;
+    const end = rows?.[last] as HTMLElement | undefined;
+    const top = origin + (start?.offsetTop ?? first * height);
+    const bottom =
+      origin + (end ? end.offsetTop + end.offsetHeight : (last + 1) * height);
     const margin = REVEAL_MARGIN_LINES * height;
     const { clientHeight, scrollTop } = scroller;
     if (top < scrollTop) scroller.scrollTop = top - margin;
@@ -108,24 +137,60 @@ export function TikzField({
   const write = useCallback((next: string | null) => {
     const field = fieldRef.current;
     if (!field || next === null || composingRef.current) return;
-    if (field.value !== next) {
+    const value = next.replaceAll("\r\n", "\n");
+    if (field.value !== value) {
       const scroller = scrollerRef.current;
       const height =
         scroller && parseFloat(getComputedStyle(scroller).lineHeight);
       const shift = replaceFieldText(
         field,
-        next,
+        value,
         height ? Math.floor(scroller.scrollTop / height) : 0,
       );
-      setLineCount(countLines(next));
+      setFieldText(value);
       if (height && shift) scroller.scrollTop += shift * height;
-      writtenRef.current = next;
+      writtenRef.current = value;
       undoneRef.current = 0;
     }
     reportedRef.current = next;
   }, []);
 
   useLayoutEffect(() => write(text), [text, write]);
+
+  // Clip the header above the scrollport. The field still contains the whole
+  // source, including the setup, so native undo and all source ranges survive.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    if (!folded) {
+      scroller.style.removeProperty("--ge-setup-height");
+      return;
+    }
+    const first = rowsRef.current?.children[setupLines] as
+      HTMLElement | undefined;
+    const clip = () => {
+      scroller.style.setProperty(
+        "--ge-setup-height",
+        first ? `${first.offsetTop}px` : `${setupLines}lh`,
+      );
+    };
+    clip();
+    if (!first) return;
+    const observer = new ResizeObserver(clip);
+    observer.observe(scroller);
+    // A change in the height of a wrapped definition moves the first line.
+    for (let i = 0; i < setupLines; i++)
+      observer.observe(rowsRef.current!.children[i]!);
+    return () => observer.disconnect();
+  }, [folded, setupLines, wrap, setup]);
+
+  // When explicitly opening the setup, show its first line even if the
+  // selected node is far down the page.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller && document.activeElement !== fieldRef.current)
+      scroller.scrollTo(0, 0);
+  }, [folded]);
 
   const report = () => {
     const field = fieldRef.current;
@@ -146,9 +211,50 @@ export function TikzField({
         : inputType === "historyRedo"
           ? Math.max(0, undoneRef.current - 1)
           : 0;
-    setLineCount(countLines(field.value));
+    setFieldText(field.value);
     onType();
     report();
+  };
+
+  // Only deliberate caret moves change the selection. Typing, text selections,
+  // IME composition and a graph update must leave the canvas alone.
+  const selectAtCaret = () => {
+    const field = fieldRef.current;
+    if (
+      !field ||
+      composingRef.current ||
+      field.selectionStart !== field.selectionEnd ||
+      store.get(editorModeAtom) !== "select"
+    )
+      return;
+    const current = store.get(tikzSessionAtom);
+    const source = store.get(tikzCurrentTextAtom);
+    if (
+      !current ||
+      current.draft ||
+      !source ||
+      source.replaceAll("\r\n", "\n") !== field.value
+    )
+      return;
+    // Textareas normalize CRLF, while an imported file retains its line endings.
+    const position =
+      source === field.value
+        ? field.selectionStart
+        : sourcePosition(source, field.selectionStart);
+    const target = findTikzTarget(current.document, position);
+    if (!target) return;
+    const { nodeIds, edgeIds } = store.get(selectionAtom);
+    if (
+      nodeIds.length + edgeIds.length === 1 &&
+      (target.kind === "node"
+        ? nodeIds[0] === target.nodeId
+        : edgeIds[0] === target.edgeId)
+    )
+      return;
+    store.set(
+      selectionAtom,
+      selectionForTarget(target, { nodeIds, edgeIds }, "replace"),
+    );
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -179,9 +285,15 @@ export function TikzField({
         if (!field) return;
         // Taking the focus anew makes the browser scroll sideways as well.
         field.blur();
-        field.setSelectionRange(start, end);
+        const source = reportedRef.current;
+        const inField = (position: number) =>
+          source.includes("\r\n")
+            ? source.slice(0, position).replaceAll("\r\n", "\n").length
+            : position;
+        if (folded && inField(start) < setup.length) setExpanded(true);
         field.focus({ preventScroll: true });
-        const line = lineAt(field.value, start);
+        field.setSelectionRange(inField(start), inField(end));
+        const line = lineAt(source, start);
         reveal({ first: line, last: line });
       },
       restore: (next) => {
@@ -199,7 +311,7 @@ export function TikzField({
         field.scrollLeft = 0;
       },
     }),
-    [reveal],
+    [reveal, folded, setup],
   );
 
   const revealCaret = useCallback(() => {
@@ -210,21 +322,7 @@ export function TikzField({
   }, [reveal]);
 
   // Text that was pasted ends in lines that the field did not have before.
-  useLayoutEffect(revealCaret, [lineCount, revealCaret]);
-
-  // A message or the on-screen keyboard takes room away at the bottom.
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-    let height = scroller.clientHeight;
-    const observer = new ResizeObserver(() => {
-      const isShorter = scroller.clientHeight < height;
-      height = scroller.clientHeight;
-      if (isShorter) revealCaret();
-    });
-    observer.observe(scroller);
-    return () => observer.disconnect();
-  }, [revealCaret]);
+  useLayoutEffect(revealCaret, [lineCount, revealCaret, wrap, folded]);
 
   const selectedLines = useMemo(
     () =>
@@ -233,38 +331,77 @@ export function TikzField({
         : [],
     [selection, session, text],
   );
-  const firstSelected = selectedLines[0];
-  const revealed =
-    firstSelected && `${firstSelected.first}-${firstSelected.last}`;
-  useEffect(() => {
+  const { first, last } = selectedLines[0] ?? {};
+  const revealSelection = useCallback(() => {
     const field = fieldRef.current;
-    if (!revealed || !field || document.activeElement === field) return;
-    const [first, last] = revealed.split("-").map(Number) as [number, number];
+    if (
+      first == null ||
+      last == null ||
+      !field ||
+      document.activeElement === field
+    )
+      return;
     field.scrollLeft = 0;
     reveal({ first, last });
-  }, [reveal, revealed, selection]);
+  }, [first, last, reveal]);
+  useEffect(revealSelection, [lineCount, revealSelection, selection, wrap]);
+
+  // A message, the keyboard or a narrower window may hide the active line.
+  const revealAfterResize = useEffectEvent(() => {
+    if (document.activeElement === fieldRef.current) revealCaret();
+    else revealSelection();
+  });
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    let { clientHeight, clientWidth } = scroller;
+    const observer = new ResizeObserver(() => {
+      if (
+        scroller.clientHeight < clientHeight ||
+        scroller.clientWidth !== clientWidth
+      )
+        revealAfterResize();
+      ({ clientHeight, clientWidth } = scroller);
+    });
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, []);
 
   const problemLines = useMemo(() => {
     if (!problem || text === null) return null;
-    const first = lineAt(text, problem.start);
-    return { first, last: Math.max(first, lineAt(text, problem.end)) };
+    const start = lineAt(text, problem.start);
+    return { first: start, last: Math.max(start, lineAt(text, problem.end)) };
   }, [problem, text]);
 
   return (
-    <div
-      ref={scrollerRef}
-      className="ge-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto py-2 font-mono text-control leading-5 touch:text-base touch:leading-6"
-    >
+    <>
+      {setupLines ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="mt-1.5 mb-1 ml-4 max-w-[calc(100%-2rem)] self-start"
+          aria-expanded={!folded}
+          onClick={() => setExpanded(folded)}
+        >
+          <Chevron className="size-3.5" aria-hidden="true" />
+          {folded ? copy.showSetup(setupLines) : copy.hideSetup(setupLines)}
+        </Button>
+      ) : null}
       <div
-        className="relative flex min-h-[calc((var(--ge-code-lines)+1)*1lh)] shrink-0 grow"
-        style={{ "--ge-code-lines": lineCount } as CSSProperties}
+        ref={scrollerRef}
+        className={cn(
+          "ge-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto pb-2 font-mono text-control leading-5 tabular-nums [overflow-anchor:none] touch:text-base touch:leading-6",
+          !folded && "pt-2",
+        )}
       >
-        {selectedLines.map((lines) => (
-          <LineBand key={lines.first} lines={lines} tone="selected" />
-        ))}
-        {problemLines ? <LineBand lines={problemLines} tone="error" /> : null}
-        <LineNumbers count={lineCount} />
-        <div className="relative min-w-0 flex-1 border-l border-[var(--hair)]">
+        <TikzLineLayout
+          ref={rowsRef}
+          text={fieldText}
+          lineCount={lineCount}
+          selectedLines={selectedLines}
+          problemLines={problemLines}
+          wrap={wrap}
+        >
           <textarea
             ref={fieldRef}
             aria-label={copy.sourceAria}
@@ -273,13 +410,28 @@ export function TikzField({
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            className="ge-scrollbar ge-code-field absolute inset-0 block size-full resize-none overflow-x-auto overflow-y-hidden bg-transparent px-2.5 whitespace-pre text-[var(--text)] tabular-nums outline-none"
+            className={cn(
+              "ge-scrollbar ge-code-field absolute inset-0 block size-full resize-none overflow-y-hidden bg-transparent px-2.5 text-[var(--text)] outline-none",
+              wrap
+                ? "ge-code-wrap overflow-x-hidden"
+                : "overflow-x-auto whitespace-pre",
+            )}
             dir="ltr"
             name="tikz-source"
             readOnly={text === null}
             spellCheck={false}
             translate="no"
-            wrap="off"
+            wrap={wrap ? "soft" : "off"}
+            onClick={selectAtCaret}
+            onKeyUp={(event) => {
+              if (
+                !event.nativeEvent.isComposing &&
+                /^(Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/.test(
+                  event.key,
+                )
+              )
+                selectAtCaret();
+            }}
             onBlur={() => onFocusChange(false)}
             onCompositionEnd={() => {
               composingRef.current = false;
@@ -288,15 +440,24 @@ export function TikzField({
             onCompositionStart={() => {
               composingRef.current = true;
             }}
-            onFocus={() => onFocusChange(true)}
+            onFocus={(event) => {
+              const field = event.currentTarget;
+              if (folded && field.selectionEnd < setup.length)
+                field.setSelectionRange(setup.length, setup.length);
+              onFocusChange(true);
+            }}
+            onSelect={(event) => {
+              if (folded && event.currentTarget.selectionStart < setup.length)
+                setExpanded(true);
+            }}
             onInput={(event) =>
               handleInput((event.nativeEvent as InputEvent).inputType)
             }
             onKeyDown={handleKeyDown}
           />
-        </div>
+        </TikzLineLayout>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -314,36 +475,12 @@ function readIndent(textBefore: string) {
   return /[ \t]*/.exec(textBefore.slice(textBefore.lastIndexOf("\n") + 1))![0];
 }
 
-/** Colors whole lines behind the text. */
-function LineBand({
-  lines: { first, last },
-  tone,
-}: {
-  lines: LineRange;
-  tone: "selected" | "error";
-}) {
-  return (
-    <div
-      aria-hidden="true"
-      data-tikz-lines={tone}
-      className={cn(
-        "absolute inset-x-0",
-        tone === "error"
-          ? "bg-[var(--danger-fill)]"
-          : "bg-[var(--accent-fill)]",
-      )}
-      style={{ top: `${first}lh`, height: `${last - first + 1}lh` }}
-    />
-  );
+function sourcePosition(text: string, caret: number) {
+  for (
+    let i = text.indexOf("\r\n");
+    i >= 0 && i < caret;
+    i = text.indexOf("\r\n", i + 2)
+  )
+    caret++;
+  return caret;
 }
-
-const LineNumbers = memo(function LineNumbers({ count }: { count: number }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="relative min-w-9 px-2 text-right whitespace-pre text-[var(--muted)] tabular-nums select-none"
-    >
-      {Array.from({ length: count }, (_, index) => index + 1).join("\n")}
-    </div>
-  );
-});

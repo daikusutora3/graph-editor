@@ -101,7 +101,7 @@ export const en: Messages = {
       "adjacency-matrix":
         "A square matrix with one row and column per vertex. Non-zero entries become edges; values other than 1 become weights.",
       json: "Paste JSON exported from Graph Editor. Positions, colors, and curves are restored.",
-      tikz: "Paste a TikZ picture made of \\node and \\draw. Its code is kept; choose Edit TikZ in Export to go on editing it.",
+      tikz: "Paste a TikZ picture made of \\node and \\draw. If the document has several figures, you can edit the first one.",
     },
     exampleLabel: "Example:",
     preview: "Preview",
@@ -116,7 +116,7 @@ export const en: Messages = {
     preparing: "Preparing export",
     exportedAria: (label: string) => `Exported ${label}`,
     tikzNote: (hasUnicode) =>
-      `Paste into a TeX document or load the saved .tex with \\input. The opening comments list the required packages.${hasUnicode ? " Japanese labels need LuaLaTeX and luatexja; other Unicode needs suitable fonts." : ""}`,
+      `Copy the figure into your document body. Add the preamble once per document.${hasUnicode ? " For Japanese labels, use LuaLaTeX with luatexja. Other Unicode labels need suitable fonts." : ""}`,
     jsonNote:
       "Includes positions, colors and bends; importing restores the graph exactly.",
     formats: {

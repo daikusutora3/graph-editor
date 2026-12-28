@@ -365,6 +365,23 @@ export function useGraphCanvasLifecycle({
     keepViewRef.current(cy);
     flushRenderedHitboxesRef.current(cy);
     setZoomPercentRef.current(readZoomPercent(cy));
+    // Dragging the TikZ divider only resizes the free area, not Cytoscape.
+    const dock = cy
+      .container()
+      ?.closest("[data-layout]")
+      ?.querySelector("[data-editor-dock]");
+    if (!dock) return;
+    let width = dock.getBoundingClientRect().width;
+    const observer = new ResizeObserver(() => {
+      const next = dock.getBoundingClientRect().width;
+      if (cy.destroyed() || !next || next === width) return;
+      width = next;
+      keepViewRef.current(cy);
+      flushRenderedHitboxesRef.current(cy);
+      setZoomPercentRef.current(readZoomPercent(cy));
+    });
+    observer.observe(dock);
+    return () => observer.disconnect();
   }, [cyRef, layout, view]);
 
   useEffect(() => {

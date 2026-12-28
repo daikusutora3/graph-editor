@@ -17,6 +17,7 @@ type EditorPanelShellProps = {
   scrollOwner?: "body" | "child";
   children: ReactNode;
   footer?: ReactNode;
+  headerActions?: ReactNode;
   layout: EditorLayout;
   meta?: string;
   /** Shows a back arrow before the title for panels reached from another panel. */
@@ -45,6 +46,7 @@ export function EditorPanelShell({
   scrollOwner = "body",
   children,
   footer,
+  headerActions,
   layout,
   meta,
   back,
@@ -298,7 +300,9 @@ export function EditorPanelShell({
             meta={meta}
             title={title}
             onClose={onClose}
-          />
+          >
+            {headerActions}
+          </PanelHeader>
           <div
             className={cn(
               scrollOwner === "body"

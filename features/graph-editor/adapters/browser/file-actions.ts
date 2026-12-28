@@ -1,3 +1,16 @@
+import {
+  getGraphExportFormat,
+  type GraphExportFormat,
+} from "../../io/export-formats";
+
+export function downloadGraphText(text: string, format: GraphExportFormat) {
+  const { extension, mimeType } = getGraphExportFormat(format);
+  downloadBlob(
+    new Blob([text], { type: mimeType }),
+    `graph-editor-${formatTimestamp(new Date())}.${extension}`,
+  );
+}
+
 export function downloadBlob(blob: Blob, fileName: string) {
   const blobUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");

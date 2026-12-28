@@ -1,7 +1,7 @@
 "use client";
 
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { TooltipLayer } from "@/components/ui/TooltipLayer";
 import { useI18n } from "../../i18n/I18nProvider";
 import {
@@ -86,11 +86,22 @@ export function EditorChrome() {
     [open],
   );
 
+  const tikzTrigger = useRef<"app" | "export" | "starter">("app");
+  const editTikz = useCallback(
+    (trigger: "app" | "export" | "starter") => {
+      tikzTrigger.current = trigger;
+      setEditorView("tikz");
+      close();
+    },
+    [close, setEditorView],
+  );
   const closeTikz = useCallback(() => {
     setEditorView("visual");
     // As with a closed panel, the focus goes to the button that leads there.
     document
-      .querySelector<HTMLElement>('[data-editor-panel-trigger="export"]')
+      .querySelector<HTMLElement>(
+        `[data-editor-panel-trigger="${tikzTrigger.current}"]`,
+      )
       ?.focus({ preventScroll: true });
   }, [setEditorView]);
 
@@ -119,6 +130,7 @@ export function EditorChrome() {
         return (
           <EditorPanelShell {...shellProps} title={messages.appMenu.label}>
             <AppMenuPanel
+              onEditTikz={drawing ? () => editTikz("app") : undefined}
               onOpenShortcuts={
                 mobile && !hints ? undefined : () => open("shortcuts")
               }
@@ -218,7 +230,7 @@ export function EditorChrome() {
           onOpen={() => setEditorView("tikz")}
         />
       ) : (
-        <TikzDock mobile={mobile} onClose={closeTikz} onCopyFailed={setToast} />
+        <TikzDock mobile={mobile} onClose={closeTikz} onFileError={setToast} />
       )}
 
       <CanvasHint
@@ -230,6 +242,8 @@ export function EditorChrome() {
 
       {renderPanel()}
       <DeferredFilePanels
+        onEditTikz={drawing ? () => editTikz("export") : undefined}
+        onOpenTikz={() => editTikz("starter")}
         panel={panel}
         visiblePanel={
           visiblePanel === "export" ||

@@ -1,4 +1,4 @@
-import type { TikzProblem } from "../io/tikz/tikz-picture";
+import type { TikzNotice, TikzProblem } from "../io/tikz/tikz-picture";
 import type { Locale } from "@/lib/locale";
 
 type TikzCopy = {
@@ -8,7 +8,28 @@ type TikzCopy = {
   unfinishedHint: string;
   sourceAria: string;
   copy: string;
+  copyDraft: string;
+  saveDraft: string;
+  copyApplied: string;
+  saveApplied: string;
+  saveDocument: string;
+  documentNote: string;
+  fragmentNote: string;
+  preamble: string;
+  open: string;
+  resize: string;
+  showSetup: (lines: number) => string;
+  hideSetup: (lines: number) => string;
   copyFailure: string;
+  saveFailure: string;
+  exportDrawing: string;
+  wrap: string;
+  applied: string;
+  applying: string;
+  draft: string;
+  partial: string;
+  next: string;
+  notice: Record<TikzNotice["code"], string>;
   /** Opens the text from the export. */
   edit: string;
   emptyNote: string;
@@ -32,8 +53,38 @@ export const tikzCopy = {
     unfinishedHint: "図に反映されていないTikZがあります",
     sourceAria: "TikZのコード",
     copy: "TikZをコピー",
+    copyDraft: "下書きをコピー",
+    saveDraft: "下書きを保存",
+    copyApplied: "反映済みをコピー",
+    saveApplied: "反映済みを保存",
+    saveDocument: "原稿全体を保存",
+    documentNote: "コピーは最初の図のみ、保存は原稿全体です。",
+    fragmentNote:
+      "図を原稿に貼り付けるときは、元のパッケージや定義も用意してください。",
+    preamble: "プリアンブルをコピー",
+    open: "図とコードを開く",
+    resize: "TikZの幅を変更",
+    showSetup: (lines) => `冒頭の設定を表示（1〜${lines}行）`,
+    hideSetup: (lines) => `冒頭の設定を畳む（1〜${lines}行）`,
     copyFailure:
-      "コピーできませんでした。コードを選択してコピーするか、「書き出し」からファイルに保存してください。",
+      "コピーできませんでした。コードを選択してコピーするか、.tex で保存してください。",
+    saveFailure: "保存できませんでした。コードをコピーしてください。",
+    exportDrawing:
+      "ここでは図に反映済みのコードを書き出します。書きかけの内容は TikZ の編集画面で保存できます。",
+    wrap: "折り返し",
+    applied: "図に反映済み",
+    applying: "反映中…",
+    draft: "図に未反映。書きかけのまま保存できます。",
+    partial: "一部の表示が TeX と異なります",
+    next: "次の箇所へ",
+    notice: {
+      "not-drawn": "図に出ない記述です。コードには残ります。",
+      "extra-label": "図に表示するラベルは辺ごとに1つです。",
+      "mixed-arrows": "矢印の有無は図全体の設定に合わせています。",
+      curve: "この線は近い形で表示しています。",
+      "label-code": "ラベルの特殊文字を TeX で使える形にしてください。",
+      "second-picture": "図に反映するのは最初の tikzpicture だけです。",
+    },
     edit: "TikZを編集",
     emptyNote:
       "TikZのコードを貼り付けるか、\\node と \\draw を書くと図になります。",
@@ -72,8 +123,39 @@ export const tikzCopy = {
     unfinishedHint: "Some TikZ is not in the drawing yet",
     sourceAria: "TikZ code",
     copy: "Copy TikZ",
+    copyDraft: "Copy draft",
+    saveDraft: "Save draft",
+    copyApplied: "Copy last applied",
+    saveApplied: "Save last applied",
+    saveDocument: "Save document",
+    documentNote: "Copy just the first figure or save the entire document.",
+    fragmentNote:
+      "Keep the packages and definitions the original figure uses in your document.",
+    preamble: "Copy preamble",
+    open: "Open graph and code",
+    resize: "Resize TikZ panel",
+    showSetup: (lines) => `Show setup (lines 1–${lines})`,
+    hideSetup: (lines) => `Hide setup (lines 1–${lines})`,
     copyFailure:
-      "Could not copy. Select the code and copy it, or save it as a file under Export.",
+      "Could not copy. Select the code and copy it, or save it as a .tex file.",
+    saveFailure: "Could not save. Copy the code instead.",
+    exportDrawing:
+      "This exports the code for the current drawing. Save your unfinished code in the TikZ editor.",
+    wrap: "Wrap lines",
+    applied: "In sync",
+    applying: "Updating…",
+    draft: "Not applied. You can save this draft.",
+    partial: "Some details differ from TeX",
+    next: "Go to next item",
+    notice: {
+      "not-drawn": "This stays in the code but is hidden in the drawing.",
+      "extra-label": "The drawing shows one label per edge.",
+      "mixed-arrows": "The drawing uses one arrow setting for all edges.",
+      curve: "The drawing approximates this path.",
+      "label-code":
+        "Check the special characters in this label before running TeX.",
+      "second-picture": "Only the first tikzpicture appears in the drawing.",
+    },
     edit: "Edit TikZ",
     emptyNote:
       "Paste TikZ code, or write \\node and \\draw, to make a drawing.",
@@ -115,7 +197,36 @@ export const tikzCopy = {
     unfinishedHint: "有 TikZ 内容尚未反映到图中",
     sourceAria: "TikZ 代码",
     copy: "复制 TikZ",
-    copyFailure: "无法复制。请选中代码后复制，或在“导出”中保存为文件。",
+    copyDraft: "复制草稿",
+    saveDraft: "保存草稿",
+    copyApplied: "复制已应用的代码",
+    saveApplied: "保存已应用的代码",
+    saveDocument: "保存整个文档",
+    documentNote: "复制时只复制第一张图，保存时保留整个文档。",
+    fragmentNote: "将图粘贴到文档时，请保留原图所需的宏包和定义。",
+    preamble: "复制导言区代码",
+    open: "打开图和代码",
+    resize: "调整 TikZ 面板宽度",
+    showSetup: (lines) => `显示开头的设置（第 1–${lines} 行）`,
+    hideSetup: (lines) => `折叠开头的设置（第 1–${lines} 行）`,
+    copyFailure: "无法复制。请选中代码后复制，或保存为 .tex 文件。",
+    saveFailure: "无法保存。请复制代码。",
+    exportDrawing:
+      "此处导出的是当前图对应的代码。可在 TikZ 编辑器中保存未完成的内容。",
+    wrap: "自动换行",
+    applied: "已同步到图中",
+    applying: "正在同步…",
+    draft: "尚未同步到图中。可以保存草稿。",
+    partial: "部分显示与 TeX 不同",
+    next: "跳到下一处",
+    notice: {
+      "not-drawn": "此处内容不会显示在图中，但会保留在代码里。",
+      "extra-label": "每条边只显示一个标签。",
+      "mixed-arrows": "图中的所有边共用同一项箭头设置。",
+      curve: "此处路径以近似形状显示。",
+      "label-code": "请检查标签里的特殊字符是否符合 TeX 语法。",
+      "second-picture": "图中只显示第一个 tikzpicture。",
+    },
     edit: "编辑 TikZ",
     emptyNote: "粘贴 TikZ 代码，或编写 \\node 和 \\draw，即可生成图。",
     notShown: (count) =>

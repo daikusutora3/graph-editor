@@ -101,7 +101,7 @@ export const ja: Messages = {
       "adjacency-matrix":
         "頂点数と同じ行数・列数の行列を書きます。0 以外の位置に辺を作り、1 以外の値は重みになります。",
       json: "Graph Editor で書き出した JSON\u00a0を貼り付けます。頂点の位置・色・曲げも復元します。",
-      tikz: "\\node\u00a0と \\draw\u00a0で書かれた TikZ\u00a0の図を貼り付けます。元のコードは残り、「書き出し」の「TikZを編集」から続きを書けます。",
+      tikz: "\\node\u00a0と \\draw\u00a0で書いた TikZ\u00a0の図を貼り付けます。原稿に図が複数ある場合は、最初の図を編集できます。",
     },
     exampleLabel: "例:",
     preview: "プレビュー",
@@ -116,7 +116,7 @@ export const ja: Messages = {
     preparing: "書き出しを準備中",
     exportedAria: (label: string) => `書き出した${label}`,
     tikzNote: (hasUnicode) =>
-      `TeX文書に貼り付けるか、保存した .tex\u00a0を \\input\u00a0で読み込めます。必要なパッケージは冒頭のコメントにあります。${hasUnicode ? "日本語には LuaLaTeX と luatexja が必要です。" : ""}`,
+      `本文に貼る図をコピーできます。初回はプリアンブルも追加してください。${hasUnicode ? "日本語のラベルには LuaLaTeX と luatexja を使えます。" : ""}`,
     jsonNote: "位置・色・曲げも保存し、読み込むとそのまま復元できます。",
     formats: {
       "edge-list": "辺リスト",

@@ -137,14 +137,17 @@ for (const locale of SUPPORTED_LOCALES) {
 
   const menu = renderToStaticMarkup(
     <I18nProvider initialLocale={locale}>
-      <AppMenuPanel onOpenShortcuts={() => {}} />
+      <AppMenuPanel onEditTikz={() => {}} onOpenShortcuts={() => {}} />
     </I18nProvider>,
   );
   const items = elements(menu);
-  const names = items.map((item) => text(item).replace(/\?$/, ""));
+  const names = items.map((item) =>
+    text(item.replace(/<kbd\b.*?<\/kbd>/g, "")),
+  );
   assert.deepEqual(
     names,
     [
+      messages.chrome.shortcutItems.tikz,
       messages.appMenu.guide,
       contentNavigationCopy[locale].articles,
       messages.chrome.shortcuts,
@@ -154,14 +157,15 @@ for (const locale of SUPPORTED_LOCALES) {
     ],
     `${locale}: help and learning precede project and sharing links`,
   );
-  assert(items[0]!.includes(`href="${appGuidePaths[locale]}"`));
-  assert(items[1]!.includes(`href="${articleIndexPaths[locale]}"`));
-  assert(items[2]!.startsWith("<button"));
+  assert(items[0]!.startsWith("<button") && items[0]!.includes(">T</kbd>"));
+  assert(items[1]!.includes(`href="${appGuidePaths[locale]}"`));
+  assert(items[2]!.includes(`href="${articleIndexPaths[locale]}"`));
+  assert(items[3]!.startsWith("<button"));
   assert(items.every((item) => item.includes('role="menuitem"')));
 
   const touchMenu = renderToStaticMarkup(
     <I18nProvider initialLocale={locale}>
-      <AppMenuPanel />
+      <AppMenuPanel onEditTikz={() => {}} />
     </I18nProvider>,
   );
   assert.deepEqual(

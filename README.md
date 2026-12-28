@@ -91,24 +91,30 @@ leave the current graph unchanged.
 
 ## Editing as TikZ
 
-Choose **Export → TikZ (TeX) → Edit TikZ** or press `T` to work with the drawing
-and code side by side. On phones the code fills the screen. Both views share
-one undo history.
+Choose **Edit TikZ** from the top-left menu or press `T` to work with the drawing
+and code side by side. You can also use **Export → Edit TikZ**.
+Drag the right edge of the code panel to resize it.
+On phones the code fills the screen. Both views share one undo history.
 
-- Select a vertex or edge to highlight its lines. Moving a vertex updates only the necessary code, preserving comments, line breaks, and macros.
+- The generated setup starts collapsed. Expand it to edit styles and colors.
+- Select a vertex or edge to highlight its lines. In Select mode, click a command to select its vertex or edge. Moving a vertex preserves comments, line breaks, and macros.
 - Pause typing to update the drawing. If a statement is incomplete, the last valid drawing stays visible and the editor points to the line to fix.
+- In the code field, press `⌘S` or `Ctrl+S` to save the current text as a `.tex` file, including unfinished edits. **Export** uses the last code applied to the drawing. Press `Esc` to close the field.
 
 <details>
 <summary>Open an existing picture or use TikZ in LaTeX</summary>
 
-Paste code or open a `.tex` or `.tikz` file with **Load**. The editor understands
+Paste code or select a `.tex` or `.tikz` file in **Load**, then choose **Open graph and code**.
+For a whole manuscript, **Copy TikZ** copies the first `tikzpicture` and **Save document** keeps the surrounding text and later pictures.
+The editor understands
 `\foreach`, `\newcommand`, scopes, styles, relative positions (`right=of a`), and
 `edge` paths. Commands the canvas cannot display, such as `\fill`, grids, and
 `child` trees, stay in the code and are counted below it. Dashes and line widths
 also stay in the code but look uniform on the canvas.
 [How the two views stay in sync](docs/tikz-view.md) (Japanese)
 
-Save `graph.tex` from **Export → TikZ (TeX)**. Add these lines to your preamble
+To insert a new drawing directly, use **Copy TikZ**. To keep it in a separate file,
+save `graph.tex` from **Export → TikZ (TeX)**. Use **Copy preamble** to add these lines to your preamble
 and place `\input{graph.tex}` where the figure belongs.
 
 ```tex

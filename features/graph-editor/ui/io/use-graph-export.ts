@@ -5,8 +5,7 @@ import { useAtomValue, atom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   copyTextToClipboard,
-  downloadBlob,
-  formatTimestamp,
+  downloadGraphText,
 } from "../../adapters/browser/file-actions";
 import {
   type GraphExportFormat,
@@ -15,6 +14,7 @@ import {
   exportGraph,
 } from "../../io/export-graph";
 import type { CopyState } from "./graph-io-types";
+import { generatedTikzOutput, tikzOutput } from "../../io/tikz/tikz-output";
 import type { GraphModel } from "../../core/graph/model";
 import {
   tikzHasTextAtom,
@@ -38,8 +38,7 @@ function useGraphExportResult(
     text: string;
     blocked: boolean;
   } | null>(null);
-  const isTikz =
-    enabled && format === "tikz" && graph !== null && graph.nodes.length > 0;
+  const isTikz = enabled && format === "tikz" && graph !== null;
   // Once the graph has been opened as TikZ, that text is the one to export.
   const hasText = useAtomValue(isTikz ? tikzHasTextAtom : noTextAtom);
   const loadFailed = useAtomValue(hasText ? tikzLoadFailedAtom : noTextAtom);
@@ -96,15 +95,30 @@ function useGraphExportResult(
       cancelAnimationFrame(frame);
     };
   }, [completed, format, graph, hasText, isTikz]);
-  return result;
+  return {
+    ...result,
+    picture: session?.graph === graph ? session.document.picture : undefined,
+    excludesDraft: Boolean(
+      session?.draft && session.graph === graph && result.text,
+    ),
+  };
 }
 
 export function useGraphExport(
   graph: GraphModel | null,
   exportVisible: boolean,
+  editingTikz = false,
 ) {
-  const [exportFormat, setExportFormat] =
-    useState<GraphExportFormat>("edge-list");
+  const [lastFormat, setLastFormat] = useState<GraphExportFormat>("edge-list");
+  const [chosen, setChosen] = useState<GraphExportFormat | null>(null);
+  const exportFormat = chosen ?? (editingTikz ? "tikz" : lastFormat);
+  const setExportFormat = (format: GraphExportFormat) => {
+    setLastFormat(format);
+    setChosen(format);
+  };
+  useEffect(() => {
+    if (!exportVisible) setChosen(null);
+  }, [exportVisible]);
   const [copyFeedback, setCopyFeedback] = useState<{
     text: string;
     format: GraphExportFormat;
@@ -112,7 +126,13 @@ export function useGraphExport(
   } | null>(null);
   const copyAttemptRef = useRef(0);
   const exportResult = useGraphExportResult(graph, exportFormat, exportVisible);
-  const exportText = exportResult.text;
+  const fileText = exportResult.text;
+  const picture = exportResult.picture;
+  const output = useMemo(() => {
+    if (exportFormat !== "tikz" || !fileText) return null;
+    return picture ? tikzOutput(picture) : generatedTikzOutput(fileText);
+  }, [exportFormat, fileText, picture]);
+  const exportText = output?.figure ?? fileText;
   const copyState: CopyState =
     copyFeedback?.text === exportText && copyFeedback.format === exportFormat
       ? copyFeedback.value
@@ -143,23 +163,20 @@ export function useGraphExport(
   }, [exportFormat, exportText]);
 
   const saveExportTxt = useCallback(() => {
-    if (!exportText) return;
-    const { extension, mimeType } = getGraphExportFormat(exportFormat);
-
-    downloadBlob(
-      new Blob([exportText], { type: mimeType }),
-      `graph-editor-${formatTimestamp(new Date())}.${extension}`,
-    );
-  }, [exportFormat, exportText]);
+    if (!fileText) return;
+    downloadGraphText(fileText, exportFormat);
+  }, [exportFormat, fileText]);
 
   return {
     exportFormat,
     setExportFormat,
     exportText,
+    output,
     copyState,
     copyExport,
     saveExportTxt,
     pending: exportResult.pending,
+    excludesDraft: exportResult.excludesDraft,
     blocked: exportResult.blocked,
     extension: getGraphExportFormat(exportFormat).extension,
   };

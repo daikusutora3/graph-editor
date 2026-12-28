@@ -89,6 +89,11 @@ export const tikzTextAtom = atom((get) => {
   return session && currentText(session);
 });
 
+/** Don't offer the previous graph's code while a new drawing is being written. */
+export const tikzCurrentTextAtom = atom((get) =>
+  get(tikzSessionAtom)?.graph === get(graphAtom) ? get(tikzTextAtom) : null,
+);
+
 /** Whether the text is still to be written, or to be written anew. */
 export const tikzIsMissingAtom = atom((get) => get(tikzSessionAtom) === null);
 

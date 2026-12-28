@@ -99,7 +99,7 @@ export const zhHans: Messages = {
       "adjacency-matrix":
         "写出行数和列数都等于顶点数的矩阵。非 0 的位置生成边，1 以外的值作为权。",
       json: "粘贴从 Graph Editor 导出的 JSON。会恢复顶点位置、颜色和弯曲。",
-      tikz: "粘贴由 \\node 和 \\draw 写成的 TikZ 图。原代码会保留，可在“导出”中点击“编辑 TikZ”继续编辑。",
+      tikz: "粘贴由 \\node 和 \\draw 写成的 TikZ 图。如果文档中有多张图，可以编辑第一张图。",
     },
     exampleLabel: "示例：",
     preview: "预览",
@@ -114,7 +114,7 @@ export const zhHans: Messages = {
     preparing: "正在准备导出",
     exportedAria: (label: string) => `已导出的${label}`,
     tikzNote: (hasUnicode) =>
-      `粘贴到 TeX 文档，或使用 \\input 加载保存的 .tex 文件。所需宏包见开头注释。${hasUnicode ? "中文等 Unicode 标签需要支持相应字符的引擎和字体。" : ""}`,
+      `可复制图形并粘贴到正文。首次使用时请将所需代码添加到导言区。${hasUnicode ? "中文等 Unicode 标签需要支持相应字符的引擎和字体。" : ""}`,
     jsonNote: "包含位置、颜色和弯曲；导入后可完整还原。",
     formats: {
       "edge-list": "边列表",

@@ -7,6 +7,7 @@ import { GRAPH_MAX_JSON_CHARS } from "@/features/graph-editor/core/graph/graph-l
 import { I18nProvider } from "@/features/graph-editor/i18n/I18nProvider";
 import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
+import { tikzCopy } from "@/features/graph-editor/i18n/tikz-copy";
 import { evaluateGraphInput } from "@/features/graph-editor/io/import-graph";
 import {
   getImportExample,
@@ -95,6 +96,8 @@ const noEdgeWarning = starter("4 2", {
   indexBase: 1,
 });
 const emptyJson = starter(serializeGraphModel(createEmptyGraphModel()));
+const detectedTikz = starter(getImportExample("tikz", 1));
+const chosenTikz = starter("", { format: "tikz" });
 const checking = { ...valid, previewPending: true };
 const reading = {
   ...valid,
@@ -113,6 +116,8 @@ const cases: [StarterState, StarterInputStatus][] = [
   [valid, "ready"],
   [starter("1 1 5\n1 1 a", { weighted: true }), "ready"],
   [emptyJson, "ready"],
+  [detectedTikz, "ready"],
+  [chosenTikz, "empty"],
   [warning, "warning"],
   [noEdgeWarning, "warning"],
 ];
@@ -132,7 +137,9 @@ for (const [value, status] of cases) {
     const expectedLabel =
       status === "warning"
         ? messages.starter.applyWithWarnings
-        : messages.chrome.starterApply;
+        : value === detectedTikz
+          ? tikzCopy[locale].open
+          : messages.chrome.starterApply;
     const markup = renderToStaticMarkup(
       <I18nProvider initialLocale={locale}>
         <StarterPasteFooter
@@ -159,6 +166,11 @@ for (const [value, status] of cases) {
       </I18nProvider>,
     );
     const input = body.match(/<textarea\b[^>]*>/)?.[0];
+    assert.equal(
+      body.includes("#guide-tikz"),
+      value === detectedTikz || value === chosenTikz,
+      "both detected and selected TikZ link directly to the TikZ guide",
+    );
     assert.match(
       input ?? "",
       /\bge-focus\b/,

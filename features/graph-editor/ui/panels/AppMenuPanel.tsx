@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   BookOpen,
   CircleDot,
+  FileCode2,
   Keyboard,
   Newspaper,
 } from "lucide-react";
@@ -21,12 +22,15 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { GitHubLogo, XLogo } from "@/components/brand/social-logos";
 import { ActionRow, Hairline, Kbd } from "@/components/ui/controls";
 import { menuFocusKeyDown } from "../primitives/focus-navigation";
+import { tikzEntryProps } from "./tikz-entry";
 
 const APP_ISSUES_URL = `${REPOSITORY_URL}/issues/new`;
 
 export function AppMenuPanel({
+  onEditTikz,
   onOpenShortcuts,
 }: {
+  onEditTikz?: () => void;
   /** Left out on phones, where the shortcuts cannot be used. */
   onOpenShortcuts?: () => void;
 }) {
@@ -42,6 +46,25 @@ export function AppMenuPanel({
       role="menu"
       onKeyDown={menuFocusKeyDown}
     >
+      {onEditTikz ? (
+        <>
+          <ActionRow
+            role="menuitem"
+            density="menu"
+            icon={
+              <FileCode2
+                className="size-4 text-[var(--muted)]"
+                aria-hidden="true"
+              />
+            }
+            trailing={onOpenShortcuts ? <Kbd>T</Kbd> : undefined}
+            {...tikzEntryProps(onEditTikz)}
+          >
+            {messages.chrome.shortcutItems.tikz}
+          </ActionRow>
+          <Hairline className="my-1" />
+        </>
+      ) : null}
       <MenuLink href={appGuidePaths[locale]} label={messages.appMenu.guide}>
         <BookOpen className="size-4" aria-hidden="true" />
       </MenuLink>

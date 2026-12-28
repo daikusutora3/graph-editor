@@ -51,7 +51,12 @@ export function PanelHeader({
           {title}
         </h2>
         {meta ? (
-          <span className="font-mono text-meta font-medium text-[var(--muted)]">
+          <span
+            className={cn(
+              "font-mono text-meta font-medium text-[var(--muted)]",
+              children && "@max-[359px]/editor:hidden",
+            )}
+          >
             {meta}
           </span>
         ) : null}

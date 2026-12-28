@@ -122,7 +122,7 @@ export function SelectionActionBar({
         "items-center",
         mobile
           ? cn(
-              "grid grid-cols-[repeat(4,44px)]",
+              "grid grid-cols-[repeat(4,44px)] @max-[400px]/canvas-controls:grid-cols-[repeat(4,44px)]",
               swatchKind === "node"
                 ? "min-[360px]:grid-cols-[repeat(7,44px)]"
                 : "min-[360px]:grid-cols-[repeat(6,44px)]",
@@ -260,7 +260,13 @@ function ColorMenu({
       ref={wrapper}
       className="flex shrink-0"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) close();
+        // A pointer press can blur the focused swatch before its click fires.
+        // useMenuDismissal handles outside presses and window blur.
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          close();
       }}
       onKeyDown={(event) => {
         if (open && event.key === "Escape") {

@@ -23,6 +23,7 @@ import {
 import { NODE_RADIUS_CM } from "./tikz-looks";
 import { encodeTikzLabel } from "./tikz-text";
 import { formatNumber } from "./tikz-values";
+import { tikzHeader } from "./tikz-output";
 import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
 import type {
   EdgeRoutingMeta,
@@ -34,9 +35,6 @@ const MAX_SPAN_CM = 12;
 const MAX_SPAN_UNITS = 200;
 const MAX_NAME_LENGTH = 24;
 const LOOP_DISTANCE_MM = 10;
-
-const TIKZ_PREAMBLE =
-  "\\usepackage{tikz}\n\\usetikzlibrary{arrows.meta,shapes.misc}";
 
 const TIKZ_STYLES = {
   "ge vertex":
@@ -280,11 +278,7 @@ export function* createTikzTask(
   const unit = `${formatNumber(unitCm, 3)}cm`;
   const arrow = settings.directed ? `,${arrowOption(settings.arrowScale)}` : "";
   const text = [
-    "% Add to your document preamble:",
-    ...TIKZ_PREAMBLE.split("\n").map((line) => `% ${line}`),
-    ...(japanese
-      ? ["% Japanese labels need LuaLaTeX with \\usepackage{luatexja}."]
-      : []),
+    tikzHeader(japanese),
     `\\begin{tikzpicture}[x=${unit},y=${unit},`,
     `  ge vertex/.style={${TIKZ_STYLES["ge vertex"]}},`,
     `  ge edge/.style={${TIKZ_STYLES["ge edge"]}${arrow}},`,
