@@ -12,6 +12,7 @@ import { integrityCopy } from "../../i18n/integrity-copy";
 import { tikzCopy } from "../../i18n/tikz-copy";
 import type { ShortcutPlatform } from "../../i18n/shortcuts";
 import { graphChangeCountAtom } from "../../shell/state/graph-atoms";
+import { editorViewAtom } from "../../shell/state/editor-atoms";
 import { inactiveGraphRevisionAtom } from "../../shell/state/chrome-atoms";
 import { useGraphStarterState } from "../../workflows/starter/graph-starter-state";
 import { EditorPanelShell } from "./EditorPanelShell";
@@ -57,12 +58,13 @@ export function FilePanels({
   const { messages, locale } = useI18n();
   const integrity = integrityCopy[locale];
   const mobile = layout === "mobile";
+  const view = useAtomValue(editorViewAtom);
   const graphRevision = useAtomValue(
     visiblePanel === "png" ? graphChangeCountAtom : inactiveGraphRevisionAtom,
   );
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const exportVisible = panel === "export" || visiblePanel === "export";
-  const exportPanel = useGraphExport(graph, exportVisible, !onEditTikz);
+  const exportPanel = useGraphExport(graph, exportVisible, view !== "visual");
   const tikz = tikzCopy[locale];
   const document = exportPanel.output?.document;
   const draft = exportPanel.excludesDraft;
@@ -158,7 +160,7 @@ export function FilePanels({
             }
             output={exportPanel.output}
             hidePreview={
-              !onEditTikz &&
+              view === "tikz" &&
               !draft &&
               !!exportPanel.output &&
               exportPanel.copyState !== "blocked"

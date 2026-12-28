@@ -86,6 +86,30 @@ globalThis.ResizeObserver = class {
 };
 const canvas = { closest: () => root, getBoundingClientRect: () => viewport };
 assert.deepEqual(readEditorChromeInsets(canvas), { top: 180, bottom: 176 });
+const switching = {
+  ...root,
+  querySelector: (selector) =>
+    selector === "[data-tikz-graph-toolbar]"
+      ? { getBoundingClientRect: () => ({ top: 288, height: 56, bottom: 344 }) }
+      : root.querySelector(selector),
+};
+assert.deepEqual(
+  readEditorChromeInsets({ ...canvas, closest: () => switching }),
+  { top: 244, bottom: 176 },
+  "phone graph fits below the TikZ switcher and above the drawing controls",
+);
+const withSelection = {
+  ...switching,
+  querySelector: (selector) =>
+    selector === "[data-mobile-selection-bar]"
+      ? { getBoundingClientRect: () => ({ top: 702, height: 54, bottom: 756 }) }
+      : switching.querySelector(selector),
+};
+assert.deepEqual(
+  readEditorChromeInsets({ ...canvas, closest: () => withSelection }),
+  { top: 244, bottom: 242 },
+  "the highlighted edge's controls leave the selected graph visible",
+);
 assert.deepEqual(
   readEditorChromeInsets(canvas, { includeCanvasControls: true }),
   { top: 180, bottom: 324 },

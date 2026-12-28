@@ -171,6 +171,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
     "tikz-loading.mjs",
     "tikz-hook.mjs",
     "tikz-entry-ui.tsx",
+    "tikz-touch.ts",
     "import-tikz.ts",
   ],
   samples: [

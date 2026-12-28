@@ -159,6 +159,7 @@ async function verifyView(view) {
 }
 
 await verifyView("tikz");
+await verifyView("tikz-graph");
 await verifyView("visual");
 
 const figure = picture("q", "r");

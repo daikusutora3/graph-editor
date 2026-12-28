@@ -31,6 +31,11 @@
   --ge-unfinished-tikz-height: 3.25rem; /* with the gap above it */
 }
 
+/* While editing a drawing from TikZ, leave room for the phone tab switcher. */
+[data-layout="mobile"][data-view="tikz-graph"] {
+  --ge-unfinished-tikz-height: 4rem;
+}
+
 [data-layout="mobile"] {
   --ge-mobile-toolbar-height: 3.375rem; /* keep in sync with --spacing-bar */
   --ge-mobile-controls-bottom: calc(var(--ge-mobile-toolbar-height) + 28px);

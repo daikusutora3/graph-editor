@@ -122,15 +122,19 @@ export function readEditorChromeInsets(
   const root = viewport.closest("[data-layout]");
   const rect = viewport.getBoundingClientRect();
   const dock = root?.querySelector<HTMLElement>(DOCK)?.getBoundingClientRect();
+  const switcher = root?.querySelector("[data-tikz-graph-toolbar]");
+  // A selection made in the code can already be open when the graph appears.
+  const selection =
+    switcher && root?.querySelector("[data-mobile-selection-bar]");
   const insets: EditorChromeInsets = {
     ...measureEditorChromeInsets(
       rect,
-      root
-        ?.querySelector<HTMLElement>("[data-editor-chrome-top]")
-        ?.getBoundingClientRect(),
-      root
-        ?.querySelector<HTMLElement>("[data-editor-chrome-bottom]")
-        ?.getBoundingClientRect(),
+      (
+        switcher ?? root?.querySelector("[data-editor-chrome-top]")
+      )?.getBoundingClientRect(),
+      (
+        selection ?? root?.querySelector("[data-editor-chrome-bottom]")
+      )?.getBoundingClientRect(),
     ),
     ...(dock?.width ? { left: Math.max(0, dock.right - rect.left) } : {}),
   };

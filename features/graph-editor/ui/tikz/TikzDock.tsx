@@ -1,6 +1,6 @@
 "use client";
 
-import { useAtomValue, useStore } from "jotai";
+import { useAtom, useAtomValue, useStore } from "jotai";
 import {
   ArrowDown,
   Check,
@@ -8,14 +8,21 @@ import {
   Download,
   Info,
   WrapText,
+  X,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/controls";
+import {
+  Button,
+  IconButton,
+  PanelActions,
+  Segment,
+} from "@/components/ui/controls";
 import { surface, textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 
 import { downloadGraphText } from "../../adapters/browser/file-actions";
+import type { FieldHistory } from "../../adapters/browser/text-field";
 import { useI18n } from "../../i18n/I18nProvider";
 import { integrityCopy } from "../../i18n/integrity-copy";
 import { shortcutKeys } from "../../i18n/shortcuts";
@@ -25,6 +32,7 @@ import { tikzOutput } from "../../io/tikz/tikz-output";
 import type { TikzProblem } from "../../io/tikz/tikz-picture";
 import type { SourceRange } from "../../io/tikz/tikz-source";
 import { graphIsEmptyAtom } from "../../shell/state/graph-atoms";
+import { editorViewAtom } from "../../shell/state/editor-atoms";
 import {
   tikzCurrentTextAtom,
   tikzLoadFailedAtom,
@@ -38,6 +46,7 @@ import { TikzCopyButton } from "./TikzCopyButton";
 import { TikzField, type TikzFieldHandle } from "./TikzField";
 import { MAX_WRAPPED_LINES } from "./TikzLineLayout";
 import { TikzResizeHandle } from "./TikzResizeHandle";
+import { TikzSymbols } from "./TikzSymbols";
 
 /** Half-typed text is no mistake yet, so messages wait for a pause. */
 const PAUSE_MS = 1000;
@@ -48,7 +57,7 @@ type Message = {
   text: string;
 };
 
-/** The TikZ text next to the canvas, or in its place on phones. */
+/** On phones, switching to the graph keeps the text field and its undo history. */
 export function TikzDock({
   mobile,
   onClose,
@@ -62,6 +71,8 @@ export function TikzDock({
   const copy = tikzCopy[locale];
   const errorId = useId();
   const store = useStore();
+  const [view, setView] = useAtom(editorViewAtom);
+  const graphTab = mobile && view === "tikz-graph";
   const session = useAtomValue(tikzSessionAtom);
   const currentText = useAtomValue(tikzCurrentTextAtom);
   const current = currentText !== null;
@@ -69,6 +80,7 @@ export function TikzDock({
   const isEmpty = useAtomValue(graphIsEmptyAtom);
   const fieldRef = useRef<TikzFieldHandle | null>(null);
   const [isFocused, setIsFocused] = useState(false);
+  const [history, setHistory] = useState<FieldHistory>({});
   const [wrap, setWrap] = useState(true);
   const keys = shortcutKeys[useShortcutPlatform()];
   const { isTyping, onType, onLeave } = useTyping();
@@ -147,10 +159,72 @@ export function TikzDock({
     if (document) fieldRef.current?.restore(document.picture.text);
   };
 
+  const actions = (
+    <>
+      <Button
+        aria-label={saveLabel}
+        aria-keyshortcuts="Control+S Meta+S"
+        disabled={!currentText}
+        size={mobile ? "lg" : "md"}
+        variant={mobile ? "secondary" : "ghost"}
+        wrap={mobile}
+        tooltip={keys ? `${saveLabel} (${keys.mod}S)` : undefined}
+        onClick={save}
+      >
+        <Download className="size-4 shrink-0" aria-hidden="true" />
+        {saveLabel}
+      </Button>
+      <TikzCopyButton
+        text={currentText}
+        figure={output?.figure}
+        draft={!!draft}
+        mobile={mobile}
+        onFailed={onFileError}
+      />
+    </>
+  );
+
+  const status = loadFailed ? null : !current || (draft && !problem) ? (
+    copy.applying
+  ) : problem ? (
+    <span className="text-[var(--danger)]">
+      {graphTab ? copy.unapplied : copy.draft}
+    </span>
+  ) : notice ? (
+    copy.partial
+  ) : (
+    <>
+      <Check
+        className="size-3.5 shrink-0 text-[var(--success-text)]"
+        aria-hidden="true"
+      />
+      {copy.applied}
+    </>
+  );
+  const wrapButton = canWrap ? (
+    <Button
+      size="sm"
+      active={wrap}
+      aria-label={copy.wrap}
+      aria-pressed={wrap}
+      layout={mobile ? "stacked" : "inline"}
+      onClick={() => setWrap(!wrap)}
+    >
+      <WrapText
+        className={mobile ? "size-icon-lg" : "size-4"}
+        aria-hidden="true"
+      />
+      <span className={mobile ? "@max-[359px]/editor:hidden" : undefined}>
+        {copy.wrap}
+      </span>
+    </Button>
+  ) : null;
+
   return (
     <section
       // Marks what takes room away from the canvas, which it covers on phones.
       data-editor-dock={mobile ? undefined : ""}
+      data-tikz-graph-toolbar={graphTab ? "" : undefined}
       aria-label={copy.title}
       onKeyDown={(event) => {
         if (
@@ -174,152 +248,176 @@ export function TikzDock({
         surface.floating,
         "ge-code-panel ge-fade-in absolute top-[calc(var(--ge-top-chrome-bottom,70px)+8px)] z-[65] flex flex-col overflow-hidden rounded-xl",
         mobile
-          ? "inset-x-3 bottom-3"
+          ? cn("inset-x-3", !graphTab && "bottom-3")
           : "bottom-4 left-4 w-[var(--ge-dock-width)]",
       )}
     >
-      <PanelHeader closeKey="Esc" title={copy.title} onClose={onClose}>
-        {mobile ? <HistoryButtons /> : null}
-        <Button
-          aria-label={saveLabel}
-          aria-keyshortcuts="Control+S Meta+S"
-          disabled={!currentText}
-          layout={mobile ? "stacked" : "inline"}
-          tooltip={keys ? `${saveLabel} (${keys.mod}S)` : undefined}
-          onClick={save}
-        >
-          <Download
-            className={mobile ? "size-icon-lg" : "size-4"}
-            aria-hidden="true"
-          />
-          {mobile ? ".tex" : saveLabel}
-        </Button>
-        <TikzCopyButton
-          text={currentText}
-          figure={output?.figure}
-          draft={!!draft}
-          stacked={mobile}
-          onFailed={onFileError}
-        />
-      </PanelHeader>
-      {loadFailed ? (
-        <div role="alert" className="flex items-center gap-3 p-3">
-          {messages.common.failed}
-          <Button variant="secondary" onClick={() => store.set(tikzRetryAtom)}>
-            {integrityCopy[locale].retry}
-          </Button>
-        </div>
-      ) : null}
-      <TikzField
-        ref={fieldRef}
-        wrap={canWrap && wrap}
-        errorId={errorId}
-        problem={isLocated ? problem : null}
-        onFocusChange={(focused) => {
-          setIsFocused(focused);
-          if (!focused) onLeave();
-        }}
-        onType={onType}
-      />
-      {message ? (
+      {mobile ? (
         <div
-          data-tikz-status={isError ? "error" : "ok"}
+          // Don't let the keyboard move the tapped control before its click.
+          onPointerDown={(event) => {
+            if (isFocused) event.preventDefault();
+          }}
           className={cn(
-            "ge-scrollbar flex max-h-[35%] shrink-0 flex-wrap items-center gap-x-2 overflow-y-auto border-t border-[var(--hair)] p-1.5",
-            message.kind === "empty" && "short:hidden",
+            "flex shrink-0 items-center p-1",
+            !graphTab && "border-b border-[var(--hair)]",
           )}
         >
-          {message.kind === "empty" ? (
-            <p className={cn(textStyle.note, "px-2 py-1.5")}>{message.text}</p>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              wrap
-              // Next to a long button, the text keeps a line of its own.
-              className="min-w-0 grow basis-40 justify-start text-left"
-              disabled={message.kind === "limit" || !entries.length}
-              onClick={() => showEntry(index)}
+          <div className="mr-auto max-w-32 min-w-24 flex-1">
+            <Segment
+              label={copy.view}
+              options={[
+                { value: "tikz-graph", label: copy.graph },
+                { value: "tikz", label: copy.title },
+              ]}
+              value={graphTab ? "tikz-graph" : "tikz"}
+              onChange={(next) => {
+                if (next === "tikz-graph") fieldRef.current?.blur();
+                setView(next);
+              }}
+            />
+          </div>
+          {graphTab ? (
+            <span
+              className={cn(
+                textStyle.note,
+                "flex min-w-0 items-center gap-1 px-2",
+              )}
             >
-              {/* The icon belongs to the first line, however many there are. */}
-              <span className="flex items-start gap-1.5">
-                {isError ? (
-                  <CircleAlert
-                    aria-hidden="true"
-                    className="size-4 text-[var(--danger)]"
-                  />
-                ) : (
-                  <Info aria-hidden="true" className="size-4" />
-                )}
-                <span id={errorId}>{message.text}</span>
-              </span>
-            </Button>
-          )}
-          {entries.length > 1 ? (
-            <Button
-              size="sm"
-              aria-label={`${copy.next} (${index + 1}/${entries.length})`}
-              tooltip={copy.next}
-              tooltipSide="top"
-              onClick={() => showEntry((index + 1) % entries.length)}
-            >
-              {index + 1}/{entries.length}
-              <ArrowDown aria-hidden="true" className="size-3.5" />
-            </Button>
-          ) : null}
-          {isError ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="ml-auto"
-              tooltip={copy.discardHint}
-              tooltipSide="top"
-              onClick={discard}
-            >
-              {copy.discard}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      <div
-        data-tikz-status="ok"
-        className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--hair)] py-1 pr-1.5 pl-4"
-      >
-        <span
-          className={cn(textStyle.note, "flex min-w-0 items-center gap-1.5")}
-        >
-          {loadFailed ? null : !current || (draft && !problem) ? (
-            copy.applying
-          ) : problem ? (
-            <span className="text-[var(--danger)]">{copy.draft}</span>
-          ) : notice ? (
-            copy.partial
+              {status}
+            </span>
           ) : (
             <>
-              <Check
-                className="size-3.5 shrink-0 text-[var(--success-text)]"
-                aria-hidden="true"
-              />
-              {copy.applied}
+              <HistoryButtons field={isFocused ? history : undefined} />
+              {wrapButton}
             </>
           )}
-        </span>
-        {canWrap ? (
-          <Button
-            size="sm"
-            active={wrap}
-            aria-pressed={wrap}
-            onClick={() => setWrap(!wrap)}
-          >
-            <WrapText className="size-4" aria-hidden="true" />
-            {copy.wrap}
-          </Button>
+          <IconButton label={messages.common.close} onClick={onClose}>
+            <X className="size-4" aria-hidden="true" />
+          </IconButton>
+        </div>
+      ) : (
+        <PanelHeader closeKey="Esc" title={copy.title} onClose={onClose}>
+          {actions}
+        </PanelHeader>
+      )}
+      <div className={graphTab ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+        {loadFailed ? (
+          <div role="alert" className="flex items-center gap-3 p-3">
+            {messages.common.failed}
+            <Button
+              variant="secondary"
+              onClick={() => store.set(tikzRetryAtom)}
+            >
+              {integrityCopy[locale].retry}
+            </Button>
+          </div>
         ) : null}
+        <TikzField
+          ref={fieldRef}
+          wrap={canWrap && wrap}
+          errorId={errorId}
+          problem={isLocated ? problem : null}
+          onHistoryChange={mobile ? setHistory : undefined}
+          onFocusChange={(focused) => {
+            setIsFocused(focused);
+            if (!focused) onLeave();
+          }}
+          onType={onType}
+        />
+        {message ? (
+          <div
+            data-tikz-status={isError ? "error" : "ok"}
+            className={cn(
+              "ge-scrollbar flex max-h-[35%] shrink-0 flex-wrap items-center gap-x-2 overflow-y-auto border-t border-[var(--hair)] p-1.5",
+              message.kind === "empty" && "short:hidden",
+            )}
+          >
+            {message.kind === "empty" ? (
+              <p className={cn(textStyle.note, "px-2 py-1.5")}>
+                {message.text}
+              </p>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                wrap
+                // Next to a long button, the text keeps a line of its own.
+                className="min-w-0 grow basis-40 justify-start text-left"
+                disabled={message.kind === "limit" || !entries.length}
+                onClick={() => showEntry(index)}
+              >
+                {/* The icon belongs to the first line, however many there are. */}
+                <span className="flex items-start gap-1.5">
+                  {isError ? (
+                    <CircleAlert
+                      aria-hidden="true"
+                      className="size-4 text-[var(--danger)]"
+                    />
+                  ) : (
+                    <Info aria-hidden="true" className="size-4" />
+                  )}
+                  <span id={errorId}>{message.text}</span>
+                </span>
+              </Button>
+            )}
+            {entries.length > 1 ? (
+              <Button
+                size="sm"
+                aria-label={`${copy.next} (${index + 1}/${entries.length})`}
+                tooltip={copy.next}
+                tooltipSide="top"
+                onClick={() => showEntry((index + 1) % entries.length)}
+              >
+                {index + 1}/{entries.length}
+                <ArrowDown aria-hidden="true" className="size-3.5" />
+              </Button>
+            ) : null}
+            {isError ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="ml-auto"
+                tooltip={copy.discardHint}
+                tooltipSide="top"
+                onClick={discard}
+              >
+                {copy.discard}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {mobile && isFocused ? (
+          <TikzSymbols
+            onInsert={(symbol) => fieldRef.current?.insert(symbol)}
+            onDone={() => fieldRef.current?.blur()}
+          />
+        ) : (
+          <div
+            data-tikz-status="ok"
+            className={cn(
+              "flex shrink-0 gap-2 border-t border-[var(--hair)]",
+              mobile
+                ? "flex-col px-3 py-2.5"
+                : "items-center justify-between py-1 pr-1.5 pl-4",
+            )}
+          >
+            <span
+              className={cn(
+                textStyle.note,
+                "flex min-w-0 items-center gap-1.5",
+              )}
+            >
+              {status}
+            </span>
+            {mobile ? <PanelActions>{actions}</PanelActions> : wrapButton}
+          </div>
+        )}
+        {/* While typing, a message must not talk over what is being typed. */}
+        <p role="status" className="sr-only">
+          {isFocused || !problem ? null : latest?.text}
+        </p>
       </div>
-      {/* While typing, a message must not talk over what is being typed. */}
-      <p role="status" className="sr-only">
-        {isFocused || !problem ? null : latest?.text}
-      </p>
       {!mobile ? <TikzResizeHandle label={copy.resize} /> : null}
     </section>
   );

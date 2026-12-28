@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { downloadGraphText } from "@/features/graph-editor/adapters/browser/file-actions";
+import { editorViewAtom } from "@/features/graph-editor/shell/state/editor-atoms";
 import {
   createEdge,
   createEmptyGraphModel,
@@ -39,6 +40,7 @@ import {
   MobileTopRow,
 } from "@/features/graph-editor/ui/chrome/EditorToolbar";
 import { TikzDock } from "@/features/graph-editor/ui/tikz/TikzDock";
+import { TikzSymbols } from "@/features/graph-editor/ui/tikz/TikzSymbols";
 import { ExportPanelBody } from "@/features/graph-editor/ui/panels/ExportPanel";
 import { UnfinishedTikzButton } from "@/features/graph-editor/ui/tikz/UnfinishedTikzButton";
 
@@ -117,15 +119,31 @@ for (const locale of SUPPORTED_LOCALES) {
   assert.deepEqual(
     names(dock(locale, true)),
     [
+      `${copy.view}: ${copy.graph}`,
+      `${copy.view}: ${copy.title}`,
       messages.toolbar.undo,
       messages.toolbar.redo,
+      copy.wrap,
+      messages.common.close,
       messages.chrome.saveAs("tex"),
       copy.copy,
-      messages.common.close,
-      copy.wrap,
     ],
-    `${locale}: on phones the header stands in for the bar that is hidden`,
+    `${locale}: phone tabs and editing controls precede the footer actions`,
   );
+  const symbols = show(
+    locale,
+    <TikzSymbols onDone={ignore} onInsert={ignore} />,
+  );
+  assert(symbols.includes(copy.symbols));
+  assert.deepEqual(names(symbols), [
+    "\\",
+    "{}",
+    "()",
+    "[]",
+    ";",
+    "--",
+    copy.done,
+  ]);
 }
 
 // The rest of the test is about text that somebody has typed.
@@ -254,6 +272,24 @@ await type(unfinished);
 for (const locale of SUPPORTED_LOCALES) {
   const rendered = dock(locale);
   assert(rendered.includes(tikzCopy[locale].draft));
+  store.set(editorViewAtom, "tikz-graph");
+  const drawing = dock(locale, true);
+  assert(drawing.includes("data-tikz-graph-toolbar"));
+  assert(drawing.includes(tikzCopy[locale].unapplied));
+  assert(
+    !names(drawing).includes(messagesByLocale[locale].toolbar.undo),
+    "do not duplicate canvas history",
+  );
+  store.set(editorViewAtom, "tikz");
+  const phone = dock(locale, true);
+  assert(!phone.includes("data-tikz-graph-toolbar"));
+  assert(names(phone).includes(tikzCopy[locale].copyDraft));
+  assert(names(phone).includes(tikzCopy[locale].saveDraft));
+  assert.equal(
+    store.get(tikzCurrentTextAtom),
+    unfinished,
+    "switching tabs preserves the draft",
+  );
   assert(names(rendered).includes(tikzCopy[locale].saveDraft));
   assert(names(rendered).includes(tikzCopy[locale].copyDraft));
   assert(!rendered.includes(tikzCopy[locale].applied));
@@ -292,6 +328,10 @@ for (const locale of SUPPORTED_LOCALES) {
   const actions = names(dock(locale));
   assert(actions.includes(tikzCopy[locale].saveDocument));
   assert(actions.includes(tikzCopy[locale].copy));
+  assert(
+    dock(locale, true).includes(`>${tikzCopy[locale].saveDocument}</button>`),
+    "phones show the full save destination",
+  );
 }
 
 await type(

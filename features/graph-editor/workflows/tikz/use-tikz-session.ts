@@ -46,7 +46,7 @@ export function useTikzSync(enabled: boolean) {
 
 /** Carries drawing over into the TikZ text and typed text over into the graph. */
 export function useTikzSession() {
-  const isOpen = useAtomValue(editorViewAtom) === "tikz";
+  const isOpen = useAtomValue(editorViewAtom) !== "visual";
   const session = useAtomValue(tikzSessionAtom);
   const dueText = useAtomValue(tikzDueTextAtom);
   const hasWaitingText = useAtomValue(tikzHasWaitingTextAtom);

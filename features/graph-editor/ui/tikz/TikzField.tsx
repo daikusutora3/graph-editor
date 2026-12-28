@@ -19,8 +19,12 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/controls";
 
 import {
+  fieldHistory,
+  insertTikzSymbol,
   replaceFieldText,
   typeIntoField,
+  type FieldHistory,
+  type TikzSymbol,
 } from "../../adapters/browser/text-field";
 import { useI18n } from "../../i18n/I18nProvider";
 import { tikzCopy } from "../../i18n/tikz-copy";
@@ -47,6 +51,8 @@ import {
 import { MAX_WRAPPED_LINES, TikzLineLayout } from "./TikzLineLayout";
 
 export type TikzFieldHandle = {
+  insert: (symbol: TikzSymbol) => void;
+  blur: () => void;
   /** Selects a part of the text and scrolls to it. */
   select: (range: SourceRange) => void;
   /** Goes back to a text in a way that undo in the field can take back. */
@@ -67,6 +73,7 @@ export function TikzField({
   ref,
   wrap: wrapRequested,
   onFocusChange,
+  onHistoryChange,
   onType,
 }: {
   /** The message about `problem`. */
@@ -75,6 +82,7 @@ export function TikzField({
   ref: Ref<TikzFieldHandle>;
   wrap: boolean;
   onFocusChange: (focused: boolean) => void;
+  onHistoryChange?: (history: FieldHistory) => void;
   onType: () => void;
 }) {
   const { locale } = useI18n();
@@ -115,7 +123,7 @@ export function TikzField({
 
   const reveal = useCallback(({ first, last }: LineRange) => {
     const scroller = scrollerRef.current;
-    if (!scroller) return;
+    if (!scroller?.clientHeight) return;
     const height = parseFloat(getComputedStyle(scroller).lineHeight);
     const origin = (scroller.firstElementChild as HTMLElement).offsetTop;
     const rows = rowsRef.current?.children;
@@ -134,26 +142,30 @@ export function TikzField({
       );
   }, []);
 
-  const write = useCallback((next: string | null) => {
-    const field = fieldRef.current;
-    if (!field || next === null || composingRef.current) return;
-    const value = next.replaceAll("\r\n", "\n");
-    if (field.value !== value) {
-      const scroller = scrollerRef.current;
-      const height =
-        scroller && parseFloat(getComputedStyle(scroller).lineHeight);
-      const shift = replaceFieldText(
-        field,
-        value,
-        height ? Math.floor(scroller.scrollTop / height) : 0,
-      );
-      setFieldText(value);
-      if (height && shift) scroller.scrollTop += shift * height;
-      writtenRef.current = value;
-      undoneRef.current = 0;
-    }
-    reportedRef.current = next;
-  }, []);
+  const write = useCallback(
+    (next: string | null) => {
+      const field = fieldRef.current;
+      if (!field || next === null || composingRef.current) return;
+      const value = next.replaceAll("\r\n", "\n");
+      if (field.value !== value) {
+        const scroller = scrollerRef.current;
+        const height =
+          scroller && parseFloat(getComputedStyle(scroller).lineHeight);
+        const shift = replaceFieldText(
+          field,
+          value,
+          height ? Math.floor(scroller.scrollTop / height) : 0,
+        );
+        setFieldText(value);
+        if (height && shift) scroller.scrollTop += shift * height;
+        writtenRef.current = value;
+        undoneRef.current = 0;
+        onHistoryChange?.({});
+      }
+      reportedRef.current = next;
+    },
+    [onHistoryChange],
+  );
 
   useLayoutEffect(() => write(text), [text, write]);
 
@@ -212,6 +224,9 @@ export function TikzField({
           ? Math.max(0, undoneRef.current - 1)
           : 0;
     setFieldText(field.value);
+    onHistoryChange?.(
+      fieldHistory(field, writtenRef.current, undoneRef.current),
+    );
     onType();
     report();
   };
@@ -280,6 +295,13 @@ export function TikzField({
   useImperativeHandle(
     ref,
     () => ({
+      insert: (symbol) => {
+        const field = fieldRef.current;
+        if (!field || field.readOnly || composingRef.current) return;
+        field.focus({ preventScroll: true });
+        insertTikzSymbol(field, symbol);
+      },
+      blur: () => fieldRef.current?.blur(),
       select: ({ start, end }) => {
         const field = fieldRef.current;
         if (!field) return;
@@ -379,6 +401,7 @@ export function TikzField({
         <Button
           size="sm"
           variant="secondary"
+          data-tikz-setup
           className="mt-1.5 mb-1 ml-4 max-w-[calc(100%-2rem)] self-start"
           aria-expanded={!folded}
           onClick={() => setExpanded(folded)}
@@ -444,6 +467,9 @@ export function TikzField({
               const field = event.currentTarget;
               if (folded && field.selectionEnd < setup.length)
                 field.setSelectionRange(setup.length, setup.length);
+              onHistoryChange?.(
+                fieldHistory(field, writtenRef.current, undoneRef.current),
+              );
               onFocusChange(true);
             }}
             onSelect={(event) => {

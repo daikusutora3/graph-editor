@@ -3,6 +3,11 @@ import type { Locale } from "@/lib/locale";
 
 type TikzCopy = {
   title: string;
+  view: string;
+  graph: string;
+  symbols: string;
+  done: string;
+  unapplied: string;
   /** Leads back to a text that the drawing cannot follow yet. */
   unfinished: string;
   unfinishedHint: string;
@@ -49,6 +54,11 @@ const CLOSING: Record<string, string> = { "[": "]", "{": "}", "(": ")" };
 export const tikzCopy = {
   ja: {
     title: "TikZ",
+    view: "編集表示",
+    graph: "図",
+    symbols: "TikZの記号を入力",
+    done: "完了",
+    unapplied: "図に未反映",
     unfinished: "書きかけのTikZ",
     unfinishedHint: "図に反映されていないTikZがあります",
     sourceAria: "TikZのコード",
@@ -119,6 +129,11 @@ export const tikzCopy = {
   },
   en: {
     title: "TikZ",
+    view: "Editing view",
+    graph: "Graph",
+    symbols: "Insert TikZ symbols",
+    done: "Done",
+    unapplied: "Not applied",
     unfinished: "Unfinished TikZ",
     unfinishedHint: "Some TikZ is not in the drawing yet",
     sourceAria: "TikZ code",
@@ -193,6 +208,11 @@ export const tikzCopy = {
   },
   "zh-Hans": {
     title: "TikZ",
+    view: "编辑视图",
+    graph: "图",
+    symbols: "插入 TikZ 符号",
+    done: "完成",
+    unapplied: "尚未同步",
     unfinished: "未完成的 TikZ",
     unfinishedHint: "有 TikZ 内容尚未反映到图中",
     sourceAria: "TikZ 代码",

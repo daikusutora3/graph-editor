@@ -6,6 +6,7 @@ import { useCallback, useLayoutEffect, type RefObject } from "react";
 import {
   editorLayoutAtom,
   editorPanelAtom,
+  editorViewAtom,
 } from "../../shell/state/editor-atoms";
 import {
   resolveEditorLayout,
@@ -16,6 +17,7 @@ import { usePresence } from "../hooks/use-panel-presence";
 
 export function useEditorLayoutObserver(ref: RefObject<HTMLElement | null>) {
   const setLayout = useSetAtom(editorLayoutAtom);
+  const setView = useSetAtom(editorViewAtom);
 
   useLayoutEffect(() => {
     const element = ref.current;
@@ -25,7 +27,11 @@ export function useEditorLayoutObserver(ref: RefObject<HTMLElement | null>) {
     }
 
     const update = () => {
-      setLayout(resolveEditorLayout(element.getBoundingClientRect().width));
+      const layout = resolveEditorLayout(element.getBoundingClientRect().width);
+      setLayout(layout);
+      // Both phone tabs become the same side-by-side view after rotation.
+      if (layout !== "mobile")
+        setView((view) => (view === "tikz-graph" ? "tikz" : view));
     };
 
     update();
@@ -34,7 +40,7 @@ export function useEditorLayoutObserver(ref: RefObject<HTMLElement | null>) {
     observer.observe(element);
 
     return () => observer.disconnect();
-  }, [ref, setLayout]);
+  }, [ref, setLayout, setView]);
 }
 
 export function useEditorPanel() {

@@ -94,7 +94,9 @@ leave the current graph unchanged.
 Choose **Edit TikZ** from the top-left menu or press `T` to work with the drawing
 and code side by side. You can also use **Export → Edit TikZ**.
 Drag the right edge of the code panel to resize it.
-On phones the code fills the screen. Both views share one undo history.
+On phones, tap **Graph** or **TikZ** to switch views without losing your draft.
+While typing, use the symbol keys below the code. Tap **Done** to show the save and copy buttons.
+Both views share one undo history.
 
 - The generated setup starts collapsed. Expand it to edit styles and colors.
 - Select a vertex or edge to highlight its lines. In Select mode, click a command to select its vertex or edge. Moving a vertex preserves comments, line breaks, and macros.

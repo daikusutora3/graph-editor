@@ -18,13 +18,13 @@ export function TikzCopyButton({
   figure,
   draft,
   onFailed,
-  stacked,
+  mobile,
 }: {
   text: string | null;
   figure: string | undefined;
   draft: boolean;
   onFailed: (message: string) => void;
-  stacked: boolean;
+  mobile: boolean;
 }) {
   const { locale, messages } = useI18n();
   const store = useStore();
@@ -39,7 +39,9 @@ export function TikzCopyButton({
         aria-label={label}
         tooltip={label}
         disabled={!text}
-        layout={stacked ? "stacked" : "inline"}
+        size={mobile ? "lg" : "md"}
+        variant={mobile ? (isCopied ? "success" : "primary") : "ghost"}
+        wrap={mobile}
         onClick={async () => {
           if (!text || store.get(tikzCurrentTextAtom) !== text) return;
           const copied = await copyTextToClipboard(
@@ -52,12 +54,12 @@ export function TikzCopyButton({
       >
         <Icon
           className={cn(
-            stacked ? "size-icon-lg" : "size-4",
+            "size-4 shrink-0",
             isCopied && "text-[var(--success-text)]",
           )}
           aria-hidden="true"
         />
-        {stacked ? messages.common.copy : label}
+        {mobile && isCopied ? messages.common.copied : label}
       </Button>
       <span role="status" className="sr-only">
         {isCopied ? inputGuidanceCopy[locale].copySuccess : null}

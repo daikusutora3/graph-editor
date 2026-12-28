@@ -3,6 +3,7 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import { Redo2, Undo2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { FieldHistory } from "../../adapters/browser/text-field";
 import type { EditorPanel } from "../../core/view/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { shortcutKeys, type ShortcutPlatform } from "../../i18n/shortcuts";
@@ -72,11 +73,13 @@ export function StackedButton({
 export function HistoryButtons({
   above,
   captionClass,
+  field,
   iconOnly,
   platform,
 }: {
   above?: boolean;
   captionClass?: string;
+  field?: FieldHistory;
   iconOnly?: boolean;
   platform?: ShortcutPlatform;
 }) {
@@ -87,8 +90,8 @@ export function HistoryButtons({
   const onRedo = useSetAtom(redoAtom);
   const keys = platform && shortcutKeys[platform];
   const actions = [
-    ["undo", Undo2, canUndo, onUndo],
-    ["redo", Redo2, canRedo, onRedo],
+    ["undo", Undo2, canUndo || !!field?.undo, field?.undo ?? onUndo],
+    ["redo", Redo2, canRedo || !!field?.redo, field?.redo ?? onRedo],
   ] as const;
 
   return actions.map(([action, Icon, enabled, onClick]) => {

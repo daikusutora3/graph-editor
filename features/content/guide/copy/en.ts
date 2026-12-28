@@ -174,7 +174,7 @@ export const guide: GuideCopy = {
             {
               title: "Open the code",
               description:
-                "Choose Edit TikZ in Export or the top-left menu, or press T. On desktop, drag the right edge of the code panel to resize it beside the drawing. On phones, the code fills the screen.",
+                "Choose Edit TikZ in Export or the top-left menu, or press T. On desktop, drag the right edge of the code panel to resize it beside the drawing. On phones, tap Graph or TikZ to switch views without losing your draft. Use the symbol keys below the code while typing. Tap Done to show the save and copy buttons.",
             },
             {
               title: "Change the code or the drawing",

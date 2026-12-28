@@ -160,7 +160,10 @@ export function SelectionActionBar({
   );
 
   return (
-    <div className="pointer-events-none relative z-30 flex max-w-full justify-center">
+    <div
+      data-mobile-selection-bar={mobile ? "" : undefined}
+      className="pointer-events-none relative z-30 flex max-w-full justify-center"
+    >
       <div
         role="toolbar"
         aria-label={description}

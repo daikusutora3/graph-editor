@@ -56,7 +56,56 @@ export function typeIntoField(
   text: string,
 ) {
   field.setSelectionRange(start, end);
-  if (document.execCommand(text ? "insertText" : "delete", false, text)) return;
+  if (
+    field.ownerDocument.execCommand?.(
+      text ? "insertText" : "delete",
+      false,
+      text,
+    )
+  )
+    return;
   field.setRangeText(text, start, end, "end");
   field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+}
+
+export type FieldHistory = Partial<Record<"undo" | "redo", () => void>>;
+
+/** Touch controls follow the same native edit history as keyboard shortcuts. */
+export function fieldHistory(
+  field: HTMLTextAreaElement,
+  written: string,
+  undone: number,
+): FieldHistory {
+  const doc = field.ownerDocument;
+  const action = (command: "undo" | "redo") => {
+    if (!doc.queryCommandEnabled?.(command)) return;
+    return () => {
+      if (doc.activeElement === field) doc.execCommand(command);
+    };
+  };
+  return {
+    undo: field.value !== written ? action("undo") : undefined,
+    redo: undone > 0 ? action("redo") : undefined,
+  };
+}
+
+export type TikzSymbol = "\\" | "{}" | "()" | "[]" | ";" | "--";
+
+/** Paired delimiters enclose a selection or leave the caret between them. */
+export function insertTikzSymbol(
+  field: HTMLTextAreaElement,
+  symbol: TikzSymbol,
+) {
+  const {
+    selectionStart: start,
+    selectionEnd: end,
+    selectionDirection,
+  } = field;
+  if (symbol.length === 1 || symbol === "--") {
+    typeIntoField(field, start, end, symbol);
+    return;
+  }
+  const enclosed = symbol[0] + field.value.slice(start, end) + symbol[1];
+  typeIntoField(field, start, end, enclosed);
+  field.setSelectionRange(start + 1, end + 1, selectionDirection);
 }

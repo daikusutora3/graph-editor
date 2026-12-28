@@ -6,6 +6,25 @@
   }
 }
 
+/* On a short, wide phone the switcher fits between the menu and file actions. */
+@media (min-width: 37.5rem) and (max-height: 480px) {
+  [data-layout="mobile"][data-view="tikz-graph"] {
+    --ge-unfinished-tikz-height: 0px;
+  }
+
+  [data-view="tikz-graph"] [data-editor-panel-trigger="app"] [translate="no"] {
+    display: none;
+  }
+
+  [data-tikz-graph-toolbar] {
+    inset: 0.75rem 16.5rem auto 5.5rem;
+  }
+
+  [data-tikz-graph-toolbar] > :first-child {
+    padding-block: 0.125rem;
+  }
+}
+
 @media (max-width: 767px) {
   [data-keyboard-open="true"] .ge-paste-grid {
     grid-template-rows: minmax(120px, 1fr);
@@ -15,9 +34,33 @@
     display: none;
   }
 
-  /* The keyboard leaves room for the text and what is wrong with it. */
-  [data-keyboard-open="true"] [data-view="tikz"] [data-editor-chrome-top],
+  /* Leave the toolbar measurable so the graph fits on the first tap back. */
+  [data-keyboard-open="true"] [data-view="tikz"] [data-editor-chrome-top] {
+    visibility: hidden;
+  }
+
+  [data-keyboard-open="true"] [data-view="tikz"] .ge-code-panel {
+    --ge-top-chrome-bottom: 0px;
+  }
+
+  [data-keyboard-open="true"] [data-tikz-setup][aria-expanded="false"],
   [data-keyboard-open="true"] [data-tikz-status="ok"] {
     display: none;
+  }
+
+  /* Some browsers resize the layout viewport together with the keyboard. */
+  @media (max-height: 480px) {
+    [data-view="tikz"]:has(.ge-code-field:focus) [data-editor-chrome-top] {
+      visibility: hidden;
+    }
+
+    .ge-code-panel:has(.ge-code-field:focus) {
+      --ge-top-chrome-bottom: 0px;
+    }
+
+    .ge-code-panel:has(.ge-code-field:focus)
+      [data-tikz-setup][aria-expanded="false"] {
+      display: none;
+    }
   }
 }

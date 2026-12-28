@@ -40,9 +40,8 @@ export function EditorChrome() {
   const mobile = layout === "mobile";
   const wide = layout === "desktop";
   const [editorView, setEditorView] = useAtom(editorViewAtom);
-  const drawing = editorView === "visual";
-  // The text beside the canvas takes the canvas's place on phones.
-  const canvasVisible = drawing || !mobile;
+  const tikzOpen = editorView !== "visual";
+  const canvasVisible = !mobile || editorView !== "tikz";
   const { close, open, panel, presence, toggle } = useEditorPanel();
   const visiblePanel = presence.value;
   const graphReadAtom = useMemo(
@@ -130,7 +129,7 @@ export function EditorChrome() {
         return (
           <EditorPanelShell {...shellProps} title={messages.appMenu.label}>
             <AppMenuPanel
-              onEditTikz={drawing ? () => editTikz("app") : undefined}
+              onEditTikz={!tikzOpen ? () => editTikz("app") : undefined}
               onOpenShortcuts={
                 mobile && !hints ? undefined : () => open("shortcuts")
               }
@@ -207,7 +206,7 @@ export function EditorChrome() {
     <>
       <TooltipLayer />
       <StorageNotice />
-      {graph && graphIsEmpty && mode === "select" && drawing ? (
+      {graph && graphIsEmpty && mode === "select" && editorView !== "tikz" ? (
         <EmptyState
           mobile={mobile}
           onDraw={() => handleModeChange("node")}
@@ -219,12 +218,12 @@ export function EditorChrome() {
       {mobile ? (
         <>
           <MobileTopRow {...railProps} />
-          {drawing ? <MobileBottomBar {...toolbarProps} /> : null}
+          {canvasVisible ? <MobileBottomBar {...toolbarProps} /> : null}
         </>
       ) : (
         <DesktopTopRow {...toolbarProps} {...railProps} wide={wide} />
       )}
-      {drawing ? (
+      {!tikzOpen ? (
         <UnfinishedTikzButton
           mobile={mobile}
           onOpen={() => setEditorView("tikz")}
@@ -242,7 +241,7 @@ export function EditorChrome() {
 
       {renderPanel()}
       <DeferredFilePanels
-        onEditTikz={drawing ? () => editTikz("export") : undefined}
+        onEditTikz={!tikzOpen ? () => editTikz("export") : undefined}
         onOpenTikz={() => editTikz("starter")}
         panel={panel}
         visiblePanel={
