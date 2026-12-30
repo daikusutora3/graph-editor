@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/controls";
 import { useI18n } from "../../i18n/I18nProvider";
-import { integrityCopy } from "../../i18n/integrity-copy";
 import type { FilePanelProps } from "./FilePanels";
 import { EditorPanelShell } from "./EditorPanelShell";
-import { createPanelLoader, LazyPanel } from "./LazyPanel";
+import { createPanelLoader, LazyPanel, PanelLoadStatus } from "./LazyPanel";
 
 const filePanels = createPanelLoader(
   async () => (await import("./FilePanels")).FilePanels,
@@ -39,7 +37,7 @@ function FilePanelPlaceholder({
   close,
   retry,
 }: FilePanelProps & { retry?: () => void }) {
-  const { messages, locale } = useI18n();
+  const { messages } = useI18n();
   if (!visiblePanel) return null;
   const starter = visiblePanel === "starter";
   const title = starter
@@ -55,21 +53,7 @@ function FilePanelPlaceholder({
       tall={starter}
       width={starter ? 760 : undefined}
     >
-      {retry ? (
-        <div role="alert" className="flex items-center gap-3">
-          {messages.common.failed}
-          <Button variant="secondary" onClick={retry}>
-            {integrityCopy[locale].retry}
-          </Button>
-        </div>
-      ) : (
-        <div
-          role="status"
-          aria-busy="true"
-          aria-label={title}
-          className="ge-skeleton h-9 rounded-lg"
-        />
-      )}
+      <PanelLoadStatus label={title} retry={retry} />
     </EditorPanelShell>
   );
 }

@@ -61,46 +61,81 @@ export function createGraphPatches(before: GraphModel, after: GraphModel) {
 
 function diffElements<T extends { id: string }>(before: T[], after: T[]) {
   if (before === after) return undefined;
-  const put: T[] = [];
-  // Moves, bends and style edits keep the ID order. Compare once for both
-  // directions without allocating an index for every node and edge.
-  if (sameIdOrder(before, after)) {
-    const restore: T[] = [];
-    for (let i = 0; i < after.length; i++) {
-      if (sameSerializableValue(before[i], after[i])) continue;
-      put.push(after[i]!);
-      restore.push(before[i]!);
-    }
-    return put.length
-      ? { forward: { put }, backward: { put: restore } }
-      : undefined;
+  // Appending or trimming the tail needs no index of the unchanged IDs.
+  const shared = Math.min(before.length, after.length);
+  const put: T[] = [],
+    restore: T[] = [];
+  for (let i = 0; i < shared; i++) {
+    const previous = before[i]!,
+      next = after[i]!;
+    if (previous === next) continue;
+    if (previous.id !== next.id) return diffReorderedElements(before, after);
+    if (sameSerializableValue(previous, next)) continue;
+    put.push(next);
+    restore.push(previous);
   }
+  if (!put.length && before.length === after.length) return undefined;
 
+  const forward: ElementPatch<T> = {};
+  const backward: ElementPatch<T> = {};
+  if (after.length > shared) {
+    const added = after.slice(shared);
+    put.push(...added);
+    backward.remove = added.map((item) => item.id);
+  } else if (before.length > shared) {
+    const removed = before.slice(shared);
+    restore.push(...removed);
+    forward.remove = removed.map((item) => item.id);
+  }
+  if (put.length) forward.put = put;
+  if (restore.length) backward.put = restore;
+  return { forward, backward };
+}
+
+function diffReorderedElements<T extends { id: string }>(
+  before: T[],
+  after: T[],
+) {
   // Keep changed and removed items in their original order for undo.
+  const put: T[] = [];
   const restore = new Map<string, T>();
   for (const item of before) restore.set(item.id, item);
   const removed = new Set(restore.keys());
-  const inserted: string[] = [];
+  const inserted = new Set<string>();
   for (const item of after) {
     const previous = restore.get(item.id);
-    if (!previous) inserted.push(item.id);
+    if (!previous) inserted.add(item.id);
     else removed.delete(item.id);
     if (previous && sameSerializableValue(previous, item))
       restore.delete(item.id);
     else put.push(item);
   }
   return {
-    forward: {
-      ...(removed.size > 0 ? { remove: [...removed] } : {}),
-      ...(put.length > 0 ? { put } : {}),
-      order: after.map((item) => item.id),
-    },
-    backward: {
-      ...(inserted.length > 0 ? { remove: inserted } : {}),
-      ...(restore.size > 0 ? { put: [...restore.values()] } : {}),
-      order: before.map((item) => item.id),
-    },
+    forward: elementPatch(before, after, removed, put),
+    backward: elementPatch(after, before, inserted, [...restore.values()]),
   };
+}
+
+function elementPatch<T extends { id: string }>(
+  before: T[],
+  after: T[],
+  removed: ReadonlySet<string>,
+  put: T[],
+) {
+  const patch: ElementPatch<T> = {};
+  if (removed.size) patch.remove = [...removed];
+  if (put.length) patch.put = put;
+  // patchElements keeps survivors in place and appends new IDs in put order.
+  // Only store an order if that would produce a different sequence.
+  let index = 0;
+  for (const { id } of before) {
+    if (removed.has(id)) continue;
+    if (after[index++]?.id !== id) {
+      patch.order = after.map((item) => item.id);
+      break;
+    }
+  }
+  return patch;
 }
 
 function reorderById<T extends { id: string }>(items: T[], order?: string[]) {
@@ -116,10 +151,4 @@ function reorderById<T extends { id: string }>(items: T[], order?: string[]) {
     if (item) ordered.push(item);
   }
   return ordered;
-}
-
-function sameIdOrder<T extends { id: string }>(a: T[], b: T[]) {
-  return (
-    a.length === b.length && a.every((item, index) => item.id === b[index]?.id)
-  );
 }

@@ -23,12 +23,8 @@ import { argument } from "../cli";
 import { saveReport } from "../report";
 
 const referencePath = argument("--reference");
-const referenceSync = referencePath
+const reference: typeof syncCytoscapeElements | undefined = referencePath
   ? (await import(pathToFileURL(referencePath).href)).syncCytoscapeElements
-  : undefined;
-const reference: typeof syncCytoscapeElements | undefined = referenceSync
-  ? (cy, elements, skipNodePositionIds) =>
-      referenceSync(cy, elements, { skipNodePositionIds })
   : undefined;
 const candidatePath = argument("--candidate");
 const current: typeof syncCytoscapeElements = candidatePath
@@ -38,7 +34,6 @@ const iterations = Number(argument("--iterations") ?? 15);
 const singleEdits = process.argv.includes("--single-edits");
 const bulkEdits = process.argv.includes("--bulk-edits");
 const cachedReader = process.argv.includes("--cached-reader");
-const preciseSetters = process.argv.includes("--precise-setters");
 const reports = [];
 
 for (const [nodeCount, edgeCount] of singleEdits || bulkEdits
@@ -245,19 +240,14 @@ for (const [nodeCount, edgeCount] of singleEdits || bulkEdits
       const changed = operation !== "unchanged";
       const moved = operation.startsWith("move one");
       const colored = operation.startsWith("color one");
+      // References can use different setters. Both must yield the same
+      // geometry above, and the candidate should emit only necessary events.
       assert.deepEqual(eventsByVersion.current, {
-        data: Number(changed && (!moved || !preciseSetters)),
+        data: Number(changed && !moved),
         class: Number(colored),
-        position: Number(preciseSetters ? moved : editedNodeId !== undefined),
-        style: Number(changed && (!moved || !preciseSetters)),
+        position: Number(moved),
+        style: Number(changed && !moved),
       });
-      if (reference)
-        assert.deepEqual(eventsByVersion.reference, {
-          data: Number(changed),
-          class: Number(colored),
-          position: Number(editedNodeId !== undefined),
-          style: Number(changed),
-        });
     }
     const currentMs = nearestRank(timings.current, 0.5);
     const referenceMs = reference
@@ -321,7 +311,6 @@ if (outputPath) {
         reference: referenceSource ? hashFile(referenceSource) : undefined,
         current: candidateSource ? hashFile(candidateSource) : undefined,
       },
-      preciseSetters,
       reports,
     },
     outputPath,

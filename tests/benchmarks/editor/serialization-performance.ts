@@ -64,6 +64,11 @@ for (const [name, count, edgeCount, label, styled] of [
   const patch = { nodes: { put: [{ ...graph.nodes[0]!, x: 17 }] } };
   for (const [operation, reference, candidate] of [
     [
+      "parse",
+      () => referenceJson.parseGraphModelJson(raw),
+      () => currentJson.parseGraphModelJson(raw),
+    ],
+    [
       "serialize",
       () => referenceJson.serializeGraphModel(graph),
       () => currentJson.serializeGraphModel(graph),

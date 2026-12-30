@@ -44,6 +44,7 @@ import { resolveGraphEditorShortcut } from "../../shell/state/editor-shortcuts";
 import { redoAtom, undoAtom } from "../../shell/state/history-atoms";
 import {
   tikzCurrentTextAtom,
+  tikzLineCountAtom,
   tikzSessionAtom,
   tikzTextAtom,
   typeTikzAtom,
@@ -98,8 +99,12 @@ export function TikzField({
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const rowsRef = useRef<HTMLDivElement | null>(null);
   const [fieldText, setFieldText] = useState(() => text ?? "");
-  const lineCount = useMemo(() => countLines(fieldText), [fieldText]);
   // During composition the native field can be ahead of the session.
+  const sourceLines = useAtomValue(tikzLineCountAtom);
+  const lineCount = useMemo(
+    () => (fieldText === text ? sourceLines : countLines(fieldText)),
+    [fieldText, text, sourceLines],
+  );
   const wrap = wrapRequested && lineCount <= MAX_WRAPPED_LINES;
   const [expanded, setExpanded] = useState(false);
   const picture = session?.document.picture;

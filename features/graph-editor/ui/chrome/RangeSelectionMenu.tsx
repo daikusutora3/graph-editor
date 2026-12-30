@@ -8,7 +8,7 @@ import { useMenuDismissal } from "../hooks/use-menu-dismissal";
 import { useI18n } from "../../i18n/I18nProvider";
 import {
   editorModeAtom,
-  editorPanelAtom,
+  editorPanelOpenAtom,
   rangeSelectionFilterAtom,
 } from "../../shell/state/editor-atoms";
 import type { ShortcutPlatform } from "../../i18n/shortcuts";
@@ -29,7 +29,7 @@ export function RangeSelectionMenu({
   const { messages } = useI18n();
   const copy = messages.canvas.rangeSelection;
   const mode = useAtomValue(editorModeAtom);
-  const panel = useAtomValue(editorPanelAtom);
+  const panelOpen = useAtomValue(editorPanelOpenAtom);
   const [filter, setFilter] = useAtom(rangeSelectionFilterAtom);
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -50,8 +50,8 @@ export function RangeSelectionMenu({
   }, [open]);
 
   useEffect(() => {
-    if (mode !== "select" || panel !== null) setOpen(false);
-  }, [mode, panel]);
+    if (mode !== "select" || panelOpen) setOpen(false);
+  }, [mode, panelOpen]);
 
   useMenuDismissal(wrapperRef, close, open);
 
@@ -72,7 +72,7 @@ export function RangeSelectionMenu({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         active={mode === "select"}
-        disabled={panel !== null}
+        disabled={panelOpen}
         className={cn(splitEnd(mode === "select"), "h-11 w-6 touch:w-7")}
         onClick={() => {
           onOpen();

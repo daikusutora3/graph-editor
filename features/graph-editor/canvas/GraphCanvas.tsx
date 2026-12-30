@@ -21,7 +21,7 @@ import {
   edgeDraftAtom,
   editorLayoutAtom,
   editorModeAtom,
-  editorPanelAtom,
+  editorPanelOpenAtom,
   editorViewAtom,
   selectionAtom,
 } from "../shell/state/editor-atoms";
@@ -92,7 +92,7 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
 
   const graph = useAtomValue(graphAtom);
   const layout = useAtomValue(editorLayoutAtom);
-  const panelOpen = useAtomValue(editorPanelAtom) !== null;
+  const panelOpen = useAtomValue(editorPanelOpenAtom);
   const view = useAtomValue(editorViewAtom);
   // On phones the text takes the place of the canvas instead of a part of it.
   const covered = view === "tikz" && layout === "mobile";

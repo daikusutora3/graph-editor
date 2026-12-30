@@ -6,7 +6,7 @@ import { layoutConcentric, layoutGrid, layoutLine } from "./layout-basic";
 import { resolveNodeOverlaps } from "./resolve-node-overlaps";
 import { createMoveNodesCommand } from "../core/graph/graph-intents";
 import { estimateNodeWidth, NODE_SIZE_PX } from "../core/graph/node-size";
-import type { GraphModel, NodeId, NodePositionMap } from "../core/graph/model";
+import type { GraphModel, NodeId } from "../core/graph/model";
 import {
   isBipartite,
   isDirectedAcyclic,
@@ -19,15 +19,6 @@ import {
   LAYOUT_CIRCLE_MIN_RADIUS,
 } from "./layout-geometry";
 
-type LayoutRuntimeDefinition = {
-  kind: string;
-  positions: (
-    model: GraphModel,
-    rootNodeId?: NodeId,
-  ) => NodePositionMap | Generator<void, NodePositionMap>;
-  disabledReason?: (model: GraphModel) => LayoutDisabledReason | null;
-};
-
 export type LayoutDisabledReason =
   | "emptyGraph"
   | "tooLargeGraph"
@@ -37,74 +28,29 @@ export type LayoutDisabledReason =
   | "notBipartite"
   | "sccRequiresDirected";
 
-const manualLayoutDefinitions = [
-  {
-    kind: "force",
-    positions: createForceLayoutTask,
-    disabledReason: (model) =>
-      model.nodes.length > FORCE_LAYOUT_NODE_LIMIT ? "tooLargeGraph" : null,
-  },
-  {
-    kind: "circle",
-    positions: (model) =>
-      layoutCircle(orderedNodeIds(model), LAYOUT_CIRCLE_MIN_RADIUS),
-  },
-  {
-    kind: "grid",
-    positions: (model) => layoutGrid(orderedNodeIds(model)),
-  },
-  {
-    kind: "bfs",
-    positions: layoutBfs,
-  },
-  {
-    kind: "tree",
-    positions: layoutTree,
-    disabledReason: (model) => (isForest(model) ? null : "notForest"),
-  },
-  {
-    kind: "concentric",
-    positions: layoutConcentric,
-  },
-  {
-    kind: "dagLayer",
-    positions: layoutDag,
-    disabledReason: (model) => {
-      if (!model.settings.directed) {
-        return "dagRequiresDirected";
-      }
+const layouts = {
+  force: createForceLayoutTask,
+  circle: (model: GraphModel) =>
+    layoutCircle(orderedNodeIds(model), LAYOUT_CIRCLE_MIN_RADIUS),
+  grid: (model: GraphModel) => layoutGrid(orderedNodeIds(model)),
+  bfs: layoutBfs,
+  tree: layoutTree,
+  concentric: layoutConcentric,
+  dagLayer: layoutDag,
+  bipartite: layoutBipartite,
+  scc: layoutScc,
+  radial: layoutRadial,
+  line: layoutLine,
+  spread: (model: GraphModel) => resolveNodeOverlaps(model).positions,
+};
 
-      return isDirectedAcyclic(model) ? null : "notDag";
-    },
-  },
-  {
-    kind: "bipartite",
-    positions: layoutBipartite,
-    disabledReason: (model) => (isBipartite(model) ? null : "notBipartite"),
-  },
-  {
-    kind: "scc",
-    positions: layoutScc,
-    disabledReason: (model) =>
-      model.settings.directed ? null : "sccRequiresDirected",
-  },
-  {
-    kind: "radial",
-    positions: layoutRadial,
-  },
-  {
-    kind: "line",
-    positions: layoutLine,
-  },
-  {
-    kind: "spread",
-    positions: (model) => resolveNodeOverlaps(model).positions,
-  },
-] as const satisfies readonly LayoutRuntimeDefinition[];
+export type LayoutKind = keyof typeof layouts;
+export const layoutKinds = Object.keys(layouts) as LayoutKind[];
 
-export type LayoutKind = (typeof manualLayoutDefinitions)[number]["kind"];
-
-export const layoutKinds = manualLayoutDefinitions.map(({ kind }) => kind);
+function checkLayout(kind: LayoutKind) {
+  if (!Object.hasOwn(layouts, kind))
+    throw new Error(`Unknown layout kind: ${kind}`);
+}
 
 export function createManualLayoutCommand(
   model: GraphModel,
@@ -119,11 +65,11 @@ export function* createManualLayoutTask(
   kind: LayoutKind,
   rootNodeId?: NodeId,
 ): Generator<void, ReturnType<typeof createMoveNodesCommand>> {
-  const runtime = getLayoutRuntime(kind);
+  checkLayout(kind);
   let positions =
-    runtime.kind === "force"
-      ? yield* runtime.positions(model)
-      : runtime.positions(model, rootNodeId);
+    kind === "force"
+      ? yield* layouts.force(model)
+      : layouts[kind](model, rootNodeId);
 
   // Spread has already resolved overlaps. Force accounts for standard-size nodes.
   const needsClearance =
@@ -147,18 +93,22 @@ export function manualLayoutDisabledReasonCode(
     return "emptyGraph";
   }
 
-  const runtime: LayoutRuntimeDefinition = getLayoutRuntime(kind);
-  return runtime.disabledReason?.(model) ?? null;
-}
-
-function getLayoutRuntime(kind: LayoutKind) {
-  const runtime = manualLayoutDefinitions.find(
-    (definition) => definition.kind === kind,
-  );
-
-  if (!runtime) {
-    throw new Error(`Unknown layout kind: ${kind}`);
+  checkLayout(kind);
+  switch (kind) {
+    case "force":
+      return model.nodes.length > FORCE_LAYOUT_NODE_LIMIT
+        ? "tooLargeGraph"
+        : null;
+    case "tree":
+      return isForest(model) ? null : "notForest";
+    case "dagLayer":
+      if (!model.settings.directed) return "dagRequiresDirected";
+      return isDirectedAcyclic(model) ? null : "notDag";
+    case "bipartite":
+      return isBipartite(model) ? null : "notBipartite";
+    case "scc":
+      return model.settings.directed ? null : "sccRequiresDirected";
+    default:
+      return null;
   }
-
-  return runtime;
 }

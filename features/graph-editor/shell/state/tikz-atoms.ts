@@ -12,6 +12,8 @@ import { sameGraph } from "../../core/graph/graph-utils";
 import type { GraphModel } from "../../core/graph/model";
 import type { TikzDocument } from "../../io/tikz/tikz-document";
 import { rebaseTikzDraft } from "../../io/tikz/tikz-draft";
+import { countLines } from "../../io/tikz/tikz-lines";
+import { tikzOutput } from "../../io/tikz/tikz-output";
 import type { EdgeRoutes } from "../../core/layout/edge-routing";
 import type { TikzProblem } from "../../io/tikz/tikz-picture";
 import { toTikzRecord } from "../../io/tikz/tikz-record";
@@ -77,6 +79,16 @@ export const tikzRetryAtom = atom(
 );
 
 export const tikzSessionAtom = atom<TikzSession | null>(null);
+
+/** The dock and the export panel share the applied figure, even while typing. */
+const appliedPictureAtom = atom(
+  (get) => get(tikzSessionAtom)?.document.picture,
+);
+export const tikzOutputAtom = atom((get) => {
+  const picture = get(appliedPictureAtom);
+  return picture ? tikzOutput(picture) : null;
+});
+
 const tikzSnapshotsAtom = atom<readonly TikzSnapshot[]>([]);
 /** Undefined before restoration, a shared record while pending, then null. */
 const storedTikzAtom = atom<StoredTikz | null | undefined>(undefined);
@@ -88,6 +100,10 @@ export const tikzTextAtom = atom((get) => {
   const session = get(tikzSessionAtom);
   return session && currentText(session);
 });
+
+export const tikzLineCountAtom = atom((get) =>
+  countLines(get(tikzTextAtom) ?? ""),
+);
 
 /** Don't offer the previous graph's code while a new drawing is being written. */
 export const tikzCurrentTextAtom = atom((get) =>

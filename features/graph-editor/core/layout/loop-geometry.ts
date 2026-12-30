@@ -3,6 +3,7 @@ import type {
   ResolvedEdgeRoutingOptions,
 } from "./edge-routing-shared";
 import type { GraphNode } from "../graph/model";
+import { normalizeLoopStepSize } from "./loop-size";
 import {
   nodeGeometryWidth,
   nodeGeometryHeight,
@@ -10,11 +11,6 @@ import {
   pillExtentTowards,
 } from "../graph/node-size";
 
-export function normalizeLoopStepSize(value?: number) {
-  return Number.isFinite(value)
-    ? Math.max(40, Math.min(180, Math.round(value!)))
-    : 40;
-}
 export type LoopPlacement = {
   loopDirectionDeg: number;
   loopSweepDeg: number;

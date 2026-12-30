@@ -14,6 +14,8 @@ import {
 } from "@/features/graph-editor/shell/state/chrome-atoms";
 import {
   edgeDraftAtom,
+  editorPanelAtom,
+  editorPanelOpenAtom,
   selectionAtom,
 } from "@/features/graph-editor/shell/state/editor-atoms";
 import {
@@ -188,5 +190,17 @@ expect(
   store.get(idleChromeGraph)?.settings.directed === true,
   "empty state samples receive current settings",
 );
+const panelChanges: boolean[] = [];
+const stopPanel = store.sub(editorPanelOpenAtom, () =>
+  panelChanges.push(store.get(editorPanelOpenAtom)),
+);
+store.set(editorPanelAtom, "layouts");
+store.set(editorPanelAtom, "settings");
+store.set(editorPanelAtom, null);
+expect(
+  panelChanges.length === 2 && panelChanges[0] && !panelChanges[1],
+  "the canvas sees panels open and close but ignores switches between panels",
+);
+stopPanel();
 for (const unsubscribe of unsubscribers) unsubscribe();
 finish();

@@ -1,4 +1,4 @@
-import { atom } from "jotai";
+import { atom, type Setter } from "jotai";
 import {
   GraphContractError,
   type GraphContractReason,
@@ -68,12 +68,7 @@ export const executeCommandAtom = atom(
     }
 
     const { after, transaction } = prepared;
-    set(commitGraphAtom, after, prepared.serialized);
-    set(graphRevisionAtom, transaction.afterRevision);
-    if (get(edgeDraftAtom) !== null) {
-      set(edgeDraftAtom, null);
-    }
-    set(selectionAtom, pruneSelectionForGraph(get(selectionAtom), after));
+    commitEdit(set, prepared, transaction.afterRevision);
     const history = get(historyAtom);
     const merged =
       mergeMoves && get(futureAtom).length === 0
@@ -90,63 +85,51 @@ export const executeCommandAtom = atom(
   },
 );
 
-export const undoAtom = atom(null, (get, set) => {
-  const history = get(historyAtom);
-  const transaction = history.at(-1);
-
-  if (!transaction) {
-    return;
-  }
-
-  const graph = get(graphAtom);
-
-  if (get(graphRevisionAtom) !== transaction.afterRevision) {
-    set(historyAtom, []);
-    set(futureAtom, []);
-    return;
-  }
-
-  const { after: nextGraph, serialized } = prepareGraphPatch(
-    graph,
-    transaction.backward,
-  );
-  set(commandErrorAtom, null);
-  set(commitGraphAtom, nextGraph, serialized);
-  set(graphRevisionAtom, transaction.beforeRevision);
+/** Every edit, including undo and redo, saves the validated document. */
+function commitEdit(
+  set: Setter,
+  { after, serialized }: { after: GraphModel; serialized: string },
+  revision: number,
+) {
+  set(commitGraphAtom, after, serialized);
+  set(graphRevisionAtom, revision);
   set(edgeDraftAtom, null);
-  set(selectionAtom, pruneSelectionForGraph(get(selectionAtom), nextGraph));
-  set(historyAtom, history.slice(0, -1));
-  set(futureAtom, [transaction, ...get(futureAtom)]);
-});
+  set(selectionAtom, (selection) => pruneSelectionForGraph(selection, after));
+}
 
-export const redoAtom = atom(null, (get, set) => {
-  const future = get(futureAtom);
-  const [transaction, ...restFuture] = future;
+export const undoAtom = historyStep("undo");
+export const redoAtom = historyStep("redo");
 
-  if (!transaction) {
-    return;
-  }
+function historyStep(direction: "undo" | "redo") {
+  const undo = direction === "undo";
+  return atom(null, (get, set) => {
+    const history = get(historyAtom);
+    const future = get(futureAtom);
+    const transaction = undo ? history.at(-1) : future[0];
+    if (!transaction) return;
 
-  const graph = get(graphAtom);
+    const { beforeRevision, afterRevision, backward, forward } = transaction;
+    if (get(graphRevisionAtom) !== (undo ? afterRevision : beforeRevision)) {
+      set(historyAtom, []);
+      set(futureAtom, []);
+      return;
+    }
 
-  if (get(graphRevisionAtom) !== transaction.beforeRevision) {
-    set(historyAtom, []);
-    set(futureAtom, []);
-    return;
-  }
-
-  const { after: nextGraph, serialized } = prepareGraphPatch(
-    graph,
-    transaction.forward,
-  );
-  set(commandErrorAtom, null);
-  set(commitGraphAtom, nextGraph, serialized);
-  set(graphRevisionAtom, transaction.afterRevision);
-  set(edgeDraftAtom, null);
-  set(selectionAtom, pruneSelectionForGraph(get(selectionAtom), nextGraph));
-  set(historyAtom, appendHistory(get(historyAtom), transaction));
-  set(futureAtom, restFuture);
-});
+    const prepared = prepareGraphPatch(
+      get(graphAtom),
+      undo ? backward : forward,
+    );
+    set(commandErrorAtom, null);
+    commitEdit(set, prepared, undo ? beforeRevision : afterRevision);
+    if (undo) {
+      set(historyAtom, history.slice(0, -1));
+      set(futureAtom, [transaction, ...future]);
+    } else {
+      set(historyAtom, appendHistory(history, transaction));
+      set(futureAtom, future.slice(1));
+    }
+  });
+}
 
 export const deleteSelectionAtom = atom(
   null,
@@ -173,13 +156,13 @@ function mergeMoveTransactions(
     return null;
   }
 
-  const previousIds = updatedNodeIds(previous.forward);
-  const nextIds = updatedNodeIds(next.forward);
+  const previousNodes = updatedNodes(previous);
+  const nextNodes = updatedNodes(next);
   if (
-    !previousIds ||
-    !nextIds ||
-    previousIds.length !== nextIds.length ||
-    previousIds.some((id, index) => id !== nextIds[index])
+    !previousNodes ||
+    !nextNodes ||
+    previousNodes.length !== nextNodes.length ||
+    previousNodes.some(({ id }, index) => id !== nextNodes[index]!.id)
   ) {
     return null;
   }
@@ -191,11 +174,18 @@ function mergeMoveTransactions(
   };
 }
 
-/** The patch's node ids, or null if it does more than update existing nodes. */
-function updatedNodeIds({ nodes, edges, settings }: GraphPatch) {
-  return nodes?.put && !nodes.remove && !nodes.order && !edges && !settings
-    ? nodes.put.map((node) => node.id)
-    : null;
+/** An append also has a put, but its inverse removes the new nodes. */
+function updatedNodes({ forward, backward }: GraphTransaction) {
+  const { nodes, edges, settings } = forward;
+  if (
+    edges ||
+    settings ||
+    nodes?.order ||
+    nodes?.remove ||
+    backward.nodes?.remove
+  )
+    return null;
+  return nodes?.put;
 }
 
 function appendHistory(

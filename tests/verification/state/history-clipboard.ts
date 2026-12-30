@@ -115,7 +115,56 @@ const inserted = { id: "c", label: "C", order: 2, x: 200, y: 0 };
     }),
     "In-place edits store only changed items in both directions",
   );
-  const d = { ...inserted, id: "d" };
+  const d = { ...inserted, id: "d", order: 3 };
+  const extended = { ...before, nodes: [changedA, b, inserted, d] };
+  const append = createGraphPatches(before, extended);
+  expect(
+    isDeepStrictEqual(append, {
+      forward: { nodes: { put: [changedA, d] } },
+      backward: { nodes: { put: [a], remove: ["d"] } },
+    }) &&
+      isDeepStrictEqual(
+        prepareGraphPatch(before, append.forward).after,
+        extended,
+      ) &&
+      isDeepStrictEqual(
+        prepareGraphPatch(extended, append.backward).after,
+        before,
+      ),
+    "Appending after an edit needs no copy of the ID order in either direction",
+  );
+  const extraEdges = [
+    { id: "ca", source: "c", target: "a" },
+    { id: "bc", source: "b", target: "c" },
+  ];
+  const moreEdges = { ...before, edges: [...before.edges, ...extraEdges] };
+  const trim = createGraphPatches(moreEdges, before);
+  expect(
+    isDeepStrictEqual(trim, {
+      forward: { edges: { remove: ["ca", "bc"] } },
+      backward: { edges: { put: extraEdges } },
+    }) &&
+      isDeepStrictEqual(
+        prepareGraphPatch(moreEdges, trim.forward).after,
+        before,
+      ) &&
+      isDeepStrictEqual(
+        prepareGraphPatch(before, trim.backward).after,
+        moreEdges,
+      ),
+    "Removing trailing edges restores their exact order without retaining other IDs",
+  );
+  const filtered = { ...before, edges: [before.edges[0]!, extraEdges[1]!] };
+  const middle = createGraphPatches(moreEdges, filtered);
+  expect(
+    isDeepStrictEqual(middle.forward.edges, { remove: ["ca"] }) &&
+      isDeepStrictEqual(middle.backward.edges?.order, ["ab", "ca", "bc"]) &&
+      isDeepStrictEqual(
+        prepareGraphPatch(filtered, middle.backward).after,
+        moreEdges,
+      ),
+    "Only undo needs the ID order to put a removed edge back in the middle",
+  );
   const reordered = { ...before, nodes: [changedB, d, changedA] };
   const { forward, backward } = createGraphPatches(before, reordered);
   expect(
@@ -133,6 +182,35 @@ const inserted = { id: "c", label: "C", order: 2, x: 200, y: 0 };
       isDeepStrictEqual(prepareGraphPatch(reordered, backward).after, clone) &&
       isDeepStrictEqual(before, clone),
     "Mixed edits, reordering and replacement preserve each direction's item order",
+  );
+}
+{
+  const store = createStore();
+  store.set(syncExternalGraphAtom, graph);
+  store.set(executeCommandAtom, {
+    type: "put-graph-elements",
+    label: "Nudge node",
+    nodes: [inserted],
+    edges: [],
+  });
+  store.set(
+    executeCommandAtom,
+    {
+      type: "move-nodes",
+      label: "Nudge node",
+      after: { c: { x: 250, y: 0 } },
+    },
+    { mergeMoves: true },
+  );
+  store.set(undoAtom);
+  expect(
+    isDeepStrictEqual(store.get(graphAtom).nodes, [...graph.nodes, inserted]),
+    "An appended node is not merged into a later move with the same label",
+  );
+  store.set(undoAtom);
+  expect(
+    isDeepStrictEqual(store.get(graphAtom), graph),
+    "A second undo removes the appended node",
   );
 }
 expect(

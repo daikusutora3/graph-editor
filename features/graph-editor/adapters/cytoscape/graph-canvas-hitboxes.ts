@@ -4,7 +4,10 @@ import type { EdgeId, GraphModel, NodeId } from "../../core/graph/model";
 
 import { edgeDisplayLabel } from "../../core/graph/selectors";
 import type { RenderedPoint } from "../../core/view/types";
-import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
+import {
+  MIN_LOOP_STEP_PX,
+  normalizeLoopStepSize,
+} from "../../core/layout/loop-size";
 import type { InlineEditTarget } from "../../core/graph/inline-edit-commit";
 import { isRenderedPoint } from "./cytoscape-coordinates";
 import { decodeCytoscapeId, getCytoscapeElement } from "./cytoscape-ids";
@@ -234,8 +237,9 @@ export function readEdgeLabelHitboxes(
       loopDirectionDeg: readDegreeEdgeData(edge, "loopDirection", -45),
       loopSweepDeg: readDegreeEdgeData(edge, "loopSweep", 70),
       loopStepSizePx:
-        normalizeLoopStepSize(readNumericEdgeData(edge, "loopStepSize", 40)) *
-        zoom,
+        normalizeLoopStepSize(
+          readNumericEdgeData(edge, "loopStepSize", MIN_LOOP_STEP_PX),
+        ) * zoom,
       loopPoints:
         graphEdge.source === graphEdge.target
           ? readRenderedLoopPoints(edge)

@@ -28,7 +28,7 @@ import { useShortcutPlatform } from "../hooks/shortcut-platform";
 import { ShortcutsPanel } from "../panels/ShortcutsPanel";
 import { StarterSampleBody } from "../panels/StarterSamplePanel";
 import { useThemeMode } from "@/components/ui/use-theme-mode";
-import { TikzDock } from "../tikz/TikzDock";
+import { DeferredTikzDock } from "../tikz/DeferredTikzDock";
 import { UnfinishedTikzButton } from "../tikz/UnfinishedTikzButton";
 import { useGraphPanelActions } from "./use-graph-panel-actions";
 
@@ -229,7 +229,12 @@ export function EditorChrome() {
           onOpen={() => setEditorView("tikz")}
         />
       ) : (
-        <TikzDock mobile={mobile} onClose={closeTikz} onFileError={setToast} />
+        <DeferredTikzDock
+          mobile={mobile}
+          graphTab={mobile && editorView === "tikz-graph"}
+          onClose={closeTikz}
+          onFileError={setToast}
+        />
       )}
 
       <CanvasHint

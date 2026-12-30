@@ -106,14 +106,13 @@ export function* createForceComponentTask(
     );
   }
   let temperature = ideal * 0.8;
+  const displacement = nodeIds.map(() => ({ x: 0, y: 0 }));
 
   for (let iteration = 0; iteration < 180; iteration += 1) {
-    const displacement = nodeIds.map(() => ({ x: 0, y: 0 }));
-
     for (let first = 0; first < nodeIds.length; first += 1) {
       yield;
+      const firstPosition = positions[first]!;
       for (let second = first + 1; second < nodeIds.length; second += 1) {
-        const firstPosition = positions[first]!;
         const secondPosition = positions[second]!;
         let dx = firstPosition.x - secondPosition.x;
         let dy = firstPosition.y - secondPosition.y;
@@ -159,10 +158,10 @@ export function* createForceComponentTask(
       const length = Math.max(0.01, stableHypot(delta.x, delta.y));
       const step = Math.min(length, temperature);
 
-      positions[index] = {
-        x: point.x + (delta.x / length) * step,
-        y: point.y + (delta.y / length) * step,
-      };
+      point.x += (delta.x / length) * step;
+      point.y += (delta.y / length) * step;
+      delta.x = 0;
+      delta.y = 0;
     }
 
     temperature *= 0.965;

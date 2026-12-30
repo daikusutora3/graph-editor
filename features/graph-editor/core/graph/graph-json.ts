@@ -8,7 +8,6 @@ import { normalizeGraphColor } from "./colors";
 import { isGraphCoordinate } from "./graph-coordinates";
 import { normalizeEdgeRoutingOverride } from "./edge-routing-overrides";
 import { defaultGraphSettings } from "./graph-factory";
-import { stripUndefinedProperties } from "./graph-utils";
 import type {
   EdgeId,
   GraphEdge,
@@ -240,14 +239,16 @@ export function normalizeGraphModel(input: unknown): GraphModel | null {
 function normalizeNode(value: unknown): GraphNode | null {
   if (!validNode(value)) return null;
 
-  return stripUndefinedProperties({
+  const node: GraphNode = {
     id: value.id,
     label: value.label,
     order: value.order,
     x: value.x,
     y: value.y,
-    color: normalizeGraphColor(value.color),
-  });
+  };
+  const color = normalizeGraphColor(value.color);
+  if (color !== undefined) node.color = color;
+  return node;
 }
 
 function validNode(value: unknown): value is GraphNode {
@@ -273,15 +274,18 @@ function validNode(value: unknown): value is GraphNode {
 function normalizeEdge(value: unknown): GraphEdge | null {
   if (!validEdge(value, "input")) return null;
 
-  return stripUndefinedProperties({
+  const edge: GraphEdge = {
     id: value.id,
     source: value.source,
     target: value.target,
-    weight: typeof value.weight === "string" ? value.weight : undefined,
-    label: typeof value.label === "string" ? value.label : undefined,
-    color: normalizeGraphColor(value.color),
-    routing: normalizeEdgeRoutingOverride(value.routing),
-  });
+  };
+  if (typeof value.weight === "string") edge.weight = value.weight;
+  if (typeof value.label === "string") edge.label = value.label;
+  const color = normalizeGraphColor(value.color);
+  if (color !== undefined) edge.color = color;
+  const routing = normalizeEdgeRoutingOverride(value.routing);
+  if (routing !== undefined) edge.routing = routing;
+  return edge;
 }
 
 type ValidationMode = "input" | "document";

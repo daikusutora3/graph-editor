@@ -6,7 +6,7 @@ import {
   type EdgeRoutes,
   type EdgeRoutingOptions,
 } from "../../core/layout/edge-routing";
-import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
+import { normalizeLoopStepSize } from "../../core/layout/loop-size";
 import type {
   EdgeId,
   GraphColor,
@@ -80,7 +80,7 @@ function nodeToCytoscapeElement(
 ): ElementDefinition {
   return {
     group: "nodes",
-    classes: [colorClass(node.color)].filter(Boolean).join(" "),
+    classes: colorClass(node.color),
     data: {
       id: encodeCytoscapeId(node.id),
       label: node.label,

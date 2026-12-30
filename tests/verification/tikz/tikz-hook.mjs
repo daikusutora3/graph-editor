@@ -219,6 +219,11 @@ store.set(typeTikzAtom, manuscript.replace("{q};", "{q}"), manuscript);
 const pending = panel();
 assert(pending.excludesDraft);
 assert.equal(
+  pending.output,
+  applied.output,
+  "typing reuses the applied figure",
+);
+assert.equal(
   pending.exportText,
   figure.trimEnd(),
   "the export panel keeps the last applied version",

@@ -9,11 +9,15 @@ import {
 } from "./edge-routing-shared";
 import { hasLoopOverride } from "../graph/edge-routing-overrides";
 import type { EdgeCurvePoint } from "./edge-route-geometry";
+import {
+  MAX_LOOP_STEP_PX,
+  MIN_LOOP_STEP_PX,
+  normalizeLoopStepSize,
+} from "./loop-size";
 import type { LoopObstacles } from "./loop-obstacles";
 import type { GraphNode, GraphEdge, EdgeId } from "../graph/model";
 import { nodeGeometryWidth, nodeGeometryHeight } from "../graph/node-size";
 import {
-  normalizeLoopStepSize,
   type LoopExtent,
   type LoopPlacement,
   normalizeDegrees,
@@ -66,7 +70,7 @@ export function* sizeLoopPlacements(
     const route = layout.get(edge.id)!;
     const factor = 1.4 * Math.cos((route.loopSweepDeg * Math.PI) / 360);
     let step = Math.max(
-      automatic.length >= 8 && diagonal > 0 ? 50 : 40,
+      automatic.length >= 8 && diagonal > 0 ? 50 : MIN_LOOP_STEP_PX,
       minimumRadius / Math.max(0.01, factor),
     );
     for (const sign of [-1, 1]) {
@@ -81,17 +85,20 @@ export function* sizeLoopPlacements(
     }
     route.loopStepSizePx = Number.isFinite(step)
       ? normalizeLoopStepSize(Math.ceil(step))
-      : 180;
-    if (step > 180) route.status = "unresolved";
+      : MAX_LOOP_STEP_PX;
+    if (step > MAX_LOOP_STEP_PX) route.status = "unresolved";
     const size = edgeLabelSize(edge, options.work);
     while (
       edgeHasVisibleLabel(edge) &&
       labelTouchesSource(source, loopLabelPoint(source, route), size) &&
-      route.loopStepSizePx < 180
+      route.loopStepSizePx < MAX_LOOP_STEP_PX
     ) {
       yield;
       options.work.units++;
-      route.loopStepSizePx = Math.min(180, route.loopStepSizePx + 4);
+      route.loopStepSizePx = Math.min(
+        MAX_LOOP_STEP_PX,
+        route.loopStepSizePx + 4,
+      );
     }
     for (const other of fixedEdges) {
       yield;
@@ -105,11 +112,14 @@ export function* sizeLoopPlacements(
           loopLabelPoint(source, fixed),
           edgeLabelSize(other, options.work),
         ) &&
-        route.loopStepSizePx < 180
+        route.loopStepSizePx < MAX_LOOP_STEP_PX
       ) {
         yield;
         options.work.units++;
-        route.loopStepSizePx = Math.min(180, route.loopStepSizePx + 4);
+        route.loopStepSizePx = Math.min(
+          MAX_LOOP_STEP_PX,
+          route.loopStepSizePx + 4,
+        );
       }
     }
   }
@@ -137,7 +147,7 @@ export function* scoreLoopLayout(
     let collisions = route.status === "unresolved" ? 1 : 0;
     if (!hasLoopOverride(edge.routing)) {
       score +=
-        (normalizeLoopStepSize(route.loopStepSizePx) - 40) * 0.1 +
+        (normalizeLoopStepSize(route.loopStepSizePx) - MIN_LOOP_STEP_PX) * 0.1 +
         Math.abs(
           normalizeDegrees(route.loopDirectionDeg - options.loopDirectionDeg),
         ) *

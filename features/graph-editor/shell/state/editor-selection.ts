@@ -51,18 +51,12 @@ export function pruneSelectionForGraph(
   if (selection.nodeIds.length === 0 && selection.edgeIds.length === 0)
     return selection;
 
-  const nodeIds = selection.nodeIds.length
-    ? new Set(graph.nodes.map((node) => node.id))
-    : null;
-  const edgeIds = selection.edgeIds.length
-    ? new Set(graph.edges.map((edge) => edge.id))
-    : null;
   const nextSelection = {
-    nodeIds: nodeIds
-      ? selection.nodeIds.filter((nodeId) => nodeIds.has(nodeId))
+    nodeIds: selection.nodeIds.length
+      ? existingIds(selection.nodeIds, graph.nodes)
       : [],
-    edgeIds: edgeIds
-      ? selection.edgeIds.filter((edgeId) => edgeIds.has(edgeId))
+    edgeIds: selection.edgeIds.length
+      ? existingIds(selection.edgeIds, graph.edges)
       : [],
   };
 
@@ -70,4 +64,13 @@ export function pruneSelectionForGraph(
     nextSelection.edgeIds.length === selection.edgeIds.length
     ? selection
     : nextSelection;
+}
+
+function existingIds(ids: string[], elements: { id: string }[]) {
+  if (ids.length === 1) {
+    return elements.some(({ id }) => id === ids[0]) ? ids.slice() : [];
+  }
+  const available = new Set<string>();
+  for (const { id } of elements) available.add(id);
+  return ids.filter((id) => available.has(id));
 }

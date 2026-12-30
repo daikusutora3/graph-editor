@@ -1,6 +1,6 @@
 "use client";
 
-import { useAtomValue, useSetAtom } from "jotai";
+import { useStore } from "jotai";
 import { useEffect } from "react";
 
 import { useGraphCanvasApi } from "../../canvas/GraphCanvasProvider";
@@ -38,20 +38,7 @@ import {
 } from "../../shell/state/history-atoms";
 
 export function useGraphEditorShortcuts() {
-  const setMode = useSetAtom(editorModeAtom);
-  const clearInteractionState = useSetAtom(clearInteractionStateAtom);
-  const selectAllGraph = useSetAtom(selectAllGraphAtom);
-  const copyGraphSelection = useSetAtom(copyGraphSelectionAtom);
-  const cutGraphSelection = useSetAtom(cutGraphSelectionAtom);
-  const pasteGraphClipboard = useSetAtom(pasteGraphClipboardAtom);
-  const cycleSelectionColor = useSetAtom(cycleSelectionColorAtom);
-  const nudgeSelectedNodes = useSetAtom(nudgeSelectedNodesAtom);
-  const deleteSelection = useSetAtom(deleteSelectionAtom);
-  const undo = useSetAtom(undoAtom);
-  const redo = useSetAtom(redoAtom);
-  const panel = useAtomValue(editorPanelAtom);
-  const setPanel = useSetAtom(editorPanelAtom);
-  const setView = useSetAtom(editorViewAtom);
+  const store = useStore();
   const canvas = useGraphCanvasApi();
 
   useEffect(() => {
@@ -69,39 +56,40 @@ export function useGraphEditorShortcuts() {
     };
 
     const handleShortcut = (shortcut: GraphEditorShortcut) => {
+      const panel = store.get(editorPanelAtom);
       switch (shortcut.type) {
         case "undo":
-          undo();
+          store.set(undoAtom);
           return true;
         case "redo":
-          redo();
+          store.set(redoAtom);
           return true;
         case "select-all":
-          selectAllGraph();
+          store.set(selectAllGraphAtom);
           return true;
         case "copy-selection":
-          return copyGraphSelection();
+          return store.set(copyGraphSelectionAtom);
         case "cut-selection":
-          return cutGraphSelection();
+          return store.set(cutGraphSelectionAtom);
         case "paste-clipboard":
-          return pasteGraphClipboard();
+          return store.set(pasteGraphClipboardAtom);
         case "set-mode":
-          setMode(shortcut.mode);
+          store.set(editorModeAtom, shortcut.mode);
           if (shortcut.mode !== "select" && panel !== null) {
-            setPanel(null);
+            store.set(editorPanelAtom, null);
           }
           return false;
         case "cycle-selection-color":
-          return cycleSelectionColor();
+          return store.set(cycleSelectionColorAtom);
         case "clear-interaction":
           if (panel !== null) {
-            setPanel(null);
+            store.set(editorPanelAtom, null);
             return false;
           }
-          clearInteractionState();
+          store.set(clearInteractionStateAtom);
           return false;
         case "delete-selection":
-          deleteSelection();
+          store.set(deleteSelectionAtom);
           return false;
         case "edit-selection":
           if (panel !== null) {
@@ -109,11 +97,13 @@ export function useGraphEditorShortcuts() {
           }
           return canvas.editSelection();
         case "toggle-panel":
-          setPanel(toggleEditorPanel(panel, shortcut.panel));
+          store.set(editorPanelAtom, toggleEditorPanel(panel, shortcut.panel));
           return true;
         case "toggle-view":
-          setPanel(null);
-          setView((view) => (view === "tikz" ? "visual" : "tikz"));
+          store.set(editorPanelAtom, null);
+          store.set(editorViewAtom, (view) =>
+            view === "tikz" ? "visual" : "tikz",
+          );
           return true;
         case "fit-view":
           canvas.fitView();
@@ -122,34 +112,14 @@ export function useGraphEditorShortcuts() {
           canvas.resetZoom();
           return true;
         case "nudge-selection":
-          return nudgeSelectedNodes({
-            dx: shortcut.dx,
-            dy: shortcut.dy,
-            repeat: shortcut.repeat,
-          });
+          return store.set(nudgeSelectedNodesAtom, shortcut);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
 
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    canvas,
-    clearInteractionState,
-    copyGraphSelection,
-    cutGraphSelection,
-    cycleSelectionColor,
-    deleteSelection,
-    nudgeSelectedNodes,
-    panel,
-    pasteGraphClipboard,
-    redo,
-    selectAllGraph,
-    setMode,
-    setPanel,
-    setView,
-    undo,
-  ]);
+  }, [canvas, store]);
 }
 
 export function useGraphExternalStorageSync() {

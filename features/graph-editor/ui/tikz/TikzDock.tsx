@@ -1,6 +1,6 @@
 "use client";
 
-import { useAtom, useAtomValue, useStore } from "jotai";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   ArrowDown,
   Check,
@@ -10,7 +10,7 @@ import {
   WrapText,
   X,
 } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   Button,
@@ -18,27 +18,27 @@ import {
   PanelActions,
   Segment,
 } from "@/components/ui/controls";
-import { surface, textStyle } from "@/components/ui/surfaces";
+import { textStyle } from "@/components/ui/surfaces";
 import { cn } from "@/lib/utils";
 
-import { downloadGraphText } from "../../adapters/browser/file-actions";
 import type { FieldHistory } from "../../adapters/browser/text-field";
 import { useI18n } from "../../i18n/I18nProvider";
-import { integrityCopy } from "../../i18n/integrity-copy";
 import { shortcutKeys } from "../../i18n/shortcuts";
 import { tikzCopy } from "../../i18n/tikz-copy";
-import { countLines, lineAt } from "../../io/tikz/tikz-lines";
-import { tikzOutput } from "../../io/tikz/tikz-output";
+import { lineAt } from "../../io/tikz/tikz-lines";
 import type { TikzProblem } from "../../io/tikz/tikz-picture";
 import type { SourceRange } from "../../io/tikz/tikz-source";
 import { graphIsEmptyAtom } from "../../shell/state/graph-atoms";
 import { editorViewAtom } from "../../shell/state/editor-atoms";
 import {
   tikzCurrentTextAtom,
+  tikzLineCountAtom,
   tikzLoadFailedAtom,
+  tikzOutputAtom,
   tikzRetryAtom,
   tikzSessionAtom,
 } from "../../shell/state/tikz-atoms";
+import { PanelLoadStatus } from "../chrome/LazyPanel";
 import { PanelHeader } from "../chrome/PanelHeader";
 import { HistoryButtons } from "../chrome/ToolbarButtons";
 import { useShortcutPlatform } from "../hooks/shortcut-platform";
@@ -57,22 +57,27 @@ type Message = {
   text: string;
 };
 
+export type TikzDockProps = {
+  mobile: boolean;
+  graphTab: boolean;
+  onSave: () => void;
+  onClose: () => void;
+  onFileError: (message: string) => void;
+};
+
 /** On phones, switching to the graph keeps the text field and its undo history. */
 export function TikzDock({
   mobile,
+  graphTab,
+  onSave,
   onClose,
   onFileError,
-}: {
-  mobile: boolean;
-  onClose: () => void;
-  onFileError: (message: string) => void;
-}) {
+}: TikzDockProps) {
   const { locale, messages } = useI18n();
   const copy = tikzCopy[locale];
   const errorId = useId();
   const store = useStore();
-  const [view, setView] = useAtom(editorViewAtom);
-  const graphTab = mobile && view === "tikz-graph";
+  const setView = useSetAtom(editorViewAtom);
   const session = useAtomValue(tikzSessionAtom);
   const currentText = useAtomValue(tikzCurrentTextAtom);
   const current = currentText !== null;
@@ -86,15 +91,8 @@ export function TikzDock({
   const { isTyping, onType, onLeave } = useTyping();
   const draft = session?.draft;
   const picture = session?.document.picture;
-  const output = useMemo(
-    () => (picture ? tikzOutput(picture) : null),
-    [picture],
-  );
-  const source = draft?.text ?? picture?.text ?? "";
-  const canWrap = useMemo(
-    () => countLines(source) <= MAX_WRAPPED_LINES,
-    [source],
-  );
+  const output = useAtomValue(tikzOutputAtom);
+  const canWrap = useAtomValue(tikzLineCountAtom) <= MAX_WRAPPED_LINES;
   const problems = isTyping ? null : draft?.problems;
   const notices = draft ? null : picture?.notices;
   // A fresh parse has fresh ranges, so start at its first item again.
@@ -136,16 +134,6 @@ export function TikzDock({
     : output?.document
       ? copy.saveDocument
       : messages.chrome.saveAs("tex");
-  const save = () => {
-    const text = store.get(tikzCurrentTextAtom);
-    if (!text) return;
-    try {
-      downloadGraphText(text, "tikz");
-    } catch {
-      onFileError(copy.saveFailure);
-    }
-  };
-
   const showEntry = (at: number) => {
     const entry = entries[at];
     if (!entry) return;
@@ -169,7 +157,7 @@ export function TikzDock({
         variant={mobile ? "secondary" : "ghost"}
         wrap={mobile}
         tooltip={keys ? `${saveLabel} (${keys.mod}S)` : undefined}
-        onClick={save}
+        onClick={onSave}
       >
         <Download className="size-4 shrink-0" aria-hidden="true" />
         {saveLabel}
@@ -221,37 +209,7 @@ export function TikzDock({
   ) : null;
 
   return (
-    <section
-      // Marks what takes room away from the canvas, which it covers on phones.
-      data-editor-dock={mobile ? undefined : ""}
-      data-tikz-graph-toolbar={graphTab ? "" : undefined}
-      aria-label={copy.title}
-      onKeyDown={(event) => {
-        if (
-          event.defaultPrevented ||
-          event.nativeEvent.isComposing ||
-          event.keyCode === 229 ||
-          event.altKey ||
-          event.shiftKey
-        )
-          return;
-        if (event.metaKey || event.ctrlKey) {
-          if (event.key.toLowerCase() !== "s") return;
-          event.preventDefault();
-          if (!event.repeat) save();
-        } else if (event.key === "Escape") {
-          event.stopPropagation();
-          onClose();
-        }
-      }}
-      className={cn(
-        surface.floating,
-        "ge-code-panel ge-fade-in absolute top-[calc(var(--ge-top-chrome-bottom,70px)+8px)] z-[65] flex flex-col overflow-hidden rounded-xl",
-        mobile
-          ? cn("inset-x-3", !graphTab && "bottom-3")
-          : "bottom-4 left-4 w-[var(--ge-dock-width)]",
-      )}
-    >
+    <>
       {mobile ? (
         <div
           // Don't let the keyboard move the tapped control before its click.
@@ -303,14 +261,11 @@ export function TikzDock({
       )}
       <div className={graphTab ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
         {loadFailed ? (
-          <div role="alert" className="flex items-center gap-3 p-3">
-            {messages.common.failed}
-            <Button
-              variant="secondary"
-              onClick={() => store.set(tikzRetryAtom)}
-            >
-              {integrityCopy[locale].retry}
-            </Button>
+          <div className="p-3">
+            <PanelLoadStatus
+              label={copy.title}
+              retry={() => store.set(tikzRetryAtom)}
+            />
           </div>
         ) : null}
         <TikzField
@@ -419,7 +374,7 @@ export function TikzDock({
         </p>
       </div>
       {!mobile ? <TikzResizeHandle label={copy.resize} /> : null}
-    </section>
+    </>
   );
 }
 

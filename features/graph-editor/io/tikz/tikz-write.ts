@@ -24,7 +24,10 @@ import { NODE_RADIUS_CM } from "./tikz-looks";
 import { encodeTikzLabel } from "./tikz-text";
 import { formatNumber } from "./tikz-values";
 import { tikzHeader } from "./tikz-output";
-import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
+import {
+  MIN_LOOP_STEP_PX,
+  normalizeLoopStepSize,
+} from "../../core/layout/loop-size";
 import type {
   EdgeRoutingMeta,
   EdgeRoutes,
@@ -157,7 +160,7 @@ export function formatPosition(point: TikzPoint, decimals: number) {
 function loopDistanceMm(route: EdgeRoutingMeta | undefined, view: TikzView) {
   return (
     LOOP_DISTANCE_MM *
-    (normalizeLoopStepSize(route?.loopStepSizePx) / 40) *
+    (normalizeLoopStepSize(route?.loopStepSizePx) / MIN_LOOP_STEP_PX) *
     (PX_PER_CM / Math.max(PX_PER_CM, view.pxPerCm))
   );
 }

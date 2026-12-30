@@ -209,15 +209,16 @@ export function* createNodeClearanceTask(
   const halfWidths = new Map(
     nodes.map((node) => [node.id, nodeGeometryWidth(node) / 2]),
   );
-  const entries = Object.entries(positions);
-
+  // Use the same indexed inputs for WebAssembly and the pairwise JS fallback.
+  const points = Object.values(positions);
+  const spans = Object.keys(positions).map((id) =>
+    Math.max(0, (halfWidths.get(id) ?? halfHeight) - halfHeight),
+  );
   const maxRequired = 2 * Math.max(halfHeight, ...halfWidths.values()) + gap;
   const maxRequiredSquared = maxRequired * maxRequired;
   const accelerated = tryRustNodeClearance(
-    entries.map(([, point]) => point),
-    entries.map(([id]) =>
-      Math.max(0, (halfWidths.get(id) ?? halfHeight) - halfHeight),
-    ),
+    points,
+    spans,
     required,
     maxRequiredSquared,
   );
@@ -226,25 +227,22 @@ export function* createNodeClearanceTask(
   }
   let scale = 1;
 
-  for (let i = 0; i < entries.length; i += 1) {
+  for (let i = 0; i < points.length; i += 1) {
     yield;
-    const [idA, a] = entries[i]!;
+    const a = points[i]!;
 
-    for (let j = i + 1; j < entries.length; j += 1) {
-      const [idB, b] = entries[j]!;
-      const dx = b.x - a.x;
+    for (let j = i + 1; j < points.length; j += 1) {
+      const b = points[j]!;
       const dy = b.y - a.y;
-
       if (Math.abs(dy) * scale >= required) continue;
+      const dx = b.x - a.x;
       const distanceSquared = dx * dx + dy * dy;
 
       if (distanceSquared === 0 || distanceSquared > maxRequiredSquared) {
         continue;
       }
 
-      const span =
-        Math.max(0, (halfWidths.get(idA) ?? halfHeight) - halfHeight) +
-        Math.max(0, (halfWidths.get(idB) ?? halfHeight) - halfHeight);
+      const span = spans[i]! + spans[j]!;
       const distanceAt = (factor: number) =>
         Math.hypot(Math.max(0, Math.abs(dx) * factor - span), dy * factor);
       if (distanceAt(scale) >= required) continue;
@@ -329,14 +327,14 @@ function nearestNodeDistance(positions: NodePositionMap) {
   let nearest = Number.POSITIVE_INFINITY;
 
   for (let first = 0; first < points.length; first += 1) {
+    const a = points[first]!;
     for (let second = first + 1; second < points.length; second += 1) {
-      nearest = Math.min(
-        nearest,
-        Math.hypot(
-          points[first].x - points[second].x,
-          points[first].y - points[second].y,
-        ),
-      );
+      const b = points[second]!;
+      const dx = a.x - b.x;
+      if (Math.abs(dx) >= nearest) continue;
+      const dy = a.y - b.y;
+      if (Math.abs(dy) < nearest)
+        nearest = Math.min(nearest, Math.hypot(dx, dy));
     }
   }
 

@@ -2,17 +2,17 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
-  useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 
 import type { GraphModel } from "../core/graph/model";
 import type { EdgeRoutes } from "../core/layout/edge-routing";
+import type { GraphCanvasExportOptions } from "../core/view/types";
 
 /**
  * Shows a whole graph, or only makes room for what was added out of view, or
@@ -30,8 +30,6 @@ type RoutedGraph = {
   graph: GraphModel;
   routes: EdgeRoutes;
 };
-
-import type { GraphCanvasExportOptions } from "../core/view/types";
 
 type GraphCanvasApi = {
   editSelection: () => boolean;
@@ -67,9 +65,9 @@ const missingCanvasApi: GraphCanvasApi = {
   adoptRoutes: () => {},
 };
 
-const GraphCanvasApiContext = createContext<GraphCanvasApiContextValue | null>(
-  null,
-);
+const CanvasContext = createContext<ReturnType<
+  typeof createCanvasState
+> | null>(null);
 const GraphCanvasFitContext = createContext<
   CanvasFitRequest | null | undefined
 >(undefined);
@@ -79,6 +77,7 @@ function createSnapshotStore<T>(initialSnapshot: T) {
   const listeners = new Set<() => void>();
   return {
     getSnapshot: () => snapshot,
+    getInitialSnapshot: () => initialSnapshot,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
@@ -93,30 +92,45 @@ function createSnapshotStore<T>(initialSnapshot: T) {
   };
 }
 
-const GraphCanvasViewportContext = createContext<ReturnType<
-  typeof createSnapshotStore<string>
-> | null>(null);
-const GraphCanvasExportScaleContext = createContext<ReturnType<
-  typeof createSnapshotStore<string>
-> | null>(null);
-const GraphCanvasRoutesContext = createContext<ReturnType<
-  typeof createSnapshotStore<RoutedGraph | null>
-> | null>(null);
-const defaultViewportSnapshot = () => "";
-const noRoutedGraph = () => null;
 const skipSubscription = () => () => {};
 
-export function GraphCanvasProvider({ children }: { children: ReactNode }) {
-  const [fitRequest, setFitRequest] = useState<CanvasFitRequest | null>(null);
-  const [viewportStore] = useState(() => createSnapshotStore(""));
-  const [exportScaleStore] = useState(() => createSnapshotStore(""));
-  const [routesStore] = useState(() =>
-    createSnapshotStore<RoutedGraph | null>(null),
+function useSnapshot<T>(
+  store: ReturnType<typeof createSnapshotStore<T>>,
+  enabled: boolean,
+) {
+  return useSyncExternalStore(
+    enabled ? store.subscribe : skipSubscription,
+    enabled ? store.getSnapshot : store.getInitialSnapshot,
+    store.getInitialSnapshot,
   );
-  const fitId = useRef(0);
-  const requestFit = useCallback(
-    (graph: GraphModel, scope: CanvasFitScope = "all") => {
-      const id = ++fitId.current;
+}
+
+/** One stable API per editor. Only active consumers subscribe to canvas changes. */
+function createCanvasState(
+  setFitRequest: Dispatch<SetStateAction<CanvasFitRequest | null>>,
+) {
+  const viewport = createSnapshotStore("");
+  const exportScale = createSnapshotStore("");
+  const routes = createSnapshotStore<RoutedGraph | null>(null);
+  let canvas = missingCanvasApi;
+  let fitId = 0;
+
+  const api: GraphCanvasApiContextValue = {
+    registerGraphCanvasApi: (next) => {
+      canvas = next ?? missingCanvasApi;
+    },
+    editSelection: () => canvas.editSelection(),
+    fitView: () => canvas.fitView(),
+    isGraphInView: () => canvas.isGraphInView(),
+    resetZoom: () => canvas.resetZoom(),
+    routeGraph: (graph, signal) => canvas.routeGraph(graph, signal),
+    adoptRoutes: (graph, meta) => canvas.adoptRoutes(graph, meta),
+    exportPng: (detail) => canvas.exportPng(detail),
+    notifyViewportSignature: viewport.set,
+    notifyExportScaleSignature: exportScale.set,
+    notifyRoutedGraph: routes.set,
+    requestFit(graph, scope = "all") {
+      const id = ++fitId;
       setFitRequest((waiting) => ({
         id,
         graph,
@@ -124,70 +138,34 @@ export function GraphCanvasProvider({ children }: { children: ReactNode }) {
         scope: scope === "uncovered" ? (waiting?.scope ?? scope) : scope,
       }));
     },
-    [],
-  );
-  const completeFit = useCallback((id: number) => {
-    setFitRequest((current) => (current?.id === id ? null : current));
-  }, []);
-  const apiRef = useRef<GraphCanvasApi | null>(null);
-  const registerGraphCanvasApi = useCallback((api: GraphCanvasApi | null) => {
-    apiRef.current = api;
-  }, []);
+    completeFit(id) {
+      setFitRequest((current) => (current?.id === id ? null : current));
+    },
+  };
+  return { api, viewport, exportScale, routes };
+}
 
-  const value = useMemo<GraphCanvasApiContextValue>(
-    () => ({
-      editSelection: () => (apiRef.current ?? missingCanvasApi).editSelection(),
-      fitView: () => (apiRef.current ?? missingCanvasApi).fitView(),
-      isGraphInView: () => (apiRef.current ?? missingCanvasApi).isGraphInView(),
-      resetZoom: () => (apiRef.current ?? missingCanvasApi).resetZoom(),
-      routeGraph: (graph, signal) =>
-        (apiRef.current ?? missingCanvasApi).routeGraph(graph, signal),
-      adoptRoutes: (graph, routes) =>
-        (apiRef.current ?? missingCanvasApi).adoptRoutes(graph, routes),
-      notifyViewportSignature: viewportStore.set,
-      notifyExportScaleSignature: exportScaleStore.set,
-      notifyRoutedGraph: routesStore.set,
-      requestFit,
-      completeFit,
-      exportPng: (detail) =>
-        (apiRef.current ?? missingCanvasApi).exportPng(detail),
-      registerGraphCanvasApi,
-    }),
-    [
-      requestFit,
-      completeFit,
-      registerGraphCanvasApi,
-      viewportStore,
-      exportScaleStore,
-      routesStore,
-    ],
-  );
+export function GraphCanvasProvider({ children }: { children: ReactNode }) {
+  const [fitRequest, setFitRequest] = useState<CanvasFitRequest | null>(null);
+  const [canvas] = useState(() => createCanvasState(setFitRequest));
 
   return (
-    <GraphCanvasApiContext.Provider value={value}>
+    <CanvasContext.Provider value={canvas}>
       <GraphCanvasFitContext.Provider value={fitRequest}>
-        <GraphCanvasViewportContext.Provider value={viewportStore}>
-          <GraphCanvasExportScaleContext.Provider value={exportScaleStore}>
-            <GraphCanvasRoutesContext.Provider value={routesStore}>
-              {children}
-            </GraphCanvasRoutesContext.Provider>
-          </GraphCanvasExportScaleContext.Provider>
-        </GraphCanvasViewportContext.Provider>
+        {children}
       </GraphCanvasFitContext.Provider>
-    </GraphCanvasApiContext.Provider>
+    </CanvasContext.Provider>
   );
 }
 
+function useCanvasState() {
+  const state = useContext(CanvasContext);
+  if (!state) throw new Error("Missing GraphCanvasProvider");
+  return state;
+}
+
 export function useGraphCanvasApi() {
-  const context = useContext(GraphCanvasApiContext);
-
-  if (!context) {
-    throw new Error(
-      "useGraphCanvasApi must be used within GraphCanvasProvider",
-    );
-  }
-
-  return context;
+  return useCanvasState().api;
 }
 
 export function useGraphCanvasFitRequest() {
@@ -201,42 +179,14 @@ export function useGraphCanvasFitRequest() {
 }
 
 export function useGraphCanvasViewportSignature(enabled: boolean) {
-  const store = useContext(GraphCanvasViewportContext);
-  if (!store) {
-    throw new Error(
-      "useGraphCanvasViewportSignature must be used within GraphCanvasProvider",
-    );
-  }
-  return useSyncExternalStore(
-    enabled ? store.subscribe : skipSubscription,
-    enabled ? store.getSnapshot : defaultViewportSnapshot,
-    defaultViewportSnapshot,
-  );
+  return useSnapshot(useCanvasState().viewport, enabled);
 }
 
 export function useGraphCanvasExportScaleSignature(enabled: boolean) {
-  const store = useContext(GraphCanvasExportScaleContext);
-  if (!store) {
-    throw new Error(
-      "useGraphCanvasExportScaleSignature must be used within GraphCanvasProvider",
-    );
-  }
-  return useSyncExternalStore(
-    enabled ? store.subscribe : skipSubscription,
-    enabled ? store.getSnapshot : defaultViewportSnapshot,
-    defaultViewportSnapshot,
-  );
+  return useSnapshot(useCanvasState().exportScale, enabled);
 }
 
 /** The latest graph whose edges are all routed, or null while disabled. */
 export function useRoutedGraph(enabled: boolean) {
-  const store = useContext(GraphCanvasRoutesContext);
-  if (!store) {
-    throw new Error("useRoutedGraph must be used within GraphCanvasProvider");
-  }
-  return useSyncExternalStore(
-    enabled ? store.subscribe : skipSubscription,
-    enabled ? store.getSnapshot : noRoutedGraph,
-    noRoutedGraph,
-  );
+  return useSnapshot(useCanvasState().routes, enabled);
 }

@@ -39,7 +39,10 @@ import {
   MobileBottomBar,
   MobileTopRow,
 } from "@/features/graph-editor/ui/chrome/EditorToolbar";
-import { TikzDock } from "@/features/graph-editor/ui/tikz/TikzDock";
+import {
+  DeferredTikzDock,
+  preloadTikzDock,
+} from "@/features/graph-editor/ui/tikz/DeferredTikzDock";
 import { TikzSymbols } from "@/features/graph-editor/ui/tikz/TikzSymbols";
 import { ExportPanelBody } from "@/features/graph-editor/ui/panels/ExportPanel";
 import { UnfinishedTikzButton } from "@/features/graph-editor/ui/tikz/UnfinishedTikzButton";
@@ -81,10 +84,16 @@ const unfinishedButtons = (locale: Locale) =>
     ),
   );
 const nothing = [[], []];
+await preloadTikzDock();
 const dock = (locale: Locale, mobile = false) =>
   show(
     locale,
-    <TikzDock mobile={mobile} onClose={ignore} onFileError={ignore} />,
+    <DeferredTikzDock
+      mobile={mobile}
+      graphTab={mobile && store.get(editorViewAtom) === "tikz-graph"}
+      onClose={ignore}
+      onFileError={ignore}
+    />,
   );
 
 for (const locale of SUPPORTED_LOCALES) {

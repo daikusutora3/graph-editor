@@ -3,7 +3,10 @@ import type {
   computeEdgeRouting,
   EdgeRoutingMeta,
 } from "../../core/layout/edge-routing";
-import { normalizeLoopStepSize } from "../../core/layout/loop-geometry";
+import {
+  MIN_LOOP_STEP_PX,
+  normalizeLoopStepSize,
+} from "../../core/layout/loop-size";
 import { nodeGeometryWidth, NODE_SIZE_PX } from "../../core/graph/node-size";
 import {
   edgeCurveSegments,
@@ -32,7 +35,10 @@ function previewLoop(
   const stepSize = normalizeLoopStepSize(routing?.loopStepSizePx);
   const loopRadius = Math.max(
     radius * 1.5,
-    Math.min(radius * 3 * (stepSize / 40), 1.4 * stepSize * scale),
+    Math.min(
+      radius * 3 * (stepSize / MIN_LOOP_STEP_PX),
+      1.4 * stepSize * scale,
+    ),
   );
   return loopCurve(
     source,

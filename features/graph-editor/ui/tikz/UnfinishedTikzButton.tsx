@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { useI18n } from "../../i18n/I18nProvider";
 import { tikzCopy } from "../../i18n/tikz-copy";
+import { preloadTikzDock } from "./DeferredTikzDock";
 import { tikzIsWaitingAtom } from "../../shell/state/tikz-atoms";
 
 /**
@@ -37,6 +38,8 @@ export function UnfinishedTikzButton({
       )}
       tooltip={copy.unfinishedHint}
       tooltipSide="bottom-start"
+      onFocus={preloadTikzDock}
+      onPointerEnter={preloadTikzDock}
       onClick={onOpen}
     >
       <CircleAlert className="size-4 text-[var(--danger)]" aria-hidden="true" />

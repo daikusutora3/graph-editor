@@ -26,5 +26,6 @@ export const graphPasteCountAtom = atom(0);
 export const editorLayoutAtom = atom<EditorLayout>("desktop");
 
 export const editorPanelAtom = atom<EditorPanel | null>(null);
+export const editorPanelOpenAtom = atom((get) => get(editorPanelAtom) !== null);
 
 export const editorViewAtom = atom<EditorView>("visual");

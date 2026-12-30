@@ -141,6 +141,34 @@ function verifyBulkElementRemoval() {
       current.nodes().length === 4 && current.edges().length === 3,
       "a reset must allow the same IDs to be added without stale references",
     );
+    // Remove two early edges. Cytoscape fills their slots from the end.
+    const extra = [
+      { id: "bd", source: "b", target: "d" },
+      { id: "be", source: "b", target: "e" },
+    ];
+    syncCytoscapeElements(
+      current,
+      calculationElements({
+        ...nextGraph,
+        edges: [...nextGraph.edges, ...extra],
+      }),
+    );
+    removals.length = 0;
+    syncCytoscapeElements(
+      current,
+      calculationElements({
+        ...nextGraph,
+        edges: [...nextGraph.edges.slice(2), ...extra],
+      }),
+    );
+    expect(
+      removals.join() === "2" &&
+        current
+          .edges()
+          .map((edge) => edge.id())
+          .join() === "be,bd,de",
+      "one batch removes edges without changing the previous keyboard order",
+    );
   } finally {
     prototype.parallelEdges = originalParallelEdges;
     prototype.remove = originalRemove;

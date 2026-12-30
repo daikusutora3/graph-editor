@@ -10,9 +10,9 @@ import {
 import {
   loopSamplePoints,
   loopLabelPoint,
-  normalizeLoopStepSize,
   normalizeDegrees,
 } from "@/features/graph-editor/core/layout/loop-geometry";
+import { normalizeLoopStepSize } from "@/features/graph-editor/core/layout/loop-size";
 import { edgeLabelSize } from "@/features/graph-editor/core/layout/edge-routing-shared";
 import {
   createEdgeRoutingCacheKey,

@@ -43,22 +43,23 @@ export function syncCytoscapeElements(
     updated: 0,
   };
   if (projection.rebased) result.changedElements.merge(cy.elements());
-  const nextIds = new Set(
-    elements
-      .map((element) => element.data?.id)
-      .filter((id): id is string => typeof id === "string"),
-  );
+  const nextIds = new Set<string>();
+  for (const { data } of elements) {
+    if (typeof data?.id === "string") nextIds.add(data.id);
+  }
 
+  const current = cy.elements();
   let hasSurvivingEdges = false;
-  const removed = cy.elements().filter((element) => {
+  const removed = current.filter((element) => {
     if (!nextIds.has(element.id())) return true;
     hasSurvivingEdges ||= element.isEdge();
     return false;
   });
   if (removed.length > 0) {
+    const removedNodes = removed.nodes();
     if (hasSurvivingEdges) {
       const representatives = parallelEdgeRepresentatives(
-        removed.edges().merge(removed.nodes().connectedEdges()),
+        removed.edges().merge(removedNodes.connectedEdges()),
       );
       result.changedElements.merge(
         representatives.parallelEdges().not(removed),
@@ -66,9 +67,20 @@ export function syncCytoscapeElements(
     }
     result.removed = removed.length;
 
-    removed.forEach((element) => {
-      element.remove();
-    });
+    if (removed.length === current.length || removed.length === 1) {
+      removed.remove();
+    } else if (removedNodes.empty()) {
+      // Cytoscape prepends edges in a batch. Feed them in reverse so that
+      // survivors move into the same slots and retain their keyboard order.
+      const batch = cy.collection();
+      for (let i = removed.length - 1; i >= 0; i--) batch.merge(removed[i]!);
+      batch.remove();
+    } else {
+      // A node also removes its incident edges at the time of removal.
+      removed.forEach((element) => {
+        element.remove();
+      });
+    }
   }
 
   for (const definition of elements) {
@@ -99,12 +111,11 @@ export function syncCytoscapeElements(
       continue;
     }
 
-    if (!shouldUpdateElement(existing, definition, skipNodePositionIds)) {
+    if (!updateElement(existing, definition, skipNodePositionIds)) {
       result.skipped += 1;
       continue;
     }
 
-    updateElement(existing, definition, skipNodePositionIds);
     result.changedElements.merge(existing);
     result.updated += 1;
   }
@@ -139,58 +150,49 @@ function updateElement(
   definition: ElementDefinition,
   skipNodePositionIds?: ReadonlySet<string>,
 ) {
+  let updated = false;
+  const currentData = element.data();
   const nextData = definition.data ?? {};
+  if (!sameElementData(currentData, nextData)) {
+    for (const key of Object.keys(currentData)) {
+      if (!(key in nextData)) element.removeData(key);
+    }
+    element.data(nextData);
+    updated = true;
+  }
 
-  for (const key of Object.keys(element.data())) {
-    if (!(key in nextData)) {
-      element.removeData(key);
+  const currentClasses = element.classes();
+  const nextClasses = definition.classes ?? "";
+  if (currentClasses.join(" ") !== nextClasses) {
+    const raw = Array.isArray(nextClasses)
+      ? nextClasses.join(" ")
+      : nextClasses;
+    const merged = new Set(raw.match(/\S+/g));
+    for (const name of currentClasses) {
+      if (TRANSIENT_CLASSES.has(name)) merged.add(name);
+    }
+    if (
+      currentClasses.length !== merged.size ||
+      currentClasses.some((name) => !merged.has(name))
+    ) {
+      element.classes([...merged]);
+      updated = true;
     }
   }
 
-  element.data(nextData);
-  element.classes(
-    mergeModelAndTransientClasses(element.classes(), definition.classes ?? ""),
-  );
-
+  const nextPosition = definition.position;
   if (
+    nextPosition &&
     element.isNode() &&
-    definition.position &&
     !skipNodePositionIds?.has(decodeCytoscapeId(element.id()))
   ) {
-    element.position(definition.position);
+    const { x, y } = element.position();
+    if (x !== nextPosition.x || y !== nextPosition.y) {
+      element.position(nextPosition);
+      updated = true;
+    }
   }
-}
-
-function shouldUpdateElement(
-  element: SingularElementReturnValue,
-  definition: ElementDefinition,
-  skipNodePositionIds?: ReadonlySet<string>,
-) {
-  if (!sameModelClasses(element.classes(), definition.classes ?? "")) {
-    return true;
-  }
-
-  if (!sameElementData(element.data(), definition.data ?? {})) {
-    return true;
-  }
-
-  if (!element.isNode()) {
-    return false;
-  }
-
-  const nextPosition = definition.position;
-
-  if (
-    !nextPosition ||
-    skipNodePositionIds?.has(decodeCytoscapeId(element.id()))
-  ) {
-    return false;
-  }
-
-  const currentPosition = element.position();
-  return (
-    currentPosition.x !== nextPosition.x || currentPosition.y !== nextPosition.y
-  );
+  return updated;
 }
 
 function sameElementData(
@@ -214,44 +216,4 @@ function sameElementData(
       );
     })
   );
-}
-
-function sameModelClasses(current: string | string[], next: string | string[]) {
-  const currentClasses = classList(current).filter(
-    (className) => !TRANSIENT_CLASSES.has(className),
-  );
-  const nextClasses = classList(next);
-
-  return sameClassSet(currentClasses, nextClasses);
-}
-
-function mergeModelAndTransientClasses(
-  current: string | string[],
-  nextModelClasses: string | string[],
-) {
-  const nextClasses = classList(nextModelClasses);
-  const merged = new Set(nextClasses);
-
-  for (const className of classList(current)) {
-    if (TRANSIENT_CLASSES.has(className)) {
-      merged.add(className);
-    }
-  }
-
-  return [...merged].join(" ");
-}
-
-function sameClassSet(a: string[], b: string[]) {
-  if (a.length !== b.length) {
-    return false;
-  }
-
-  const bSet = new Set(b);
-  return a.every((className) => bSet.has(className));
-}
-
-function classList(classes: string | string[]) {
-  const raw = Array.isArray(classes) ? classes.join(" ") : classes;
-
-  return raw.split(/\s+/).filter(Boolean);
 }

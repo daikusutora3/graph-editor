@@ -12,6 +12,7 @@ verifyElementMapping();
 verifyEdgeLabels();
 verifyNodeLabelVisibility();
 verifyNodeMappingDoesNotUseIsolatedState();
+verifyIndependentUpdates();
 verifyDiffSyncPreservesTransientClasses();
 verifyDiffSyncCanSkipDraggedNodePositions();
 verifyEdgeTopologyChangesAreRecreated();
@@ -134,6 +135,44 @@ function verifyNodeMappingDoesNotUseIsolatedState() {
       !("isolated" in (connectedNode?.data ?? {})),
     "connected nodes should not emit isolated state either",
   );
+}
+
+function verifyIndependentUpdates() {
+  const graph = graphFixture();
+  const cy = createCy(graph);
+  try {
+    const node = cy.getElementById("a");
+    node.addClass("range-preview");
+    const events: string[] = [];
+    cy.on("position data class", (event) => events.push(event.type));
+    const sync = () => {
+      events.length = 0;
+      return syncCytoscapeElements(cy, graphModelToCytoscapeElements(graph));
+    };
+    graph.nodes[0]!.x += 24;
+    expect(
+      sync().updated === 1 && events.join() === "position",
+      "A move only changes position, even with a temporary preview class",
+    );
+    graph.nodes[0]!.label = "renamed";
+    expect(
+      sync().updated === 1 && events.join() === "data",
+      "A label change does not write the position again",
+    );
+    graph.settings.directed = false;
+    expect(
+      sync().updated === 1 && events.join() === "class",
+      "Toggling arrowheads can change just the edge classes",
+    );
+    expect(
+      sync().updated === 0 &&
+        events.length === 0 &&
+        node.hasClass("range-preview"),
+      "A repeated update preserves transient classes without notifying the renderer",
+    );
+  } finally {
+    cy.destroy();
+  }
 }
 
 function verifyDiffSyncPreservesTransientClasses() {

@@ -7,6 +7,9 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
+import { Button } from "@/components/ui/controls";
+import { useI18n } from "../../i18n/I18nProvider";
+import { integrityCopy } from "../../i18n/integrity-copy";
 
 /** A warm panel can render synchronously, even after it has been unmounted. */
 export function createPanelLoader<Props extends object>(
@@ -20,9 +23,9 @@ export function createPanelLoader<Props extends object>(
   };
   return {
     create: () => loaded ?? lazy(request),
-    preload() {
+    async preload() {
       // Only successful imports are retained. Opening can retry a failed hint.
-      if (!loaded) void request().catch(() => {});
+      if (!loaded) await request().catch(() => {});
     },
   };
 }
@@ -57,4 +60,29 @@ export class LazyPanel<Props extends object> extends Component<
       </Suspense>
     );
   }
+}
+
+export function PanelLoadStatus({
+  label,
+  retry,
+}: {
+  label: string;
+  retry?: () => void;
+}) {
+  const { messages, locale } = useI18n();
+  return retry ? (
+    <div role="alert" className="flex items-center gap-3">
+      {messages.common.failed}
+      <Button variant="secondary" onClick={retry}>
+        {integrityCopy[locale].retry}
+      </Button>
+    </div>
+  ) : (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label={label}
+      className="ge-skeleton h-9 rounded-lg"
+    />
+  );
 }

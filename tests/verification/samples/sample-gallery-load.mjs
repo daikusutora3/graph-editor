@@ -14,6 +14,8 @@ const scenarios = [
   "paste",
   "export",
   "png",
+  "tikz",
+  "tikz-reject",
   "paste-reject",
   "reject",
   "success",
@@ -28,13 +30,14 @@ if (!scenario) {
     if (result.status !== 0) process.exit(result.status ?? 1);
   }
   console.log(
-    "File panels and sample gallery passed (startup isolation, controlled import failures and healthy lazy renders)",
+    "File panels, TikZ and sample gallery passed (startup isolation, controlled import failures and healthy lazy renders)",
   );
   process.exit(0);
 }
 assert(scenarios.includes(scenario));
 const gallery = scenario === "reject" || scenario === "success";
-const failure = scenario === "reject" || scenario === "paste-reject";
+const tikz = scenario.startsWith("tikz");
+const failure = scenario.endsWith("reject");
 
 const originalUseState = React.useState;
 const originalLazy = React.lazy;
@@ -60,6 +63,8 @@ let rejectLoad;
 let galleryLoads = 0;
 let galleryMessages = 0;
 let filePanelLoads = 0;
+let dockLoads = 0;
+let fieldLoads = 0;
 const gate = failure
   ? new Promise((_, reject) => {
       rejectLoad = reject;
@@ -78,6 +83,13 @@ plugin({
     build.onLoad({ filter: /\/FilePanels\.tsx$/ }, async () => {
       filePanelLoads++;
       if (scenario === "paste-reject") await gate;
+    });
+    build.onLoad({ filter: /\/TikzDock\.tsx$/ }, async () => {
+      dockLoads++;
+      if (scenario === "tikz-reject") await gate;
+    });
+    build.onLoad({ filter: /\/TikzField\.tsx$/ }, () => {
+      fieldLoads++;
     });
   },
 });
@@ -117,10 +129,11 @@ const { GraphCanvasProvider } =
   await import("@/features/graph-editor/canvas/GraphCanvasProvider.tsx");
 const { EditorChrome } =
   await import("@/features/graph-editor/ui/chrome/EditorChrome.tsx");
-const { editorPanelAtom } =
+const { editorPanelAtom, editorViewAtom } =
   await import("@/features/graph-editor/shell/state/editor-atoms.ts");
 const store = createStore();
-if (scenario !== "idle")
+if (tikz) store.set(editorViewAtom, "tikz");
+else if (scenario !== "idle")
   store.set(
     editorPanelAtom,
     scenario === "export" || scenario === "png" ? scenario : "starter",
@@ -181,9 +194,13 @@ try {
   );
   assert.equal(
     filePanelLoads,
-    Number(!gallery && scenario !== "idle"),
-    "the editor and sample view skip the file panels",
+    Number(!gallery && !tikz && scenario !== "idle"),
+    "the editor, TikZ and sample view skip the file panels",
   );
+  assert.equal(dockLoads, Number(tikz), "only the TikZ view loads the dock");
+  assert.equal(fieldLoads, Number(scenario === "tikz"));
+  if (tikz)
+    assert(html.includes('data-editor-dock=""'), "the dock keeps its space");
   assert.equal(
     unhandled.length,
     0,
@@ -207,6 +224,9 @@ try {
     assert.equal(renderErrors.length, 0);
     assert(html.includes(`data-editor-panel="${scenario}"`));
     assert(html.includes("<select") || html.includes("<input"));
+  } else if (scenario === "tikz") {
+    assert.equal(renderErrors.length, 0);
+    assert(html.includes("<textarea") && html.includes("TikZ code"));
   } else if (scenario === "paste") {
     assert.equal(renderErrors.length, 0);
     assert(
@@ -230,7 +250,7 @@ try {
       assert(card?.includes(text), `the path card shows "${text}"`);
     assert(title ?? subtitle, "the path sample has a name to check");
   }
-  if (scenario === "success" || scenario === "paste") {
+  if (scenario === "success" || scenario === "paste" || scenario === "tikz") {
     // A static render would show only the fallback if the module suspended again.
     const reopened = renderToStaticMarkup(tree);
     assert(

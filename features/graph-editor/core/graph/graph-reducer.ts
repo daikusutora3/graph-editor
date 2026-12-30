@@ -186,11 +186,13 @@ function colorElements<T extends { id: string; color?: GraphColor }>(
 ) {
   const idSet = new Set(ids);
   const nextColor = color === "paper" ? undefined : color;
-  return elements.map((element) =>
-    idSet.has(element.id)
-      ? stripUndefinedProperties({ ...element, color: nextColor })
-      : element,
-  );
+  return elements.map((element) => {
+    if (!idSet.has(element.id) || element.color === nextColor) return element;
+    const next = { ...element };
+    if (nextColor === undefined) delete next.color;
+    else next.color = nextColor;
+    return next;
+  });
 }
 
 function adjustNodeLabelsForIndexBase(

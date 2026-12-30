@@ -7,6 +7,7 @@ import {
   edgeCurveSvgPath,
   quadraticControlThroughPoint,
 } from "../core/layout/edge-route-geometry";
+import { MIN_LOOP_STEP_PX } from "../core/layout/loop-size";
 import { loopCurve, loopSvgPath, svgPoint } from "../core/view/edge-path";
 import type { RenderedPoint } from "../core/view/types";
 
@@ -111,7 +112,7 @@ function createLoopHitboxPath(edge: EdgeLabelHitbox) {
     loopCurve(
       { x: edge.sourceX, y: edge.sourceY },
       edge.nodeHeight / 2,
-      1.4 * (edge.loopStepSizePx ?? 40),
+      1.4 * (edge.loopStepSizePx ?? MIN_LOOP_STEP_PX),
       edge.loopDirectionDeg,
       edge.loopSweepDeg,
     ),

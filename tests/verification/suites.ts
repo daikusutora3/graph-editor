@@ -35,6 +35,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
       "editor",
       "editor-layout-actions.ts",
       "editor-shortcuts.ts",
+      "editor-shortcut-hook.mjs",
       "editor-commands.ts",
       "editor-shortcut-actions.ts",
     ),
@@ -109,6 +110,7 @@ const groups: Record<string, (string | [file: string, name: string])[]> = {
       "canvas-paint.ts",
     ),
     "canvas-lifecycle.mjs",
+    "canvas-provider.mjs",
     "drag-preview.mjs",
     ...suiteSet(
       "canvas-resize",

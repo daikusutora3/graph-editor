@@ -6,6 +6,7 @@ import type { GraphCanvasPalette } from "./cytoscape-styles";
 import type {
   EditorLayout,
   GraphCanvasExportOptions,
+  SelectionState,
 } from "../../core/view/types";
 
 export const MIN_CANVAS_ZOOM = 0.04;
@@ -101,29 +102,15 @@ export function renderedPointInsideViewport(
   );
 }
 
-export function syncCytoscapeSelection(
-  cy: Core,
-  selection: { nodeIds: string[]; edgeIds: string[] },
-) {
-  const selectedNodeIds = new Set(selection.nodeIds);
-  const selectedEdgeIds = new Set(selection.edgeIds);
-
-  cy.nodes(":selected").forEach((node) => {
-    if (!selectedNodeIds.has(decodeCytoscapeId(node.id()))) {
-      node.unselect();
-    }
+export function syncCytoscapeSelection(cy: Core, selection: SelectionState) {
+  const nodes = new Set(selection.nodeIds);
+  const edges = new Set(selection.edgeIds);
+  cy.elements(":selected").forEach((element) => {
+    const pending = element.isNode() ? nodes : edges;
+    if (!pending.delete(decodeCytoscapeId(element.id()))) element.unselect();
   });
-  cy.edges(":selected").forEach((edge) => {
-    if (!selectedEdgeIds.has(decodeCytoscapeId(edge.id()))) {
-      edge.unselect();
-    }
-  });
-  selection.nodeIds.forEach((nodeId) =>
-    getCytoscapeElement(cy, nodeId).select(),
-  );
-  selection.edgeIds.forEach((edgeId) =>
-    getCytoscapeElement(cy, edgeId).select(),
-  );
+  for (const id of nodes) getCytoscapeElement(cy, id).select();
+  for (const id of edges) getCytoscapeElement(cy, id).select();
 }
 
 export function fitGraphToAvailableViewport(
