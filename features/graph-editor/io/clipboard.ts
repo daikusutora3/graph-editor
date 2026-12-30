@@ -59,16 +59,45 @@ export function createPasteGraphCommand(
   pasteCount: number,
 ): PasteGraphResult | null {
   const offset = Math.max(1, pasteCount) * PASTE_OFFSET_PX;
-  const nodeIdMap = new Map<NodeId, NodeId>();
-  const createdNodes = createPastedNodes(graph, payload, offset, nodeIdMap);
-  const candidateEdges = createPastedEdges(graph, payload.edges, nodeIdMap);
-  const graphWithCreatedNodes = {
-    ...graph,
-    nodes: [...graph.nodes, ...createdNodes],
-  };
+  const nextOrder = createNodeOrderAllocator(graph.nodes);
+  // Unselected endpoints keep their IDs. Copied vertices replace them here.
+  const endpoints = new Map<NodeId, NodeId>();
+  for (const node of graph.nodes) endpoints.set(node.id, node.id);
+  const createdNodes = payload.nodes.map((node) => {
+    const id = nanoid();
+    const order = nextOrder();
+    endpoints.set(node.id, id);
+    return createNode({
+      id,
+      order,
+      label:
+        node.label === String(node.order + payload.indexBase)
+          ? String(order + graph.settings.indexBase)
+          : node.label,
+      x: node.x + offset,
+      y: node.y + offset,
+      color: node.color,
+    });
+  });
+
+  const candidates: GraphEdge[] = [];
+  for (const edge of payload.edges) {
+    const source = endpoints.get(edge.source);
+    const target = endpoints.get(edge.target);
+    if (!source || !target) continue;
+    candidates.push(
+      createEdge({
+        ...edge,
+        id: nanoid(),
+        source,
+        target,
+        routing: edge.routing ? { ...edge.routing } : undefined,
+      }),
+    );
+  }
   const createdEdges = filterAddableEdges(
-    graphWithCreatedNodes,
-    candidateEdges,
+    { ...graph, nodes: [...graph.nodes, ...createdNodes] },
+    candidates,
   );
 
   if (createdNodes.length === 0 && createdEdges.length === 0) {
@@ -87,70 +116,4 @@ export function createPasteGraphCommand(
       edgeIds: createdEdges.map((edge) => edge.id),
     },
   };
-}
-
-function createPastedNodes(
-  graph: GraphModel,
-  payload: GraphClipboardPayload,
-  offset: number,
-  nodeIdMap: Map<NodeId, NodeId>,
-) {
-  const nextOrder = createNodeOrderAllocator(graph.nodes);
-  return payload.nodes.map((node) => {
-    const order = nextOrder();
-    const id = nanoid();
-    nodeIdMap.set(node.id, id);
-
-    return createNode({
-      id,
-      label: createPastedNodeLabel(node, payload, graph, order),
-      order,
-      x: node.x + offset,
-      y: node.y + offset,
-      color: node.color,
-    });
-  });
-}
-
-function createPastedNodeLabel(
-  node: GraphNode,
-  payload: GraphClipboardPayload,
-  graph: GraphModel,
-  order: number,
-) {
-  const standardLabel = String(node.order + payload.indexBase);
-
-  if (node.label === standardLabel) {
-    return String(order + graph.settings.indexBase);
-  }
-
-  return node.label;
-}
-
-function createPastedEdges(
-  graph: GraphModel,
-  edges: GraphEdge[],
-  nodeIdMap: Map<NodeId, NodeId>,
-) {
-  const existingNodeIds = new Set(graph.nodes.map((node) => node.id));
-  const resolveEndpoint = (id: NodeId) =>
-    nodeIdMap.get(id) ?? (existingNodeIds.has(id) ? id : undefined);
-
-  return edges.flatMap((edge) => {
-    const source = resolveEndpoint(edge.source);
-    const target = resolveEndpoint(edge.target);
-    return source && target ? [cloneEdge(edge, source, target)] : [];
-  });
-}
-
-function cloneEdge(edge: GraphEdge, source: NodeId, target: NodeId) {
-  return createEdge({
-    id: nanoid(),
-    source,
-    target,
-    weight: edge.weight,
-    label: edge.label,
-    color: edge.color,
-    routing: edge.routing ? { ...edge.routing } : undefined,
-  });
 }

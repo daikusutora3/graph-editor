@@ -16,7 +16,7 @@ export function prepareGraphTransaction(
   beforeRevision: number,
 ): PreparedGraphTransaction | null {
   const after = reduceGraphIntent(before, intent);
-  if (intent.type === "put-graph-elements") {
+  if (intent.type === "put-graph-elements" && intent.edges.length) {
     const afterIds = new Set(after.edges.map((edge) => edge.id));
     if (intent.edges.some((edge) => !afterIds.has(edge.id)))
       throw new Error("Graph operation would drop edges");

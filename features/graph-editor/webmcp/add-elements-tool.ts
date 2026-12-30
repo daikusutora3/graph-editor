@@ -5,7 +5,7 @@ import {
   SELECTABLE_EDGE_COLORS,
   SELECTABLE_NODE_COLORS,
 } from "../core/graph/colors";
-import { edgePairKey } from "../core/graph/edge-constraints";
+import { createEdgeBatchFilter } from "../core/graph/edge-constraints";
 import {
   GRAPH_MAX_ABS_COORDINATE,
   isGraphPosition,
@@ -286,11 +286,7 @@ export function createAddElementsTool({
           "Adding these elements would exceed the graph size limit.",
         );
       const resolveNode = createNodeResolver(model.nodes);
-      const pairKey = (source: string, target: string) =>
-        edgePairKey(source, target, graph.settings.directed);
-      const pairs = graph.settings.allowMultiEdges
-        ? null
-        : new Set(graph.edges.map((edge) => pairKey(edge.source, edge.target)));
+      const accept = createEdgeBatchFilter(model);
       const edges: GraphEdge[] = [];
       for (const value of edgeInputs) {
         if (
@@ -324,9 +320,7 @@ export function createAddElementsTool({
             "An edge conflicts with the graph's self-loop or multiple-edge settings.",
           );
         const separator = graph.edges.length + edges.length > 0 ? 1 : 0;
-        // IDs are not individually length-limited. Check their raw lengths
-        // before encoding or building any pair key, then count the exact JSON
-        // entry. This bounds accumulated work and memory by the graph limit.
+        // Bound work for long IDs before encoding the exact JSON entry.
         if (
           projectedSize +
             source.value.id.length +
@@ -356,15 +350,11 @@ export function createAddElementsTool({
             "invalid-graph",
             "Adding these elements would exceed the graph size limit.",
           );
-        if (pairs) {
-          const key = pairKey(source.value.id, target.value.id);
-          if (pairs.has(key))
-            return fail(
-              "edge-not-allowed",
-              "An edge conflicts with the graph's self-loop or multiple-edge settings.",
-            );
-          pairs.add(key);
-        }
+        if (!accept(edge.source, edge.target))
+          return fail(
+            "edge-not-allowed",
+            "An edge conflicts with the graph's self-loop or multiple-edge settings.",
+          );
         edges.push(edge);
       }
       if (options?.signal.aborted) return editCancelled();

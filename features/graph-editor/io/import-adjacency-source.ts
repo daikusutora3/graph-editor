@@ -1,4 +1,4 @@
-import { edgePairKey } from "../core/graph/edge-constraints";
+import { createEdgePairFilter } from "../core/graph/edge-constraints";
 import { GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { importTextLimitWarning } from "./import-text-limits";
 import type { ImportWarning } from "./import-types";
@@ -111,11 +111,12 @@ export function readAdjacencyList(lines: ParsedLine[]) {
       edgeCount(directed: boolean) {
         if (entryCount > MAX_IMPORT_ADJACENCY_ENTRIES) return undefined;
         if (directed || separator === "->") return entryCount;
-        const pairs = new Set<string>();
+        const firstPair = createEdgePairFilter(false);
+        let count = 0;
         for (const { row } of rows)
           for (const target of row.targets)
-            pairs.add(edgePairKey(row.sourceLabel, target.label, false));
-        return pairs.size;
+            if (firstPair(row.sourceLabel, target.label)) count++;
+        return count;
       },
     },
   };

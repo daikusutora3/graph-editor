@@ -185,6 +185,30 @@ function createRandom(seed: number) {
     { width: 12, height: 12 },
     "an edge without a label can still be focused",
   );
+
+  const crowded = Array.from({ length: 5_000 }, (_, index) =>
+    label(String(index), 44, 44, index % 2 ? 12 : 90),
+  );
+  const neighbour = label("nearby", 110, 44);
+  for (const items of [
+    [...crowded, neighbour],
+    [neighbour, ...crowded],
+  ]) {
+    const result = spacing.edges(items);
+    const near = result.find((item) => item.id === neighbour.id)!;
+    assert.equal(
+      edgeLabelHitArea(near).width,
+      42,
+      "even labels at minimum size constrain neighbours across cell boundaries",
+    );
+    for (const item of result) {
+      if (item === near) continue;
+      assert.deepEqual(edgeLabelHitArea(item), {
+        width: item.labelWidth,
+        height: 16,
+      });
+    }
+  }
 }
 
 {
@@ -203,6 +227,15 @@ function createRandom(seed: number) {
     vertex("c", 400),
     vertex("d", 470),
   ];
+  const [narrow, wide] = spacing.nodes([
+    { ...a, width: 37.24, height: 24.99 },
+    { ...b, width: 58.8, height: 24.99, x: 58.8 },
+  ]);
+  assert.equal(
+    narrow!.gap,
+    wide!.gap,
+    "fractional widths give identical gaps at both ends",
+  );
   const first = spacing.nodes([a, b, c, d]);
   assert(first[0]!.gap === 19 && first[3]!.gap === 19);
   assert.equal(

@@ -12,7 +12,7 @@ import { resolveNodeOverlaps } from "@/features/graph-editor/layouts/resolve-nod
 import {
   applyManualLayoutAtom,
   layoutPendingAtom,
-} from "@/features/graph-editor/shell/state/editor-actions";
+} from "@/features/graph-editor/shell/state/layout-actions";
 import {
   graphAtom,
   syncExternalGraphAtom,

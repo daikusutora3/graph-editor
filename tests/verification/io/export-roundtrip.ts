@@ -167,6 +167,24 @@ expect(
   exportGraph(createEmptyGraphModel(), "adjacency-matrix") === "",
   "an empty matrix export should contain no rows or delimiters",
 );
+{
+  const model: GraphModel = {
+    ...weightedDirectedModel,
+    nodes: lineNodes(5),
+    edges: [
+      { id: "last", source: "n0", target: "n4", weight: "-2.00" },
+      { id: "middle", source: "n0", target: "n1", weight: "1e2" },
+      { id: "first", source: "n3", target: "n0" },
+    ],
+  };
+  expect(
+    exportGraph(model, "adjacency-matrix") ===
+      "0 1e2 0 0 -2.00\n0 0 0 0 0\n0 0 0 0 0\n1 0 0 0 0\n0 0 0 0 0" &&
+      exportGraph(model, "adjacency-list") ===
+        "0: 1(1e2) 4(-2.00)\n1: \n2: \n3: 0(1)\n4: ",
+    "sparse exports order targets and retain exact weights, gaps and empty rows",
+  );
+}
 
 for (const weight of ["0", "-0", "+0", "0.0", "NaN", "Infinity", "-Infinity"]) {
   expectMatrixExportError(

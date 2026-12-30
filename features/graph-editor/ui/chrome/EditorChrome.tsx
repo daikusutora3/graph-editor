@@ -1,7 +1,7 @@
 "use client";
 
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { TooltipLayer } from "@/components/ui/TooltipLayer";
 import { useI18n } from "../../i18n/I18nProvider";
 import {
@@ -11,7 +11,6 @@ import {
 } from "../../shell/state/editor-atoms";
 import type { EditorMode } from "../../core/view/types";
 import { graphIsEmptyAtom } from "../../shell/state/graph-atoms";
-import { createChromeGraphAtom } from "../../shell/state/chrome-atoms";
 import { DeferredFilePanels } from "./DeferredFilePanels";
 import { useEditorPanel } from "./editor-chrome-state";
 import { CanvasHint, Toast } from "./CanvasHint";
@@ -21,8 +20,7 @@ import { StorageNotice } from "./StorageNotice";
 import { EmptyState } from "./EmptyState";
 import { useTimedState } from "../hooks/use-timed-state";
 import { AppMenuPanel } from "../panels/AppMenuPanel";
-import { LayoutsPanel } from "../panels/LayoutsPanel";
-import { SettingsPanel } from "../panels/SettingsPanel";
+import { GraphPanels } from "./GraphPanels";
 import { shortcutKeys } from "../../i18n/shortcuts";
 import { useShortcutPlatform } from "../hooks/shortcut-platform";
 import { ShortcutsPanel } from "../panels/ShortcutsPanel";
@@ -30,7 +28,6 @@ import { StarterSampleBody } from "../panels/StarterSamplePanel";
 import { useThemeMode } from "@/components/ui/use-theme-mode";
 import { DeferredTikzDock } from "../tikz/DeferredTikzDock";
 import { UnfinishedTikzButton } from "../tikz/UnfinishedTikzButton";
-import { useGraphPanelActions } from "./use-graph-panel-actions";
 
 type StarterView = "paste" | "sample";
 
@@ -44,11 +41,6 @@ export function EditorChrome() {
   const canvasVisible = !mobile || editorView !== "tikz";
   const { close, open, panel, presence, toggle } = useEditorPanel();
   const visiblePanel = presence.value;
-  const graphReadAtom = useMemo(
-    () => createChromeGraphAtom(visiblePanel),
-    [visiblePanel],
-  );
-  const graph = useAtomValue(graphReadAtom);
   const graphIsEmpty = useAtomValue(graphIsEmptyAtom);
   const mode = useAtomValue(editorModeAtom);
   const setMode = useSetAtom(editorModeAtom);
@@ -58,14 +50,6 @@ export function EditorChrome() {
 
   const [toast, setToast] = useTimedState<string | null>(null, 4000);
   const [starterView, setStarterView] = useState<StarterView>("paste");
-  const graphActions = useGraphPanelActions({
-    mobile,
-    panel,
-    graphIsEmpty,
-    close,
-    undoShortcut: hints?.undo,
-    setToast,
-  });
   const handleModeChange = useCallback(
     (nextMode: EditorMode) => {
       setMode(nextMode);
@@ -139,33 +123,13 @@ export function EditorChrome() {
       case "layouts":
       case "settings":
       case "menu":
-        if (!graph) return null;
         return (
-          <EditorPanelShell
+          <GraphPanels
             {...shellProps}
-            title={messages.chrome[visiblePanel]}
-          >
-            {visiblePanel !== "settings" ? (
-              <LayoutsPanel
-                graph={graph}
-                pending={graphActions.layoutPending}
-                showTitle={visiblePanel === "menu"}
-                onApplyLayout={graphActions.applyLayout}
-                onToggleOffsetEdges={graphActions.toggleOffsetEdges}
-              />
-            ) : null}
-            {visiblePanel !== "layouts" ? (
-              <SettingsPanel
-                graph={graph}
-                mobile={mobile}
-                clearArmed={graphActions.clearArmed}
-                onCancelClear={graphActions.cancelClear}
-                onClear={graphActions.handleClear}
-                onReverseAllEdges={graphActions.reverseAllEdges}
-                onUpdateSettings={graphActions.changeSettings}
-              />
-            ) : null}
-          </EditorPanelShell>
+            panel={visiblePanel}
+            undoShortcut={hints?.undo}
+            setToast={setToast}
+          />
         );
       case "export":
       case "png":
@@ -206,7 +170,7 @@ export function EditorChrome() {
     <>
       <TooltipLayer />
       <StorageNotice />
-      {graph && graphIsEmpty && mode === "select" && editorView !== "tikz" ? (
+      {graphIsEmpty && mode === "select" && editorView !== "tikz" ? (
         <EmptyState
           mobile={mobile}
           onDraw={() => handleModeChange("node")}
@@ -258,7 +222,6 @@ export function EditorChrome() {
         }
         layout={layout}
         state={presence.state}
-        graph={graph}
         graphIsEmpty={graphIsEmpty}
         theme={theme}
         shortcutPlatform={shortcutPlatform}

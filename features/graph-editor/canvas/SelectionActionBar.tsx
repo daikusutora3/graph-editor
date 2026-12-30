@@ -5,6 +5,7 @@ import {
   Fragment,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -23,10 +24,10 @@ import { Button, Kbd, focusRing } from "@/components/ui/controls";
 import { cn } from "@/lib/utils";
 
 import {
-  describeSelection,
   resolveSelectionActions,
   type SelectionActionId,
 } from "./selection-actions";
+import { selectionPalette } from "./selection-color-actions";
 import { menuStyle } from "@/components/ui/surfaces";
 
 /** Divides groups in a row. The bar clips it off a group that starts a row. */
@@ -36,6 +37,9 @@ const groupDivider =
 type SelectionActionBarProps = {
   graph: GraphModel;
   selection: SelectionState;
+  selectedNodeIds: ReadonlySet<string>;
+  selectedEdgeIds: ReadonlySet<string>;
+  description: string;
   layout: EditorLayout;
   onSetSelectionColor: (
     selection: SelectionState,
@@ -51,6 +55,9 @@ type SelectionActionBarProps = {
 export function SelectionActionBar({
   graph,
   selection,
+  selectedNodeIds,
+  selectedEdgeIds,
+  description,
   layout,
   onSetSelectionColor,
   onReverseEdges,
@@ -59,29 +66,30 @@ export function SelectionActionBar({
   onDeleteSelection,
 }: SelectionActionBarProps) {
   const { messages } = useI18n();
-  const selectedNodeIds = new Set(selection.nodeIds);
-  const selectedEdgeIds = new Set(selection.edgeIds);
-  const selectedNodes = graph.nodes.filter((node) =>
-    selectedNodeIds.has(node.id),
+  const { activeColor, mixedSelection, swatchKind } = useMemo(
+    () => selectionPalette(graph, selectedNodeIds, selectedEdgeIds),
+    [graph, selectedNodeIds, selectedEdgeIds],
   );
-  const selectedEdges = graph.edges.filter((edge) =>
-    selectedEdgeIds.has(edge.id),
-  );
-  const colors = new Set([
-    ...selectedNodes.map((node) => node.color ?? "paper"),
-    ...selectedEdges.map((edge) => edge.color ?? "paper"),
-  ]);
-  const mixedSelection = selectedNodes.length > 0 && selectedEdges.length > 0;
-  const swatchKind =
-    mixedSelection || selectedNodes.length > 0 ? "node" : "edge";
   const selectableColors =
     swatchKind === "node" ? SELECTABLE_NODE_COLORS : SELECTABLE_EDGE_COLORS;
-  const activeColor = colors.size === 1 ? ([...colors][0] as GraphColor) : null;
-  const description = describeSelection(graph, selection, messages);
-  const actions = resolveSelectionActions(graph, selection, messages).filter(
-    (action) => !action.menuOnly,
+  const actions = useMemo(
+    () =>
+      resolveSelectionActions(
+        graph,
+        selection,
+        messages,
+        selectedEdgeIds,
+      ).filter((action) => !action.menuOnly),
+    [graph, selection, messages, selectedEdgeIds],
   );
   const mobile = layout === "mobile";
+  const menuKey = useMemo(
+    () =>
+      mobile
+        ? JSON.stringify([selection.nodeIds, selection.edgeIds])
+        : undefined,
+    [mobile, selection],
+  );
   /** Like the top bar: labels sit below the icons unless there is ample room. */
   const stacked = layout !== "desktop";
   const colorLabel =
@@ -193,7 +201,7 @@ export function SelectionActionBar({
         >
           {mobile ? (
             <ColorMenu
-              key={JSON.stringify([selection.nodeIds, selection.edgeIds])}
+              key={menuKey}
               activeColor={activeColor}
               kind={swatchKind}
               label={colorLabel}

@@ -1,11 +1,16 @@
 import type { GraphModel } from "./model";
 
-export function stripUndefinedProperties<T extends Record<string, unknown>>(
-  value: T,
+/** Missing fields stay as they were. An explicit undefined clears a field. */
+export function mergeGraphFields<T extends Record<string, unknown>>(
+  element: T,
+  patch: Partial<Omit<T, "id">> | undefined,
 ): T {
-  return Object.fromEntries(
-    Object.entries(value).filter(([, item]) => item !== undefined),
-  ) as T;
+  if (!patch) return element;
+  const next = { ...element, ...patch };
+  for (const key of Object.keys(next)) {
+    if (next[key] === undefined) delete next[key];
+  }
+  return next;
 }
 
 export function sameSerializableValue(a: unknown, b: unknown) {

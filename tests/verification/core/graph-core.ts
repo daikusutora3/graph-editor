@@ -1,5 +1,10 @@
 import { resolveInlineEditCommit } from "@/features/graph-editor/core/graph/inline-edit-commit";
-import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
+import {
+  createEdge,
+  createEmptyGraphModel,
+  createNode,
+} from "@/features/graph-editor/core/graph/graph-factory";
+import { filterAddableEdges } from "@/features/graph-editor/core/graph/edge-constraints";
 import {
   addNodeCommand,
   addEdgeCommand,
@@ -32,6 +37,25 @@ import { createVerification } from "../assertions";
 import { horizontalPair, threeNodePath } from "../../fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Graph core");
+
+const plainNode = createNode({ id: "v", order: 0, label: "", color: "paper" });
+const plainEdge = createEdge({
+  id: "loop",
+  source: "v",
+  target: "v",
+  weight: "0",
+  label: "",
+  color: "paper",
+});
+expect(
+  plainNode.label === "" &&
+    !("color" in plainNode) &&
+    plainEdge.label === "" &&
+    plainEdge.weight === "0" &&
+    !("color" in plainEdge) &&
+    !("routing" in plainEdge),
+  "new graph elements preserve empty labels, omitting default colors and unset optional fields",
+);
 
 const validEdgeList = evaluateGraphInput("0 1\n1 2", {
   directed: false,
@@ -98,6 +122,34 @@ const constrainedModel: GraphModel = {
   nodes: horizontalPair(100),
   edges: [{ id: "ab", source: "a", target: "b" }],
 };
+
+{
+  const batch = [
+    { id: "missing", source: "a", target: "missing" },
+    { id: "ab2", source: "a", target: "b" },
+    { id: "ba", source: "b", target: "a" },
+    { id: "ba2", source: "b", target: "a" },
+    { id: "aa", source: "a", target: "a" },
+  ];
+  const accepted = (directed: boolean) =>
+    filterAddableEdges(
+      {
+        ...constrainedModel,
+        settings: {
+          ...constrainedModel.settings,
+          directed,
+          allowSelfLoops: false,
+        },
+      },
+      batch,
+    );
+  expect(
+    accepted(true)
+      .map((edge) => edge.id)
+      .join() === "ba" && accepted(false).length === 0,
+    "batch additions check existing and earlier pairs in the requested direction",
+  );
+}
 
 expect(
   reduceGraphIntent(
@@ -167,6 +219,16 @@ expect(
     reverseEdgesCommand(["ab"]),
   ).edges.find((edge) => edge.id === "ab")?.source === "a",
   "reducer should leave a reversed edge unchanged when it would collide",
+);
+const bothReversed = reduceGraphIntent(
+  reversedConflictModel,
+  reverseEdgesCommand(["ba", "ab"]),
+);
+expect(
+  bothReversed.edges
+    .map(({ id, source, target }) => id + source + target)
+    .join() === "abba,baab",
+  "opposite edges can swap endpoints in one batch without changing edge order",
 );
 
 const weightedModel = {

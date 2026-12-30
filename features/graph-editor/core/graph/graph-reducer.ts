@@ -1,11 +1,15 @@
-import { canUseEdgeEndpoints, filterAddableEdges } from "./edge-constraints";
+import {
+  canUseEdgeEndpoints,
+  createEdgeBatchFilter,
+  filterAddableEdges,
+} from "./edge-constraints";
 import {
   createEdge,
   createNode,
   createNodeOrderAllocator,
   createNodeLabelAllocator,
 } from "./graph-factory";
-import { stripUndefinedProperties } from "./graph-utils";
+import { mergeGraphFields } from "./graph-utils";
 import type {
   GraphColor,
   GraphIntent,
@@ -44,7 +48,9 @@ export function reduceGraphIntent(
       const edgeIds = new Set(intent.selection.edgeIds);
       return {
         ...model,
-        nodes: model.nodes.filter((node) => !nodeIds.has(node.id)),
+        nodes: nodeIds.size
+          ? model.nodes.filter((node) => !nodeIds.has(node.id))
+          : model.nodes,
         edges: model.edges.filter(
           (edge) =>
             !edgeIds.has(edge.id) &&
@@ -53,15 +59,15 @@ export function reduceGraphIntent(
         ),
       };
     }
-    case "update-node":
+    case "update-node": {
+      const index = model.nodes.findIndex((node) => node.id === intent.nodeId);
+      const node = model.nodes[index];
+      if (!node) return model;
       return {
         ...model,
-        nodes: model.nodes.map((node) =>
-          node.id === intent.nodeId
-            ? stripUndefinedProperties({ ...node, ...intent.patch })
-            : node,
-        ),
+        nodes: model.nodes.with(index, mergeGraphFields(node, intent.patch)),
       };
+    }
     case "set-nodes-color": {
       return {
         ...model,
@@ -69,11 +75,12 @@ export function reduceGraphIntent(
       };
     }
     case "update-edge": {
-      const currentEdge = model.edges.find((edge) => edge.id === intent.edgeId);
-      const nextSource = intent.patch.source ?? currentEdge?.source;
-      const nextTarget = intent.patch.target ?? currentEdge?.target;
+      const index = model.edges.findIndex((edge) => edge.id === intent.edgeId);
+      const edge = model.edges[index];
+      if (!edge) return model;
+      const nextSource = intent.patch.source ?? edge.source;
+      const nextTarget = intent.patch.target ?? edge.target;
       if (
-        currentEdge &&
         nextSource &&
         nextTarget &&
         !canUseEdgeEndpoints(model, nextSource, nextTarget, intent.edgeId)
@@ -83,11 +90,7 @@ export function reduceGraphIntent(
 
       return {
         ...model,
-        edges: model.edges.map((edge) =>
-          edge.id === intent.edgeId
-            ? stripUndefinedProperties({ ...edge, ...intent.patch })
-            : edge,
-        ),
+        edges: model.edges.with(index, mergeGraphFields(edge, intent.patch)),
       };
     }
     case "set-edges-color": {
@@ -109,24 +112,15 @@ export function reduceGraphIntent(
     }
     case "reverse-edges": {
       const idSet = new Set(intent.edgeIds);
-      const untouchedEdges = model.edges.filter((edge) => !idSet.has(edge.id));
-      const baseModel = { ...model, edges: untouchedEdges };
-      const acceptedEdges = new Map(
-        filterAddableEdges(
-          baseModel,
-          model.edges
-            .filter((edge) => idSet.has(edge.id))
-            .map((edge) => ({
-              ...edge,
-              source: edge.target,
-              target: edge.source,
-            })),
-        ).map((edge) => [edge.id, edge]),
-      );
-
+      if (!idSet.size) return model;
+      const accept = createEdgeBatchFilter(model, idSet);
       return {
         ...model,
-        edges: model.edges.map((edge) => acceptedEdges.get(edge.id) ?? edge),
+        edges: model.edges.map((edge) =>
+          idSet.has(edge.id) && accept(edge.target, edge.source)
+            ? { ...edge, source: edge.target, target: edge.source }
+            : edge,
+        ),
       };
     }
     case "update-settings": {
@@ -160,13 +154,17 @@ export function reduceGraphIntent(
       };
     case "put-graph-elements": {
       const nodeIds = new Set(intent.nodes.map((node) => node.id));
+      const nodes = nodeIds.size
+        ? [
+            ...model.nodes.filter((node) => !nodeIds.has(node.id)),
+            ...intent.nodes,
+          ]
+        : model.nodes;
+      if (!intent.edges.length) return { ...model, nodes };
       const edgeIds = new Set(intent.edges.map((edge) => edge.id));
       const baseModel = {
         ...model,
-        nodes: [
-          ...model.nodes.filter((node) => !nodeIds.has(node.id)),
-          ...intent.nodes,
-        ],
+        nodes,
         edges: model.edges.filter((edge) => !edgeIds.has(edge.id)),
       };
       const nextEdges = filterAddableEdges(baseModel, intent.edges);

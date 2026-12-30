@@ -11,7 +11,7 @@ import {
 } from "@/features/graph-editor/adapters/browser/stored-graph";
 import { createEmptyGraphModel } from "@/features/graph-editor/core/graph/graph-factory";
 import type { GraphModel } from "@/features/graph-editor/core/graph/model";
-import { applyManualLayoutAtom } from "@/features/graph-editor/shell/state/editor-actions";
+import { applyManualLayoutAtom } from "@/features/graph-editor/shell/state/layout-actions";
 import {
   editorModeAtom,
   selectionAtom,

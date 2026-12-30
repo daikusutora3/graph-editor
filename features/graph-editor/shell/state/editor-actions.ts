@@ -1,36 +1,15 @@
-import { runTaskSlice } from "../../compute/run-in-slices";
-import { withMeasuredNodeGeometry } from "../../adapters/browser/node-geometry";
-import {
-  createOverlapTask,
-  type OverlapResult,
-} from "../../layouts/resolve-node-overlaps";
 import { atom } from "jotai";
-import {
-  computeLayoutInWorker,
-  computeOverlapsInWorker,
-} from "../../compute/worker-client";
-import { withRustKernelSuppressed } from "../../compute/rust-kernel";
 
 import { createEmptyGraphModel } from "../../core/graph/graph-factory";
 import {
-  createMoveNodesCommand,
   replaceModelCommand,
   reverseEdgesCommand,
   updateSettingsCommand,
 } from "../../core/graph/graph-intents";
-import type {
-  GraphIntent,
-  GraphModel,
-  GraphSettings,
-} from "../../core/graph/model";
-import {
-  createManualLayoutCommand,
-  createManualLayoutTask,
-  type LayoutKind,
-} from "../../layouts/manual-layouts";
+import type { GraphModel, GraphSettings } from "../../core/graph/model";
 import { edgeDraftAtom, editorModeAtom, selectionAtom } from "./editor-atoms";
 import { createEmptySelection } from "./editor-selection";
-import { graphAtom, graphRevisionAtom } from "./graph-atoms";
+import { graphAtom } from "./graph-atoms";
 import {
   acceptStorageBaseline,
   parseStoredGraph,
@@ -39,8 +18,6 @@ import {
 } from "../../adapters/browser/stored-graph";
 import { commandErrorAtom, executeCommandAtom } from "./history-atoms";
 import { leaveTikzDocumentAtom, openTikzTextAtom } from "./tikz-atoms";
-
-const layoutControllerAtom = atom<AbortController | null>(null);
 
 export const clearInteractionStateAtom = atom(null, (_get, set) => {
   set(selectionAtom, createEmptySelection());
@@ -77,101 +54,6 @@ export const clearGraphAtom = atom(null, (get, set) => {
 
   set(replaceGraphModelAtom, createEmptyGraphModel(graph.settings));
 });
-
-export const layoutPendingAtom = atom(
-  (get) => get(layoutControllerAtom) !== null,
-);
-
-export const applyManualLayoutAtom = atom(
-  null,
-  (
-    get,
-    set,
-    kind: LayoutKind,
-    options?: {
-      signal?: AbortSignal;
-      rootNodeId?: string | null;
-      selectMode?: boolean;
-    },
-  ) => {
-    if (options?.signal?.aborted) {
-      return { status: "rejected" as const, message: "Layout cancelled" };
-    }
-    get(layoutControllerAtom)?.abort();
-    set(layoutControllerAtom, null);
-    const graph = get(graphAtom);
-    const revision = get(graphRevisionAtom);
-    const selection = get(selectionAtom);
-    const rootNodeId =
-      options?.rootNodeId === null
-        ? undefined
-        : (options?.rootNodeId ??
-          (selection.nodeIds.length === 1 ? selection.nodeIds[0] : undefined));
-
-    if (options?.selectMode !== false) set(editorModeAtom, "select");
-    const measured = withMeasuredNodeGeometry(graph);
-    if (kind === "spread" || kind === "force") {
-      return (async () => {
-        const controller = new AbortController();
-        const abort = () => controller.abort();
-        options?.signal?.addEventListener("abort", abort, { once: true });
-        if (options?.signal?.aborted) controller.abort();
-        set(layoutControllerAtom, controller);
-        const superseded = () =>
-          controller.signal.aborted ||
-          get(graphAtom) !== graph ||
-          get(graphRevisionAtom) !== revision;
-        try {
-          let computed =
-            kind === "spread"
-              ? await computeOverlapsInWorker(measured, controller.signal)
-              : await computeLayoutInWorker(
-                  measured,
-                  kind,
-                  rootNodeId,
-                  controller.signal,
-                );
-          if (!computed) {
-            const task: Generator<void, GraphIntent | OverlapResult> =
-              kind === "spread"
-                ? createOverlapTask(measured)
-                : createManualLayoutTask(measured, kind, rootNodeId);
-            while (!superseded()) {
-              const step = withRustKernelSuppressed(() => runTaskSlice(task));
-              if (step.done) {
-                computed = step.value;
-                break;
-              }
-              // eslint-disable-next-line no-await-in-loop
-              await new Promise<void>((resolve) => setTimeout(resolve, 0));
-            }
-          }
-          if (!computed || superseded())
-            return {
-              status: "rejected" as const,
-              message: "Layout superseded",
-            };
-          if (!("positions" in computed))
-            return set(executeCommandAtom, computed);
-          const command = set(
-            executeCommandAtom,
-            createMoveNodesCommand("Resolve overlaps", computed.positions),
-          );
-          return { ...command, overlap: computed };
-        } finally {
-          options?.signal?.removeEventListener("abort", abort);
-          controller.abort();
-          if (get(layoutControllerAtom) === controller)
-            set(layoutControllerAtom, null);
-        }
-      })();
-    }
-    return set(
-      executeCommandAtom,
-      createManualLayoutCommand(measured, kind, rootNodeId),
-    );
-  },
-);
 
 export const updateGraphSettingsAtom = atom(
   null,

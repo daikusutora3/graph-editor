@@ -7,7 +7,7 @@ import {
   updateSettingsCommand,
 } from "@/features/graph-editor/core/graph/graph-intents";
 import {
-  createChromeGraphAtom,
+  filePanelGraphAtom,
   edgeDraftSourceLabelAtom,
   hasSelectionAtom,
   inactiveGraphRevisionAtom,
@@ -42,7 +42,7 @@ import { horizontalPair } from "../../fixtures/editor-graph";
 
 const { expect, finish } = createVerification("Chrome subscriptions");
 const store = createStore();
-const idleChromeGraph = createChromeGraphAtom(null);
+const idleFileGraph = filePanelGraphAtom(null);
 const updates = {
   graph: 0,
   revision: 0,
@@ -66,7 +66,7 @@ const unsubscribers = [
   store.sub(graphChangeCountAtom, () => updates.change++),
   store.sub(historyAtom, () => updates.history++),
   store.sub(futureAtom, () => updates.future++),
-  store.sub(idleChromeGraph, () => updates.chrome++),
+  store.sub(idleFileGraph, () => updates.chrome++),
   store.sub(inactiveGraphRevisionAtom, () => updates.inactiveRevision++),
   store.sub(graphSettingsAtom, () => updates.settings++),
   store.sub(canUndoAtom, () => updates.undo++),
@@ -114,14 +114,21 @@ expect(
 );
 console.log(`100 moves: ${JSON.stringify(updates)}`);
 
-for (const panel of ["app", "starter", "shortcuts"] as const) {
+for (const panel of [
+  "app",
+  "starter",
+  "shortcuts",
+  "layouts",
+  "settings",
+  "menu",
+] as const) {
   expect(
-    store.get(createChromeGraphAtom(panel)) === null,
-    `${panel} panel does not subscribe to a nonempty graph`,
+    store.get(filePanelGraphAtom(panel)) === null,
+    `hidden export and PNG panels ignore edits while ${panel} is open`,
   );
 }
-for (const panel of ["layouts", "settings", "menu", "export", "png"] as const) {
-  const panelGraph = createChromeGraphAtom(panel);
+for (const panel of ["export", "png"] as const) {
+  const panelGraph = filePanelGraphAtom(panel);
   let panelUpdates = 0;
   const unsubscribe = store.sub(panelGraph, () => panelUpdates++);
   store.set(executeCommandAtom, updateNodeCommand("a", { label: panel }));
@@ -181,14 +188,13 @@ expect(
 
 store.set(executeCommandAtom, replaceModelCommand(createEmptyGraphModel()));
 expect(
-  store.get(idleChromeGraph) === store.get(graphAtom) &&
-    store.get(graphIsEmptyAtom),
-  "empty state receives the graph after clearing",
+  store.get(idleFileGraph) === null && store.get(graphIsEmptyAtom),
+  "clearing shows the empty state without activating the export panel",
 );
 store.set(executeCommandAtom, updateSettingsCommand({ directed: true }));
 expect(
-  store.get(idleChromeGraph)?.settings.directed === true,
-  "empty state samples receive current settings",
+  store.get(graphSettingsAtom).directed && store.get(idleFileGraph) === null,
+  "empty state samples receive current settings without a full graph subscription",
 );
 const panelChanges: boolean[] = [];
 const stopPanel = store.sub(editorPanelOpenAtom, () =>

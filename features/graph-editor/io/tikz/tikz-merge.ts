@@ -1,12 +1,15 @@
 import { nanoid } from "nanoid";
 
-import { edgePairKey } from "../../core/graph/edge-constraints";
+import {
+  createEdgePairFilter,
+  edgePairKey,
+} from "../../core/graph/edge-constraints";
 import {
   createEdge,
   createNode,
   createNodeOrderAllocator,
 } from "../../core/graph/graph-factory";
-import { stripUndefinedProperties } from "../../core/graph/graph-utils";
+import { mergeGraphFields } from "../../core/graph/graph-utils";
 import type {
   EdgeId,
   EdgeRoutingOverride,
@@ -168,6 +171,7 @@ function matchItems<T>(
   const matches = next.map(() => -1);
   const free = new Set(old.keys());
   for (const keyOf of keys) {
+    if (!free.size) break;
     const byKey = new Map<string, number[]>();
     for (const index of free) {
       const key = keyOf(old[index]!);
@@ -232,8 +236,7 @@ function mergeNodes(
       normalizeLabel(isRevealing ? node.label : before.label);
     const isRecolored = written.color !== before.color;
     if (!isMoved && !isRelabelled && !isRecolored) return node;
-    return stripUndefinedProperties({
-      ...node,
+    return mergeGraphFields(node, {
       ...(isMoved ? canvasPosition(view, written) : {}),
       ...(isRelabelled ? { label: written.label } : {}),
       ...(isRecolored ? { color: written.color } : {}),
@@ -269,14 +272,14 @@ function mergeSettings(
       edges.every(({ label }) => /^-?\d+(?:\.\d+)?$/.test(label));
     if (settings.weighted) settings.weightKind = "number";
   }
-  if (edges.some(({ loop }) => loop)) settings.allowSelfLoops = true;
-  const pairs = new Set(
-    edges.map((edge) => {
+  settings.allowSelfLoops ||= edges.some(({ loop }) => loop);
+  if (!settings.allowMultiEdges) {
+    const firstPair = createEdgePairFilter(settings.directed);
+    settings.allowMultiEdges = edges.some((edge) => {
       const [source, target] = edgeEnds(edge);
-      return edgePairKey(String(source), String(target), settings.directed);
-    }),
-  );
-  if (pairs.size < edges.length) settings.allowMultiEdges = true;
+      return !firstPair(String(source), String(target));
+    });
+  }
   return settings;
 }
 
@@ -364,9 +367,9 @@ function mergeEdges(
       JSON.stringify([edge.bend, edge.loop]) !==
         JSON.stringify([match.edge.bend, match.edge.loop])
     )
-      next = stripUndefinedProperties({ ...next, routing: undefined });
+      next = mergeGraphFields(next, { routing: undefined });
     if (edge.color !== match.edge.color)
-      next = stripUndefinedProperties({ ...next, color: edge.color });
+      next = mergeGraphFields(next, { color: edge.color });
     if (normalizeLabel(edge.label) !== normalizeLabel(match.edge.label))
       next = withLabel(next, edge.label, settings.weighted);
     return next;
@@ -377,9 +380,9 @@ function mergeEdges(
 /** Puts a text on an edge: its weight where the graph shows weights. */
 function withLabel(edge: GraphEdge, label: string, weighted: boolean) {
   if (!weighted || (edge.label && label))
-    return stripUndefinedProperties({ ...edge, label: label || undefined });
+    return mergeGraphFields(edge, { label: label || undefined });
   return label
-    ? stripUndefinedProperties({ ...edge, weight: label, label: undefined })
+    ? mergeGraphFields(edge, { weight: label, label: undefined })
     : { ...edge, label: "" };
 }
 
@@ -389,14 +392,21 @@ function withLabel(edge: GraphEdge, label: string, weighted: boolean) {
  */
 function inTextOrder<T extends { id: string }>(
   current: readonly T[],
-  written: readonly T[],
+  written: T[],
   previousIds: readonly string[],
 ): T[] {
+  if (
+    !previousIds.length ||
+    (current.length === written.length &&
+      current.every((item, i) => item.id === written[i]!.id))
+  )
+    return written;
+
   const byId = new Map(written.map((item) => [item.id, item]));
   const known = new Set(previousIds);
   const before = previousIds.filter((id) => byId.has(id));
   const after = written.filter(({ id }) => known.has(id));
-  if (before.some((id, index) => after[index]!.id !== id)) return [...written];
+  if (before.some((id, index) => after[index]!.id !== id)) return written;
   const followers = new Map<string | null, T[]>();
   let last: string | null = null;
   for (const item of written) {

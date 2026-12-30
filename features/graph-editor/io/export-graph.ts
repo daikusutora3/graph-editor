@@ -1,13 +1,10 @@
 import { runTask } from "../compute/run-in-slices";
 import { GRAPH_MAX_INPUT_CHARS } from "../core/graph/graph-limits";
-import { edgePairKey } from "../core/graph/edge-constraints";
+import { createEdgePairFilter } from "../core/graph/edge-constraints";
 import { exportEdgeList } from "./export-edge-list";
 import { createTikzExportTask } from "./export-tikz";
 import type { GraphModel } from "../core/graph/model";
-import {
-  getExportNodeEntries,
-  type ExportNodeEntry,
-} from "./export-node-labels";
+import { getExportNodeEntries } from "./export-node-labels";
 import { serializeGraphModel } from "../core/graph/graph-json";
 import type { GraphExportFormat } from "./export-formats";
 
@@ -47,9 +44,8 @@ function exportUnchecked(
     case "json":
       return serializeGraphModel(model);
     case "adjacency-list":
-      return exportAdjacencyList(model);
     case "adjacency-matrix":
-      return exportAdjacencyMatrix(model);
+      return exportAdjacency(model, format);
     default:
       return exportEdgeList(model);
   }
@@ -63,90 +59,69 @@ export function hasLossyAdjacencyExport(
     return false;
   }
 
-  const seen = new Set<string>();
-
-  for (const edge of model.edges) {
-    const key = edgePairKey(edge.source, edge.target, model.settings.directed);
-
-    if (seen.has(key)) {
-      return true;
-    }
-
-    seen.add(key);
-  }
-
-  return false;
+  const firstPair = createEdgePairFilter(model.settings.directed);
+  return model.edges.some(({ source, target }) => !firstPair(source, target));
 }
 
-function forEachAdjacency(
+type Neighbour = { column: number; weight: string };
+
+function exportAdjacency(
   model: GraphModel,
-  entries: ExportNodeEntry[],
-  visit: (row: number, column: number, weight: string) => void,
+  format: "adjacency-list" | "adjacency-matrix",
 ) {
+  const entries = getExportNodeEntries(model);
   const indices = new Map(entries.map(({ node }, index) => [node.id, index]));
+  const rows = entries.map((): Neighbour[] => []);
   const { directed, weighted } = model.settings;
   for (const edge of model.edges) {
     const source = indices.get(edge.source);
     const target = indices.get(edge.target);
-    if (source == null || target == null) continue;
-    const value = weighted ? (edge.weight ?? "1") : "1";
-    visit(source, target, value);
-    if (!directed && source !== target) visit(target, source, value);
+    if (source === undefined || target === undefined) continue;
+    const weight = weighted ? (edge.weight ?? "1") : "1";
+    rows[source]!.push({ column: target, weight });
+    if (!directed && source !== target)
+      rows[target]!.push({ column: source, weight });
   }
-}
 
-function exportAdjacencyList(model: GraphModel): string {
-  const entries = getExportNodeEntries(model);
-  const rows = entries.map((): { label: number; value: string }[] => []);
-  forEachAdjacency(model, entries, (source, target, weight) => {
-    const label = entries[target]!.label;
-    rows[source]!.push({
-      label,
-      value: model.settings.weighted ? `${label}(${weight})` : String(label),
-    });
-  });
+  if (format === "adjacency-matrix") {
+    const emptyRow = "0 ".repeat(entries.length).slice(0, -1);
+    return rows
+      .map((row) => matrixRow(row, entries.length, emptyRow))
+      .join("\n");
+  }
   return rows
     .map((row, index) => {
-      const targets = row
-        .sort((a, b) => a.label - b.label)
-        .map(({ value }) => value);
+      const targets = row.sort(byColumn).map(({ column, weight }) => {
+        const label = entries[column]!.label;
+        return weighted ? `${label}(${weight})` : String(label);
+      });
       return `${entries[index]!.label}: ${targets.join(" ")}`;
     })
     .join("\n");
 }
 
-function exportAdjacencyMatrix(model: GraphModel): string {
-  const entries = getExportNodeEntries(model);
-  if (entries.length === 0) return "";
-  if (entries.length ** 2 < model.edges.length * 2) {
-    const matrix = entries.map(() => Array<string>(entries.length).fill("0"));
-    forEachAdjacency(model, entries, (row, column, value) => {
-      matrix[row]![column] = value;
-    });
-    return matrix.map((row) => row.join(" ")).join("\n");
+function byColumn(a: Neighbour, b: Neighbour) {
+  return a.column - b.column;
+}
+
+function matrixRow(row: Neighbour[], size: number, emptyRow: string) {
+  if (!row.length) return emptyRow;
+  // For a dense row, writing columns directly is cheaper than sorting them.
+  if (row.length * 2 > size) {
+    const values = Array<string>(size).fill("0");
+    for (const { column, weight } of row) values[column] = weight;
+    return values.join(" ");
   }
 
-  const rows = entries.map(() => new Map<number, string>());
-  forEachAdjacency(model, entries, (row, column, value) => {
-    rows[row]!.set(column, value);
-  });
-  const emptyRow = "0 ".repeat(entries.length - 1) + "0";
-  return rows
-    .map((row) => {
-      if (row.size === 0) return emptyRow;
-      let cursor = 0;
-      let text = "";
-
-      for (const [column, value] of [...row].sort(([a], [b]) => a - b)) {
-        text += "0 ".repeat(column - cursor) + value;
-        cursor = column + 1;
-        if (cursor < entries.length) text += " ";
-      }
-      if (cursor < entries.length)
-        text += "0 ".repeat(entries.length - cursor - 1) + "0";
-      return text;
-    })
-    .join("\n");
+  // Each missing column contributes two characters ("0 ") from the empty row.
+  let text = "";
+  let cursor = 0;
+  for (const { column, weight } of row.sort(byColumn)) {
+    text += emptyRow.slice(2 * cursor, 2 * column) + weight;
+    cursor = column + 1;
+    if (cursor < size) text += " ";
+  }
+  return text + emptyRow.slice(2 * cursor);
 }
 
 export function graphExportProblem(

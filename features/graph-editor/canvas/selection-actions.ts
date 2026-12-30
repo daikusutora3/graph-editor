@@ -61,6 +61,7 @@ export function resolveSelectionActions(
   graph: GraphModel,
   selection: SelectionState,
   messages: Messages,
+  selectedEdgeIds?: ReadonlySet<string>,
 ): SelectionActionDefinition[] {
   const target = singleSelectionTarget(selection);
   const edge =
@@ -70,7 +71,7 @@ export function resolveSelectionActions(
   const canBend = edge !== undefined && edge.source !== edge.target;
   let canReverse = graph.settings.directed && canBend;
   if (!target && graph.settings.directed && selection.edgeIds.length > 0) {
-    const selectedIds = new Set(selection.edgeIds);
+    const selectedIds = selectedEdgeIds ?? new Set(selection.edgeIds);
     canReverse = graph.edges.some(
       (item) => item.source !== item.target && selectedIds.has(item.id),
     );

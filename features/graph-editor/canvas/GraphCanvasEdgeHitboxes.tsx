@@ -1,11 +1,10 @@
 "use client";
 
 import {
-  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   memo,
   useLayoutEffect,
-  useMemo,
+  useEffectEvent,
   useRef,
 } from "react";
 import type { EdgeId } from "../core/graph/model";
@@ -40,13 +39,10 @@ type SelectEdgeHitboxesProps = {
 };
 
 export function SelectEdgeHitboxes(props: SelectEdgeHitboxesProps) {
-  const propsRef = useRef(props);
-  useLayoutEffect(() => {
-    propsRef.current = props;
-  });
+  const cancelPreview = useEffectEvent((id: EdgeId) => props.onBendCancel(id));
   const bendRef = useRef<{
     captureElement: Element;
-    edge: EdgeLabelHitbox;
+    edgeId: EdgeId;
     pointerId: number;
     startX: number;
     startY: number;
@@ -63,7 +59,7 @@ export function SelectEdgeHitboxes(props: SelectEdgeHitboxesProps) {
       try {
         bend.captureElement.releasePointerCapture(bend.pointerId);
       } catch {}
-      if (bend.moved) propsRef.current.onBendCancel(bend.edge.id);
+      if (bend.moved) cancelPreview(bend.edgeId);
     };
     // A second finger turns the drag into a pinch.
     window.addEventListener("pointerdown", cancelBend, true);
@@ -74,23 +70,36 @@ export function SelectEdgeHitboxes(props: SelectEdgeHitboxesProps) {
     };
   }, []);
 
-  const handlers = useMemo<EdgeHitboxHandlers>(
-    () => ({
-      onPointerDown: (edge, event) => {
+  // Both the SVG path and its keyboard button point into the same rendered
+  // list. Handle their events here so a large graph needs only one set of handlers.
+  function hit(target: EventTarget) {
+    if (!(target instanceof Element)) return;
+    const index = target.getAttribute("data-hit-index");
+    if (index === null) return;
+    const edge = props.edges[Number(index)];
+    if (edge) return { edge, element: target };
+  }
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0"
+      inert={props.rangeSelectionActive}
+      onPointerDownCapture={props.onRangeSelectionPointerDown}
+      onPointerDown={(event) => {
         if (
           event.button !== 0 ||
           event.shiftKey ||
           event.metaKey ||
           event.ctrlKey ||
           isExtraFinger(event) ||
-          propsRef.current.rangeSelectionActive
-        ) {
+          props.rangeSelectionActive
+        )
           return;
-        }
-
+        const target = hit(event.target);
+        if (!target) return;
         bendRef.current = {
-          captureElement: event.currentTarget,
-          edge,
+          captureElement: target.element,
+          edgeId: target.edge.id,
           pointerId: event.pointerId,
           startX: event.clientX,
           startY: event.clientY,
@@ -98,167 +107,104 @@ export function SelectEdgeHitboxes(props: SelectEdgeHitboxesProps) {
           bend: null,
         };
         try {
-          event.currentTarget.setPointerCapture(event.pointerId);
+          target.element.setPointerCapture(event.pointerId);
         } catch {}
-      },
-      onPointerMove: (edge, event) => {
+      }}
+      onPointerMove={(event) => {
         const bend = bendRef.current;
-
-        if (!bend || bend.pointerId !== event.pointerId) {
-          return;
-        }
-
+        if (!bend || bend.pointerId !== event.pointerId) return;
         if (
           !bend.moved &&
           Math.hypot(event.clientX - bend.startX, event.clientY - bend.startY) <
             4
-        ) {
+        )
           return;
-        }
 
+        const edge = hit(bend.captureElement)?.edge;
+        if (edge?.id !== bend.edgeId) return;
         if (!bend.moved) {
           bend.moved = true;
-          propsRef.current.onSelect(edge.id, false);
+          props.onSelect(edge.id, false);
         }
-
-        const bounds = (
-          event.currentTarget.closest("svg") ?? event.currentTarget
-        ).parentElement?.getBoundingClientRect();
+        const bounds = event.currentTarget.getBoundingClientRect();
         bend.bend = edgeBendFromRenderedPointer(
           edge,
-          {
-            x: event.clientX - (bounds?.left ?? 0),
-            y: event.clientY - (bounds?.top ?? 0),
-          },
-          propsRef.current.getZoom(),
+          { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
+          props.getZoom(),
         );
-        propsRef.current.onBendPreview(edge.id, bend.bend);
-      },
-      onPointerUp: (edge, event) => {
+        props.onBendPreview(edge.id, bend.bend);
+      }}
+      onPointerUp={(event) => {
         const bend = bendRef.current;
-
-        if (!bend || bend.pointerId !== event.pointerId) {
-          return;
-        }
-
+        if (!bend || bend.pointerId !== event.pointerId) return;
         bendRef.current = null;
         try {
-          event.currentTarget.releasePointerCapture(event.pointerId);
+          bend.captureElement.releasePointerCapture(event.pointerId);
         } catch {}
-
         if (bend.moved && bend.bend !== null) {
           suppressClickRef.current = true;
-          propsRef.current.onBendCommit(edge.id, bend.bend);
+          props.onBendCommit(bend.edgeId, bend.bend);
         }
-      },
-      onPointerCancel: (edge, event) => {
+      }}
+      onPointerCancel={(event) => {
         const bend = bendRef.current;
-
-        if (!bend || bend.pointerId !== event.pointerId) {
-          return;
-        }
-
+        if (!bend || bend.pointerId !== event.pointerId) return;
         bendRef.current = null;
-
         if (bend.moved) {
           suppressClickRef.current = true;
-          propsRef.current.onBendCancel(edge.id);
+          props.onBendCancel(bend.edgeId);
         }
-      },
-      onPointerDownCapture: (_edge, event) => {
-        propsRef.current.onRangeSelectionPointerDown(event);
-      },
-      onClick: (edge, event) => {
+      }}
+      onClick={(event) => {
+        const edge = hit(event.target)?.edge;
+        if (!edge) return;
         event.stopPropagation();
         if (suppressClickRef.current) {
           suppressClickRef.current = false;
           return;
         }
-        if (event.detail >= 2) {
-          propsRef.current.onEdit(edge.id, { x: edge.x, y: edge.y });
-          return;
-        }
-        propsRef.current.onSelect(edge.id, event.shiftKey);
-      },
-      onDoubleClick: (edge, event) => {
+        if (event.detail >= 2) props.onEdit(edge.id, { x: edge.x, y: edge.y });
+        else props.onSelect(edge.id, event.shiftKey);
+      }}
+      onDoubleClick={(event) => {
+        const edge = hit(event.target)?.edge;
+        if (!edge) return;
         event.preventDefault();
         event.stopPropagation();
-        propsRef.current.onEdit(edge.id, { x: edge.x, y: edge.y });
-      },
-      onContextMenu: (edge, event) => {
+        props.onEdit(edge.id, { x: edge.x, y: edge.y });
+      }}
+      onContextMenu={(event) => {
+        const edge = hit(event.target)?.edge;
+        if (!edge) return;
         event.preventDefault();
         event.stopPropagation();
-        propsRef.current.onContextMenu(edge, event);
-      },
-    }),
-    [],
-  );
-
-  return (
-    <div
-      className="pointer-events-none absolute inset-0"
-      inert={props.rangeSelectionActive}
+        props.onContextMenu(edge, event);
+      }}
     >
       <SelectEdgeHitboxList
         edges={props.edges}
         selectedEdgeIds={props.selectedEdgeIds}
         weighted={props.weighted}
-        handlers={handlers}
       />
     </div>
   );
 }
 
-type EdgeHitboxHandlers = {
-  onPointerDown: (
-    edge: EdgeLabelHitbox,
-    event: ReactPointerEvent<Element>,
-  ) => void;
-  onPointerMove: (
-    edge: EdgeLabelHitbox,
-    event: ReactPointerEvent<Element>,
-  ) => void;
-  onPointerUp: (
-    edge: EdgeLabelHitbox,
-    event: ReactPointerEvent<Element>,
-  ) => void;
-  onPointerCancel: (
-    edge: EdgeLabelHitbox,
-    event: ReactPointerEvent<Element>,
-  ) => void;
-  onPointerDownCapture: (
-    edge: EdgeLabelHitbox,
-    event: ReactPointerEvent<Element>,
-  ) => void;
-  onClick: (edge: EdgeLabelHitbox, event: ReactMouseEvent<Element>) => void;
-  onDoubleClick: (
-    edge: EdgeLabelHitbox,
-    event: ReactMouseEvent<Element>,
-  ) => void;
-  onContextMenu: (
-    edge: EdgeLabelHitbox,
-    event: ReactMouseEvent<Element>,
-  ) => void;
-};
-
 const SelectEdgeHitboxList = memo(function SelectEdgeHitboxList({
   edges,
   selectedEdgeIds,
   weighted,
-  handlers,
-}: Pick<SelectEdgeHitboxesProps, "edges" | "selectedEdgeIds" | "weighted"> & {
-  handlers: EdgeHitboxHandlers;
-}) {
+}: Pick<SelectEdgeHitboxesProps, "edges" | "selectedEdgeIds" | "weighted">) {
   return (
     <>
-      <SelectEdgePaths edges={edges} handlers={handlers} />
-      {edges.map((edge) => (
+      <SelectEdgePaths edges={edges} />
+      {edges.map((edge, index) => (
         <SelectEdgeLabelButton
           key={edge.id}
           edge={edge}
+          index={index}
           selected={selectedEdgeIds.has(edge.id)}
           weighted={weighted}
-          handlers={handlers}
         />
       ))}
     </>
@@ -267,53 +213,27 @@ const SelectEdgeHitboxList = memo(function SelectEdgeHitboxList({
 
 const SelectEdgePaths = memo(function SelectEdgePaths({
   edges,
-  handlers,
-}: Pick<SelectEdgeHitboxesProps, "edges"> & {
-  handlers: EdgeHitboxHandlers;
-}) {
+}: Pick<SelectEdgeHitboxesProps, "edges">) {
   return (
     <svg
       className="pointer-events-none absolute inset-0 z-[18] h-full w-full overflow-visible"
       aria-hidden="true"
     >
-      {edges.map((edge) => (
-        <SelectEdgePath key={edge.id} edge={edge} handlers={handlers} />
+      {edges.map((edge, index) => (
+        <SelectEdgePath key={edge.id} edge={edge} index={index} />
       ))}
     </svg>
   );
 });
 
 type EdgeHitboxProps = {
+  index: number;
   edge: EdgeLabelHitbox;
-  handlers: EdgeHitboxHandlers;
 };
-
-function edgeHitboxEventProps(
-  edge: EdgeLabelHitbox,
-  handlers: EdgeHitboxHandlers,
-) {
-  return {
-    onPointerDown: (event: ReactPointerEvent<Element>) =>
-      handlers.onPointerDown(edge, event),
-    onPointerMove: (event: ReactPointerEvent<Element>) =>
-      handlers.onPointerMove(edge, event),
-    onPointerUp: (event: ReactPointerEvent<Element>) =>
-      handlers.onPointerUp(edge, event),
-    onPointerCancel: (event: ReactPointerEvent<Element>) =>
-      handlers.onPointerCancel(edge, event),
-    onPointerDownCapture: (event: ReactPointerEvent<Element>) =>
-      handlers.onPointerDownCapture(edge, event),
-    onClick: (event: ReactMouseEvent<Element>) => handlers.onClick(edge, event),
-    onDoubleClick: (event: ReactMouseEvent<Element>) =>
-      handlers.onDoubleClick(edge, event),
-    onContextMenu: (event: ReactMouseEvent<Element>) =>
-      handlers.onContextMenu(edge, event),
-  };
-}
 
 const SelectEdgePath = memo(function SelectEdgePath({
   edge,
-  handlers,
+  index,
 }: EdgeHitboxProps) {
   const path = createEdgeHitboxPath(edge);
   if (!path) return null;
@@ -325,16 +245,16 @@ const SelectEdgePath = memo(function SelectEdgePath({
       className="cursor-pointer touch-none stroke-transparent"
       strokeWidth="18"
       strokeLinecap="round"
-      {...edgeHitboxEventProps(edge, handlers)}
+      data-hit-index={index}
     />
   );
 });
 
 const SelectEdgeLabelButton = memo(function SelectEdgeLabelButton({
   edge,
+  index,
   selected,
   weighted,
-  handlers,
 }: EdgeHitboxProps & { selected: boolean; weighted: boolean }) {
   const { messages } = useI18n();
   const { labelHeight = 0, labelWidth = 0 } = edge;
@@ -358,7 +278,7 @@ const SelectEdgeLabelButton = memo(function SelectEdgeLabelButton({
         width: `min(${area.width}px, max(var(--edge-label-area), ${labelWidth}px))`,
         height: `min(${area.height}px, max(var(--edge-label-area), ${labelHeight}px))`,
       }}
-      {...edgeHitboxEventProps(edge, handlers)}
+      data-hit-index={index}
     />
   );
 });

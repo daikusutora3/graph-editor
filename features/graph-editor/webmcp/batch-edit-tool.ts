@@ -8,7 +8,7 @@ import {
   normalizeNodeLabelInput,
 } from "../core/graph/edit-values";
 import { GRAPH_MAX_EDGES, GRAPH_MAX_NODES } from "../core/graph/graph-limits";
-import { stripUndefinedProperties } from "../core/graph/graph-utils";
+import { mergeGraphFields } from "../core/graph/graph-utils";
 import type { GraphEdge, GraphModel, GraphNode } from "../core/graph/model";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { selectionAtom } from "../shell/state/editor-atoms";
@@ -351,16 +351,16 @@ export function createBatchEditTool(context: WebMcpToolContext): WebMcpTool {
       if (options?.signal.aborted) return editCancelled();
       const model: GraphModel = {
         ...graph,
-        nodes: graph.nodes.map((node) =>
-          nodePatches.has(node.id)
-            ? stripUndefinedProperties({ ...node, ...nodePatches.get(node.id) })
-            : node,
-        ),
-        edges: graph.edges.map((edge) =>
-          edgePatches.has(edge.id)
-            ? stripUndefinedProperties({ ...edge, ...edgePatches.get(edge.id) })
-            : edge,
-        ),
+        nodes: nodePatches.size
+          ? graph.nodes.map((node) =>
+              mergeGraphFields(node, nodePatches.get(node.id)),
+            )
+          : graph.nodes,
+        edges: edgePatches.size
+          ? graph.edges.map((edge) =>
+              mergeGraphFields(edge, edgePatches.get(edge.id)),
+            )
+          : graph.edges,
       };
       const result = store.set(executeCommandAtom, {
         type: "replace-model",

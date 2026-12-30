@@ -388,10 +388,13 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
     () => new Set(selection.edgeIds),
     [selection.edgeIds],
   );
-  const selectionSummary =
-    selection.nodeIds.length > 0 || selection.edgeIds.length > 0
-      ? describeSelection(graph, selection, messages)
-      : "";
+  const selectionSummary = useMemo(
+    () =>
+      selection.nodeIds.length || selection.edgeIds.length
+        ? describeSelection(graph, selection, messages)
+        : "",
+    [graph, selection, messages],
+  );
 
   const closeContextMenu = useCallback(
     () => setContextMenuTarget(null),
@@ -472,6 +475,9 @@ function GraphCanvasSession({ retryDisplay }: { retryDisplay: () => void }) {
             <SelectionActionBar
               graph={graph}
               selection={selection}
+              selectedNodeIds={selectedNodeIdSet}
+              selectedEdgeIds={selectedEdgeIdSet}
+              description={selectionSummary}
               layout={selectionLayout}
               onSetSelectionColor={setSelectionColor}
               onReverseEdges={reverseSelectionEdges}

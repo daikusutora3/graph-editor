@@ -11,9 +11,11 @@ export function exportEdgeList(model: GraphModel): string {
     const target = nodeIndex.get(edge.target);
     if (source == null || target == null) continue;
 
-    const columns = [String(source), String(target)];
-    if (model.settings.weighted) columns.push(edge.weight ?? "1");
-    lines.push(columns.join(" "));
+    lines.push(
+      model.settings.weighted
+        ? `${source} ${target} ${edge.weight ?? "1"}`
+        : `${source} ${target}`,
+    );
   }
 
   return lines.join("\n");

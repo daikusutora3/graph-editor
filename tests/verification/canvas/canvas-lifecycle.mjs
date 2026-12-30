@@ -32,9 +32,14 @@ const { SelectEdgeHitboxes } =
   window.addEventListener = (type, callback) => listeners.set(type, callback);
   window.removeEventListener = (type) => listeners.delete(type);
   const edge = { id: "e", sourceX: 0, sourceY: 0, targetX: 44.9, targetY: 0 };
+  const other = { ...edge, id: "other", x: 34, y: 80 };
+  const selections = [],
+    edits = [],
+    menus = [];
+  let edges = [edge, other];
   const hook = harness(() =>
     SelectEdgeHitboxes({
-      edges: [edge],
+      edges,
       selectedEdgeIds: new Set(),
       rangeSelectionActive: false,
       weighted: false,
@@ -42,39 +47,53 @@ const { SelectEdgeHitboxes } =
         zoomReads++;
         return cy.zoom();
       },
-      onSelect() {},
-      onContextMenu() {},
-      onEdit() {},
+      onSelect: (id, additive) => selections.push([id, additive]),
+      onContextMenu: (item) => menus.push(item),
+      onEdit: (id, position) => edits.push([id, position]),
       onRangeSelectionPointerDown: () => false,
       onBendPreview: (_id, bend) => previews.push(bend),
       onBendCommit: (_id, bend) => commits.push(bend),
       onBendCancel: (id) => cancels.push(id),
     }),
   );
-  const overlay = hook.render();
-  const handlers = overlay.props.children.props.handlers;
+  const handlers = hook.render().props;
   assert.equal(
     zoomReads,
     0,
     "zoom is read at the gesture boundary rather than during render",
   );
   cy.zoom(0.0449);
-  const currentTarget = {
-    setPointerCapture() {},
-    releasePointerCapture() {},
-    closest: () => null,
-    parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+  const captured = new Set();
+  globalThis.Element = class {
+    constructor(index) {
+      this.index = index;
+    }
+    getAttribute(name) {
+      return name === "data-hit-index" ? this.index : null;
+    }
+    setPointerCapture(id) {
+      captured.add(id);
+    }
+    releasePointerCapture(id) {
+      captured.delete(id);
+    }
   };
   const event = {
     button: 0,
     pointerId: 1,
-    currentTarget,
-    clientX: 18,
-    clientY: 0,
+    target: new Element("0"),
+    currentTarget: { getBoundingClientRect: () => ({ left: 10, top: 20 }) },
+    clientX: 28,
+    clientY: 20,
+    stopPropagation() {},
+    preventDefault() {},
   };
-  handlers.onPointerDown(edge, event);
-  handlers.onPointerMove(edge, { ...event, clientX: 22.45, clientY: 2.245 });
-  handlers.onPointerUp(edge, event);
+  const moved = { clientX: 32.45, clientY: 22.245 };
+  handlers.onPointerDown(event);
+  assert(captured.has(1));
+  handlers.onPointerMove({ ...event, ...moved, target: new Element("1") });
+  handlers.onPointerUp(event);
+  assert.equal(captured.size, 0);
   assert.equal(zoomReads, 1);
   assert.deepEqual(previews, [{ bowPx: 100, bowT: 0.5 }]);
   assert.deepEqual(
@@ -83,22 +102,61 @@ const { SelectEdgeHitboxes } =
     "fractional zoom bend is committed without rounding error",
   );
 
+  handlers.onClick(event);
+  assert.deepEqual(
+    selections,
+    [["e", false]],
+    "a bend belongs to the captured edge and suppresses its next click",
+  );
+  const second = {
+    ...event,
+    target: new Element("1"),
+    detail: 0,
+    shiftKey: true,
+  };
+  handlers.onClick(second);
+  handlers.onDoubleClick(second);
+  handlers.onContextMenu(second);
+  assert.deepEqual(selections.at(-1), ["other", true]);
+  assert.deepEqual(edits, [["other", { x: 34, y: 80 }]]);
+  assert.deepEqual(menus, [other]);
   const finger = { ...event, isPrimary: true, pointerType: "touch" };
   const secondFinger = { ...finger, isPrimary: false, pointerId: 2 };
-  handlers.onPointerDown(edge, finger);
-  handlers.onPointerMove(edge, { ...finger, clientX: 22.45, clientY: 2.245 });
+  handlers.onPointerDown(finger);
+  handlers.onPointerMove({ ...finger, ...moved });
   listeners.get("pointerdown")(finger);
   assert.deepEqual(cancels, [], "the bending finger does not stop itself");
   listeners.get("pointerdown")(secondFinger);
   assert.deepEqual(cancels, ["e"], "a second finger undoes the bend to zoom");
-  handlers.onPointerDown(edge, secondFinger);
+  handlers.onPointerDown(secondFinger);
   for (const pointer of [finger, secondFinger]) {
-    handlers.onPointerMove(edge, { ...pointer, clientX: 40, clientY: 30 });
-    handlers.onPointerUp(edge, pointer);
+    handlers.onPointerMove({ ...pointer, clientX: 40, clientY: 30 });
+    handlers.onPointerUp(pointer);
   }
   assert.equal(previews.length, 2, "neither finger bends the edge from there");
   assert.equal(commits.length, 1);
+  assert.equal(captured.size, 0);
+  edges = [other];
+  const next = hook.render().props;
+  const count = selections.length;
+  next.onClick(second);
+  next.onClick({ ...event, target: new Element(null) });
+  assert.equal(
+    selections.length,
+    count,
+    "ignore a removed target and the non-interactive SVG",
+  );
+  next.onClick({ ...event, detail: 0, shiftKey: false });
+  assert.deepEqual(
+    selections.at(-1),
+    ["other", false],
+    "use the latest order for keyboard activation",
+  );
+  next.onPointerDown(event);
+  next.onPointerMove({ ...event, ...moved });
   hook.unmount();
+  assert.deepEqual(cancels, ["e", "other"]);
+  assert.equal(captured.size, 0);
   assert.equal(listeners.size, 0);
   cy.destroy();
 }

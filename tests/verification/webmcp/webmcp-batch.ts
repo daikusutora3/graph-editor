@@ -111,6 +111,28 @@ async function verifyRejectedBatches(
   assert.deepEqual(after.edges.slice(1, 3), before.edges.slice(1, 3));
 }
 
+// Resetting a color removes the field while keeping other changes in the batch.
+{
+  const { before, after } = await applyBatch("update_graph_elements", {
+    nodes: [{ node: { id: "a" }, color: "paper", position: { x: 0, y: 0 } }],
+    edges: [{ edge: { id: "cd" }, color: "paper", weight: 0 }],
+  });
+  assert.deepEqual(after.nodes[0], {
+    id: "a",
+    label: "A",
+    order: 0,
+    x: 0,
+    y: 0,
+  });
+  assert.deepEqual(after.edges[3], {
+    id: "cd",
+    source: "c",
+    target: "d",
+    weight: "0",
+  });
+  assert.deepEqual(after.edges[0], before.edges[0]);
+}
+
 // Invalid selections or patches must not partially apply or change history.
 await verifyRejectedBatches(
   fixture,

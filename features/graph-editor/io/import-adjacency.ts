@@ -1,3 +1,4 @@
+import { createEdgePairFilter } from "../core/graph/edge-constraints";
 import { GRAPH_MAX_EDGES, GRAPH_MAX_NODES } from "../core/graph/graph-limits";
 import { createEdge, createEmptyGraphModel } from "../core/graph/graph-factory";
 import {
@@ -128,7 +129,7 @@ export function tryImportAdjacencyList(
   });
   const model = createEmptyGraphModel(settings);
   const idByLabel = new Map<string, NodeId>();
-  const seenUndirected = new Set<string>();
+  const firstPair = settings.directed ? null : createEdgePairFilter(false);
   const warnings: ImportWarning[] = [];
 
   rows.forEach(({ number, row }) => {
@@ -147,13 +148,7 @@ export function tryImportAdjacencyList(
       }
       const target = ensureNodeByLabel(model, idByLabel, targetLabel);
 
-      if (!settings.directed) {
-        const key = [source, target].sort().join("\0");
-        if (seenUndirected.has(key)) {
-          return;
-        }
-        seenUndirected.add(key);
-      }
+      if (firstPair && !firstPair(source, target)) return;
 
       model.edges.push(
         createEdge({

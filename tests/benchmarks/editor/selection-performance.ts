@@ -4,7 +4,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { SelectionActionBar } from "@/features/graph-editor/canvas/SelectionActionBar";
-import { resolveSelectionActions } from "@/features/graph-editor/canvas/selection-actions";
+import {
+  describeSelection,
+  resolveSelectionActions,
+} from "@/features/graph-editor/canvas/selection-actions";
+import { DEFAULT_LOCALE } from "@/lib/locale";
 import { selectionColorCommand } from "@/features/graph-editor/canvas/selection-color-actions";
 import { lineCycleGraph } from "../../fixtures/cycle-graphs";
 import {
@@ -30,6 +34,13 @@ import {
 const graph = lineCycleGraph(GRAPH_MAX_NODES, GRAPH_MAX_EDGES);
 graph.settings.directed = true;
 const selection = createFullSelection(graph);
+const selectedNodeIds = new Set(selection.nodeIds);
+const selectedEdgeIds = new Set(selection.edgeIds);
+const description = describeSelection(
+  graph,
+  selection,
+  messagesByLocale[DEFAULT_LOCALE],
+);
 const noOp = () => {};
 
 const reduced = {
@@ -66,7 +77,13 @@ measure("set selection color / nodes and edges", () => {
 });
 measure(
   "selection actions / production",
-  () => resolveSelectionActions(graph, selection, messagesByLocale.en).length,
+  () =>
+    resolveSelectionActions(
+      graph,
+      selection,
+      messagesByLocale.en,
+      selectedEdgeIds,
+    ).length,
 );
 measure(
   "selection toolbar / production render",
@@ -78,6 +95,9 @@ measure(
         createElement(SelectionActionBar, {
           graph,
           selection,
+          selectedNodeIds,
+          selectedEdgeIds,
+          description,
           layout: "desktop",
           onSetSelectionColor: noOp,
           onReverseEdges: noOp,

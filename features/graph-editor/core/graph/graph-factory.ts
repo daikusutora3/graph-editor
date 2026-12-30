@@ -6,7 +6,6 @@ import type {
   GraphSettings,
   NodeId,
 } from "./model";
-import { stripUndefinedProperties } from "./graph-utils";
 
 export const defaultGraphSettings: GraphSettings = {
   directed: false,
@@ -64,24 +63,24 @@ export function createNode(input: {
   y?: number;
   color?: GraphColor;
 }): GraphNode {
-  return stripUndefinedProperties({
+  const node: GraphNode = {
     id: input.id,
     label: input.label ?? String(input.order + 1),
     order: input.order,
     x: input.x ?? 0,
     y: input.y ?? 0,
-    color: input.color === "paper" ? undefined : input.color,
-  });
+  };
+  if (input.color !== undefined && input.color !== "paper")
+    node.color = input.color;
+  return node;
 }
 
 export function createEdge(input: GraphEdge): GraphEdge {
-  return stripUndefinedProperties({
-    id: input.id,
-    source: input.source,
-    target: input.target,
-    weight: input.weight,
-    label: input.label,
-    color: input.color === "paper" ? undefined : input.color,
-    routing: input.routing,
-  });
+  const { id, source, target, weight, label, color, routing } = input;
+  const edge: GraphEdge = { id, source, target };
+  if (weight !== undefined) edge.weight = weight;
+  if (label !== undefined) edge.label = label;
+  if (color !== undefined && color !== "paper") edge.color = color;
+  if (routing !== undefined) edge.routing = routing;
+  return edge;
 }

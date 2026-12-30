@@ -1,4 +1,4 @@
-import { filterAddableEdges } from "../core/graph/edge-constraints";
+import { createEdgeBatchFilter } from "../core/graph/edge-constraints";
 import { reverseEdgesCommand } from "../core/graph/graph-intents";
 import { GRAPH_MAX_EDGES } from "../core/graph/graph-limits";
 import { selectionAtom } from "../shell/state/editor-atoms";
@@ -111,30 +111,28 @@ export function createReverseEdgesTool(context: WebMcpToolContext): WebMcpTool {
           "no-targets",
           "There are no edges in the requested target.",
         );
-      const targets = graph.edges.filter((edge) => targetIds.has(edge.id));
-      const reversible = targets.filter((edge) => edge.source !== edge.target);
-      const loops = targets.length - reversible.length;
-      const movingIds = new Set(reversible.map((edge) => edge.id));
-      const base = {
-        ...graph,
-        edges: graph.edges.filter((edge) => !movingIds.has(edge.id)),
-      };
-      const reversed = reversible.map((edge) => ({
-        ...edge,
-        source: edge.target,
-        target: edge.source,
-      }));
-      if (filterAddableEdges(base, reversed).length !== reversed.length)
-        return fail(
-          "edge-not-allowed",
-          "Reversing these edges would violate the graph's edge constraints. No edges were changed.",
-        );
+      const accept = createEdgeBatchFilter(graph, targetIds);
+      const movingIds: string[] = [];
+      let loops = 0;
+      for (const edge of graph.edges) {
+        if (!targetIds.has(edge.id)) continue;
+        if (edge.source === edge.target) {
+          loops++;
+          continue;
+        }
+        if (!accept(edge.target, edge.source))
+          return fail(
+            "edge-not-allowed",
+            "Reversing these edges would violate the graph's edge constraints. No edges were changed.",
+          );
+        movingIds.push(edge.id);
+      }
       if (options?.signal.aborted) return editCancelled();
-      const result = reversible.length
-        ? store.set(executeCommandAtom, reverseEdgesCommand([...movingIds]))
+      const result = movingIds.length
+        ? store.set(executeCommandAtom, reverseEdgesCommand(movingIds))
         : { status: "noop" as const, graph };
       return commandResult(context, result, () => ({
-        reversedEdges: reversible.length,
+        reversedEdges: movingIds.length,
         unchangedSelfLoops: loops,
         ...(filtered ? { nonNumericWeights: filtered.nonNumericWeights } : {}),
       }));

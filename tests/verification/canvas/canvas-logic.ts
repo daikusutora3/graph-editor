@@ -8,6 +8,7 @@ import {
   resolveSelectionActions,
 } from "@/features/graph-editor/canvas/selection-actions";
 import { selectionForTarget } from "@/features/graph-editor/shell/state/editor-selection";
+import { selectionPalette } from "@/features/graph-editor/canvas/selection-color-actions";
 import { detectBrowserLocale } from "@/lib/locale";
 import { messagesByLocale } from "@/features/graph-editor/i18n/messages";
 import { createVerification } from "../assertions";
@@ -19,6 +20,26 @@ const graph = threeNodePath({ allowSelfLoops: false, allowMultiEdges: false });
 graph.edges[1]!.routing = { bowPx: 40, bowT: 0.5 };
 const messages = messagesByLocale.en;
 const mixedSelection = { nodeIds: ["a", "b"], edgeIds: ["ab"] };
+{
+  const colored = threeNodePath();
+  colored.nodes[0]!.color = "blue";
+  colored.edges[0]!.color = "blue";
+  const palette = (nodes: string[], edges: string[]) =>
+    selectionPalette(colored, new Set(nodes), new Set(edges));
+  const mixed = palette(["a"], ["ab"]);
+  const edges = palette([], ["bc"]);
+  expect(
+    mixed.mixedSelection &&
+      mixed.swatchKind === "node" &&
+      mixed.activeColor === "blue" &&
+      palette(["a", "b"], ["ab"]).activeColor === null &&
+      palette(["a"], ["ab", "bc"]).activeColor === null &&
+      !edges.mixedSelection &&
+      edges.swatchKind === "edge" &&
+      edges.activeColor === "paper",
+    "selection swatches use the common color across nodes and edges, including default colors",
+  );
+}
 expect(
   selectionForTarget(
     { kind: "node", nodeId: "a" },

@@ -2,18 +2,15 @@ import { atom } from "jotai";
 
 import { edgeDraftAtom, selectionAtom } from "./editor-atoms";
 import type { EditorPanel } from "../../core/view/types";
-import { graphAtom, graphIsEmptyAtom } from "./graph-atoms";
+import { graphAtom } from "./graph-atoms";
 
-export function createChromeGraphAtom(visiblePanel: EditorPanel | null) {
-  const needsGraph =
-    visiblePanel === "layouts" ||
-    visiblePanel === "settings" ||
-    visiblePanel === "menu" ||
-    visiblePanel === "export" ||
-    visiblePanel === "png";
-  return atom((get) =>
-    needsGraph || get(graphIsEmptyAtom) ? get(graphAtom) : null,
-  );
+// The file panels stay mounted to keep their drafts. Only an open or closing
+// export or PNG panel needs the whole graph.
+const inactiveGraphAtom = atom(null);
+export function filePanelGraphAtom(visiblePanel: EditorPanel | null) {
+  return visiblePanel === "export" || visiblePanel === "png"
+    ? graphAtom
+    : inactiveGraphAtom;
 }
 
 export const inactiveGraphRevisionAtom = atom(0);

@@ -4,7 +4,7 @@ import {
   type LayoutDisabledReason,
   type LayoutKind,
 } from "../layouts/manual-layouts";
-import { applyManualLayoutAtom } from "../shell/state/editor-actions";
+import { applyManualLayoutAtom } from "../shell/state/layout-actions";
 import { graphAtom } from "../shell/state/graph-atoms";
 import { defineToolInput, fail, isRecord } from "./tool-primitives";
 import { tryRequestFit } from "./tool-execution";

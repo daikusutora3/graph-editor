@@ -99,35 +99,22 @@ function gapBetween(a: Box, b: Box) {
 
 /** How large each label's area can be before it meets that of another label. */
 function measureLabelRooms(edges: readonly EdgeLabelHitbox[]) {
-  const labels = edges.map(({ labelHeight = 0, labelWidth = 0 }) => ({
-    width: labelWidth,
-    height: labelHeight,
-  }));
   const areas = edges.map((edge) => ({
     x: edge.x,
     y: edge.y,
     ...edgeLabelHitArea(edge),
+    labelWidth: edge.labelWidth ?? 0,
+    labelHeight: edge.labelHeight ?? 0,
   }));
-  /** Which part of the space around both labels fits between them. */
-  const shareAlong = (
-    size: "width" | "height",
-    distance: number,
-    first: number,
-    second: number,
-  ) => {
-    const drawn = (labels[first]![size] + labels[second]![size]) / 2;
-    const wanted = (areas[first]![size] + areas[second]![size]) / 2;
-    return wanted > drawn ? (distance - drawn) / (wanted - drawn) : 0;
-  };
   const shares = limitByNeighbours(
     areas,
-    edges.map(() => 1),
-    labels.map(({ height, width }, index) =>
+    areas.map(() => 1),
+    areas.map(({ width, height, labelWidth, labelHeight }) =>
       Math.max(
         0,
         Math.min(
-          shareForMinimum(width, areas[index]!.width),
-          shareForMinimum(height, areas[index]!.height),
+          availableShare(MIN_LABEL_AREA_PX, labelWidth, width),
+          availableShare(MIN_LABEL_AREA_PX, labelHeight, height),
         ),
       ),
     ),
@@ -135,26 +122,38 @@ function measureLabelRooms(edges: readonly EdgeLabelHitbox[]) {
       const a = areas[first]!;
       const b = areas[second]!;
       return Math.max(
-        shareAlong("width", Math.abs(a.x - b.x), first, second),
-        shareAlong("height", Math.abs(a.y - b.y), first, second),
+        availableShare(
+          Math.abs(a.x - b.x),
+          (a.labelWidth + b.labelWidth) / 2,
+          (a.width + b.width) / 2,
+        ),
+        availableShare(
+          Math.abs(a.y - b.y),
+          (a.labelHeight + b.labelHeight) / 2,
+          (a.height + b.height) / 2,
+        ),
       );
     },
   );
   return shares.map((share, index): LabelRoom | undefined => {
     if (share >= 1) return undefined;
-    const label = labels[index]!;
-    const area = areas[index]!;
-    const grow = (size: "width" | "height") =>
-      Math.max(
+    const { width, height, labelWidth, labelHeight } = areas[index]!;
+    return {
+      width: Math.max(
         MIN_LABEL_AREA_PX,
-        label[size] + share * (area[size] - label[size]),
-      );
-    return { width: grow("width"), height: grow("height") };
+        labelWidth + share * (width - labelWidth),
+      ),
+      height: Math.max(
+        MIN_LABEL_AREA_PX,
+        labelHeight + share * (height - labelHeight),
+      ),
+    };
   });
 }
 
-function shareForMinimum(drawn: number, wanted: number) {
-  return wanted > drawn ? (MIN_LABEL_AREA_PX - drawn) / (wanted - drawn) : 0;
+/** How much of the extra room around a drawn label can fit. */
+function availableShare(space: number, drawn: number, wanted: number) {
+  return wanted > drawn ? (space - drawn) / (wanted - drawn) : 0;
 }
 
 /**
@@ -168,8 +167,6 @@ function limitByNeighbours(
   floors: readonly number[],
   measure: (first: number, second: number) => number,
 ) {
-  const limits = Float64Array.from(start);
-  const lowest = Float64Array.from(floors);
   const size = boxes.reduce((most, { height }) => Math.max(most, height), 1);
   const cells = new Map<number, Map<number, number[]>>();
 
@@ -186,24 +183,36 @@ function limitByNeighbours(
       if (!rows) cells.set(column, (rows = new Map()));
       for (let row = firstRow; row <= lastRow; row += 1) {
         const others = rows.get(row);
-        if (!others) {
-          rows.set(row, [index]);
-          continue;
-        }
-        for (const other of others) {
-          const isFinal =
-            limits[other]! <= lowest[other]! &&
-            limits[index]! <= lowest[index]!;
-          if (isFinal || !overlap(boxes[other]!, box)) continue;
-          const limit = measure(other, index);
-          if (limit < limits[other]!) limits[other] = limit;
-          if (limit < limits[index]!) limits[index] = limit;
-        }
-        others.push(index);
+        if (others) others.push(index);
+        else rows.set(row, [index]);
       }
     }
   });
-  return Array.from(limits, (limit, index) => Math.max(limit, lowest[index]!));
+
+  // Each box can stop independently once it has no more room to give up,
+  // even when thousands of edge labels share a midpoint.
+  const limits = start.slice();
+  for (const rows of cells.values()) {
+    for (const indices of rows.values()) {
+      if (indices.length < 2) continue;
+      for (const index of indices) {
+        const floor = floors[index]!;
+        let limit = limits[index]!;
+        if (limit <= floor) continue;
+        const box = boxes[index]!;
+        for (const other of indices) {
+          if (index === other || !overlap(box, boxes[other]!)) continue;
+          // Keep the same operand order for fractional vertex widths at any zoom.
+          const distance =
+            index < other ? measure(index, other) : measure(other, index);
+          limit = Math.min(limit, distance);
+          if (limit <= floor) break;
+        }
+        limits[index] = Math.max(floor, limit);
+      }
+    }
+  }
+  return limits;
 }
 
 function overlap(a: Box, b: Box) {

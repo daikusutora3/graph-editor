@@ -5,7 +5,6 @@ import { SquarePen } from "lucide-react";
 import { Button, Kbd } from "@/components/ui/controls";
 import { useEffect, useRef } from "react";
 import type { ThemeMode } from "@/lib/theme";
-import type { GraphModel } from "../../core/graph/model";
 import type { EditorLayout, EditorPanel } from "../../core/view/types";
 import { useI18n } from "../../i18n/I18nProvider";
 import { integrityCopy } from "../../i18n/integrity-copy";
@@ -13,7 +12,10 @@ import { tikzCopy } from "../../i18n/tikz-copy";
 import type { ShortcutPlatform } from "../../i18n/shortcuts";
 import { graphChangeCountAtom } from "../../shell/state/graph-atoms";
 import { editorViewAtom } from "../../shell/state/editor-atoms";
-import { inactiveGraphRevisionAtom } from "../../shell/state/chrome-atoms";
+import {
+  filePanelGraphAtom,
+  inactiveGraphRevisionAtom,
+} from "../../shell/state/chrome-atoms";
 import { useGraphStarterState } from "../../workflows/starter/graph-starter-state";
 import { EditorPanelShell } from "./EditorPanelShell";
 import { ExportPanelBody, ExportPanelFooter } from "../panels/ExportPanel";
@@ -31,7 +33,6 @@ export type FilePanelProps = {
   visiblePanel: "starter" | "export" | "png" | null;
   layout: EditorLayout;
   state: "open" | "closing";
-  graph: GraphModel | null;
   graphIsEmpty: boolean;
   theme: ThemeMode;
   shortcutPlatform: ShortcutPlatform;
@@ -46,7 +47,6 @@ export function FilePanels({
   visiblePanel,
   layout,
   state,
-  graph,
   graphIsEmpty,
   theme,
   shortcutPlatform,
@@ -59,6 +59,7 @@ export function FilePanels({
   const integrity = integrityCopy[locale];
   const mobile = layout === "mobile";
   const view = useAtomValue(editorViewAtom);
+  const graph = useAtomValue(filePanelGraphAtom(visiblePanel));
   const graphRevision = useAtomValue(
     visiblePanel === "png" ? graphChangeCountAtom : inactiveGraphRevisionAtom,
   );
